@@ -4,7 +4,10 @@ package platformsql
 
 import (
 	"context"
+	"fmt"
+	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -117,36 +120,103 @@ func TestInboxOwnershipDeliveryAndVisibility(t *testing.T) {
 }
 
 func TestDeliverInboxSurvivesConcurrentSameSource(t *testing.T) {
-	ctx := context.Background()
-	store, err := webdb.Open(ctx, "sqlite", "", filepath.Join(t.TempDir(), "inbox-race.db"))
-	if err != nil {
-		t.Fatal(err)
+	cases := []struct{ dialect, dsnEnv string }{
+		{"sqlite", ""},
+		{"postgres", "UNICORE_INBOX_TEST_PG_DSN"},
+		{"mysql", "UNICORE_INBOX_TEST_MYSQL_DSN"},
 	}
-	defer store.Close()
-	if err = runner.Apply(ctx, store.DB, runner.Options{Dialect: "sqlite", Profile: "web-platform"}); err != nil {
-		t.Fatal(err)
-	}
-	r := &Repository{Store: store}
-	// Two concurrent batches of the same sourced message race on the
-	// check-then-insert path; the platform@2 partial unique index must let the
-	// loser self-heal through its retry, leaving exactly one row per recipient.
-	var wg sync.WaitGroup
-	errs := make([]error, 2)
-	for i := range errs {
-		wg.Add(1)
-		go func(slot int) {
-			defer wg.Done()
-			errs[slot] = r.DeliverInbox(ctx, store.DB, []string{"u1", "u2"}, "system", "race-1", "标题", "正文", "")
-		}(i)
-	}
-	wg.Wait()
-	for slot, err := range errs {
-		if err != nil {
-			t.Fatalf("concurrent delivery %d: %v", slot, err)
-		}
-	}
-	if got := r.countInbox(t, store, "SELECT COUNT(*) FROM unicore_inbox_messages WHERE type='system' AND source_id='race-1'"); got != 2 {
-		t.Fatalf("want one row per recipient, got %d", got)
+	for _, tc := range cases {
+		t.Run(tc.dialect, func(t *testing.T) {
+			ctx := t.Context()
+			dsn := ""
+			if tc.dsnEnv != "" {
+				if dsn = os.Getenv(tc.dsnEnv); dsn == "" {
+					t.Skipf("real %s database DSN not provided", tc.dialect)
+				}
+			}
+			store, err := webdb.Open(ctx, tc.dialect, dsn, filepath.Join(t.TempDir(), "inbox-race.db"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer store.Close()
+			if err = runner.Apply(ctx, store.DB, runner.Options{Dialect: tc.dialect, Profile: "web-platform"}); err != nil {
+				t.Fatal(err)
+			}
+			r := &Repository{Store: store}
+			// A persistent real-database DSN may carry rows from a previous
+			// run; clear the inbox so counts stay deterministic across reruns.
+			if _, err = store.Exec(ctx, store.DB, "DELETE FROM unicore_inbox_messages"); err != nil {
+				t.Fatal(err)
+			}
+			// A delivered, already-read copy must survive refresh: concurrent
+			// transactional batches of the same source converge on the upsert
+			// update path, keeping exactly one row per recipient with read_at
+			// and created_at intact while title/body/actions are replaced.
+			if err = r.DeliverInbox(ctx, store.DB, []string{"u1", "u2"}, "system", "race-1", "标题", "正文", ""); err != nil {
+				t.Fatal(err)
+			}
+			if _, err = store.Exec(ctx, store.DB, "UPDATE unicore_inbox_messages SET read_at=? WHERE source_id='race-1'", time.Now().Unix()); err != nil {
+				t.Fatal(err)
+			}
+			var createdAt int64
+			if err = store.DB.QueryRowContext(ctx, "SELECT created_at FROM unicore_inbox_messages WHERE source_id='race-1' LIMIT 1").Scan(&createdAt); err != nil {
+				t.Fatal(err)
+			}
+			const writers = 4
+			var wg sync.WaitGroup
+			errs := make([]error, writers)
+			for i := range errs {
+				wg.Add(1)
+				go func(slot int) {
+					defer wg.Done()
+					errs[slot] = store.WithinTx(ctx, func(q sqlstore.Runner) error {
+						return r.DeliverInbox(ctx, q, []string{"u1", "u2"}, "system", "race-1", fmt.Sprintf("标题-%d", slot), "更新正文", "")
+					})
+				}(i)
+			}
+			wg.Wait()
+			for slot, err := range errs {
+				if err != nil {
+					t.Fatalf("concurrent delivery %d: %v", slot, err)
+				}
+			}
+			if got := r.countInbox(t, store, "SELECT COUNT(*) FROM unicore_inbox_messages WHERE type='system' AND source_id='race-1'"); got != 2 {
+				t.Fatalf("want one row per recipient, got %d", got)
+			}
+			var title string
+			var readAt, updatedCreatedAt int64
+			if err = store.DB.QueryRowContext(ctx, "SELECT title,read_at,created_at FROM unicore_inbox_messages WHERE source_id='race-1' AND recipient_id='u1'").Scan(&title, &readAt, &updatedCreatedAt); err != nil {
+				t.Fatal(err)
+			}
+			if !strings.HasPrefix(title, "标题-") {
+				t.Fatalf("content was not refreshed: %q", title)
+			}
+			if readAt == 0 || updatedCreatedAt != createdAt {
+				t.Fatalf("read_at=%d created_at=%d not preserved (seeded %d)", readAt, updatedCreatedAt, createdAt)
+			}
+			// Empty source IDs stay independent: the dedupe constraint does not
+			// apply, so concurrent batches must each add their own copy.
+			wg = sync.WaitGroup{}
+			errs = make([]error, writers)
+			for i := range errs {
+				wg.Add(1)
+				go func(slot int) {
+					defer wg.Done()
+					errs[slot] = store.WithinTx(ctx, func(q sqlstore.Runner) error {
+						return r.DeliverInbox(ctx, q, []string{"u1"}, "notice", "", "独立", "独立正文", "")
+					})
+				}(i)
+			}
+			wg.Wait()
+			for slot, err := range errs {
+				if err != nil {
+					t.Fatalf("independent delivery %d: %v", slot, err)
+				}
+			}
+			if got := r.countInbox(t, store, "SELECT COUNT(*) FROM unicore_inbox_messages WHERE type='notice' AND source_id='' AND recipient_id='u1'"); got != writers {
+				t.Fatalf("empty source must stay independent, got %d rows", got)
+			}
+		})
 	}
 }
 

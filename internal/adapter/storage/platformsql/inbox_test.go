@@ -246,37 +246,66 @@ func TestDeliverInboxSurvivesConcurrentSameSource(t *testing.T) {
 
 // testFromZeroConcurrentDelivery pins the race ordering: transaction one
 // inserts the same-source batch and holds it uncommitted until transaction
-// two is provably waiting on the dedupe constraint, then commits.
+// two waits on it in PostgreSQL and MySQL. SQLite runs the writers serially.
 func testFromZeroConcurrentDelivery(t *testing.T, ctx context.Context, store *sqlstore.Store, r *Repository, dialect string) {
 	t.Helper()
 	tx1, err := store.DB.BeginTx(ctx, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer tx1.Rollback()
+
+	sessionQuery := map[string]string{
+		"postgres": "SELECT pg_backend_pid()",
+		"mysql":    "SELECT CONNECTION_ID()",
+	}[dialect]
+	var blocker int64
+	if sessionQuery != "" {
+		if err := tx1.QueryRowContext(ctx, sessionQuery).Scan(&blocker); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if err = r.DeliverInbox(ctx, tx1, []string{"u1", "u2"}, "system", "zero-1", "first", "first body", ""); err != nil {
 		t.Fatal(err)
 	}
-	type outcome struct{ err error }
-	done := make(chan outcome, 1)
-	started := make(chan struct{})
+
+	writerCtx, cancelWriter := context.WithTimeout(ctx, 30*time.Second)
+	defer cancelWriter()
+	started := make(chan int64, 1)
+	done := make(chan error, 1)
 	go func() {
-		close(started)
-		done <- outcome{store.WithinTx(ctx, func(q sqlstore.Runner) error {
-			return r.DeliverInbox(ctx, q, []string{"u1", "u2"}, "system", "zero-1", "second", "second body", "")
-		})}
+		done <- store.WithinTx(writerCtx, func(q sqlstore.Runner) error {
+			var waiter int64
+			if sessionQuery != "" {
+				if err := q.QueryRowContext(writerCtx, sessionQuery).Scan(&waiter); err != nil {
+					return fmt.Errorf("identify second transaction: %w", err)
+				}
+				started <- waiter
+			}
+			return r.DeliverInbox(writerCtx, q, []string{"u1", "u2"}, "system", "zero-1", "second", "second body", "")
+		})
 	}()
-	<-started
-	waitForBlockedWriter(t, store, dialect)
+
+	if sessionQuery != "" {
+		select {
+		case waiter := <-started:
+			waitForBlockedWriter(t, writerCtx, store, blocker, waiter)
+		case err := <-done:
+			t.Fatalf("second writer finished before reporting its session: %v", err)
+		case <-writerCtx.Done():
+			t.Fatalf("second writer did not start: %v", writerCtx.Err())
+		}
+	}
 	if err = tx1.Commit(); err != nil {
 		t.Fatal(err)
 	}
 	select {
-	case res := <-done:
-		if res.err != nil {
-			t.Fatalf("blocked same-source delivery did not converge: %v", res.err)
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("same-source delivery did not converge: %v", err)
 		}
-	case <-time.After(30 * time.Second):
-		t.Fatal("blocked same-source delivery never finished")
+	case <-writerCtx.Done():
+		t.Fatalf("second writer did not finish: %v", writerCtx.Err())
 	}
 	if got := r.countInbox(t, store, "SELECT COUNT(*) FROM unicore_inbox_messages WHERE type='system' AND source_id='zero-1'"); got != 2 {
 		t.Fatalf("want one row per recipient after the controlled race, got %d", got)
@@ -290,29 +319,39 @@ func testFromZeroConcurrentDelivery(t *testing.T, ctx context.Context, store *sq
 	}
 }
 
-// waitForBlockedWriter gives the interleaving real control by waiting until
-// the second transaction shows up as waiting on a lock. SQLite serializes
-// writers through busy_timeout instead and has no wait view, so the commit is
-// only delayed briefly there.
-func waitForBlockedWriter(t *testing.T, store *sqlstore.Store, dialect string) {
+// Wait for these two transactions to contend. SQLite serializes these
+// transactions on one connection and does not expose a lock-wait view.
+// MySQL can report the requesting thread on both sides of data_lock_waits.
+// Match the engine transaction IDs to the connections through INNODB_TRX.
+func waitForBlockedWriter(t *testing.T, ctx context.Context, store *sqlstore.Store, blocker, waiter int64) {
 	t.Helper()
 	query := map[string]string{
-		"postgres": "SELECT COUNT(*) FROM pg_locks WHERE NOT granted",
-		"mysql":    "SELECT COUNT(*) FROM performance_schema.data_lock_waits",
-	}[dialect]
-	if query == "" {
-		time.Sleep(150 * time.Millisecond)
-		return
-	}
-	deadline := time.Now().Add(5 * time.Second)
-	for time.Now().Before(deadline) {
-		var waiting int
-		if err := store.DB.QueryRowContext(context.Background(), query).Scan(&waiting); err == nil && waiting > 0 {
+		"postgres": "SELECT CAST(? AS integer) = ANY(pg_blocking_pids(CAST(? AS integer)))",
+		"mysql": `SELECT EXISTS (
+			SELECT 1 FROM performance_schema.data_lock_waits AS waits
+			JOIN information_schema.INNODB_TRX AS blocker ON blocker.trx_id = waits.BLOCKING_ENGINE_TRANSACTION_ID
+			JOIN information_schema.INNODB_TRX AS waiter ON waiter.trx_id = waits.REQUESTING_ENGINE_TRANSACTION_ID
+			WHERE blocker.trx_mysql_thread_id = ? AND waiter.trx_mysql_thread_id = ?
+		)`,
+	}[store.Dialect]
+	waitCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	ticker := time.NewTicker(25 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		var blocked bool
+		if err := store.Row(waitCtx, store.DB, query, blocker, waiter).Scan(&blocked); err != nil {
+			t.Fatalf("inspect %s delivery lock wait: %v", store.Dialect, err)
+		}
+		if blocked {
 			return
 		}
-		time.Sleep(25 * time.Millisecond)
+		select {
+		case <-waitCtx.Done():
+			t.Fatalf("%s session %d never waited on session %d: %v", store.Dialect, waiter, blocker, waitCtx.Err())
+		case <-ticker.C:
+		}
 	}
-	t.Log("blocked writer never appeared in the lock-wait view; proceeding with the commit")
 }
 
 // testDistinctTriplesStayIndependent pins the platform@3 fix: the two triples

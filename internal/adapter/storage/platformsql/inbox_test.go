@@ -4,7 +4,12 @@ package platformsql
 
 import (
 	"context"
+	"crypto/rand"
+	"database/sql"
+	"encoding/hex"
+	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/go-sql-driver/mysql"
 	"github.com/yunnuo/unicore/internal/adapter/storage/sqlstore"
 	"github.com/yunnuo/unicore/internal/adapter/storage/webdb"
 	"github.com/yunnuo/unicore/migrations/runner"
@@ -133,6 +139,10 @@ func TestDeliverInboxSurvivesConcurrentSameSource(t *testing.T) {
 				if dsn = os.Getenv(tc.dsnEnv); dsn == "" {
 					t.Skipf("real %s database DSN not provided", tc.dialect)
 				}
+				// The DSN names a server, not a shared database: every run
+				// creates its own disposable database and drops it afterwards,
+				// so no existing data is ever read, written or wiped.
+				dsn = disposableDatabase(t, tc.dialect, dsn)
 			}
 			store, err := webdb.Open(ctx, tc.dialect, dsn, filepath.Join(t.TempDir(), "inbox-race.db"))
 			if err != nil {
@@ -143,15 +153,11 @@ func TestDeliverInboxSurvivesConcurrentSameSource(t *testing.T) {
 				t.Fatal(err)
 			}
 			r := &Repository{Store: store}
-			// A persistent real-database DSN may carry rows from a previous
-			// run; clear the inbox so counts stay deterministic across reruns.
-			if _, err = store.Exec(ctx, store.DB, "DELETE FROM unicore_inbox_messages"); err != nil {
-				t.Fatal(err)
-			}
-			// A delivered, already-read copy must survive refresh: concurrent
-			// transactional batches of the same source converge on the upsert
-			// update path, keeping exactly one row per recipient with read_at
-			// and created_at intact while title/body/actions are replaced.
+
+			// Refresh semantics: a delivered, already-read copy survives a
+			// concurrent same-source refresh on the upsert update path, keeping
+			// exactly one row per recipient with read_at and created_at intact
+			// while title/body/actions are replaced.
 			if err = r.DeliverInbox(ctx, store.DB, []string{"u1", "u2"}, "system", "race-1", "标题", "正文", ""); err != nil {
 				t.Fatal(err)
 			}
@@ -184,18 +190,36 @@ func TestDeliverInboxSurvivesConcurrentSameSource(t *testing.T) {
 				t.Fatalf("want one row per recipient, got %d", got)
 			}
 			var title string
-			var readAt, updatedCreatedAt int64
-			if err = store.DB.QueryRowContext(ctx, "SELECT title,read_at,created_at FROM unicore_inbox_messages WHERE source_id='race-1' AND recipient_id='u1'").Scan(&title, &readAt, &updatedCreatedAt); err != nil {
+			var readAt, refreshedCreatedAt int64
+			if err = store.DB.QueryRowContext(ctx, "SELECT title,read_at,created_at FROM unicore_inbox_messages WHERE source_id='race-1' AND recipient_id='u1'").Scan(&title, &readAt, &refreshedCreatedAt); err != nil {
 				t.Fatal(err)
 			}
 			if !strings.HasPrefix(title, "标题-") {
 				t.Fatalf("content was not refreshed: %q", title)
 			}
-			if readAt == 0 || updatedCreatedAt != createdAt {
-				t.Fatalf("read_at=%d created_at=%d not preserved (seeded %d)", readAt, updatedCreatedAt, createdAt)
+			if readAt == 0 || refreshedCreatedAt != createdAt {
+				t.Fatalf("read_at=%d created_at=%d not preserved (seeded %d)", readAt, refreshedCreatedAt, createdAt)
 			}
-			// Empty source IDs stay independent: the dedupe constraint does not
-			// apply, so concurrent batches must each add their own copy.
+
+			// From-zero same-source race with controlled interleaving: the
+			// first transaction inserts and stays uncommitted while the second
+			// blocks on the dedupe constraint, then converges on the update
+			// path once the first commits. The retired check-then-retry
+			// implementation failed this exact sequence with 25P02 (Postgres)
+			// and repeated 1062 (MySQL REPEATABLE READ).
+			testFromZeroConcurrentDelivery(t, ctx, store, r, tc.dialect)
+
+			// Distinct (recipient_id,type,source_id) triples that shared the
+			// retired pipe-concatenation MySQL key must never update each
+			// other's rows.
+			testDistinctTriplesStayIndependent(t, ctx, store, r)
+
+			// A statement failure after earlier inserts rolls back the whole
+			// batch inside the caller's transaction.
+			testBatchFailureRollsBack(t, ctx, store, r)
+
+			// Empty source IDs stay independent: the dedupe constraint does
+			// not apply, so concurrent batches must each add their own copy.
 			wg = sync.WaitGroup{}
 			errs = make([]error, writers)
 			for i := range errs {
@@ -220,6 +244,189 @@ func TestDeliverInboxSurvivesConcurrentSameSource(t *testing.T) {
 	}
 }
 
+// testFromZeroConcurrentDelivery pins the race ordering: transaction one
+// inserts the same-source batch and holds it uncommitted until transaction
+// two is provably waiting on the dedupe constraint, then commits.
+func testFromZeroConcurrentDelivery(t *testing.T, ctx context.Context, store *sqlstore.Store, r *Repository, dialect string) {
+	t.Helper()
+	tx1, err := store.DB.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = r.DeliverInbox(ctx, tx1, []string{"u1", "u2"}, "system", "zero-1", "first", "first body", ""); err != nil {
+		t.Fatal(err)
+	}
+	type outcome struct{ err error }
+	done := make(chan outcome, 1)
+	started := make(chan struct{})
+	go func() {
+		close(started)
+		done <- outcome{store.WithinTx(ctx, func(q sqlstore.Runner) error {
+			return r.DeliverInbox(ctx, q, []string{"u1", "u2"}, "system", "zero-1", "second", "second body", "")
+		})}
+	}()
+	<-started
+	waitForBlockedWriter(t, store, dialect)
+	if err = tx1.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case res := <-done:
+		if res.err != nil {
+			t.Fatalf("blocked same-source delivery did not converge: %v", res.err)
+		}
+	case <-time.After(30 * time.Second):
+		t.Fatal("blocked same-source delivery never finished")
+	}
+	if got := r.countInbox(t, store, "SELECT COUNT(*) FROM unicore_inbox_messages WHERE type='system' AND source_id='zero-1'"); got != 2 {
+		t.Fatalf("want one row per recipient after the controlled race, got %d", got)
+	}
+	var winner string
+	if err = store.DB.QueryRowContext(ctx, "SELECT title FROM unicore_inbox_messages WHERE source_id='zero-1' AND recipient_id='u1'").Scan(&winner); err != nil {
+		t.Fatal(err)
+	}
+	if winner != "second" {
+		t.Fatalf("converged row took the insert path instead of the update path: %q", winner)
+	}
+}
+
+// waitForBlockedWriter gives the interleaving real control by waiting until
+// the second transaction shows up as waiting on a lock. SQLite serializes
+// writers through busy_timeout instead and has no wait view, so the commit is
+// only delayed briefly there.
+func waitForBlockedWriter(t *testing.T, store *sqlstore.Store, dialect string) {
+	t.Helper()
+	query := map[string]string{
+		"postgres": "SELECT COUNT(*) FROM pg_locks WHERE NOT granted",
+		"mysql":    "SELECT COUNT(*) FROM performance_schema.data_lock_waits",
+	}[dialect]
+	if query == "" {
+		time.Sleep(150 * time.Millisecond)
+		return
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		var waiting int
+		if err := store.DB.QueryRowContext(context.Background(), query).Scan(&waiting); err == nil && waiting > 0 {
+			return
+		}
+		time.Sleep(25 * time.Millisecond)
+	}
+	t.Log("blocked writer never appeared in the lock-wait view; proceeding with the commit")
+}
+
+// testDistinctTriplesStayIndependent pins the platform@3 fix: the two triples
+// below shared the retired MySQL pipe-concatenation key "a|b|t|s", so the
+// second delivery silently overwrote the first row's content instead of
+// adding its own row.
+func testDistinctTriplesStayIndependent(t *testing.T, ctx context.Context, store *sqlstore.Store, r *Repository) {
+	t.Helper()
+	if err := r.DeliverInbox(ctx, store.DB, []string{"a|b"}, "t", "s", "left", "left body", ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.DeliverInbox(ctx, store.DB, []string{"a"}, "b|t", "s", "right", "right body", ""); err != nil {
+		t.Fatal(err)
+	}
+	title := func(recipient string) string {
+		t.Helper()
+		var got string
+		if err := r.Store.Row(ctx, store.DB, "SELECT title FROM unicore_inbox_messages WHERE recipient_id=? AND type IN ('t','b|t') AND source_id='s'", recipient).Scan(&got); err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	if got := title("a|b"); got != "left" {
+		t.Fatalf("distinct triple was overwritten by the second delivery: %q", got)
+	}
+	if got := title("a"); got != "right" {
+		t.Fatalf("distinct triple lost its own row: %q", got)
+	}
+	if err := r.DeliverInbox(ctx, store.DB, []string{"a|b"}, "t", "s", "left-2", "left body 2", ""); err != nil {
+		t.Fatal(err)
+	}
+	if got := title("a|b"); got != "left-2" {
+		t.Fatalf("stable-source refresh failed: %q", got)
+	}
+	if got := title("a"); got != "right" {
+		t.Fatalf("refreshing one triple touched the other: %q", got)
+	}
+	// An empty-source row whose id matches the non-empty ("a","t","s") key
+	// shape must coexist with that triple: empty sources sit outside the
+	// unique key (NULL), while the retired draft mapped them to their id and
+	// died with 1062 during the @2 to @3 rebuild.
+	if _, err := store.Exec(ctx, store.DB, "INSERT INTO unicore_inbox_messages(id,recipient_id,type,source_id,title,body,actions,created_at) VALUES('01:a|01:t|01:s','crafted','t','','crafted','crafted body','',13)"); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.DeliverInbox(ctx, store.DB, []string{"a"}, "t", "s", "encoded", "encoded body", ""); err != nil {
+		t.Fatal(err)
+	}
+	if got := r.countInbox(t, store, "SELECT COUNT(*) FROM unicore_inbox_messages WHERE id='01:a|01:t|01:s' AND title='crafted'"); got != 1 {
+		t.Fatalf("empty-source row with overlapping id was lost or rewritten, got %d", got)
+	}
+	var encoded string
+	if err := r.Store.Row(ctx, store.DB, "SELECT title FROM unicore_inbox_messages WHERE recipient_id=? AND type=? AND source_id=?", "a", "t", "s").Scan(&encoded); err != nil || encoded != "encoded" {
+		t.Fatalf("encoded triple delivery: %q %v", encoded, err)
+	}
+	// MySQL's per-field ai_ci key keeps platform@1/@2 equivalence: a source
+	// differing only by a combining accent refreshes the original row with its
+	// id and read state intact. The exact-comparison dialects store it as a
+	// second independent row.
+	if err := r.DeliverInbox(ctx, store.DB, []string{"accent-user"}, "t", "e", "accent one", "accent body", ""); err != nil {
+		t.Fatal(err)
+	}
+	var originalID string
+	if err := r.Store.Row(ctx, store.DB, "SELECT id FROM unicore_inbox_messages WHERE recipient_id=? AND type=? AND source_id=?", "accent-user", "t", "e").Scan(&originalID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Exec(ctx, store.DB, "UPDATE unicore_inbox_messages SET read_at=42 WHERE id=?", originalID); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.DeliverInbox(ctx, store.DB, []string{"accent-user"}, "t", "e\u0301", "accent two", "accent body", ""); err != nil {
+		t.Fatal(err)
+	}
+	if r.Store.Dialect == "mysql" {
+		if got := r.countInbox(t, store, "SELECT COUNT(*) FROM unicore_inbox_messages WHERE recipient_id='accent-user' AND type='t'"); got != 1 {
+			t.Fatalf("accent-equivalent source split into %d rows", got)
+		}
+		var id string
+		var readAt int64
+		if err := r.Store.Row(ctx, store.DB, "SELECT id,read_at FROM unicore_inbox_messages WHERE recipient_id=? AND type=?", "accent-user", "t").Scan(&id, &readAt); err != nil || id != originalID || readAt != 42 {
+			t.Fatalf("accent refresh lost the original row identity: id=%q read_at=%d %v", id, readAt, err)
+		}
+	} else if got := r.countInbox(t, store, "SELECT COUNT(*) FROM unicore_inbox_messages WHERE recipient_id='accent-user' AND type='t'"); got != 2 {
+		t.Fatalf("exact dialects must store the accent variant independently, got %d rows", got)
+	}
+}
+
+// failingRunner delegates to the transaction and fails one chosen statement,
+// which keeps the batch-rollback scenario deterministic on every dialect.
+type failingRunner struct {
+	sqlstore.Runner
+	calls  int
+	failAt int
+}
+
+func (f *failingRunner) ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error) {
+	f.calls++
+	if f.calls == f.failAt {
+		return nil, errors.New("injected statement failure")
+	}
+	return f.Runner.ExecContext(ctx, query, args...)
+}
+
+func testBatchFailureRollsBack(t *testing.T, ctx context.Context, store *sqlstore.Store, r *Repository) {
+	t.Helper()
+	err := store.WithinTx(ctx, func(q sqlstore.Runner) error {
+		return r.DeliverInbox(ctx, &failingRunner{Runner: q, failAt: 3}, []string{"rb-1", "rb-2", "rb-3"}, "system", "rb-source", "rolled", "back", "")
+	})
+	if err == nil {
+		t.Fatal("injected statement failure did not surface")
+	}
+	if got := r.countInbox(t, store, "SELECT COUNT(*) FROM unicore_inbox_messages WHERE type='system' AND source_id='rb-source'"); got != 0 {
+		t.Fatalf("earlier batch writes survived the failure, got %d rows", got)
+	}
+}
+
 func (r *Repository) countInbox(t *testing.T, store *sqlstore.Store, query string) int {
 	t.Helper()
 	var got int
@@ -227,4 +434,67 @@ func (r *Repository) countInbox(t *testing.T, store *sqlstore.Store, query strin
 		t.Fatal(err)
 	}
 	return got
+}
+
+// disposableDatabase creates a randomly named database on the DSN's server so
+// a run owns its whole schema and drops it afterwards; the configured DSN only
+// contributes credentials and connectivity, never a shared database name.
+func disposableDatabase(t *testing.T, dialect, dsn string) string {
+	t.Helper()
+	suffix := make([]byte, 4)
+	if _, err := rand.Read(suffix); err != nil {
+		t.Fatal(err)
+	}
+	name := "inbox_race_" + hex.EncodeToString(suffix)
+	switch dialect {
+	case "postgres":
+		u, err := url.Parse(dsn)
+		if err != nil {
+			t.Fatalf("parse postgres DSN: %v", err)
+		}
+		admin := *u
+		admin.Path = "/postgres"
+		adminDB, err := sql.Open("pgx", admin.String())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = adminDB.ExecContext(t.Context(), "CREATE DATABASE "+name); err != nil {
+			adminDB.Close()
+			t.Fatalf("create disposable postgres database: %v", err)
+		}
+		u.Path = "/" + name
+		t.Cleanup(func() {
+			if _, err := adminDB.ExecContext(context.Background(), "DROP DATABASE "+name); err != nil {
+				t.Logf("drop disposable database %s: %v", name, err)
+			}
+			adminDB.Close()
+		})
+		return u.String()
+	case "mysql":
+		cfg, err := mysql.ParseDSN(dsn)
+		if err != nil {
+			t.Fatalf("parse mysql DSN: %v", err)
+		}
+		server := *cfg
+		server.DBName = ""
+		adminDB, err := sql.Open("mysql", server.FormatDSN())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = adminDB.ExecContext(t.Context(), "CREATE DATABASE `"+name+"`"); err != nil {
+			adminDB.Close()
+			t.Fatalf("create disposable mysql database: %v", err)
+		}
+		cfg.DBName = name
+		t.Cleanup(func() {
+			if _, err := adminDB.ExecContext(context.Background(), "DROP DATABASE `"+name+"`"); err != nil {
+				t.Logf("drop disposable database %s: %v", name, err)
+			}
+			adminDB.Close()
+		})
+		return cfg.FormatDSN()
+	default:
+		t.Fatalf("no disposable database support for %s", dialect)
+		return ""
+	}
 }

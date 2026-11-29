@@ -103,9 +103,12 @@ func (r *Repository) DeliverInbox(ctx context.Context, q sqlstore.Runner, recipi
 	return nil
 }
 
-// deliverQuery keeps the upsert aligned with the platform@1 dedupe constraint:
+// deliverQuery keeps the upsert aligned with the platform dedupe constraint:
 // the partial-index conflict target never fires for empty source IDs, and
-// MySQL's generated dedup_key falls back to the fresh primary key there.
+// MySQL's composite unique key over (recipient_id, type, dedup_source) - the
+// nullable generated column mirrors source_id only for non-empty sources, so
+// empty sources sit outside the key entirely - compares per field under
+// utf8mb4_0900_ai_ci, matching the equivalence semantics of platform@1/@2.
 func (r *Repository) deliverQuery() string {
 	if r.Store.Dialect == "mysql" {
 		return "INSERT INTO unicore_inbox_messages(id,recipient_id,type,source_id,title,body,actions,created_at) VALUES(?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE title=VALUES(title),body=VALUES(body),actions=VALUES(actions)"

@@ -180,6 +180,26 @@
               "checksum": "16d736b4ae0755fafca21be47ca107bb1f0d8bc0756f41e1802dab96a3cc57c5"
             }
           }
+        },
+        {
+          "version": 3,
+          "files": {
+            "mysql": {
+              "path": "platform/mysql/0003_inbox_dedup_key_encoding.sql",
+              "bytes": 2409,
+              "checksum": "3f6cfcf924b94c514222fe85c73c2668a5a79c93d3810a22fe923845fc00e124"
+            },
+            "postgres": {
+              "path": "platform/postgres/0003_inbox_dedup_key_encoding.sql",
+              "bytes": 519,
+              "checksum": "d23b842e973a2c78a97f018724cea9ee812d118d5075788c9de7ebac9d8e130f"
+            },
+            "sqlite": {
+              "path": "platform/sqlite/0003_inbox_dedup_key_encoding.sql",
+              "bytes": 489,
+              "checksum": "2cccb646267d5ab9df5f768d9c2e15448b822d9b3a5e583d73b978d354fa0c48"
+            }
+          }
         }
       ]
     }
@@ -209,9 +229,9 @@
       "levels": {
         "core": 2,
         "module.notes": 1,
-        "platform": 2
+        "platform": 3
       },
-      "schema_fingerprint": "9ed9f28791763e4630bad8cefcf601b7204df65e630527dd3da180ffee868f90"
+      "schema_fingerprint": "6487e002aefc55d283b54865bfe9c8d7a3f5798ee1aea26fe1b74f738d5c3fc4"
     },
     "web-platform": {
       "dialects": [
@@ -232,9 +252,9 @@
       "levels": {
         "core": 2,
         "module.notes": 1,
-        "platform": 2
+        "platform": 3
       },
-      "schema_fingerprint": "b764f6deac344a7a9a26dbf76165f9fd892af508880c60337f7f16f1bf8548fb"
+      "schema_fingerprint": "76b77ff330481d18fe4a9b1a482ab4ad4e00e3f84655e023bf90a5d4eb685ace"
     },
     "web-standalone": {
       "dialects": [
@@ -255,9 +275,9 @@
       "levels": {
         "core": 2,
         "module.notes": 1,
-        "platform": 2
+        "platform": 3
       },
-      "schema_fingerprint": "b764f6deac344a7a9a26dbf76165f9fd892af508880c60337f7f16f1bf8548fb"
+      "schema_fingerprint": "76b77ff330481d18fe4a9b1a482ab4ad4e00e3f84655e023bf90a5d4eb685ace"
     }
   }
 }

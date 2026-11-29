@@ -10,7 +10,7 @@
 | 环境变量 / flag | 用途 |
 | --- | --- |
 | APP_DATA_DIR / --data-dir | 私有目录，默认 data/，不放公开 Web root |
-| APP_LISTEN / --listen | 默认 127.0.0.1:3000；远程必须有受控反代/ACL |
+| APP_LISTEN / --listen | 默认 127.0.0.1:3000；Platform 远程部署使用受控反代与访问控制，Standalone Web 仅支持本机回环 |
 | APP_PROFILE / --profile | 首装默认模式；已安装实例不允许与持久 profile 冲突 |
 | APP_BOOTSTRAP_TOKEN | 部署时注入 32～256 字符；不注入则生成受限文件，成功后逻辑吊销 |
 | APP_SECRET_KEY | 32 字节的标准 base64 外部密钥；不注入则生成 0600 secret.key |

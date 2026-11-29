@@ -1386,6 +1386,7 @@
     "scripts/distribution.mjs",
     "scripts/distribution.test.mjs",
     "scripts/dmg/background.svg",
+    "scripts/dev.mjs",
     "scripts/doctor.mjs",
     "scripts/framework-real.test.mjs",
     "scripts/framework-sync.mjs",

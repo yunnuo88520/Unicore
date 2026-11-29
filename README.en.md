@@ -51,8 +51,7 @@ cd Unicore
 pnpm create:project --directory ../my-app --name 'My App' --slug my-app --module github.com/team/my-app --bundle com.team.myapp --repository https://github.com/team/my-app
 cd ../my-app
 make install
-make dev-server
-# Second terminal: make dev-web
+make dev
 ```
 
 The creator replaces product names, the Go module, commands, and desktop identifiers, then initializes an independent Git repository with an upstream reference. It does not create a remote repository or push code. Continue with the [development guide](docs/product/development.md), or add note tags in the [first feature tutorial](docs/product/first-feature.md).
@@ -75,15 +74,7 @@ This omits notes pages, APIs, permissions, navigation, and business implementati
 git clone https://github.com/yunnuo88520/Unicore.git
 cd Unicore
 make install
-make doctor
-make dev-server
-```
-
-In a second terminal:
-
-```sh
-cd Unicore
-make dev-web
+make dev
 ```
 
 Open [http://127.0.0.1:5173](http://127.0.0.1:5173) to start the installation wizard. Read the one-time token from `data/bootstrap.token`, select Platform and SQLite, and create your administrator account. Open “My notes” to create and edit notes and upload attachments.

@@ -133,6 +133,14 @@
             "postgres": "platform/postgres/0002_personal_key_collations.sql",
             "mysql": "platform/mysql/0002_personal_key_collations.sql"
           }
+        },
+        {
+          "version": 3,
+          "files": {
+            "sqlite": "platform/sqlite/0003_inbox_dedup_key_encoding.sql",
+            "postgres": "platform/postgres/0003_inbox_dedup_key_encoding.sql",
+            "mysql": "platform/mysql/0003_inbox_dedup_key_encoding.sql"
+          }
         }
       ]
     },

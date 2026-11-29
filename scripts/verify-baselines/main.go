@@ -402,10 +402,11 @@ func main() {
 			check(reflect.DeepEqual(afterSeed, summary(s)), "constraint probes leaked data")
 			install := installSemantics(s)
 			businessResult := business(s, profile, dir, admin)
-			expected := 9
+			expected := 11
 			if slices.Contains(catalogdata.Catalog.Profiles[profile].Namespaces, "platform") {
-				// Frozen catalog: 7 core + 45 platform (incl. MCP governance/OAuth) + 1 notes + 1 ledger.
-				expected = 54
+				// Frozen catalog: 9 core (7 from @1 plus the storage-migration pair from @2)
+				// + 45 platform (incl. MCP governance/OAuth) + 1 notes + 1 ledger = 56.
+				expected = 56
 			}
 			check(len(tables(s)) == expected, "table count changed: got %d want %d", len(tables(s)), expected)
 			write(filepath.Join(c.Output, id+".json"), map[string]any{"author": "yunnuo <ymz@ebox.vip>", "generated_evidence": true, "source_commit": c.Commit, "combination": id, "passed": true, "scope": "new SQL empty-fixture/real Seed/business validation on the catalog single track", "schema": schema, "sql_only_data": sqlOnly, "go_seed": seed, "post_seed_data": afterSeed, "all_text_and_composite_pk_null_checks": nulls, "behavior_probes": behavior, "install_state_semantics": install, "business": businessResult, "upgrade": upgradeFixture(s, profile)})

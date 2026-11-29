@@ -7,6 +7,7 @@ All notable changes to Unicore are documented here. 本文件只记录面向使�
 
 ### 中文
 
+- 修复并发站内通知投递及 MySQL 去重键冲突，刷新保留已读状态。包含 platform@3 的版本须停服备份后人工部署，回退须使用升级前快照和匹配的旧程序。
 - 将 API 文档移为默认关闭的独立 Web 公开只读入口，定向清理旧内置菜单且保留业务配置；菜单管理明确允许显示与当前账号实际可见性，并显示多个限制原因。
 
 - 新增部门资源范围与事务转移授权 API，保留空部门及 PAT 单角色；业务产物可通过受控下载端口在签发和消费时重新鉴权，批量 ZIP 保持同范围。
@@ -17,6 +18,7 @@ All notable changes to Unicore are documented here. 本文件只记录面向使�
 
 ### English
 
+- Fix concurrent inbox delivery and MySQL deduplication key collisions while preserving read status. Deploy versions containing platform@3 manually after stopping and backing up the instance. Rollback requires the pre-upgrade snapshot and matching old application.
 - Move API documentation to an independent public read-only Web entry, disabled by default; retire only obsolete built-in menus while preserving business configuration, and explain simultaneous current-account sidebar restrictions.
 
 - Add department resource scopes and transactional transfer authorization while retaining empty departments and PAT single-role boundaries; controlled artifact downloads reauthorize issuance and consumption, including scoped ZIP archives.

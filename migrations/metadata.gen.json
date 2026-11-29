@@ -186,8 +186,8 @@
           "files": {
             "mysql": {
               "path": "platform/mysql/0003_inbox_dedup_key_encoding.sql",
-              "bytes": 2409,
-              "checksum": "3f6cfcf924b94c514222fe85c73c2668a5a79c93d3810a22fe923845fc00e124"
+              "bytes": 2588,
+              "checksum": "c234139fa6c9ed81cf68797eade99015df30e936c57558083ba056469a8e8044"
             },
             "postgres": {
               "path": "platform/postgres/0003_inbox_dedup_key_encoding.sql",
@@ -254,7 +254,7 @@
         "module.notes": 1,
         "platform": 3
       },
-      "schema_fingerprint": "76b77ff330481d18fe4a9b1a482ab4ad4e00e3f84655e023bf90a5d4eb685ace"
+      "schema_fingerprint": "b3354c87b64b1518c5bbe5d453dd614087f1334a4f997bdd5832ca2d73b33bdd"
     },
     "web-standalone": {
       "dialects": [
@@ -277,7 +277,7 @@
         "module.notes": 1,
         "platform": 3
       },
-      "schema_fingerprint": "76b77ff330481d18fe4a9b1a482ab4ad4e00e3f84655e023bf90a5d4eb685ace"
+      "schema_fingerprint": "b3354c87b64b1518c5bbe5d453dd614087f1334a4f997bdd5832ca2d73b33bdd"
     }
   }
 }

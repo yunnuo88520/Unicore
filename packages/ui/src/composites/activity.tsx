@@ -15,6 +15,7 @@ export interface NotificationAction { id: string; label: ReactNode; disabled?: b
 export interface NotificationItem { id: string; title: ReactNode; description?: ReactNode; timestamp?: ReactNode; unread?: boolean; status?: NotificationStatus; icon?: LucideIcon; actions?: NotificationAction[]; disabled?: boolean }
 export interface NotificationCenterProps { title?: ReactNode; tabs: NotificationTab[]; activeTabId: string; onTabChange?: (id: string) => void; items: NotificationItem[]; unreadCount?: number; onMarkAllRead?: () => void; onItemActivate?: (id: string) => void; onAction?: (itemId: string, actionId: string) => void; busy?: boolean; disabled?: boolean; empty?: ReactNode; footer?: ReactNode; className?: string }
 const validCount = (value: number | undefined): value is number => value !== undefined && Number.isFinite(value) && value >= 0;
+const notificationControls = 'a,button,input,select,textarea,label,summary,[tabindex],[contenteditable]:not([contenteditable="false"]),[role="button"],[role="link"],[role="checkbox"],[role="radio"],[role="switch"],[role="combobox"],[role="textbox"],[role="slider"],[role="spinbutton"],[role="tab"],[role^="menuitem"],[role="option"]';
 const statusDisc: Record<NotificationStatus, string> = { neutral: 'bg-surface-inset text-muted dark:bg-surface', information: 'bg-info-soft text-info', success: 'bg-success-soft text-success', error: 'bg-danger-soft text-danger' };
 const statusIcon: Record<NotificationStatus, LucideIcon> = { neutral: Bell, information: Info, success: CheckCircle2, error: TriangleAlert };
 
@@ -50,11 +51,15 @@ export function NotificationCenter({ title, tabs, activeTabId, onTabChange, item
         const Icon = item.icon ?? statusIcon[status];
         const activatable = !!(onItemActivate && !locked && !item.disabled);
         return <li key={item.id}>
-          <article aria-current={unread || undefined} className={cn('flex gap-3 rounded-lg bg-surface px-3 py-3', activatable && 'transition-colors hover:bg-surface-hover focus-within:bg-surface-hover', item.disabled && 'opacity-55')}>
+          <article aria-current={unread || undefined} onClick={event => {
+            if (!activatable || event.defaultPrevented || !(event.target instanceof Element)) return;
+            const control = event.target.closest(notificationControls);
+            if (!control || !event.currentTarget.contains(control)) onItemActivate?.(item.id);
+          }} className={cn('flex gap-3 rounded-lg bg-surface px-3 py-3', activatable && 'cursor-pointer transition-colors hover:bg-surface-hover focus-within:bg-surface-hover', item.disabled && 'opacity-55')}>
             <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-full', statusDisc[status])} aria-hidden="true"><Icon size={20} /></span>
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
               <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-3 gap-y-0.5">
-                {activatable ? <button type="button" className={cn(body, 'min-w-0 text-start font-medium text-ink outline-none focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-focus [overflow-wrap:anywhere]')} onClick={() => { if (activatable) onItemActivate?.(item.id); }}>{item.title}</button>
+                {activatable ? <button type="button" className={cn(body, 'min-w-0 text-start font-medium text-ink outline-none focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-focus [overflow-wrap:anywhere]')} onClick={event => { event.stopPropagation(); if (activatable) onItemActivate?.(item.id); }}>{item.title}</button>
                   : <p className={cn(body, 'min-w-0 font-medium text-ink [overflow-wrap:anywhere]')}>{item.title}</p>}
                 <span className="flex shrink-0 items-center gap-2">
                   {item.timestamp != null && <span className="whitespace-nowrap text-sm font-medium leading-4 text-subtle">{item.timestamp}</span>}

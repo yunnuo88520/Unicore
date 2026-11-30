@@ -12,7 +12,7 @@ Unicore is an application framework with an optional notes demo. Create your own
 | Standalone | Native desktop / `desktop` | The same local business features; SQLite initialized automatically |
 | CLI | Command line / `cli` | Calls Core directly; no UI or persistent state of its own |
 
-Web installations choose a profile in the installation wizard; it cannot change after installation. Standalone Web listens locally by default and needs an external authentication or access control layer for remote use.
+Web installations choose a profile in the installation wizard; it cannot change after installation. Standalone Web supports local loopback access. Choose Platform for remote access.
 
 ## Prepare your environment
 
@@ -22,29 +22,22 @@ Install Go 1.26.11+, Node.js 22.22.2+ (other supported versions are listed in th
 git clone https://github.com/yunnuo88520/Unicore.git
 cd Unicore
 make install
-make doctor
 ```
 
 ## Run the sample
 
-Start the backend from the repository root:
+Start both development processes from the repository root:
 
 ```sh
-make dev-server
+make dev
 ```
 
-In a second terminal, enter the same directory and run:
-
-```sh
-make dev-web
-```
-
-Open [http://127.0.0.1:5173](http://127.0.0.1:5173), or the address printed by Vite if that port is busy.
+Open [http://127.0.0.1:5173](http://127.0.0.1:5173). Press Ctrl+C to stop both processes. If a port is busy, run `make dev DEV_API_PORT=3001 DEV_WEB_PORT=5174` and open the printed address. On Windows, use WSL2. For separate debugging use `make dev-server` and `make dev-web`.
 
 1. Enter the installation wizard at `/install`. Read the one-time token from `data/bootstrap.token` and paste it into the wizard.
-2. Select **Platform** and **SQLite** for a local trial without an external database.
-3. Enter your site details and create your administrator account with your own password. There are no default credentials.
-4. Complete installation, sign in, open “My notes,” and create a note with an attachment.
+2. Select **Platform** and **SQLite** for a local trial without an external database. Choose **Standalone** and **SQLite** for a local workspace that opens without signing in.
+3. Enter your site details. For Platform, create an administrator account with your own password. There are no default credentials.
+4. Complete installation, sign in if using Platform, open “My notes,” and create a note with an attachment.
 5. Refresh the page, then restart the development processes to confirm the note persists.
 
 Keep the complete `data/` directory: it contains the database, private configuration, files, and keys. Normal restarts do not require installation again.
@@ -64,9 +57,7 @@ pnpm create:project --directory ../my-app --name 'My App' --slug my-app --module
 cd ../my-app
 make install
 make docs
-make doctor
-make dev-server
-# In a second terminal, inside my-app: make dev-web
+make dev
 ```
 
 Replace the example identity and repository with your own. The creator initializes an independent Git repository and an upstream reference; it does not create a hosted repository or push code. Continue with [application development (中文)](../../../docs/product/development.md) and the [first feature tutorial (中文)](../../../docs/product/first-feature.md).

@@ -51,8 +51,7 @@ cd Unicore
 pnpm create:project --directory ../my-app --name 'My App' --slug my-app --module github.com/team/my-app --bundle com.team.myapp --repository https://github.com/team/my-app
 cd ../my-app
 make install
-make dev-server
-# 第二个终端：make dev-web
+make dev
 ```
 
 创建器替换产品名称、Go module、命令和桌面标识，初始化独立 Git 仓库并保留框架来源。它不会创建远程仓库或推送代码。接下来阅读 [开发指南](docs/product/development.md)，或跟随 [第一个功能教程](docs/product/first-feature.md) 给笔记增加标签。
@@ -75,15 +74,7 @@ FEATURE_NOTES=false FEATURE_UPDATER=false make build-web
 git clone https://github.com/yunnuo88520/Unicore.git
 cd Unicore
 make install
-make doctor
-make dev-server
-```
-
-在第二个终端中运行：
-
-```sh
-cd Unicore
-make dev-web
+make dev
 ```
 
 打开 [http://127.0.0.1:5173](http://127.0.0.1:5173)，进入安装向导。一次性安装凭据保存在 `data/bootstrap.token`；选择 Platform 和 SQLite，并创建自己的管理员账号。安装后打开“我的笔记”，即可体验创建、编辑和附件上传。

@@ -80,26 +80,15 @@ func (r *Repository) InboxReadAll(ctx context.Context, userID string) (contracts
 }
 
 // DeliverInbox runs within the caller's transaction. Stable nonempty source IDs
-// update existing copies in place, preserving read state and created_at; empty
-// IDs represent independent messages. actions carries the JSON payload of
-// module-delivered buttons ([]contracts.InboxAction); empty string means none.
-// The platform@2 partial unique index (recipient_id, type, source_id) backs
-// this batch against concurrent deliveries of the same source: a losing
-// insert self-heals by rerunning the batch, whose second pass takes the
-// UPDATE path. System messages (empty source) cannot collide, so their
-// failures surface as-is.
+// update existing copies in place, refreshing title, body and actions while
+// preserving read_at and created_at; empty IDs represent independent messages
+// and can never collide. actions carries the JSON payload of module-delivered
+// buttons ([]contracts.InboxAction); empty string means none. Concurrent
+// same-source deliveries converge through the platform dedupe constraint
+// (partial unique index on SQLite and Postgres, generated dedup_key on MySQL)
+// resolved by a dialect-native upsert: the losing writer takes the update path
+// instead of failing, so batches keep their all-or-nothing transaction scope.
 func (r *Repository) DeliverInbox(ctx context.Context, q sqlstore.Runner, recipients []string, messageType, sourceID, title, body, actions string) error {
-	err := r.deliverInbox(ctx, q, recipients, messageType, sourceID, title, body, actions)
-	if err == nil || sourceID == "" || ctx.Err() != nil {
-		return err
-	}
-	if retryErr := r.deliverInbox(ctx, q, recipients, messageType, sourceID, title, body, actions); retryErr != nil {
-		return retryErr
-	}
-	return nil
-}
-
-func (r *Repository) deliverInbox(ctx context.Context, q sqlstore.Runner, recipients []string, messageType, sourceID, title, body, actions string) error {
 	now := time.Now().Unix()
 	seen := map[string]bool{}
 	for _, recipient := range recipients {
@@ -107,23 +96,24 @@ func (r *Repository) deliverInbox(ctx context.Context, q sqlstore.Runner, recipi
 			continue
 		}
 		seen[recipient] = true
-		if sourceID != "" {
-			var count int
-			if err := r.Store.Row(ctx, q, "SELECT COUNT(*) FROM unicore_inbox_messages WHERE recipient_id=? AND type=? AND source_id=?", recipient, messageType, sourceID).Scan(&count); err != nil {
-				return err
-			}
-			if count > 0 {
-				if _, err := r.Store.Exec(ctx, q, "UPDATE unicore_inbox_messages SET title=?,body=?,actions=? WHERE recipient_id=? AND type=? AND source_id=?", title, body, actions, recipient, messageType, sourceID); err != nil {
-					return err
-				}
-				continue
-			}
-		}
-		if _, err := r.Store.Exec(ctx, q, "INSERT INTO unicore_inbox_messages(id,recipient_id,type,source_id,title,body,actions,created_at) VALUES(?,?,?,?,?,?,?,?)", sqlstore.ID(), recipient, messageType, sourceID, title, body, actions, now); err != nil {
+		if _, err := r.Store.Exec(ctx, q, r.deliverQuery(), sqlstore.ID(), recipient, messageType, sourceID, title, body, actions, now); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// deliverQuery keeps the upsert aligned with the platform dedupe constraint:
+// the partial-index conflict target never fires for empty source IDs, and
+// MySQL's composite unique key over (recipient_id, type, dedup_source) - the
+// nullable generated column mirrors source_id only for non-empty sources, so
+// empty sources sit outside the key entirely - compares per field under
+// utf8mb4_0900_ai_ci, matching the equivalence semantics of platform@1/@2.
+func (r *Repository) deliverQuery() string {
+	if r.Store.Dialect == "mysql" {
+		return "INSERT INTO unicore_inbox_messages(id,recipient_id,type,source_id,title,body,actions,created_at) VALUES(?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE title=VALUES(title),body=VALUES(body),actions=VALUES(actions)"
+	}
+	return "INSERT INTO unicore_inbox_messages(id,recipient_id,type,source_id,title,body,actions,created_at) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(recipient_id,type,source_id) WHERE source_id<>'' DO UPDATE SET title=excluded.title,body=excluded.body,actions=excluded.actions"
 }
 
 func (r *Repository) projection(recipient string, now int64) (string, []any, string, string) {

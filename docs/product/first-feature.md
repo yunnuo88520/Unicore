@@ -11,9 +11,7 @@
 pnpm create:project --directory ../notes-lab --name 'Notes Lab' --slug notes-lab --module example.com/notes-lab --bundle com.example.noteslab
 cd ../notes-lab
 make install
-make dev-server
-# 第二个终端，在 notes-lab 目录
-make dev-web
+make dev
 ```
 
 用 Platform + SQLite 完成安装，创建一条“修改前”的笔记，记住内容。停止两个开发进程，再做下列修改；保留练习项目的数据目录。练习也适用于 Standalone 两载体，CLI 不装配笔记或数据库。不会增加账号、文件服务或新的权限点，继续复用 notes:create/update/delete 与服务端 owner 校验。

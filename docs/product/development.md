@@ -12,11 +12,10 @@ pnpm create:project --directory ../my-app --name 'My App' --slug my-app --module
 cd ../my-app
 make install
 make docs
-make doctor
-make dev-server
+make dev
 ```
 
-在第二个终端进入 `my-app` 后执行 `make dev-web`，按 [首次安装](index.md) 完成初始化。MIT 许可允许商用、修改和再分发，需保留版权与许可声明。
+打开命令打印的地址，按 [首次安装](index.md) 完成初始化。MIT 许可允许商用、修改和再分发，需保留版权与许可声明。
 
 ### 创建器会生成什么
 

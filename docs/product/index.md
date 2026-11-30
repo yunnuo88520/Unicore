@@ -12,7 +12,7 @@ Unicore 是应用开发框架，个人笔记是可裁剪的业务 demo。开发�
 | Standalone | 原生桌面 / `desktop` | 与单机 Web 相同的本地业务 | 自动初始化 SQLite |
 | CLI | 命令行 / `cli` | 无界面，直接调用共享 Core | 无自身持久化 |
 
-Web 的形态在安装向导中确定，安装后不能切换。Standalone Web 默认仅监听本机；通过局域网或公网访问时，需要额外配置认证或访问控制。详细支持范围见 [支持与兼容性](https://unicore.ebox.vip/support)。
+Web 的形态在安装向导中确定，安装后不能切换。Standalone Web 面向本机回环访问，远程访问请选用 Platform。详细支持范围见 [支持与兼容性](https://unicore.ebox.vip/support)。
 
 ## 准备环境
 
@@ -22,29 +22,22 @@ Web 的形态在安装向导中确定，安装后不能切换。Standalone Web �
 git clone https://github.com/yunnuo88520/Unicore.git
 cd Unicore
 make install
-make doctor
 ```
 
 ## 第一次体验（推荐 SQLite）
 
-在仓库根目录启动后端：
+在仓库根目录同时启动前后端：
 
 ```sh
-make dev-server
+make dev
 ```
 
-在第二个终端进入同一目录，启动前端：
-
-```sh
-make dev-web
-```
-
-打开 [http://127.0.0.1:5173](http://127.0.0.1:5173)。如果端口被占用，以 Vite 输出的地址为准。
+打开 [http://127.0.0.1:5173](http://127.0.0.1:5173)。按 Ctrl+C 停止两个进程。端口被占用时可执行 `make dev DEV_API_PORT=3001 DEV_WEB_PORT=5174`，以命令打印的地址为准。Windows 下请使用 WSL2。需要分别调试时仍可运行 `make dev-server` 和 `make dev-web`。
 
 1. 首次打开会进入 `/install`。读取 `data/bootstrap.token`，将一次性安装凭据填入向导。
-2. 选择 **Platform** 和 **SQLite**。SQLite 适合本机试用，不需要外部数据库。
-3. 填写站点信息，创建自己的管理员账号和强密码；框架没有预置账号。
-4. 完成安装并登录，打开“我的笔记”，创建一条笔记并上传附件。
+2. 选择 **Platform** 和 **SQLite**。如果只需本机浏览器与本地数据，可选 **Standalone** 和 **SQLite**，完成后直接进入工作区。SQLite 试用无需外部数据库。
+3. 填写站点信息。选择 Platform 时创建自己的管理员账号和强密码；框架没有预置账号。
+4. 完成安装后打开“我的笔记”（Platform 需要登录），创建一条笔记并上传附件。
 5. 刷新页面，再停止并重新启动开发进程，确认笔记仍在。
 
 安装会在 `data/` 保存数据库、配置、文件及密钥。保留完整目录，正常重启无需再次安装。一次性安装凭据用于保护向导，与数据库密码和数据加密密钥不同。

@@ -24,7 +24,7 @@ The catalog executor `migrations/runner` is wired into install and startup (sing
 1. 检查HEAD/branch/dirty并保留已有工作；读产品/架构、新迁移规范及相关ADR，基于真实代码/DB证据，不抄历史结果。
 2. 新世代仅catalog.json定义预期集合：core（所有DB产品）、platform（当前三个UI profile共享；不等于装配身份治理）、module.<slug>（Notes=module.notes），各自从1递增，明确依赖/Profile/三方言SQL。CLI不import数据库/迁移资产。Catalog now exists; Profile namespaces are membership only. Derive order exclusively from depends_on with deterministic topological sorting. Check pnpm check:migrations and test:migrations; never hand-edit generated metadata.
 3. SHA-256取原SQL字节；Go/JS/发行/OTA/ops向量及账本引导DDL只生成，不手填最大版本。目标账本(namespace,version,checksum,applied_at)，联合主键namespace+version，成功才登记。
-4. 首个正式 stable release 后 SQL 冻结，只追加版本；正式发布前维护者可明确授权 squash 开发基线（不可将历史整合状态当成当前目录；当前 core@1、platform@3、module.notes@1，@2 收件箱 actions 已存在，@3 追加角色 version，不改写 @1/@2），不得对旧开发库自动 reset 或篡改账本；不得规范化行尾再改hash。基线不含密码/hash/密钥/用户数据；角色权限/管理员/设置交Go Seed，保留有运行代码依赖的静态基础记录。
+4. 首个正式 stable release 后 SQL 冻结，只追加版本；正式发布前维护者可明确授权 squash 开发基线（以 migrations/catalog.json 核对当前版本，已发布的 SQL 原字节保持冻结），不得对旧开发库自动 reset 或篡改账本；不得规范化行尾再改hash。基线不含密码/hash/密钥/用户数据；角色权限/管理员/设置交Go Seed，保留有运行代码依赖的静态基础记录。
 5. 仅用当次授权的显式隔离库真测空库、合法前缀、重复执行、future/unknown/gap/checksum/Profile/legacy拒绝及失败恢复。清除不明APP_*/UNICORE_*配置，不触碰已有开发/生产库。三方言和Profile分别记pass/fail/skip。迁移执行优先复用 migrations/runner（锁、账本校验、事务登记已内置），不为任务重写执行逻辑。
 6. 写前完整检查；SQLite验证DB/WAL/SHM零提前写；PG/MySQL固定连接+DB级互斥，MySQL承认隐式DDL提交。无force/skipValidation、删账本、补造checksum或自动reset后门。
 7. 同步SQL/catalog、生成消费者、需求/架构/规范、测试与运行手册；本轮证据只放会话/build/或CI artifact，不写入docs。三个namespace不能压成旧两整数手抄。只审计任务不擅自转实施。

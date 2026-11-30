@@ -5,12 +5,12 @@
 
 默认迁移沿用分号拆分规则。触发器或函数体包含内部 `;` 时，在 SQL 文件开头的注释区加入 `-- unicore:statements explicit`，用独占一行的 `-- unicore:statement-break` 分隔完整 SQL 语句；每一块交给数据库驱动执行。不要在复合语句内部使用该分隔行，也不要使用客户端专用的 `DELIMITER` 命令。未声明的文件保持原有行为，已发布 SQL 原字节及校验和不能修改。MySQL DDL 失败仍可能部分提交，须按迁移恢复流程处理。
 
-安装与启动统一调用 migrations/runner.Apply，唯一预期集合在 [catalog.json](catalog.json)。当前包含 core / module.notes 的 @1 基线与 platform 的 @1–@2，共十二份三方言 SQL；platform 基线按 ADR-0042 终态融合收件箱去重/actions、角色 version 与 MCP 治理/OAuth 存储。@2 统一 MySQL 个人安全表的关联键排序规则；SQLite/PostgreSQL 对应版本不改变结构或数据。正式版前整合与冻结政策见 [ADR-0042](../docs/adr/ADR-0042-release-baseline-update-compatibility.md)。
+安装与启动统一调用 migrations/runner.Apply，唯一预期集合在 [catalog.json](catalog.json)。当前包含 core 的 @1–@2、platform 的 @1–@3 与 module.notes 的 @1，共十八份三方言 SQL；core@2 为文件治理追加存储迁移作业与逐文件失败记录两张新表（仅 web-platform 运行迁移作业），不改既有行与语义。platform 基线按 ADR-0042 终态融合收件箱去重/actions、角色 version 与 MCP 治理/OAuth 存储。@2 统一 MySQL 个人安全表的关联键排序规则；@3 将 MySQL 收件箱去重改为按字段复合唯一键 `(recipient_id, type, dedup_source)`：`dedup_source` 为可空生成列，仅非空来源镜像 `source_id`，空来源以 NULL 退出唯一键取值空间。键按字段继承表默认 utf8mb4_0900_ai_ci，仅大小写或重音不同的等价来源仍刷新原行（与 @1/@2 语义一致）；不同三元组不再可能因拼接歧义互相覆盖，id 与编码重叠不再使 @2→@3 重建报 1062。旧二进制的单条 INSERT 与新列定义兼容；旧 Catalog 启动校验账本即拒绝 platform@3，回滚以匹配的旧版快照加旧二进制为准。SQLite/PostgreSQL 为精确比较，对应版本不改变结构或数据。正式版前整合与冻结政策见 [ADR-0042](../docs/adr/ADR-0042-release-baseline-update-compatibility.md)。
 
 | Namespace | 当前 Catalog Profile 成员 | 当前版本 |
 | --- | --- | --- |
-| core | web-platform / web-standalone / desktop | 1 |
-| platform | web-platform / web-standalone / desktop | 1–2 |
+| core | web-platform / web-standalone / desktop | 1–2 |
+| platform | web-platform / web-standalone / desktop | 1–3 |
 | module.notes | web-platform / web-standalone / desktop（Notes edition 开启时） | 1 |
 
 Web 支持 SQLite/PostgreSQL/MySQL，desktop 仅 SQLite；CLI 不创建数据库或 import SQL。三个 UI profile 保留当前共享 namespace 成员，不能以“本地无身份体系”推断 platform 表不存在，也不能据此删除表、跳过 platform 迁移或变更 profile。Standalone Web/desktop 同步迁移不装配账号、认证服务、角色治理、管理 API 或后台页面；未来数据库隔离另行兼容决策，见 [ADR-0046](../docs/adr/ADR-0046-credential-delegation-role-concurrency.md)。表结构与数量按 Catalog SQL 检查，不固定旧表数。

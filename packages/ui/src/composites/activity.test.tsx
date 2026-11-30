@@ -53,6 +53,18 @@ it('keeps an embedded contextual control independent from message activation', a
   expect(contextual).toHaveBeenCalledOnce(); expect(activate).not.toHaveBeenCalled();
 });
 
+it.each([
+  ['checkbox label', <label><input type="checkbox" />Embedded target</label>],
+  ['custom switch', <span role="switch" aria-checked="false" tabIndex={0}>Embedded target</span>],
+  ['disclosure', <details><summary>Embedded target</summary>Details</details>],
+  ['editable content', <span contentEditable suppressContentEditableWarning>Embedded target</span>],
+] as const)('does not activate a message through its embedded %s', async (_name, description) => {
+  const activate = vi.fn();
+  render(<NotificationCenter tabs={[]} activeTabId="all" onItemActivate={activate} items={[{ id: 'n', title: 'Message', description }]} />);
+  await userEvent.click(screen.getByText('Embedded target'));
+  expect(activate).not.toHaveBeenCalled();
+});
+
 it('reveals nested task details only through caller state and does not bubble keyboard activation', async () => {
   const user = userEvent.setup(); const reveal = vi.fn(); const steps = [{ id: 'parent', title: 'Parent', status: 'active' as const, children: [{ id: 'child', title: 'Child', status: 'pending' as const, detail: 'Caller child detail' }] }];
   const { rerender } = render(<TaskList steps={steps} revealedIds={['parent']} onRevealChange={reveal} />);

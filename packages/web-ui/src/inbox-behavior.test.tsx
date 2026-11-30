@@ -4,7 +4,8 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, expect, it, vi } from 'vitest';
-import type { InboxClient, InboxEntry } from '@unicore/sdk';
+import type { InboxClient, InboxEntry, WebClient } from '@unicore/sdk';
+import { setPreferences } from '@unicore/theme/preferences';
 import { AnnouncementCenter } from './announcement-center';
 import { inboxPresentation, registerUiModule } from './module-registry';
 
@@ -13,29 +14,31 @@ vi.mock('@tanstack/react-router', () => ({ useRouter: () => navigation }));
 registerUiModule({ slug: 'inbox-fixture', routes: {}, inboxLinks: {
   report_fixture: entry => entry.source_id ? `/reports?report=${encodeURIComponent(entry.source_id)}` : undefined,
 } });
-beforeEach(() => navigation.navigate.mockClear());
+beforeEach(() => { navigation.navigate.mockClear(); setPreferences({ locale: 'zh-CN' }); });
 const entry: InboxEntry = { id: 'notice', type: 'report_fixture', source_id: 'report-42', title: 'Report ready', body: 'Read your completed report', created_at: 1700000000, read_at: 0 };
-async function mount(value: InboxEntry) {
+async function mount(value: InboxEntry, surface: 'standalone' | 'user' | 'administrator' = 'standalone') {
   const snapshot = { items: [value], unread: 1, total: 1, page: 1, page_size: 20 };
   const inbox: InboxClient = { inbox: vi.fn().mockResolvedValue(snapshot), readInbox: vi.fn().mockResolvedValue(snapshot), readAllInbox: vi.fn().mockResolvedValue(snapshot), subscribeEvents: () => () => {} };
-  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><AnnouncementCenter inbox={inbox} standalone /></QueryClientProvider>);
+  const web = { announcements: vi.fn().mockResolvedValue({ enabled: false, items: [], total: 0, unread_count: 0 }) } as unknown as WebClient;
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><AnnouncementCenter inbox={inbox} web={surface === 'standalone' ? undefined : web} standalone={surface === 'standalone'} administrator={surface === 'administrator'} /></QueryClientProvider>);
   await userEvent.click(screen.getByRole('button', { name: '通知中心' }));
   const panel = screen.getByRole('dialog', { name: '通知中心' });
+  if (surface === 'user') await userEvent.click(within(panel).getByRole('tab', { name: /通知/ }));
   await within(panel).findByRole('button', { name: value.title });
   return { inbox, panel };
 }
-it('opens the declared destination by clicking the message body and marks it read', async () => {
-  const { inbox, panel } = await mount(entry);
+it.each(['standalone', 'user', 'administrator'] as const)('opens the declared destination from the %s inbox body and marks it read', async surface => {
+  const { inbox, panel } = await mount(entry, surface);
   expect(within(panel).queryByRole('button', { name: 'Open report' })).toBeNull();
   await userEvent.click(within(panel).getByText(entry.body));
   await waitFor(() => expect(navigation.navigate).toHaveBeenCalledWith({ href: '/reports?report=report-42' }));
   expect(inbox.readInbox).toHaveBeenCalledWith('notice');
   expect(screen.queryByRole('dialog', { name: '通知中心' })).toBeNull();
 });
-it('supports keyboard activation without a separate destination button', async () => {
+it.each(['{Enter}', ' '])('supports keyboard activation with %s without a separate destination button', async key => {
   const { panel } = await mount(entry);
   within(panel).getByRole('button', { name: entry.title }).focus();
-  await userEvent.keyboard('{Enter}');
+  await userEvent.keyboard(key);
   expect(navigation.navigate).toHaveBeenCalledTimes(1);
   expect(navigation.navigate).toHaveBeenCalledWith({ href: '/reports?report=report-42' });
 });

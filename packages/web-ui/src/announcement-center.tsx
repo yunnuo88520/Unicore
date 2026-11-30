@@ -9,6 +9,7 @@ import { currentLocale, defineMessages, t, useI18n } from './i18n';
 import { Badge, Button, Dialog, DialogContent, DialogHeader, DialogTitle, Popover, PopoverContent, PopoverTrigger } from '@unicore/ui';
 import { NotificationCenter, type NotificationItem, type NotificationStatus } from '@unicore/ui/composites';
 import { RichContent, contentSummary } from './rich-content';
+import { inboxPresentation } from './module-registry';
 
 export const announcementTypes = defineMessages({ info: '通知', success: '好消息', warning: '注意事项', error: '重要提醒' });
 const typeIcons = { info: Info, success: CheckCircle2, warning: AlertTriangle, error: OctagonAlert };
@@ -91,12 +92,17 @@ export function AnnouncementCenter({ inbox: notifications, web, administrator = 
   const popup = ready && !open && !selected ? candidate : undefined;
   const inboxUnread = inbox.data?.unread ?? 0;
   const unread = feed.data?.unread_count ?? 0;
+  const follow = (href: string) => {
+    setOpen(false);
+    if (/^https?:\/\//i.test(href)) window.location.assign(href);
+    else void router.navigate({ href });
+  };
   // Each tab renders its own source; the panel stays presentational.
   const items: NotificationItem[] = tab === 'announcements'
     ? (feed.data?.items ?? []).map(item => ({ id: item.id, title: item.title, description: contentSummary(item.content_html), timestamp: notificationTime(item.publish_at), unread: !item.read_at, status: 'information' as const }))
     : (inbox.data?.items ?? []).map(item => {
       const disc = inboxDisc[item.type];
-      return { id: item.id, title: item.title, description: expanded === item.id ? item.body : item.body.length > 120 ? `${item.body.slice(0, 120)}…` : item.body, timestamp: notificationTime(item.created_at), unread: !item.read_at, status: disc?.status ?? 'neutral', icon: disc?.icon, actions: (item.actions ?? []).map(action => ({ id: action.id, label: action.label, href: action.href })) };
+      return { id: item.id, title: item.title, description: expanded === item.id ? item.body : item.body.length > 120 ? `${item.body.slice(0, 120)}…` : item.body, timestamp: notificationTime(item.created_at), unread: !item.read_at, status: disc?.status ?? 'neutral', icon: disc?.icon, actions: inboxPresentation(item).actions };
     });
   const pending = tab === 'announcements' ? feed.isPending : inbox.isPending;
   const error = tab === 'announcements' ? feed.error : inbox.error;
@@ -142,15 +148,15 @@ export function AnnouncementCenter({ inbox: notifications, web, administrator = 
             // Following an action consumes the message just like expanding it.
             if (entry && !entry.read_at) inboxRead.mutate(itemId);
             if (!action?.href) return;
-            setOpen(false);
-            if (/^https?:\/\//i.test(action.href)) window.location.assign(action.href);
-            else void router.navigate({ href: action.href });
+            follow(action.href);
           }}
           onItemActivate={id => {
             if (tab === 'announcements') { setSelected(id); setOpen(false); return; }
             const entry = (inbox.data?.items ?? []).find(item => item.id === id);
-            setExpanded(current => current === id ? '' : id);
             if (entry && !entry.read_at) inboxRead.mutate(id);
+            const href = entry && inboxPresentation(entry).href;
+            if (href) follow(href);
+            else setExpanded(current => current === id ? '' : id);
           }}
         />
       </PopoverContent>

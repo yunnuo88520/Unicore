@@ -23,11 +23,15 @@ it('uses a segmented tablist and keeps unread, activation and actions caller-own
   expect(screen.getByRole('tab', { name: /All/ })).toHaveTextContent('2');
   await user.click(screen.getByRole('tab', { name: /Inbox/ })); expect(tab).toHaveBeenCalledWith('inbox');
   await user.click(screen.getByRole('button', { name: 'Caller notice' })); expect(activate).toHaveBeenCalledWith('n1');
+  expect(activate).toHaveBeenCalledTimes(1);
+  await user.click(screen.getByText('Body copy')); expect(activate).toHaveBeenCalledTimes(2);
   expect(screen.getByLabelText('Unread')).toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: 'Caller action' })); expect(action).toHaveBeenCalledWith('n1', 'open');
+  expect(activate).toHaveBeenCalledTimes(2);
   await user.click(screen.getByRole('button', { name: 'Mark all read' })); expect(markAll).toHaveBeenCalled();
   rerender(<NotificationCenter {...props} busy />);
   await user.click(screen.getByRole('button', { name: 'Caller action' })); expect(action).toHaveBeenCalledTimes(1);
+  await user.click(screen.getByText('Body copy')); expect(activate).toHaveBeenCalledTimes(2);
 });
 
 it('locks every tab, item and header boundary from caller state without fabricating activation', async () => {
@@ -40,6 +44,13 @@ it('locks every tab, item and header boundary from caller state without fabricat
   for (const name of ['Disabled action', 'Mark all read']) await user.click(screen.getByRole('button', { name }));
   await user.click(screen.getByRole('tab', { name: /Disabled tab/ }));
   expect(callback).not.toHaveBeenCalled();
+});
+
+it('keeps an embedded contextual control independent from message activation', async () => {
+  const activate = vi.fn(), contextual = vi.fn();
+  render(<NotificationCenter tabs={[{ id: 'all', label: 'All' }]} activeTabId="all" onItemActivate={activate} items={[{ id: 'n', title: 'Message', description: <button onClick={contextual}>Contextual control</button> }]} />);
+  await userEvent.click(screen.getByRole('button', { name: 'Contextual control' }));
+  expect(contextual).toHaveBeenCalledOnce(); expect(activate).not.toHaveBeenCalled();
 });
 
 it('reveals nested task details only through caller state and does not bubble keyboard activation', async () => {

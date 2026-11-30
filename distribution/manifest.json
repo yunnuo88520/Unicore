@@ -1264,6 +1264,7 @@
     "packages/web-ui/src/navigation.ts",
     "packages/web-ui/src/notes-edition.test.ts",
     "packages/web-ui/src/notification-center.test.tsx",
+    "packages/web-ui/src/inbox-behavior.test.tsx",
     "packages/web-ui/src/pages/account-oidc-error.test.tsx",
     "packages/web-ui/src/pages/authorize.tsx",
     "packages/web-ui/src/pages/admin/access-tokens.tsx",

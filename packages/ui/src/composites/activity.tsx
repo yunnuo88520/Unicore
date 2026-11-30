@@ -50,11 +50,13 @@ export function NotificationCenter({ title, tabs, activeTabId, onTabChange, item
         const Icon = item.icon ?? statusIcon[status];
         const activatable = !!(onItemActivate && !locked && !item.disabled);
         return <li key={item.id}>
-          <article aria-current={unread || undefined} className={cn('flex gap-3 rounded-lg bg-surface px-3 py-3', activatable && 'transition-colors hover:bg-surface-hover focus-within:bg-surface-hover', item.disabled && 'opacity-55')}>
+          <article aria-current={unread || undefined} onClick={event => {
+            if (activatable && !event.defaultPrevented && !(event.target as Element).closest('a,button,input,select,textarea,[role="button"],[role="link"]')) onItemActivate?.(item.id);
+          }} className={cn('flex gap-3 rounded-lg bg-surface px-3 py-3', activatable && 'cursor-pointer transition-colors hover:bg-surface-hover focus-within:bg-surface-hover', item.disabled && 'opacity-55')}>
             <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-full', statusDisc[status])} aria-hidden="true"><Icon size={20} /></span>
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
               <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-3 gap-y-0.5">
-                {activatable ? <button type="button" className={cn(body, 'min-w-0 text-start font-medium text-ink outline-none focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-focus [overflow-wrap:anywhere]')} onClick={() => { if (activatable) onItemActivate?.(item.id); }}>{item.title}</button>
+                {activatable ? <button type="button" className={cn(body, 'min-w-0 text-start font-medium text-ink outline-none focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-focus [overflow-wrap:anywhere]')} onClick={event => { event.stopPropagation(); if (activatable) onItemActivate?.(item.id); }}>{item.title}</button>
                   : <p className={cn(body, 'min-w-0 font-medium text-ink [overflow-wrap:anywhere]')}>{item.title}</p>}
                 <span className="flex shrink-0 items-center gap-2">
                   {item.timestamp != null && <span className="whitespace-nowrap text-sm font-medium leading-4 text-subtle">{item.timestamp}</span>}

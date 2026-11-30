@@ -174,6 +174,25 @@ func ReportReady(ctx context.Context, notifier *notify.Notifier, store *sqlstore
 
 类型必须登记且全局唯一；`system` 为内置类型，`announcement` 保留给平台公告。非空 `sourceID` 按收件人、类型和来源幂等更新，保留已读；空来源每次新增。可附加至多 4 个 `contracts.InboxAction`；按钮链接仍由目标资源接口鉴权。不要在按钮或正文中放凭据。通知正文属于业务内容，不随界面语言自动翻译。
 
+### 消息入口与场景操作
+
+按钮是可选的。普通结果通知由消息本身进入业务详情，模块在 `UiModule.inboxLinks` 按站内通知类型声明只读目标：
+
+```tsx
+// Author: yunnuo <ymz@ebox.vip>
+const reports: UiModule = {
+    slug: 'reports', routes: {},
+    inboxLinks: {
+        report_ready: entry => entry.source_id
+            ? `/reports?report=${encodeURIComponent(entry.source_id)}` : undefined,
+    },
+};
+```
+
+点击消息标题、正文或使用键盘激活标题，会标记已读、关闭通知面板并打开目标页面。目标页面和接口仍须校验当前权限；打开通知不会自动批准、拒绝、重试或执行其他变更。没有声明入口的消息继续展开正文，不会推断第一枚按钮是默认动作。
+
+审批、拒绝、下载等独立场景可继续使用 `InboxAction`，标签应说明具体动作；需要确认的变更由目标业务页面完成。独立按钮不会触发消息默认入口。已存消息中与默认入口 URL 完全相同的冗余导航按钮不再重复显示，其他按钮继续保留；两者不需要数据库迁移。通知类型的默认入口只能由一个 UI 模块登记。
+
 ## 开发者：同一业务事务触发站内与站外通知
 
 平台业务需要两种通知时，在自己的 SQL adapter 内完成以下步骤。`tx` 是已经写入业务结果与审计的同一个 `*sql.Tx`，`recipients` 与 `member` 都由服务器确定：

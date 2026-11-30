@@ -11,9 +11,7 @@ Development:
 make install
 make docs
 make test
-make dev-server
-# In a second terminal:
-make dev-web
+make dev
 ```
 
 Open /install on first Web launch (desktop initializes its local database; CLI has no database). Boundaries and deployment guides live in [docs/product](docs/product/index.md). Notes is an optional demo; see [feature trimming](docs/product/features.md).

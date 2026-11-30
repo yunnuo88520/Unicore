@@ -28,7 +28,7 @@ jobs:
   candidate:
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: ./.github/actions/ubuntu-mirrors
       - name: Install quality tooling
         run: sudo apt-get update && sudo apt-get install -y ripgrep
@@ -39,17 +39,17 @@ jobs:
         run: node --input-type=module -e 'import {readFileSync} from "node:fs"; const c=JSON.parse(readFileSync("assets/updates/config.json","utf8")); if(c.channel!==process.env.RELEASE_KIND) throw Error(`assets/updates/config.json channel ${c.channel} does not match release_kind ${process.env.RELEASE_KIND}; commit the channel switch before dispatching`);'
         env:
           RELEASE_KIND: ${{ inputs.release_kind }}
-      - uses: actions/setup-go@v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with: { go-version-file: go.mod }
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
         with: { version: 11.25.0 }
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: make docs && git diff --exit-code && make test
       - run: make release
       - run: cd build/releases && sha256sum --check checksums.txt
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with: { name: release-candidate, path: build/releases/, if-no-files-found: error }
   # Cross-version gate: a real old-release instance (dedicated database, settings, accounts,
   # notes and an uploaded attachment) is upgraded, restarted and its pre-upgrade backup is
@@ -80,7 +80,7 @@ jobs:
         ports: ["3306:3306"]
         options: --health-cmd "mysqladmin ping --silent" --health-interval 5s --health-timeout 5s --health-retries 20
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
       # First official release: no prior official baseline exists to rehearse from, so the
@@ -95,13 +95,13 @@ jobs:
       - if: inputs.upgrade_from_ref != 'none'
         uses: ./.github/actions/ubuntu-mirrors
       - if: inputs.upgrade_from_ref != 'none'
-        uses: actions/setup-go@v7
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with: { go-version-file: go.mod }
       - if: inputs.upgrade_from_ref != 'none'
-        uses: pnpm/action-setup@v6
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
         with: { version: 11.25.0 }
       - if: inputs.upgrade_from_ref != 'none'
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with: { node-version: 22, cache: pnpm }
       - if: inputs.upgrade_from_ref != 'none'
         run: pnpm install --frozen-lockfile
@@ -121,7 +121,7 @@ jobs:
           UNICORE_MAINTENANCE_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
           UNICORE_MAINTENANCE_MYSQL_CONTAINER: ${{ job.services.mysql.id }}
         run: node scripts/test-upgrade.mjs
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
           name: upgrade-evidence-${{ matrix.driver }}
@@ -136,8 +136,8 @@ jobs:
       id-token: write
       attestations: write
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with: { node-version: 22 }
       - name: Verify native build source and result
         env:
@@ -153,9 +153,9 @@ jobs:
         run: |
           gh api "repos/$GITHUB_REPOSITORY/actions/workflows/security.yml/runs?head_sha=$GITHUB_SHA&event=push&status=success&per_page=10" > "$RUNNER_TEMP/release-security.json"
           node --input-type=module -e 'import {readFileSync,appendFileSync} from "node:fs"; const runs=JSON.parse(readFileSync(process.env.RUNNER_TEMP+"/release-security.json")).workflow_runs; const run=runs.find(r=>r.head_sha===process.env.GITHUB_SHA&&r.head_branch==="main"&&r.event==="push"&&r.conclusion==="success"); if(!run) throw Error("Dependency security must pass on this exact main commit"); appendFileSync(process.env.GITHUB_ENV,`SECURITY_RUN_ID=${run.id}\n`);'
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with: { name: release-candidate, path: build/candidate }
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           pattern: desktop-*
           merge-multiple: true
@@ -173,8 +173,8 @@ jobs:
         env:
           CI_RUN_ID: ${{ inputs.ci_run_id }}
           RELEASE_KIND: ${{ inputs.release_kind }}
-      - uses: actions/attest-build-provenance@v4
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
         with:
           subject-path: build/candidate/*
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with: { name: release-bundle, path: build/candidate/, if-no-files-found: error }

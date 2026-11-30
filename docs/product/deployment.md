@@ -17,11 +17,11 @@
 | 形态 | 适用场景 | 身份、数据库与网络 |
 | --- | --- | --- |
 | `web-platform` | 服务器、多用户在线站点 | 独立管理员/用户入口；SQLite、PostgreSQL、MySQL；公网使用域名和 HTTPS |
-| `web-standalone` | 自己电脑上的浏览器应用 | 同样需要安装数据库；没有登录、用户管理、SMTP 或全局后台；只监听本机，远程访问另配 VPN/访问认证 |
+| `web-standalone` | 自己电脑上的浏览器应用 | 同样需要安装数据库；没有登录、用户管理、SMTP 或全局后台；仅支持本机回环访问 |
 | `desktop` | 原生 GUI | 安装桌面包直接运行，自动使用本地 SQLite，不需要本页的 Nginx/systemd/安装向导 |
 | `cli` | 命令行执行核心业务 | 解压后运行 `./unicore`，不启动 Web、不创建数据库 |
 
-以下服务器示例使用 **Linux + web-platform**。Web 单机使用相同二进制部署方式，在首次向导选择 `web-standalone`；不要将没有账号验证的单机版直接暴露到公网。需要远程个人使用时，优先 SSH 隧道或 VPN；仅换端口不构成访问控制。
+以下服务器示例使用 **Linux + web-platform**。Web 单机使用相同二进制部署方式，在首次向导选择 `web-standalone`；仅在同一台机器上通过回环地址访问。需要服务器远程访问时选用 Platform，并配置 HTTPS 与访问控制。
 
 ### 环境与资源
 

@@ -20,10 +20,12 @@ LDFLAGS := -X $(GO_MODULE)/internal/buildinfo.Version=$(VERSION) -X $(GO_MODULE)
 # themselves or the produced binaries are not executable from cmd.exe.
 EXE_SUFFIX := $(if $(filter Windows_NT,$(OS)),.exe,)
 
-.PHONY: install dev-web dev-server dev-desktop dev-cli generate docs wiki wiki-publish test test-gen test-go test-web test-e2e test-features test-notes test-mcp build-web build-cli build-desktop build-all build-ops doctor dev-deps-up dev-deps-down release package package-desktop version docker-build compose-up compose-down test-deploy test-upgrade check-features audit
+.PHONY: install dev dev-web dev-server dev-desktop dev-cli generate docs wiki wiki-publish test test-gen test-go test-web test-e2e test-features test-notes test-mcp build-web build-cli build-desktop build-all build-ops doctor dev-deps-up dev-deps-down release package package-desktop version docker-build compose-up compose-down test-deploy test-upgrade check-features audit
 install:
 	pnpm install --frozen-lockfile
 	go mod download
+dev:
+	node scripts/dev.mjs
 dev-web:
 	pnpm --filter @unicore/web dev
 dev-server: check-features

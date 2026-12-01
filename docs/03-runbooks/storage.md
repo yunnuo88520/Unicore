@@ -37,7 +37,7 @@ Platform 超级管理员可在文件管理页面批量迁移，也可通过 AppC
 
 Platform 用户、管理员及 Standalone 本地使用者共用 FileUploadDialog 和业务 FileClient。小文件也用一片，支持按确认字节显示进度、暂停和放弃；重启续传需传 resumeId 并重选同一文件核对指纹。Standalone 固定本地，默认大小 100 MiB、分片 8 MiB、不限后缀；无在线策略配置页面，但可通过启动配置文件（`upload_max_size_mb`、`upload_part_size_mb`、`upload_allowed_extensions`）或环境变量 `APP_UPLOAD_*` / 启动参数调整。
 
-业务弹窗复用 `@unicore/web-ui/upload` 的 `FileUploadDialog` 时，可通过 `allowedExtensions`、`accept`（支持 `.ext`、`type/*` 与 MIME）、`maxSize`（与全局上限取最小值）、`uploadPath`、`hideUploadPath`、`description` 与 `typeErrorMessage` 按模块定制约束；Go 业务模块可在后端调用 `files.ValidateUploadConstraint` 与 `files.ParseExtensions` 对模块自有配置（如镜像/固件格式与体积上限）做服务端二次校验。
+业务弹窗复用 `@unicore/web-ui/upload` 的 `FileUploadDialog` 时，可通过 `allowedExtensions`、`accept`（支持 `.ext`、`type/*` 与 MIME）、`maxSize`（与全局上限取最小值）、`uploadPath`、`hideUploadPath`、`description` 与 `typeErrorMessage` 按模块定制约束，并可传入 `multiple`、`maxFiles` 与 `onBatchUploaded` 开启多文件顺序队列（独立逐项进度/失败重试/暂停保留 `resumeId`；仅在非 `resume` 模式生效，单个完成仍回调 `onUploaded`，全队列完成后回调 `onBatchUploaded` 并关闭）；Go 业务模块可在后端调用 `files.ValidateUploadConstraint` 与 `files.ParseExtensions` 对模块自有配置（如镜像/固件格式与体积上限）做服务端二次校验。
 
 调用 `uploadFile(file,{resumeId,onSession,onProgress,onStage,signal})` 可在业务组件复用；onStage 为 hashing/uploading/confirming，onProgress 仅统计已被存储确认的字节，按片推进。AbortSignal 表示暂停，不删除服务端会话；放弃用 deleteFile。不要自行拼对象键、缓存上传凭证或在 UI 保存身份令牌。普通用户 policy 只含大小/分片/并发/续传期及允许的上传路径/扩展名，不泄露全局设置、位置或密钥。
 

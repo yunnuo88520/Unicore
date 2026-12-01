@@ -200,11 +200,20 @@ function NoteEditor({ client, metadata, note, onClose, onSaved }: {
       </AppFormFooter>
     </AppForm>
   </FormDrawer>
-    {uploading && <FileUploadDialog client={uploadClient} resume={typeof uploading === 'object' ? uploading : undefined} onClose={() => { setUploading(false); void files.refetch(); }} onUploaded={file => {
-      const selected = form.getValues('attachment_ids');
-      if (selected.length < 5 && !selected.includes(file.file_id)) setAttachments([...selected, file.file_id]);
-      void files.refetch();
-      message.success(t('附件已上传，保存笔记后关联'));
-    }} />}
+    {uploading && <FileUploadDialog
+      client={uploadClient}
+      resume={typeof uploading === 'object' ? uploading : undefined}
+      multiple={typeof uploading !== 'object'}
+      maxFiles={Math.max(1, 5 - value.attachment_ids.length)}
+      hideUploadPath
+      onClose={() => { setUploading(false); void files.refetch(); }}
+      onUploaded={file => {
+        const selected = form.getValues('attachment_ids');
+        if (selected.length < 5 && !selected.includes(file.file_id)) setAttachments([...selected, file.file_id]);
+        void files.refetch();
+        if (typeof uploading === 'object') message.success(t('附件已上传，保存笔记后关联'));
+      }}
+      onBatchUploaded={() => { message.success(t('附件已上传，保存笔记后关联')); }}
+    />}
   </>;
 }

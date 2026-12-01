@@ -1,17 +1,36 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Business reuse tests for FileUploadDialog: extensions, MIME wildcards, size limits, and upload path controls.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import type { AppClient, UploadPolicy } from '@unicore/sdk';
+import { AppError, type AppClient, type FileEntry, type UploadPolicy } from '@unicore/sdk';
 import { MessageProvider } from '@unicore/ui';
 import { FileUploadDialog, type FileUploadDialogProps } from './file-upload-dialog';
 
+const makeFileEntry = (id: string, name: string, size = 12): FileEntry => ({
+  file_id: id,
+  original_name: name,
+  storage_type: 'local',
+  location_id: 'loc-1',
+  mime_type: 'application/octet-stream',
+  size,
+  creator_id: 'user-1',
+  creator_realm: 'platform',
+  created_at: 1704067200,
+  expires_at: 0,
+  state: 'ready',
+  capabilities: { download: true, delete: true },
+});
+
 function renderDialog(
-  props: Omit<FileUploadDialogProps, 'client' | 'onClose'> & { policy?: Partial<UploadPolicy> },
+  props: Omit<FileUploadDialogProps, 'client' | 'onClose'> & {
+    policy?: Partial<UploadPolicy>;
+    onClose?: () => void;
+    uploadFile?: ReturnType<typeof vi.fn>;
+  },
 ) {
-  const { policy, ...rest } = props;
+  const { policy, onClose = vi.fn(), uploadFile = vi.fn(), ...rest } = props;
   const fullPolicy: UploadPolicy = {
     max_size: 100 * 1024 * 1024,
     part_size: 8 * 1024 * 1024,
@@ -26,18 +45,19 @@ function renderDialog(
     files: {
       uploadPolicy: vi.fn().mockResolvedValue(fullPolicy),
       uploadStatus: vi.fn(),
-      uploadFile: vi.fn(),
-      deleteFile: vi.fn(),
+      uploadFile,
+      deleteFile: vi.fn().mockResolvedValue(undefined),
     },
   } as unknown as AppClient;
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  const result = render(
     <QueryClientProvider client={cache}>
       <MessageProvider>
-        <FileUploadDialog client={client} onClose={() => {}} {...rest} />
+        <FileUploadDialog client={client} onClose={onClose} {...rest} />
       </MessageProvider>
     </QueryClientProvider>,
   );
+  return { ...result, client, onClose, uploadFile };
 }
 
 describe('FileUploadDialog business constraints', () => {
@@ -89,5 +109,125 @@ describe('FileUploadDialog business constraints', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('文件不能超过 1.0 KiB');
     expect(screen.getByRole('button', { name: '开始上传' })).toBeDisabled();
+  });
+});
+
+describe('FileUploadDialog multi-file queue', () => {
+  it('enforces maxFiles, keeps invalid items visible, and uploads valid items sequentially', async () => {
+    const onUploaded = vi.fn();
+    const onClose = vi.fn();
+    const uploadFile = vi.fn().mockImplementation(async (file: File) => makeFileEntry(`id-${file.name}`, file.name, file.size));
+    renderDialog({
+      multiple: true,
+      maxFiles: 2,
+      allowedExtensions: ['iso'],
+      onUploaded,
+      onClose,
+      uploadFile,
+    });
+    await screen.findByText('单文件最大 100.0 MiB · 最多可同时上传 2 个文件');
+
+    const user = userEvent.setup({ applyAccept: false });
+    const input = screen.getByLabelText('选择文件') as HTMLInputElement;
+    expect(input).toHaveAttribute('multiple');
+
+    const f1 = new File(['iso-1'], 'disk1.iso', { type: '' });
+    const f2 = new File(['zip-2'], 'wrong.zip', { type: 'application/zip' });
+    const f3 = new File(['iso-3'], 'ignored.iso', { type: '' });
+    await user.upload(input, [f1, f2, f3]);
+
+    expect(await screen.findByText('已超出上限，最多可选择 2 个文件')).toBeInTheDocument();
+    expect(screen.getByText('disk1.iso')).toBeInTheDocument();
+    expect(screen.getByText('wrong.zip')).toBeInTheDocument();
+    expect(screen.queryByText('ignored.iso')).not.toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('不支持的文件格式，请上传 .iso');
+
+    await user.click(screen.getByRole('button', { name: '开始上传' }));
+    await waitFor(() => expect(onUploaded).toHaveBeenCalledTimes(1));
+    expect(onUploaded.mock.calls[0][0].original_name).toBe('disk1.iso');
+    expect(uploadFile).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
+
+    // Remove the invalid item after partial upload.
+    await user.click(screen.getByRole('button', { name: '移除文件 wrong.zip' }));
+    expect(screen.queryByText('wrong.zip')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '完成' })).toBeInTheDocument();
+  });
+
+  it('calls onBatchUploaded and closes when all queued files succeed', async () => {
+    const onUploaded = vi.fn();
+    const onBatchUploaded = vi.fn();
+    const onClose = vi.fn();
+    const order: string[] = [];
+    const uploadFile = vi.fn().mockImplementation(async (file: File) => {
+      order.push(file.name);
+      return makeFileEntry(`id-${file.name}`, file.name, file.size);
+    });
+    renderDialog({ multiple: true, onUploaded, onBatchUploaded, onClose, uploadFile });
+    await screen.findByText('不限文件类型');
+
+    const zone = screen.getByText('将文件拖到这里，支持多选').closest('button')!;
+    const a = new File(['aaa'], 'alpha.txt', { type: 'text/plain' });
+    const b = new File(['bbb'], 'beta.txt', { type: 'text/plain' });
+    fireEvent.drop(zone, { dataTransfer: { files: [a, b] } });
+
+    expect(await screen.findByText('已选择 2 个文件')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: '开始上传' }));
+
+    await waitFor(() => expect(onBatchUploaded).toHaveBeenCalledTimes(1), { timeout: 6000 });
+    expect(order).toEqual(['alpha.txt', 'beta.txt']);
+    expect(onUploaded).toHaveBeenCalledTimes(2);
+    expect(onBatchUploaded.mock.calls[0][0].map((entry: FileEntry) => entry.original_name)).toEqual(['alpha.txt', 'beta.txt']);
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1), { timeout: 6000 });
+  });
+
+  it('supports pause/resume preserving resumeId and per-item retry on transient failures', async () => {
+    const onBatchUploaded = vi.fn();
+    let attempt = 0;
+    const uploadFile = vi.fn().mockImplementation(async (file: File, options?: {
+      resumeId?: string;
+      signal?: AbortSignal;
+      onSession?: (session: { file: FileEntry }) => void;
+    }) => {
+      attempt += 1;
+      if (attempt === 1) {
+        options?.onSession?.({ file: makeFileEntry('sess-1', file.name, file.size) });
+        return await new Promise<FileEntry>((_resolve, reject) => {
+          options?.signal?.addEventListener('abort', () => {
+            reject(new AppError('REQUEST_CANCELLED', '请求已取消'));
+          }, { once: true });
+        });
+      }
+      if (file.name === 'second.txt' && attempt === 3) {
+        throw new Error('网络抖动');
+      }
+      return makeFileEntry(options?.resumeId ?? `done-${file.name}`, file.name, file.size);
+    });
+
+    renderDialog({ multiple: true, onBatchUploaded, uploadFile });
+    await screen.findByText('不限文件类型');
+
+    const input = screen.getByLabelText('选择文件') as HTMLInputElement;
+    await userEvent.upload(input, [
+      new File(['111'], 'first.txt', { type: 'text/plain' }),
+      new File(['222'], 'second.txt', { type: 'text/plain' }),
+    ]);
+
+    await userEvent.click(screen.getByRole('button', { name: '开始上传' }));
+    const pauseBtn = await screen.findByRole('button', { name: '暂停上传' });
+    await userEvent.click(pauseBtn);
+
+    expect(await screen.findByText('已暂停')).toBeInTheDocument();
+    const resumeBtn = screen.getByRole('button', { name: '继续上传' });
+    await userEvent.click(resumeBtn);
+
+    // first.txt resumes with sess-1; second.txt fails on attempt 3
+    expect(await screen.findByText('网络抖动')).toBeInTheDocument();
+    expect(uploadFile.mock.calls[1][1]?.resumeId).toBe('sess-1');
+
+    // Retry failed second.txt
+    await userEvent.click(screen.getByRole('button', { name: '重试' }));
+    await waitFor(() => expect(onBatchUploaded).toHaveBeenCalledTimes(1), { timeout: 6000 });
+    expect(onBatchUploaded.mock.calls[0][0].map((entry: FileEntry) => entry.original_name)).toEqual(['first.txt', 'second.txt']);
   });
 });

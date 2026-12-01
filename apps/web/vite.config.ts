@@ -42,6 +42,9 @@ function manualChunks(id: string): string | undefined {
 }
 export default defineConfig({
   plugins: [react(), tailwindcss(), features.plugin, administratorEntry()], define: features.define,
+  // Scan both HTML entries and lazy shared pages before serving the first module.
+  // This prevents post-login routes from changing Vite's optimizer hash mid-session.
+  optimizeDeps: { entries: ['index.html', 'admin.html', '../../packages/web-ui/src/**/*.tsx'] },
   // Runtime images and the instance manifest belong to the API server too.
   // Falling through to Vite's SPA fallback returns HTML with status 200 for an image.
   server: { port: Number(process.env.DEV_WEB_PORT ?? '5173'), strictPort: true, proxy: { '^/api(?:/|$)': apiURL, '/openapi.json': apiURL, '/docs/api': apiURL, '/brand-assets': apiURL, '/site.webmanifest': apiURL } },

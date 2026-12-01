@@ -10,6 +10,48 @@ import { cn } from '@unicore/ui/cn';
 
 const bytes = (n: number) => n >= 1073741824 ? `${(n / 1073741824).toFixed(1)} GiB` : n >= 1048576 ? `${(n / 1048576).toFixed(1)} MiB` : `${(n / 1024).toFixed(1)} KiB`;
 
+const normalizeExtensions = (values?: readonly string[]) => {
+  if (!values?.length) return [];
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const raw of values) {
+    const clean = raw.trim().toLowerCase().replace(/^\./, '');
+    if (clean && !seen.has(clean)) {
+      seen.add(clean);
+      result.push(clean);
+    }
+  }
+  return result;
+};
+
+const matchesExtensions = (name: string, extensions: readonly string[]) => {
+  const lower = name.toLowerCase();
+  return extensions.some(ext => lower.endsWith(`.${ext}`));
+};
+
+const matchesAccept = (file: globalThis.File, accept: string) => {
+  const tokens = accept.split(',').map(item => item.trim().toLowerCase()).filter(Boolean);
+  if (!tokens.length) return true;
+  const fileName = file.name.toLowerCase();
+  const fileType = file.type.toLowerCase();
+  return tokens.some(token => {
+    if (token.startsWith('.')) return fileName.endsWith(token);
+    if (token.endsWith('/*')) return fileType.startsWith(token.slice(0, -1));
+    return fileType === token;
+  });
+};
+
+const formatAcceptDisplay = (accept: string) => accept
+  .split(',')
+  .map(item => item.trim())
+  .filter(Boolean)
+  .map(token => {
+    if (token.startsWith('.')) return token;
+    if (token.startsWith('image/')) return token === 'image/*' ? 'image/*' : token.slice('image/'.length).toUpperCase();
+    return token;
+  })
+  .join(', ');
+
 // Type-aware glyph mirrors the EboxUI FileUpload reference: a compact icon per
 // common extension family instead of one generic file outline.
 const glyphExtensions: Record<'image' | 'spreadsheet' | 'archive' | 'text', readonly string[]> = {
@@ -64,10 +106,31 @@ function FileGlyph({ name }: { name: string }) {
 const TICK_MS = 90;
 const COMPLETE_HOLD_MS = 1600;
 
-export function FileUploadDialog({ client, resume, onClose, onUploaded, title, accept, maxSize }: { client: AppClient; resume?: FileEntry; onClose: () => void; onUploaded?: (file: FileEntry) => void; title?: string; accept?: string; maxSize?: number }) {
+export type FileUploadDialogProps = {
+  client: AppClient;
+  resume?: FileEntry;
+  onClose: () => void;
+  onUploaded?: (file: FileEntry) => void;
+  title?: string;
+  description?: string;
+  /** HTML accept filter: supports `.ext` extensions, `type/*` wildcards, and MIME types. */
+  accept?: string;
+  /** Business-level extension whitelist (e.g. `['iso', 'img']`), independent of global storage policy. */
+  allowedExtensions?: readonly string[];
+  /** Business-level max file size in bytes; effective limit is `min(policy.max_size, maxSize)`. */
+  maxSize?: number;
+  /** Default relative upload folder (must be listed in global `storage.upload_paths` if configured). */
+  uploadPath?: string;
+  /** Hide the global `storage.upload_paths` selector for single-purpose business flows (e.g. avatars, firmware). */
+  hideUploadPath?: boolean;
+  /** Custom alert copy when a file violates `accept` or `allowedExtensions`. */
+  typeErrorMessage?: string;
+};
+
+export function FileUploadDialog({ client, resume, onClose, onUploaded, title, description, accept, allowedExtensions, maxSize, uploadPath: defaultUploadPath, hideUploadPath = false, typeErrorMessage }: FileUploadDialogProps) {
   useLocale();
   const api = client.files!;
-  const [uploadPath,setUploadPath]=useState('');
+  const [uploadPath, setUploadPath] = useState(defaultUploadPath ?? '');
   const message = useMessage();
   const cache = useQueryClient();
   const [file, setFile] = useState<globalThis.File | null>(null);
@@ -152,10 +215,33 @@ export function FileUploadDialog({ client, resume, onClose, onUploaded, title, a
   });
   const pending = upload.isPending || discard.isPending;
   const pick = (value: globalThis.File | null) => { setFile(value); upload.reset(); setDisplayed(0); setRealDone(false); setShowComplete(false); };
-  const invalidType = !!file && !!accept && !accept.split(',').some(type => type.trim() === file.type);
-  const invalidExtension = !!file && !session && !!policy.data?.allowed_extensions?.length && !policy.data.allowed_extensions.some(ext => file.name.toLowerCase().endsWith(`.${ext.toLowerCase().replace(/^\./, '')}`));
-  const sizeLimit = Math.min(policy.data?.max_size ?? Infinity, maxSize ?? Infinity);
+  const policyExtensions = normalizeExtensions(policy.data?.allowed_extensions);
+  const businessExtensions = normalizeExtensions(allowedExtensions);
+  const invalidBusinessExtension = !!file && !session && businessExtensions.length > 0 && !matchesExtensions(file.name, businessExtensions);
+  const invalidAccept = !!file && !session && !!accept && !matchesAccept(file, accept);
+  const invalidType = invalidBusinessExtension || invalidAccept;
+  const invalidExtension = !!file && !session && policyExtensions.length > 0 && !matchesExtensions(file.name, policyExtensions);
+  const policyLimit = policy.data?.max_size ?? Infinity;
+  const sizeLimit = Math.min(policyLimit, maxSize ?? Infinity);
   const tooLarge = !!file && !session && file.size > sizeLimit;
+  const exceededBusinessLimit = maxSize !== undefined && maxSize < policyLimit;
+  const effectiveExtensions = businessExtensions.length && policyExtensions.length
+    ? businessExtensions.filter(ext => policyExtensions.includes(ext))
+    : businessExtensions.length ? businessExtensions : policyExtensions;
+  const acceptTokens = [
+    ...(accept ? [accept] : []),
+    ...(businessExtensions.length ? businessExtensions.map(ext => `.${ext}`) : []),
+    ...(!accept && !businessExtensions.length ? policyExtensions.map(ext => `.${ext}`) : []),
+  ];
+  const inputAccept = acceptTokens.length ? acceptTokens.join(',') : undefined;
+  const typeLabel = businessExtensions.length
+    ? businessExtensions.map(ext => `.${ext}`).join(', ')
+    : accept ? formatAcceptDisplay(accept) : '';
+  const typeHint = effectiveExtensions.length
+    ? t('允许的扩展名：{{extensions}}', { extensions: effectiveExtensions.join(', ') })
+    : accept
+      ? t('允许的文件类型：{{types}}', { types: formatAcceptDisplay(accept) })
+      : t('不限文件类型');
   const percent = stage === 'hashing' && upload.isPending
     ? Math.round(hashBytes / (file?.size || 1) * 100)
     : Math.round(progress.loaded / (progress.total || 1) * 100);
@@ -182,12 +268,12 @@ export function FileUploadDialog({ client, resume, onClose, onUploaded, title, a
     <DialogContent showClose={false} aria-label={title ?? (resume ? t('继续上传') : t('上传文件'))}>
       <div className="mb-3 flex flex-col gap-1 pe-8">
         <DialogTitle>{title ?? (resume ? t('继续上传') : t('上传文件'))}</DialogTitle>
-        <DialogDescription>{session ? t('关闭或刷新后，可从文件列表继续；超期分片会自动清理。') : t('文件保持私有，访问需要业务授权。')}</DialogDescription>
+        <DialogDescription>{description ?? (session ? t('关闭或刷新后，可从文件列表继续；超期分片会自动清理。') : t('文件保持私有，访问需要业务授权。'))}</DialogDescription>
       </div>
       <Button variant="ghost" size="icon" className="absolute end-4 top-4" aria-label={t('关闭对话框')} disabled={closeDisabled} onClick={onClose}><X size={17} aria-hidden="true" /></Button>
       <form className="flex flex-col gap-3" aria-busy={active || undefined} onSubmit={event => { event.preventDefault(); if (file && !tooLarge && !invalidExtension && !invalidType) { setDisplayed(0); setRealDone(false); setShowComplete(false); upload.mutate(); } }}>
         {upload.error && <Alert variant="danger">{t(upload.error.message)}</Alert>}
-      <input ref={input} className="sr-only" type="file" accept={accept ?? policy.data?.allowed_extensions?.map(ext => `.${ext.replace(/^\./, '')}`).join(',')} aria-label={t('选择文件')} disabled={pending} tabIndex={-1} onChange={event => pick(event.target.files?.[0] ?? null)} />
+      <input ref={input} className="sr-only" type="file" accept={inputAccept} aria-label={t('选择文件')} disabled={pending} tabIndex={-1} onChange={event => pick(event.target.files?.[0] ?? null)} />
       <button ref={node => { zone.current = node; setZoneNode(node); }} type="button" data-autofocus
         className={cn('upload-zone relative flex h-44 shrink-0 flex-col items-center justify-center gap-2 overflow-visible rounded-2xl border-2 bg-field px-4 text-center outline-none transition-colors focus-visible:ring-2 focus-visible:ring-focus',
             active ? 'border-line' : dragging ? 'border-primary bg-primary-soft' : 'border-dashed border-line-strong hover:border-primary hover:bg-primary-soft')}
@@ -217,7 +303,7 @@ export function FileUploadDialog({ client, resume, onClose, onUploaded, title, a
             <strong className={cn('text-sm font-medium text-ink', staggerLine(idleReveal))}>
               {dragging ? t('松开即可添加文件') : session ? t('重新选择原文件以继续') : file ? t('点击替换，或拖入其他文件') : t('将文件拖到这里')}
             </strong>
-            <span className={cn('text-xs text-muted', staggerLine(idleReveal))}>{accept ? accept : policy.data?.allowed_extensions?.length ? t('允许的扩展名：{{extensions}}', { extensions: policy.data.allowed_extensions.join(', ') }) : t('不限文件类型')}</span>
+            <span className={cn('text-xs text-muted', staggerLine(idleReveal))}>{typeHint}</span>
             <span className={cn('text-xs text-muted', staggerLine(idleReveal))}>{policy.data ? t('单文件最大 {{size}} · 支持分片续传', { size: bytes(sizeLimit) }) : t('正在读取策略…')}</span>
           </span>
           {(active || busyReveal === 'hiding') && <span aria-hidden className={cn('pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2.5', staggerContainer(busyReveal))}>
@@ -240,10 +326,10 @@ export function FileUploadDialog({ client, resume, onClose, onUploaded, title, a
           {file && <span className="shrink-0 whitespace-nowrap rounded-full bg-primary-soft px-2 py-0.5 text-2xs font-medium text-accent">{t('已选择')}</span>}
           {file && !pending && !lock && <Button variant="ghost" size="icon" className="size-7 shrink-0" aria-label={t('移除已选文件')} onClick={() => { pick(null); if (input.current) input.current.value = ''; zone.current?.focus(); }}><X size={17} /></Button>}
         </div>}
-        {!session && !!policy.data?.upload_paths?.length && <label className="flex flex-col gap-1.5 text-sm font-medium">{t('上传路径')}<SimpleSelect aria-label={t('上传路径')} value={uploadPath || policy.data.upload_paths[0]} disabled={pending} onChange={event => setUploadPath(event)} options={selectOptions(<>{policy.data.upload_paths.map(path => <option key={path} value={path}>{path}</option>)}</>)} /></label>}
-        {invalidType && <p role="alert" className="text-sm text-danger">{t('请选择 PNG、JPEG 或 GIF 图片')}</p>}
-        {invalidExtension && <p role="alert" className="text-sm text-danger">{t('文件扩展名不在允许列表中')}</p>}
-        {tooLarge && <p role="alert" className="text-sm text-danger">{t('文件超过管理员设置的大小上限')}</p>}
+        {!session && !hideUploadPath && !!policy.data?.upload_paths?.length && <label className="flex flex-col gap-1.5 text-sm font-medium">{t('上传路径')}<SimpleSelect aria-label={t('上传路径')} value={uploadPath || policy.data.upload_paths[0]} disabled={pending} onChange={event => setUploadPath(event)} options={selectOptions(<>{policy.data.upload_paths.map(path => <option key={path} value={path}>{path}</option>)}</>)} /></label>}
+        {invalidType && <p role="alert" className="text-sm text-danger">{typeErrorMessage ?? t('不支持的文件格式，请上传 {{types}}', { types: typeLabel })}</p>}
+        {invalidExtension && !invalidType && <p role="alert" className="text-sm text-danger">{t('文件扩展名不在允许列表中')}</p>}
+        {tooLarge && <p role="alert" className="text-sm text-danger">{exceededBusinessLimit ? t('文件不能超过 {{size}}', { size: bytes(maxSize!) }) : t('文件超过管理员设置的大小上限')}</p>}
         {!active && (session || discard.isPending) && <div role="status" className="flex flex-col gap-1.5 rounded-lg border border-line px-3 py-2.5">
           <div className="flex items-center gap-2">
             {discard.isPending ? <LoaderCircle size={16} className="animate-spin text-accent" aria-hidden="true" /> : <Pause size={16} className="text-muted" aria-hidden="true" />}

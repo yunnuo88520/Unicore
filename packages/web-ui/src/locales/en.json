@@ -3391,5 +3391,8 @@
   "并发与限流": "Concurrency & rate limits",
   "约束单次调用超时、载荷大小、并发数与保留周期。": "Bound per-call timeouts, payload sizes, concurrency, and retention.",
   "跨域访问": "Cross-origin access",
-  "限制允许直接连接服务端的浏览器来源。": "Restrict browser origins allowed to connect directly."
+  "限制允许直接连接服务端的浏览器来源。": "Restrict browser origins allowed to connect directly.",
+  "允许的文件类型：{{types}}": "Allowed file types: {{types}}",
+  "不支持的文件格式，请上传 {{types}}": "Unsupported file type. Upload {{types}}",
+  "文件不能超过 {{size}}": "File cannot exceed {{size}}"
 }

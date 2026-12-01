@@ -3385,5 +3385,11 @@
   "还没有笔记": "No notes yet",
   "试试其他关键词或状态。": "Try another keyword or status.",
   "查看全部": "View all",
-  "当前仅可查看笔记概况。": "Only the note summary is available with your current access."
+  "当前仅可查看笔记概况。": "Only the note summary is available with your current access.",
+  "接入与认证": "Access & authentication",
+  "控制外部客户端如何接入以及是否允许写入操作。": "Control how external clients authenticate and whether write tools are allowed.",
+  "并发与限流": "Concurrency & rate limits",
+  "约束单次调用超时、载荷大小、并发数与保留周期。": "Bound per-call timeouts, payload sizes, concurrency, and retention.",
+  "跨域访问": "Cross-origin access",
+  "限制允许直接连接服务端的浏览器来源。": "Restrict browser origins allowed to connect directly."
 }

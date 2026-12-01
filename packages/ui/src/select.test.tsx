@@ -16,3 +16,10 @@ it('disabled trigger cannot be opened', () => {
   render(<SimpleSelect label="状态" value="on" disabled onChange={() => {}} options={[{ value: 'on', label: '开启' }]} />);
   expect(screen.getByRole('combobox')).toBeDisabled();
 });
+
+it('supports inline auto-width variant for toolbars', () => {
+  render(<SimpleSelect label="筛选" width="auto" value="all" onChange={() => {}} options={[{ value: 'all', label: '全部类型' }]} />);
+  const trigger = screen.getByRole('combobox');
+  expect(trigger).toHaveClass('w-auto');
+  expect(trigger).not.toHaveClass('w-full');
+});

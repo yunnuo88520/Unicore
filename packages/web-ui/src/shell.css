@@ -57,6 +57,7 @@ html, body { overflow-x: clip; }
 :root[data-layout=compact] .topbar { height: 60px; }
 :root[data-content=full] .main-content { max-inline-size: none; }
 :root[data-content=centered] .main-content { max-inline-size: var(--content-max); }
+.main-content.settings-content { max-inline-size: min(var(--content-max), 64rem); }
 :root[data-sidebar=inset] .app-shell > .sidebar { background: var(--workspace-background); border-color: transparent; box-shadow: none; }
 :root[data-sidebar=floating] .app-shell { --shell-sidebar-gap: 28px; }
 :root[data-sidebar=floating] .app-shell > .sidebar {

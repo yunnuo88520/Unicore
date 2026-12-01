@@ -8,8 +8,6 @@ import { Workspace, type PageProps } from './App';
 import { DashboardWidgetRegistry } from './registry';
 import type { AppClient } from '@unicore/sdk';
 import type { PageComponent } from './router';
-import { PageLoader, pageSkeletonForPage } from './components/page-loader';
-import { pageOwnsHeading } from './routes';
 
 // Administration pages load on demand: the admin entry must not pull the
 // whole console before the first screen renders.
@@ -45,7 +43,13 @@ const AdminNoteManagementPage = __FEATURE_NOTES__ ? lazyPage(() => import('./mod
 export function AdministrationPage(props: PageProps) {
   useLocale();
   if (!props.client.web) return null;
-  return <Suspense fallback={<PageLoader variant={pageSkeletonForPage(props.page)} showHeading={pageOwnsHeading(props.page)} />}>{renderAdminPage(props)}</Suspense>;
+  // The route boundary owns the pending skeleton (its pendingComponent renders
+  // the same variant), so this inner fallback stays hook-free: no
+  // data-page-skeleton / status role that a second hidden boundary copy could
+  // duplicate in the DOM while a chunk load is pending. It only serves mounts
+  // outside the router (the dispatcher guard test) and carries the loader text
+  // so those mounts are never blank.
+  return <Suspense fallback={<div aria-busy="true" className="flex w-full min-w-0 flex-col gap-6 py-6"><span className="sr-only">{t('页面加载中…')}</span></div>}>{renderAdminPage(props)}</Suspense>;
 }
 
 function renderAdminPage(props: PageProps) {

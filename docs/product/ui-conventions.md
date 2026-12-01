@@ -16,8 +16,10 @@
 | 少量互斥选择 | `RadioGroup` | 手搓 radiogroup / Checkbox 冒充单选 |
 | 面包屑 | `Breadcrumb` | 手写 ChevronRight 串 |
 | 快捷键展示 | `Kbd` | 裸文本 |
-| 页面/节标题 | `PageHeader`（页面默认 h1，节标题显式 `as="h2"`） | 重复页面标题、以卡片标题冒充页面标题 |
-| 列表页（搜索+表格+分页） | `DataTableToolbar / DataTable / DataTablePagination` | 每页自拼表格壳 |
+| 页面/节标题 | `PageHeader`（页面默认 h1，节标题显式 `as="h2"`） / `PageSection` | 重复页面标题、以卡片标题冒充页面标题、手拼二级分节间距 |
+| 列表页（搜索+表格+分页） | `ListPageShell`（或 `DataTableToolbar / DataTable / DataTablePagination`） | 每页自拼外层 div/gap/表格壳，或把 DataTable 套进外层 Card |
+| 配置/表单页 | `FormPageShell` + `FormSection` + `FormGrid` + `FormActionsBar` | 无宽度上限让表单在超宽屏拉满、逐页手拼加载/错误卡片 |
+| 只读状态/属性块 | `DescriptionList` | 拿大块灰底 Card 硬塞两行状态文字 |
 | 表单字段 | `AppField / AppControllerField / AppSelectField…` | 直接 `register()` + 手写错误展示 |
 | 新建/编辑实体 | `FormDrawer` + `AppFormBody` / `AppFormFooter` | 逐页拼 Drawer、正文滚动区或 sticky 操作栏 |
 | 空状态/加载/错误占位 | `EmptyState` | 手写居中图标文案 |
@@ -34,7 +36,9 @@
 
 ## 组合模式
 
-- 列表页骨架：正文 `PageHeader`（唯一 h1 + 必要描述 + 主操作）→ `Card > DataTableToolbar + DataTable + DataTablePagination`。页面标题与主操作不藏在列表卡片内；搜索、筛选、选择批量操作与列菜单留在工具栏，行操作留在行内。卡片只为真正独立的业务分区提供 h2，不重复页面标题。
+- 列表页骨架：优先使用 `@unicore/web-ui/shells` 的 `ListPageShell`（内置 `PageContainer` + `PageHeader` + `DataTableToolbar` + `DataTable` + `DataTablePagination`）。页面标题与主操作不藏在列表容器内；搜索、筛选（`filters` 槽内的 `SimpleSelect` 自动紧凑排版，无需手写魔法宽度）、选择批量操作与列菜单留在工具栏，行操作留在行内。普通数据列表不再外包 `Card`/`CardContent`；表格自身已带单层边框与 surface 表面。
+- 配置与页面表单骨架：优先使用 `FormPageShell` + `FormSection` + `FormGrid` + `FormActionsBar`。`FormPageShell` 默认限制 `max-w-5xl`（`width="form"`）并注入 `ControlLabelProvider layout="stacked"`，防止超宽屏拉伸与标签高度不一致；`FormSection` 默认 `layout="split"`（左标题说明、右 `outlined` 卡片），`FormGrid` 在 `sm` 以上双列、375px 自动单列。
+- 页面内子分节与状态详情：带标题/操作的页面子区域用 `PageSection`；基础设施、端口、节点等只读键值信息用 `DescriptionList`。
 - 顶栏只承载导航面包屑和全局工具，不含 h1，不随滚动隐藏当前路径。页面自带 PageHeader 时由页面拥有标题；其余注册页由 Workspace 依据路由 label 提供共享 PageHeader。标题归属采用显式路由元数据，不通过 DOM 查询或 CSS `:has` 猜测；加载与错误态同样保留标题，独立认证/安装/状态页各自拥有唯一 h1。
 - WorkspaceLayout 唯一管理正文 gutter、导航占位与断点，固定 LTR。页面只组合内容和响应式栅格，窄屏主操作可换行，宽表格在自身容器内滚动。
 - 普通数据列表由工具栏、单层细边框表格和分页直接组成，不再套 Card/CardContent 形成多层底色与内边距；表头保持透明或同 surface，行分隔线承担阅读分组。

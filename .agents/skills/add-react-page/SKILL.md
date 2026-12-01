@@ -30,7 +30,15 @@ metadata:
 
 ## forbidden
 
-页面直接 fetch/window.go；假统计；为未实现能力显示可成功执行的按钮；无运行效果的假开关（KeepAlive/CloseTab 等）。
+页面直接 fetch/window.go；假统计；为未实现能力显示可成功执行的按钮；无运行效果的假开关（KeepAlive/CloseTab 等）；在列表页外再套一层 Card；在表单配置页不限宽直接铺满超宽屏。
+
+## golden-templates
+
+新增页面优先直接套用以下标准骨架（来自 `@unicore/web-ui/shells` 与 `@unicore/ui`），不要每页重拼外层容器与 spacing：
+
+1. **标准列表页**：用 `ListPageShell`（传 `title`、`description`、`actions`、`toolbar`、`table`、`pagination`、`overlays`）。工具栏筛选控件放进 `toolbar.filters`，`SimpleSelect` 在工具栏内自动收敛宽度，无需手写 `w-36`。
+2. **标准配置/表单页**：用 `FormPageShell` + `FormSection` + `FormGrid` + `FormActionsBar`（内置 `max-w-5xl`、上置标签、骨架加载与错误重试）。
+3. **子分区与状态信息**：子表格/子模块用 `PageSection`，只读状态/资源摘要用 `DescriptionList`。
 
 ## validation
 

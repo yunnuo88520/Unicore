@@ -135,6 +135,7 @@ test('site footer stays centered, in flow and within the viewport across locales
           mainLeft: main.left,
           mainRight: main.right,
           mainBottom: main.bottom,
+          footerTop: footer.top,
           footerBottom: footer.bottom,
           copyrightCenter: copyright.left + copyright.width / 2,
           viewportHeight: innerHeight,
@@ -147,8 +148,10 @@ test('site footer stays centered, in flow and within the viewport across locales
       expect(workspaceLayout.copyrightCenter, `${locale}/${theme}: workspace copyright is off-center`).toBeCloseTo(contentCenter, 0);
       expect(workspaceLayout.copyrightBottom, `${locale}/${theme}: workspace copyright should remain visible`).toBeLessThanOrEqual(workspaceLayout.viewportHeight);
       expect(workspaceLayout.viewportHeight - workspaceLayout.copyrightBottom, `${locale}/${theme}: workspace copyright should sit within 28px of viewport bottom`).toBeLessThanOrEqual(28);
-      expect(workspaceLayout.footerBottom, `${locale}/${theme}: short workspace footer should stay at the content bottom`).toBeLessThanOrEqual(workspaceLayout.mainBottom + 1);
-      expect(workspaceLayout.mainBottom - workspaceLayout.footerBottom, `${locale}/${theme}: footer should sit at the bottom of workspace content`).toBeLessThanOrEqual(48);
+      // The footer is a shell-level sibling below the stretching content area:
+      // it must not overlap the content and must reach the viewport bottom.
+      expect(workspaceLayout.footerTop, `${locale}/${theme}: short workspace footer should stay below the content`).toBeGreaterThanOrEqual(workspaceLayout.mainBottom - 1);
+      expect(workspaceLayout.viewportHeight - workspaceLayout.footerBottom, `${locale}/${theme}: short workspace footer should hug the viewport bottom`).toBeLessThanOrEqual(28);
       await page.screenshot({ path: `${directory}/workspace-short-${locale}-${theme}.png`, fullPage: true, animations: 'disabled' });
     }
   }

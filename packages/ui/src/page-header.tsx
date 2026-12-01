@@ -4,7 +4,7 @@
 import type { HTMLAttributes, ReactNode } from 'react';
 import { cn } from './cn';
 
-export type PageHeaderProps = HTMLAttributes<HTMLDivElement> & {
+export type PageHeaderProps = Omit<HTMLAttributes<HTMLDivElement>, 'title'> & {
   title: ReactNode;
   description?: ReactNode;
   actions?: ReactNode;

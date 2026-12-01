@@ -13,8 +13,9 @@ import { routeSurfaces } from '../../navigation';
 import { UserAvatar, displayLabel } from '../../user-avatar';
 import { useColumnVisibility } from '../../column-visibility';
 import { AppControllerField, AppField, AppForm, AppFormBody, AppFormFooter, useAppForm } from '@unicore/form';
-import { Badge, Button, Checkbox, FormDrawer, Input, Modal, RadioGroup, RadioGroupItem, SimpleSelect, PageHeader, useMessage, selectOptions } from '@unicore/ui';
-import { DataTable, DataTablePagination, DataTableRowActions, DataTableToolbar } from '../../components/data-table';
+import { Badge, Button, Checkbox, FormDrawer, Input, Modal, RadioGroup, RadioGroupItem, SimpleSelect, useMessage, selectOptions } from '@unicore/ui';
+import { DataTableRowActions } from '../../components/data-table';
+import { ListPageShell } from '../../components/page-shells';
 import type { PageProps } from '../../router';
 
 // The contract's administrator-only points identify management targets without
@@ -230,31 +231,44 @@ function UserListPanel({ web, metadata, administrators }: { web: WebClient; meta
     manualPagination: true,
     pageCount: list.data ? Math.max(1, Math.ceil(list.data.total / list.data.page_size)) : 1,
   });
-  return <div className="flex min-w-0 flex-col gap-6">
-      <PageHeader title={t('{{kind}}列表', { kind })} description={administrators ? t('管理后台账号及其启用状态') : t('统一账号可分配多个角色，按权限使用业务与管理工作台。')}
-        actions={<>
-          {!administrators && <>
-            {can('exportUsers') && <SpreadsheetDownload label={t('导出用户')} filename="users.xlsx" load={() => web.exportUsers(search)} />}
-            {can('userImportTemplate') && <SpreadsheetDownload label={t('下载导入模板')} filename="users-import-template.xlsx" load={() => web.usersImportTemplate()} />}
-            {can('importUsers') && <Button variant="secondary" onClick={() => setImporting(true)}>{t('导入用户')}</Button>}
-          </>}
-          {canCreate && <Button onClick={() => setCreating(true)}><UserPlus size={15} />{t('新增{{kind}}', { kind })}</Button>}
-        </>} />
-    <div className="flex min-w-0 flex-col gap-4">
-      <DataTableToolbar
-        summary={{ label: t('{{kind}}总数', { kind }), value: t('{{count}} 位{{kind}}', { count: list.data?.total ?? 0, kind }) }}
-        search={{ label: t('搜索{{v0}}', { v0: kind }), placeholder: t('搜索'), value: search, maxLength: 128,
-          onChange: value => { setSearch(value); setPagination(current => ({ ...current, pageIndex: 0 })); } }}
-        columnMenu={{ entries: menu, onToggle: toggle }} />
-      <DataTable table={table} pending={list.isPending} busy={list.isFetching} error={list.error} onRetry={() => void list.refetch()}
-        empty={{ title: t('没有匹配的{{kind}}', { kind }) }} />
-      <DataTablePagination table={table} disabled={list.isFetching} />
-    </div>
-    {importing && <UserImportDialog web={web} onClose={() => setImporting(false)} onImported={refresh} />}
-    {creating && <UserCreateDialog web={web} kind={kind} role={role} administrators={administrators} postsEnabled={canPosts} onClose={() => setCreating(false)} onCreated={refresh} />}
-    {roleTarget && <UserRoleDialog web={web} administrators={administrators} user={roleTarget} credentialsEnabled={canCredentials(roleTarget)} postsEnabled={canPosts} onClose={() => setRoleTargetID(null)} onSaved={refresh} />}
-    {resetTarget && <PasswordResetDialog web={web} user={resetTarget} onClose={() => setResetTargetID(null)} onSaved={refresh} />}
-  </div>;
+  return <ListPageShell
+    title={t('{{kind}}列表', { kind })}
+    description={administrators ? t('管理后台账号及其启用状态') : t('统一账号可分配多个角色，按权限使用业务与管理工作台。')}
+    actions={<>
+      {!administrators && <>
+        {can('exportUsers') && <SpreadsheetDownload label={t('导出用户')} filename="users.xlsx" load={() => web.exportUsers(search)} />}
+        {can('userImportTemplate') && <SpreadsheetDownload label={t('下载导入模板')} filename="users-import-template.xlsx" load={() => web.usersImportTemplate()} />}
+        {can('importUsers') && <Button variant="secondary" onClick={() => setImporting(true)}>{t('导入用户')}</Button>}
+      </>}
+      {canCreate && <Button onClick={() => setCreating(true)}><UserPlus size={15} />{t('新增{{kind}}', { kind })}</Button>}
+    </>}
+    toolbar={{
+      summary: { label: t('{{kind}}总数', { kind }), value: t('{{count}} 位{{kind}}', { count: list.data?.total ?? 0, kind }) },
+      search: {
+        label: t('搜索{{v0}}', { v0: kind }),
+        placeholder: t('搜索'),
+        value: search,
+        maxLength: 128,
+        onChange: value => { setSearch(value); setPagination(current => ({ ...current, pageIndex: 0 })); },
+      },
+      columnMenu: { entries: menu, onToggle: toggle },
+    }}
+    table={{
+      table,
+      pending: list.isPending,
+      busy: list.isFetching,
+      error: list.error,
+      onRetry: () => void list.refetch(),
+      empty: { title: t('没有匹配的{{kind}}', { kind }) },
+    }}
+    pagination={{ table, disabled: list.isFetching }}
+    overlays={<>
+      {importing && <UserImportDialog web={web} onClose={() => setImporting(false)} onImported={refresh} />}
+      {creating && <UserCreateDialog web={web} kind={kind} role={role} administrators={administrators} postsEnabled={canPosts} onClose={() => setCreating(false)} onCreated={refresh} />}
+      {roleTarget && <UserRoleDialog web={web} administrators={administrators} user={roleTarget} credentialsEnabled={canCredentials(roleTarget)} postsEnabled={canPosts} onClose={() => setRoleTargetID(null)} onSaved={refresh} />}
+      {resetTarget && <PasswordResetDialog web={web} user={resetTarget} onClose={() => setResetTargetID(null)} onSaved={refresh} />}
+    </>}
+  />;
 }
 
 function UserCreateDialog({ web, kind, role, administrators, postsEnabled, onClose, onCreated }: {

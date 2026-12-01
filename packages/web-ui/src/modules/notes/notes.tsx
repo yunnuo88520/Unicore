@@ -14,7 +14,7 @@ import type { PageProps } from '../../router';
 
 const initialQuery: NoteQuery = { search: '', status: '', sort: 'updated_at', direction: 'desc', page: 1 };
 
-export function NotesPage({ client, metadata }: PageProps) {
+export function NotesPage({ client, metadata, routeSearch }: PageProps) {
   useLocale();
   const api = client.notes!;
   const fileClient = client.businessFiles?.('notes') ?? client.files;
@@ -25,9 +25,9 @@ export function NotesPage({ client, metadata }: PageProps) {
   const canCreate = canAction(metadata, 'createNote');
   const cache = useQueryClient();
   const message = useMessage();
-  const [query, setQuery] = useState<NoteQuery>(initialQuery);
-  const [search, setSearch] = useState('');
-  const [editing, setEditing] = useState<NoteEntry | 'new' | null>(null);
+  const [query, setQuery] = useState<NoteQuery>(() => ({ ...initialQuery, search: (routeSearch?.search ?? '').slice(0, 128) }));
+  const [search, setSearch] = useState((routeSearch?.search ?? '').slice(0, 128));
+  const [editing, setEditing] = useState<NoteEntry | 'new' | null>(routeSearch?.create === '1' && canCreate ? 'new' : null);
   const [removing, setRemoving] = useState<NoteEntry | null>(null);
   // keepPreviousData: page and filter switches keep the previous cards
   // visible under a busy marker instead of flashing the loading state.

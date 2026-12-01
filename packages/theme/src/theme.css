@@ -235,3 +235,10 @@
     @apply pointer-events-none float-left h-0 text-muted;
   }
 }
+
+/* Overview charts use one stable blue and neutral comparison series in every theme. */
+.overview-panel {
+  --brand-accent: var(--preset-ocean);
+  --primary: var(--preset-ocean);
+  --focus: var(--preset-ocean);
+}

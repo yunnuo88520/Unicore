@@ -52,3 +52,7 @@ return <button aria-label={t('保存')}>{t('保存')}</button>;
 工作区页签使用共享 Tabs（受控 items API）或带同一默认样式的 TabsPrimitive；边框分段栏与强调色选中态统一，长标签在栏内单行滚动，不撑宽页面。className 只作用于容器，不复制到每个 Trigger。面板由调用方提供稳定 id、aria-labelledby，并保留 Radix 的方向键/Home/End 与焦点行为。Standalone 只渲染实际适用能力，不以“不适用”卡片或管理员权限说明暴露平台功能。
 
 表单实现按[表单交互规范](../product/form-interaction.md)：实体抽屉使用固定上置标签、surface 底色与细边框，字段间隔 16px，帮助紧随字段，默认失焦校验；候选搜索使用浮层，不改变后续字段位置。新建/编辑实体以 FormDrawer 为默认入口，组合 `AppForm layout="panel"`、`AppFormBody` 与 `AppFormFooter`，不得逐页设置滚动正文、sticky footer 或抽屉宽度。字段默认单列；只在没有长帮助文字且语义相关时成对排列，显式 `grid-cols-1 items-start sm:grid-cols-2`，375px 单列。必要时使用 `size="lg"`。列表不要再套 Card/CardContent；工具栏、单层表格与分页直接排列。确认、查看和短临时任务仍用 Modal，危险操作用 ConfirmDialog；认证、安装、设置按自身流程。新建页面前阅读该规范。
+
+### 桌面长页面与页脚
+
+`WorkspaceLayout` 的 `footer` 插槽独立于 `main-content`，由组合入口传入 `SiteFooter`。macOS Wails 的共享 shell 扣除 28px 标题条与 inset/floating 外框后固定窗口高度，正文在 `main-content` 内纵向滚动，顶栏与页脚不随长页面移出窗口；Web 继续使用文档滚动。业务页面不设置窗口高度、页脚定位或侧栏偏移。布局验收同时覆盖长概览、720px 窗口、三种侧栏与原生标题条几何。

@@ -80,14 +80,17 @@ Standalone 的 macOS 桌面下载使用 DMG，保留应用拖入 Applications �
 
 ## 4. 仪表盘与组件
 
-机制（`packages/web-ui/src/registry.tsx`、`packages/web-ui/src/pages/overview.tsx`）：
+概览随工作台职责呈现，复用 `@unicore/ui`、TanStack Query 与 Recharts，不按角色名称复制整页：
 
-- 仪表盘不是全角色固定页：widget 经 `DashboardWidgetRegistry.register({id, render(metadata)})` 注册，注册集合由装配入口决定——当前仅管理后台入口注册了 `activity-7d`（近 7 日活动图，仅管理员域数据）。
-- widget 自身读取 bootstrap 元数据（identity_realm/roles/capabilities）决定是否渲染，返回 falsy 即不呈现；平台匿名用户不返回版本/构建信息。
-- 现有 widget：`activity-7d`（管理后台入口，仅管理员域真实统计）。工作台只移除实时监控摘要条及其轮询，保留原有实例信息卡、介绍横幅、业务示例占位、快捷入口与业务 widget；监控详情仍在独立页面呈现。
-- Platform 两域与 Standalone 两载体的顶栏和正文共用连续背景，所有布局均不设顶栏底部分界线。工作台卡片用柔和表面和留白区分，侧栏统一使用圆角面板、实色选中项和可筛选授权菜单的搜索框；语言、明暗切换和主题设置仍在顶栏。内容与可见性仍按上述规则，不增加背景或材质设置。
-- 概览页固定层（运行形态卡/连接方式卡/快捷入口）中，快捷入口按 `canAccess` 过滤；业务占位卡仅用户域显示。
-- 无个人自定义机制；新增 widget 必须声明其可见上下文（形态 + 身份域 + 能力/权限条件），并同步 [功能适用性清单](feature-inventory.md)。
+- Platform 管理端：`super_admin` 展示全站账号、期间新增账号、审计事件和安全关注事件；下方为每日趋势、高频操作 Top 5 和可搜索/按状态筛选/分页的审计明细。`GET /admin/dashboard` 同时要求 `admin:access` 与 superAdmin；受限管理员只展示 `canAccess` 允许的管理入口，不请求全站统计。
+- Platform 用户端：在 Notes 已装配、本人有笔记菜单/权限点及 `notesOverview` operation 授权时，展示本人笔记总量、进行中、期间新增与期间编辑，搭配趋势和最近 5 篇进行中笔记；明细另需 `listNotes`。即使角色有部门或全站数据范围，概览仍仅本人所有。新建继续遵守独立 action/operation 授权。
+- Standalone：Web 与桌面使用同一套本地笔记概览（scope=local），分别经 HTTP 与 Wails 桥请求；不显示账号治理或平台审计。CLI 无 UI。
+- Notes 被裁剪或未授权时，不显示虚构的零指标或业务占位卡，改为当前工作台的可用功能入口。普通用户不请求管理 API；Standalone 不提示联系平台管理员。
+- 时间范围为最近 7/30/90 个 UTC 自然日，含今天尚未结束的部分；对照上一个完整同天数区间。快照指标标记“当前”，不伪造历史环比；上期为 0 时显示新增数，不计算无穷涨幅。编辑数为版本大于 1 的未删除笔记，按最近编辑日去重，含创建同秒发生的编辑，不是编辑次数或历史事件序列。删除及后续编辑会影响历史分布。
+- 管理端明细筛选不改变 KPI、趋势和排行；用户端明细及“继续工作”跨全部日期，不随统计范围收窄。安全关注仅分类 `.failed/.denied/.invalid/.rejected` 审计事件，不等于实例健康或监控告警。
+- 概览使用中性表面、1px 边框、12px 圆角、单一蓝色趋势和中性对照线；数字等宽，明暗主题及中英文共享。初始骨架、无活动/无匹配结果和可重试失败均显式呈现；生产数据失败不回退样例数据。样例仅在测试夹具构造。
+- `DashboardWidgetRegistry.register({id, render(metadata)})` 仍用于应用扩展；可见性由 widget 自身结合形态/工作台/能力/授权判断，服务端独立鉴权。默认不再注册旧 `activity-7d`，避免重复趋势；既有导出保留兼容。无个人拖拽或自定义布局持久化。
+- 顶栏和正文仍共用连续背景，WorkspaceLayout 统一控制几何；运行监控仍在独立页面，概览不额外轮询运行监控。
 
 ### 共享设计系统的呈现边界
 

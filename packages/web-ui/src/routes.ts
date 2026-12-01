@@ -17,7 +17,7 @@ const devRoutes = import.meta.env.DEV && !import.meta.env.VITEST ? defineMessage
 export const routes = defineMessages({
   ...(__FEATURE_NOTES__ ? notes.routes : {} as typeof notes.routes),
   ...devRoutes,
-  overview: { label: '工作台概览', title: '一份核心，无限可能', description: '从这里出发，让同一份业务逻辑运行于 Web、桌面与命令行。', icon: LayoutDashboard },
+  overview: { label: '工作台概览', title: '工作台概览', description: '查看当前工作台的数据与待处理内容。', icon: LayoutDashboard },
   site: { label: '基础设置', title: '基础设置', description: '集中管理站点、品牌与适用的实例配置。', permission: 'settings:read', icon: Settings2, group: 'system' },
   storage:{label:'对象存储',title:'对象存储',description:'按需切换本地与云存储，让业务只关心文件。',permission:'storage:read',icon:Cloud,group:'system'},
   files: { label: '文件管理', title: '文件管理', description: '查看私有文件，管理目录、下载、删除与存储迁移。', icon: Files, group: 'system' },
@@ -54,7 +54,7 @@ export const routes = defineMessages({
 export type Page = keyof typeof routes;
 
 const pageHeadingOwners = new Set<string>([
-  'users', 'administrators', 'roles', 'departments', 'announcements', 'posts',
+  'overview', 'users', 'administrators', 'roles', 'departments', 'announcements', 'posts',
   'tasks', 'menus', 'access-tokens',
   'monitor', 'monitor-services', 'monitor-resources', 'monitor-events', 'files', 'ui-preview', 'not-found',
   'ai-access', 'ai-tools', 'ai-calls', 'ai-oauth',

@@ -30,7 +30,7 @@ type Store interface {
 	Session(context.Context, string) (contracts.User, int, error)
 	DeleteSession(context.Context, string) error
 	SystemLogs(context.Context, ...contracts.AuditLogQuery) (contracts.AuditLogList, error)
-	Dashboard(context.Context) (contracts.Dashboard, error)
+	Dashboard(context.Context, ...contracts.DashboardQuery) (contracts.Dashboard, error)
 	ListRoles(context.Context) (contracts.RoleList, error)
 	RoleOptions(context.Context, string) (contracts.RoleOptions, error)
 	CreateRole(context.Context, contracts.RoleSaveInput, string) (contracts.Role, error)

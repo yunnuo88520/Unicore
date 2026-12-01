@@ -68,7 +68,7 @@
 | 定时任务管理 | 已实现（内置任务 + 白名单执行器） | 不装配（web 仅 localCron 日志保留¹；desktop 无²） | 不装配 | unicore_scheduled_jobs | `internal/scheduler/scheduler.go`、`cmd/server/main.go` |
 | 系统更新 | 条件支持：编译期 updater；管理端（updates:read/apply），后台每 6 小时检查；tar 可更新、Docker 仅检查 | 条件支持：同一编译开关与后台检查；web `/updates` 仅 loopback¹；desktop 原生更新²；关闭时两载体只保留版本号 | 不装配 | 更新缓存（含检查尝试时间）+ 任务状态 | `internal/updates/service.go`、`internal/adapter/http/updates.go`、[更新指南](../product/updates.md) |
 | 审计日志 | 已实现（写入 + 元数据 + 查询/导出/流式跟踪） | 受限：仅写 core 审计表，无查询面（D17 已裁决为设计现状） | 不装配 | unicore_audit_logs(+metadata) | `internal/adapter/storage/sqlstore/audit.go`、`internal/adapter/http/logs.go` |
-| 管理员仪表盘 | 已实现（成员计数/近期审计/7 日活跃） | 不装配 | 不适用 | 只读聚合 | `internal/adapter/http/dashboard.go` |
+| 管理工作台概览 | 已实现：super_admin 全站账号/新增/事件/安全关注，7/30/90 日趋势、Top 5、筛选分页明细；受限管理员仅已授权入口 | 不装配 | 不适用 | 现有账号与审计表只读聚合 | `internal/adapter/http/dashboard.go`、`internal/adapter/storage/platformsql/dashboard.go` |
 | 角色高级 API 目录（无独立页面） | 已实现（roles:read；授权需超管） | 不装配 | 不适用 | 契约派生 | `internal/platform/operations.go` |
 | Prometheus 指标 | 条件支持（--monitor-listen） | 条件支持（web 载体 --monitor-listen，仅 loopback；GUI 无指标面）¹ | 不适用 | 内存 | `internal/observability/metrics.go`、`internal/config/config.go` |
 | 日志保留策略 | 已实现（logging.retention_days 设置） | 受限：启动时限值¹；desktop 固定保留² | 不适用 | 日志文件 | `internal/settings/logging.go`、`cmd/server/main.go` |
@@ -92,6 +92,7 @@
 | Bootstrap 元数据 | 已实现 | 已实现¹² | 不适用（无 HTTP/桥） | 无 | `internal/runtime/profile.go`、`internal/adapter/desktop/bridge.go` |
 | 健康检查 | 已实现 | 已实现¹ | 不适用 | 无 | `internal/adapter/http/policy.go` |
 | Notes 业务模块 | 「我的笔记」只列本人；「笔记管理」按标题、作者及状态即时筛选，列显隐使用设备偏好，列表不返回正文或附件；按权限和数据范围预览正文、编辑标题和正文、修改状态、软删除；写入留审计；管理入口仅在管理员工作台业务区；用户工作区只呈现「我的笔记」；FEATURE_NOTES 可裁剪 | 已实现（local scope）；两载体同开关¹²，不提供管理页 | 不装配（模块特性关闭） | unicore_example_notes（复用，无迁移） | `internal/modules/notes/`、[业务样板](../03-runbooks/business-example.md) |
+| 个人/本地工作台概览 | Notes 能力与显式授权下只统计本人，含 KPI、UTC 趋势、继续工作及明细；不扩大部门范围 | 已实现，local scope；Web 与 Wails 等效，Notes 裁剪时显示可用入口 | 不适用 | 现有笔记表只读聚合，无迁移 | `internal/modules/notes/storage/notessql/overview.go`、`packages/web-ui/src/pages/overview.tsx` |
 | 可注册业务控制台 | Platform 派生应用可注册独立入口、布局、导航和页面准入；`ConsoleShellProps.workspaces` 与 `WorkspaceSwitcher` 提供会话权限过滤后的 user/admin/custom 工作台切换目标；复用统一会话与既有 API 权限 | 不装配 | 不装配 | 代码注册，无新持久化 | `packages/web-ui/src/console-registry.tsx`、`packages/web-ui/src/workspace-switcher.tsx` |
 
 ### 共享设计系统（UI 基础能力，非新增业务）

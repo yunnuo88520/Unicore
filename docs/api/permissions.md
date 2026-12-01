@@ -15,7 +15,7 @@
 
 | 权限 | API（均在 /api/v1 下） |
 | --- | --- |
-| admin:access | POST /admin/core/execute；GET /admin/dashboard（管理员工作台统计） |
+| admin:access | POST /admin/core/execute；GET /admin/dashboard（全站工作台统计，另须 super_admin） |
 | users:read/create/update | GET/POST /admin/users；PATCH /admin/users/{id}，用户域 role 可为 user 或任意自建角色；用户保存可携带 post_ids 多岗位，列表支持 post_id 过滤；GET /admin/users/role-options（返回统一角色选项，users:read/create/update 任一可调；分配仍仅超管）；实际修改登录邮箱还须 users:credentials:write 及其范围 |
 | users:credentials:write | POST /admin/users/{id}/password；PATCH /admin/users/{id} 实际修改规范化后的登录邮箱时追加校验。可委派普通业务目标；完整目标具有 HasManagementAccess 时仅 super_admin；管理端凭据写一律禁止 PAT，不自动授予旧角色 |
 | administrators:read/create/update | GET/POST /admin/administrators；PATCH /admin/administrators/{id}，统一账号管理的旧别名（均仅 super_admin），新界面使用 /admin/users 与 role_ids |
@@ -102,3 +102,9 @@ PUT 角色必须携带读取到的正整数 version；缺失/非法拒绝输入�
 会话不从 operation_ids 推导 action_ids，已初始化空数组始终为空。启动可回填当前注册动作节点供编辑器选择，但不向已初始化角色授予按钮；未初始化旧角色的一次性物化保留。已有显式 operation/action 所需的 all 权限点兼容派生继续保留，菜单与 any 操作从不产生兄弟权限点。
 
 个人访问令牌按 [ADR-0044](../adr/ADR-0044-role-bound-personal-tokens.md) 绑定一个已分配角色，每次请求及管理写事务均只使用该角色的权限、operation 与数据范围。本人管理走浏览器 account/tokens、token-roles；全局 `/admin/access-tokens*` 只允许 super_admin，读取要求 tokens:read，签发/续期/作废要求 tokens:write，写请求还要求 CSRF。PAT 不能调用这些凭证管理入口，超级管理员角色令牌也不能调用 superAdmin 保留接口。
+
+## 概览数据范围
+
+`adminDashboard` 为管理端 `superAdmin` 保留接口，`admin:access`、概览菜单或旧 operation 授权均不能单独获得全站账号/审计聚合。受限管理员首页只提供已授权页面入口。
+
+`notesOverview` 使用 `notes:access` 与独立 operation 授权，Platform 始终按请求会话的 `user/<id>` 聚合，不接受客户端 owner，也不扩大到部门/全站数据范围；只返回计数、每日分布和最近 5 条进行中笔记元数据，不返回正文或附件。Standalone 使用 local scope，桌面由 `NotesOverview` 桥接。此接口遵循 Notes 构建裁剪；既有自定义角色不自动追加授权。统计支持 UTC 7/30/90 日，详见 [工作台呈现](../00-product/feature-presentation.md#4-仪表盘与组件)。

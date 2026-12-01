@@ -85,6 +85,13 @@ html, body { overflow-x: clip; }
   --wails-draggable: drag;
 }
 :root[data-desktop=mac] .app-shell .topbar { top: 28px; }
+/* Native windows keep chrome/footer in view while long pages scroll inside the content slot. */
+:root[data-desktop=mac] .app-shell > .main-shell {
+  block-size: calc(100dvh - var(--shell-titlebar-height) - var(--shell-frame-block-margin));
+  overflow: hidden;
+}
+:root[data-desktop=mac] .app-shell .main-content { overflow-y: auto; }
+:root[data-desktop=mac] .app-shell > .main-shell > .topbar { position: relative; top: auto; }
 /* Keep the inset geometry without framing the header and content as separate panels. */
 @media (min-width: 768px) {
   :root:not([data-layout=full]):is([data-sidebar=inset], [data-sidebar=floating]) .main-shell {

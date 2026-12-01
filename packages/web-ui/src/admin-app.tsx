@@ -14,6 +14,7 @@ import { pageOwnsHeading } from './routes';
 // Administration pages load on demand: the admin entry must not pull the
 // whole console before the first screen renders.
 const lazyPage = (loader: () => Promise<{ default: PageComponent }>) => lazy(loader);
+const AdminOverviewPage = lazyPage(() => import('./pages/admin/overview').then(m => ({ default: m.AdminOverviewPage })));
 const AdminStoragePage = lazyPage(() => import('./pages/admin/storage').then(m => ({ default: m.AdminStoragePage })));
 const AdminFilesPage = lazyPage(() => import('./pages/admin/files').then(m => ({ default: m.AdminFilesPage })));
 const AdminUsersPage = lazyPage(() => import('./pages/admin/users').then(m => ({ default: m.AdminUsersPage })));
@@ -49,6 +50,7 @@ export function AdministrationPage(props: PageProps) {
 
 function renderAdminPage(props: PageProps) {
   switch (props.page) {
+    case 'overview': return <AdminOverviewPage {...props} />;
     case 'note-management': return AdminNoteManagementPage && <AdminNoteManagementPage {...props} />;
     case 'site': case 'mail': case 'account-policy': return <AdminMailSettingsPage {...props} />;
     case 'storage': return props.client.storage && <AdminStoragePage {...props} />;

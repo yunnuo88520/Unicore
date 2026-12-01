@@ -26,9 +26,9 @@ it('keeps local preferences in the top bar and removes demo navigation', async (
   expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
   for (const name of ['核心实验室', '文件管理', '外观设置']) expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
   expect(document.querySelector('.sidebar-utilities')).toBeNull();
-  expect(await screen.findByRole('region', { name: '运行状态' })).toBeVisible();
-  expect(screen.getByRole('heading', { name: '我的项目' })).toBeVisible();
-  expect(screen.getByRole('heading', { name: '最近动态' })).toBeVisible();
+  expect(await screen.findByRole('heading', { name: '本地工作台' })).toBeVisible();
+  expect(screen.queryByRole('heading', { name: '我的项目' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: '最近动态' })).not.toBeInTheDocument();
   expect(screen.queryByRole('region', { name: '运行状态摘要' })).not.toBeInTheDocument();
   expect(screen.queryByText(/Wails Bridge|Web 平台|CLI/)).not.toBeInTheDocument();
   expect(api.monitorSnapshot).not.toHaveBeenCalled();

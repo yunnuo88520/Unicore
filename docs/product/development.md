@@ -139,3 +139,7 @@ make build-web build-cli
 优先在 `/api/v1/<module>/<business-version>/...` 组织业务版本。确需独立根时，在唯一 OpenAPI 声明完整 `/api/vN/...` 路径与 x-unicore 策略，生成 SDK operation，然后通过 `httpadapter.Config.APIVersions` 登记 `APIVersion{Root: "/api/v2", Register: registerBusiness}`。Register 接收受控 Chi router；嵌套注册仍逐叶子匹配完整契约。不要自行 Mount 原始 handler、重写成 v1 或手拼客户端路径。
 
 所有显式根共享维护模式（bootstrap/admin/health 例外）、profile、会话/权限、PAT、CSRF/Origin、登录限流、审计与 JSON 错误。模块用 `httpadapter.RequestSession(r)` 读取已鉴权主体，不能通过重新读 Cookie 扩大 Bearer 主体。v1 的认证/OIDC/文件接口保持原路径，不自动复制；未知根 404，未声明叶子 fail-closed。新增模块的真实路由↔契约遍历须覆盖完整注册表。
+
+## 扩展概览
+
+默认首页已按管理、个人及本地上下文提供真实数据模板。管理页在 `pages/admin/overview.tsx` 单独装配，个人及本地页在 `pages/overview.tsx`，共享可视化位于 `components/overview/`。应用可继续通过 `DashboardWidgetRegistry` 注册唯一 id 的 widget，自行依据形态、工作台和授权判断呈现；读写数据仍经 AppClient，服务端独立鉴权。不要用运行正常常量、样例指标或重复活动图填补生产空态。新增业务指标先确定主体、时间口径和数据源，再替换笔记样板；不要把用户布局直接复制为管理端。

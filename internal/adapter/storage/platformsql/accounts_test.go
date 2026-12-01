@@ -170,6 +170,9 @@ func exerciseMailLifecycle(t *testing.T, ctx context.Context, store *sqlstore.St
 	}
 	request("unknown@example.test", "reset")
 	request(input.Email, "reset")
+	// Requests use the wall clock; advance the worker clock after password
+	// hashing so a slow race build cannot leave newly queued mail in the future.
+	now = max(now, int(time.Now().Unix()))
 	if err = mail.Tick(ctx, now+12); err != nil {
 		t.Fatal(err)
 	}
@@ -203,14 +206,18 @@ func exerciseMailLifecycle(t *testing.T, ctx context.Context, store *sqlstore.St
 	if err = repository.QueueAccountToken(ctx, input.Email, "reset", platform.Hash(platform.Token()), now+3600, mail.Encrypt(mailer.Message{To: input.Email, Subject: "lease", Body: "test"})); err != nil {
 		t.Fatal(err)
 	}
+	now = max(now, int(time.Now().Unix()))
 	firstBatch, err := repository.ClaimMails(ctx, now+21, 1)
 	if err != nil || len(firstBatch) != 1 {
-		t.Fatal(err)
+		t.Fatalf("initial lease claim: %d jobs, %v", len(firstBatch), err)
 	}
 	first := firstBatch[0]
 	secondBatch, err := repository.ClaimMails(ctx, now+82, 1)
+	if err != nil || len(secondBatch) != 1 {
+		t.Fatalf("recovered lease claim: %d jobs, %v", len(secondBatch), err)
+	}
 	second := secondBatch[0]
-	if err != nil || len(secondBatch) != 1 || first.ID != second.ID || first.Lease == second.Lease {
+	if first.ID != second.ID || first.Lease == second.Lease {
 		t.Fatal("abandoned lease not recovered", err)
 	}
 	if err = repository.FinishMail(ctx, first, true, now+83); err != nil {

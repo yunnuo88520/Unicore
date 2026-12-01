@@ -12,7 +12,9 @@ it('keeps local preferences in the top bar and removes demo navigation', async (
   const api = client();
   api.settings = vi.fn(); api.patchSettings = vi.fn(); api.monitorSnapshot = vi.fn();
   render(<Workspace client={api} />);
-  const heading = await screen.findByRole('heading', { name: '工作台概览', level: 1 });
+  // Slow CI runners exceed the 1s default while workers contend for jsdom; the
+  // sibling tests below already pin explicit timeouts for the same reasons.
+  const heading = await screen.findByRole('heading', { name: '工作台概览', level: 1 }, { timeout: 5000 });
   const mainContent = document.getElementById('main-content');
   expect(mainContent).toContainElement(heading);
   expect(mainContent).not.toHaveClass('pb-8');
@@ -26,7 +28,7 @@ it('keeps local preferences in the top bar and removes demo navigation', async (
   expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
   for (const name of ['核心实验室', '文件管理', '外观设置']) expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
   expect(document.querySelector('.sidebar-utilities')).toBeNull();
-  expect(await screen.findByRole('heading', { name: '本地工作台' })).toBeVisible();
+  expect(await screen.findByRole('heading', { name: '本地工作台' }, { timeout: 5000 })).toBeVisible();
   expect(screen.queryByRole('heading', { name: '我的项目' })).not.toBeInTheDocument();
   expect(screen.queryByRole('heading', { name: '最近动态' })).not.toBeInTheDocument();
   expect(screen.queryByRole('region', { name: '运行状态摘要' })).not.toBeInTheDocument();

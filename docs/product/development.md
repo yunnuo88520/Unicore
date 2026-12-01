@@ -142,4 +142,6 @@ make build-web build-cli
 
 ## 扩展概览
 
-默认首页已按管理、个人及本地上下文提供真实数据模板。管理页在 `pages/admin/overview.tsx` 单独装配，个人及本地页在 `pages/overview.tsx`，共享可视化位于 `components/overview/`。应用可继续通过 `DashboardWidgetRegistry` 注册唯一 id 的 widget，自行依据形态、工作台和授权判断呈现；读写数据仍经 AppClient，服务端独立鉴权。不要用运行正常常量、样例指标或重复活动图填补生产空态。新增业务指标先确定主体、时间口径和数据源，再替换笔记样板；不要把用户布局直接复制为管理端。
+框架提供按管理、个人及本地上下文区分的概览外壳和共享可视化，不要求派生产品保留笔记。管理页在 `pages/admin/overview.tsx` 单独装配，通用个人/本地入口在 `pages/overview.tsx`，共享 KPI、趋势、面板和表面规范位于 `components/overview/`。默认笔记业务模板独立放在 `modules/notes/overview.tsx`，用于演示真实数据、继续工作、筛选与近期更新；`FEATURE_NOTES=false` 时该 chunk 与笔记请求一并移除，框架入口仍可使用。
+
+接入自己的业务时，先关闭或替换 Notes demo，再通过 `DashboardWidgetRegistry` 注册唯一 id 的 widget，并将 registry 传入对应的 `Workspace` 或 `AdminWorkspace`。widget 在组件内经 AppClient/Query 读取真实数据，自行依据形态、工作台和授权判断呈现；服务端独立鉴权。完整业务工作台也可使用前述独立控制台扩展。不要用运行正常常量、样例指标或重复活动图填补生产空态；新增指标先确定主体、时间口径和数据源，按各工作台职责组织内容。

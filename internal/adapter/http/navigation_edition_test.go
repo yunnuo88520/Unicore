@@ -152,7 +152,7 @@ func testNotesEditionNavigation(t *testing.T, directory, stage string, database 
 		t.Fatal("stored module configuration changed across builds")
 	}
 	if stage == "fresh" && len(noteNavigationNodes(input.Nodes)) != 0 {
-		t.Fatal("disabled fresh instance seeded Notes")
+		t.Fatalf("disabled fresh instance seeded Notes: %+v", noteNavigationNodes(input.Nodes))
 	}
 	if stage != "fresh" && len(noteNavigationNodes(input.Nodes)) < 3 {
 		t.Fatal("existing instance lost its note pages/actions")

@@ -17,6 +17,7 @@ Web 与桌面复用 React 页面和 Go 用例，分别通过 HTTP 与 Wails 调�
 | HTTP | `internal/adapter/http/notes.go` |
 | Wails 桥贡献 | `internal/modules/notes/desktop/notes.go` |
 | SDK 与页面 | `packages/sdk/src/index.ts`、`packages/web-ui/src/modules/notes/` |
+| 可裁剪概览示例 | `packages/web-ui/src/modules/notes/overview.tsx`；框架外壳与通用组件位于 `pages/overview.tsx`、`components/overview/` |
 | 存储与页面测试 | `internal/modules/notes/storage/notes_test.go`、`tests/e2e/notes.spec.ts` |
 
 ## 资源归属与并发编辑

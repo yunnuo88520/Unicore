@@ -70,6 +70,8 @@ html, body { overflow-x: clip; }
    restores its original 12px inset underneath, and elastic overscroll is
    disabled so the whole page cannot be pulled down. */
 .titlebar-strip { display: none; }
+/* The shared shell owns overview canvas styling, including its header and footer. */
+.main-shell[data-canvas=overview] { --workspace-background: var(--overview-canvas); }
 :root[data-desktop=mac] { overscroll-behavior: none; }
 :root[data-desktop=mac] .app-shell { --shell-titlebar-height: 28px; padding-block-start: 28px; }
 :root[data-desktop=mac] .app-shell :where(*) { --wails-draggable: no-drag; }
@@ -84,6 +86,7 @@ html, body { overflow-x: clip; }
   z-index: 25;
   --wails-draggable: drag;
 }
+:root[data-desktop=mac] .app-shell[data-canvas=overview] > .titlebar-strip { background: var(--overview-canvas); }
 :root[data-desktop=mac] .app-shell .topbar { top: 28px; }
 /* Native windows keep chrome/footer in view while long pages scroll inside the content slot. */
 :root[data-desktop=mac] .app-shell > .main-shell {

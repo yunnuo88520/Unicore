@@ -16,6 +16,22 @@ async function capture(page: Page, info: TestInfo, context: string) {
       }
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      const surfaces = await page.evaluate(() => {
+        const canvas = getComputedStyle(document.querySelector('.main-shell')!);
+        const card = getComputedStyle(document.querySelector('.overview-stat')!);
+        const overview = getComputedStyle(document.querySelector('.overview-panel')!);
+        const sidebar = getComputedStyle(document.querySelector('.sidebar')!);
+        return { canvas: canvas.backgroundColor, card: card.backgroundColor, primary: overview.getPropertyValue('--primary'), sidebarPrimary: sidebar.getPropertyValue('--primary') };
+      });
+      expect(surfaces.canvas).not.toBe(surfaces.card);
+      expect(surfaces.primary).toBe(surfaces.sidebarPrimary);
+      // Capture the composed page from its top after the quick-filter scroll.
+      // Fixed navigation otherwise appears midway down a full-page screenshot.
+      await page.evaluate(() => {
+        (document.activeElement as HTMLElement | null)?.blur();
+        window.scrollTo({ top: 0, behavior: 'instant' });
+      });
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
       await page.screenshot({ path: `${directory}/${context}-${width}-${theme}.png`, fullPage: true, animations: 'disabled' });
     }
   }
@@ -31,7 +47,7 @@ test('standalone overview grows from empty local data and continues into real no
   await installStandalone(instance);
   await page.goto(instance.url);
   await expect(page.getByRole('heading', { name: '工作台概览', exact: true })).toBeVisible();
-  await expect(page.getByText('本期暂无活动', { exact: true })).toBeVisible();
+  await expect(page.getByText('还没有笔记', { exact: true })).toBeVisible();
   await expect(page.getByText('暂时没有进行中的笔记', { exact: true })).toBeVisible();
   const api = sdkClient(instance.url, 'user'); await api.bootstrap();
   const note = await api.createNote({ title: 'Local release checklist', body: 'A realistic local work item', status: 'open' });
@@ -43,13 +59,34 @@ test('standalone overview grows from empty local data and continues into real no
   expect(await stats.locator('strong').first().evaluate(element => parseFloat(getComputedStyle(element).fontSize))).toBeGreaterThanOrEqual(24);
   await expect(stats.locator('article').filter({ hasText: '本期编辑' }).locator('strong')).toHaveText('1');
   await expect(page.getByRole('link', { name: /Local release checklist/ }).first()).toBeVisible();
+  for (const [title, status] of [['Storage provider review', 'open'], ['Keyboard navigation notes', 'open'], ['Quarterly planning', 'open'], ['Archived launch notes', 'done']] as const) {
+    await api.createNote({ title, body: '', status });
+  }
+  await page.getByRole('button', { name: '刷新概览' }).click();
+  const recent = page.getByRole('region', { name: '近期更新', exact: true });
+  const latest = (await api.listNotes({ search: '', status: '', sort: 'updated_at', direction: 'desc', page: 1 }, 'mine')).items.slice(0, 5);
+  await expect(recent.getByRole('link')).toHaveCount(5);
+  for (const note of latest) await expect(recent.getByRole('link', { name: note.title, exact: false })).toBeVisible();
   await chooseOption(page, '统计范围', '最近 30 天');
-  await page.getByText('查看每日数据', { exact: true }).click();
-  await expect(page.getByRole('table').first().getByRole('row')).toHaveCount(31);
-  await page.getByText('查看每日数据', { exact: true }).click();
-  await chooseOption(page, '笔记状态', '已完成');
+  await expect(stats.locator('article').filter({ hasText: '本期新增' }).locator('strong')).toHaveText('6');
+  await expect(page.getByRole('heading', { name: '笔记活动', exact: true })).toHaveCount(0);
+  await page.setViewportSize({ width: info.project.name === 'mobile' ? 375 : 1280, height: 720 });
+  const details = page.getByRole('region', { name: '笔记明细', exact: true });
+  const search = details.getByRole('searchbox', { name: '搜索笔记标题' });
+  await search.fill('missing-work-item'); await search.press('Enter');
+  await expect(details.getByText('没有匹配的笔记', { exact: true })).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.getByRole('button', { name: '已完成', exact: true }).click();
+  await expect(page.getByRole('combobox', { name: '笔记状态', exact: true })).toContainText('已完成');
+  await expect(search).toHaveValue('');
   await expect(page.getByRole('table')).toContainText('Completed research');
   await expect(page.getByRole('table')).not.toContainText('Local release checklist');
+  await expect.poll(() => details.evaluate(element => {
+    const rect = element.getBoundingClientRect();
+    const header = document.querySelector('.topbar')!.getBoundingClientRect();
+    return rect.top >= header.bottom - 1 && rect.bottom <= innerHeight + 1;
+  })).toBe(true);
+  for (const note of latest) await expect(recent.getByRole('link', { name: note.title, exact: false })).toHaveCount(1);
   await capture(page, info, 'local');
   await page.getByRole('link', { name: /Local release checklist/ }).first().click();
   await expect(page.getByRole('heading', { name: 'Local release checklist', exact: true })).toBeVisible();
@@ -62,6 +99,14 @@ test('standalone overview grows from empty local data and continues into real no
   await expect(page.getByRole('heading', { name: 'Continue working', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Overview', exact: true })).toBeVisible();
   await capture(page, info, 'local-en');
+  const originalAccent = await page.locator('.overview-panel').evaluate(element => getComputedStyle(element).getPropertyValue('--primary'));
+  await page.getByRole('button', { name: 'Appearance', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Appearance', exact: true }).locator('.preference-accent').getByRole('button', { name: 'Ocean', exact: true }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('html')).toHaveAttribute('data-accent', 'ocean');
+  const customAccent = await page.locator('.overview-panel').evaluate(element => getComputedStyle(element).getPropertyValue('--primary'));
+  expect(customAccent).not.toBe(originalAccent);
+  expect(customAccent).toBe(await page.locator('.sidebar').evaluate(element => getComputedStyle(element).getPropertyValue('--primary')));
 });
 
 test('platform governance and personal overviews expose different real data', async ({ page, instance }, info) => {
@@ -91,6 +136,11 @@ test('platform governance and personal overviews expose different real data', as
   await search.fill(''); await search.press('Enter');
   await expect(page.getByRole('table')).toContainText('auth.login.failed');
   await chooseOption(page, '统计范围', '最近 90 天');
+  await expect(page.getByRole('table')).toContainText('auth.login.failed');
+  await page.getByText('查看每日数据', { exact: true }).click();
+  await expect(page.getByRole('table').first().getByRole('row')).toHaveCount(91);
+  await page.getByText('查看每日数据', { exact: true }).click();
+  await chooseOption(page, '统计范围', '最近 7 天');
   await expect(page.getByRole('table')).toContainText('auth.login.failed');
   await capture(page, info, 'management');
   await english(page); await expect(page.getByRole('heading', { name: 'Top 5 operations' })).toBeVisible();

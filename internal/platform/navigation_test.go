@@ -10,6 +10,20 @@ import (
 	"github.com/yunnuo/unicore/internal/contracts"
 )
 
+func TestDefaultActionsUseAvailableOperations(t *testing.T) {
+	actions := DefaultActions(DefaultNavigation())
+	if len(actions) == 0 {
+		t.Fatal("framework actions must remain available")
+	}
+	for _, action := range actions {
+		for _, id := range action.OperationIds {
+			if _, ok := Operation(id); !ok {
+				t.Fatalf("action %s references an unavailable operation %s", action.ID, id)
+			}
+		}
+	}
+}
+
 // frontendPageOrder extracts the authoritative defaultPageOrder from the
 // shared frontend navigation model, so seed drift on either side fails here
 // instead of surfacing as wrong sidebars.

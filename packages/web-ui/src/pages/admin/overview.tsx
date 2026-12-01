@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { createColumnHelper, tableFeatures, useTable } from '@tanstack/react-table';
 import type { Dashboard, DashboardQuery, WebClient } from '@unicore/sdk';
 import { Badge, EmptyState, SimpleSelect } from '@unicore/ui';
-import { ScrollText } from 'lucide-react';
+import { Activity, ScrollText, ShieldAlert, UserPlus, Users } from 'lucide-react';
 import { useI18n } from '../../i18n';
 import { auditActionLabel } from './audit-labels';
 import { isAdministrator } from '../../routes';
@@ -45,17 +45,17 @@ function GovernanceOverview({ web }: { web: WebClient }) {
     <OverviewHeader description={t('平台治理 · 账号增长、操作活动与安全关注')} days={query.days} onDays={days => setQuery(current => ({ ...current, days, page: 1 }))} generatedAt={data?.generated_at} busy={summary.isFetching} onRefresh={() => void summary.refetch()} />
     {summary.isPending ? <OverviewLoading /> : summary.isError ? <OverviewError retry={() => void summary.refetch()} /> : data && <>
       <section aria-label={t('平台统计')} className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-        <Metric label={t('账号总量')} value={data.total_users} detail={t('统一账号，包含管理成员')} status={<SnapshotBadge />} />
-        <Metric label={t('本期新增账号')} value={data.new_users} previous={data.previous_new_users} />
-        <Metric label={t('操作事件')} value={data.events} previous={data.previous_events} />
-        <Metric label={t('安全关注事件')} value={data.attention} previous={data.previous_attention} status={data.attention > 0 ? <Badge variant="warning">{t('需关注')}</Badge> : <Badge variant="success">{t('无异常事件')}</Badge>} />
+        <Metric icon={Users} label={t('账号总量')} value={data.total_users} detail={t('统一账号，包含管理成员')} status={<SnapshotBadge />} />
+        <Metric icon={UserPlus} label={t('本期新增账号')} value={data.new_users} previous={data.previous_new_users} />
+        <Metric icon={Activity} label={t('操作事件')} value={data.events} previous={data.previous_events} />
+        <Metric icon={ShieldAlert} label={t('安全关注事件')} value={data.attention} previous={data.previous_attention} attention={data.attention > 0} decreaseIsGood status={data.attention > 0 ? <Badge variant="warning">{t('需关注')}</Badge> : <Badge variant="subtle">{t('无关注事件')}</Badge>} />
       </section>
-      <div className="grid min-w-0 gap-4 lg:grid-cols-12">
+      <div className="grid min-w-0 items-start gap-4 lg:grid-cols-12">
         <Trend title={t('平台活动')} hint={t('审计事件按日汇总；关注事件属于操作事件的子集。')} data={data.activity.map(row => ({ date: row.date, primary: row.count, secondary: row.attention }))} primary={t('操作事件')} secondary={t('需关注')} />
         <Panel title={t('高频操作 Top 5')} hint={t('所选范围内的事件数量，不受明细筛选影响。')} className="lg:col-span-4">
-          {data.top_actions.length ? <ol className="flex flex-col gap-5 px-5 pb-6 pt-5">{data.top_actions.map((item, index) => <li key={item.action}>
-            <div className="mb-2 flex min-w-0 items-center gap-2 text-xs"><span className="w-3 shrink-0 tabular-nums text-subtle">{index + 1}</span><span className="truncate text-ink" title={item.action}>{auditActionLabel(item.action)}</span><span className="ms-auto shrink-0 tabular-nums text-muted">{numberText(item.count)}</span></div>
-            <div className="h-1.5 overflow-hidden rounded-full bg-surface-alt"><div className="h-full rounded-full bg-accent" style={{ width: `${item.count / Math.max(1, data.top_actions[0].count) * 100}%` }} /></div>
+          {data.top_actions.length ? <ol className="flex flex-col gap-2 p-5">{data.top_actions.map((item, index) => <li key={item.action} className="relative isolate min-w-0 overflow-hidden rounded-md">
+            <span aria-hidden="true" className="absolute inset-y-0 start-0 -z-10 rounded-md bg-primary/10" style={{ width: `${item.count / Math.max(1, data.top_actions[0].count) * 100}%` }} />
+            <div className="flex min-w-0 items-center gap-2 px-3 py-2.5 text-xs"><span className="w-3 shrink-0 tabular-nums text-muted">{index + 1}</span><span className="min-w-0 truncate text-ink" title={item.action}>{auditActionLabel(item.action)}</span><span className="ms-auto shrink-0 tabular-nums text-ink">{numberText(item.count)}</span></div>
           </li>)}</ol> : <div className="flex min-h-64 items-center justify-center p-5"><EmptyState title={t('暂无操作排行')} description={t('发生操作后，这里将展示真实的高频事件。')} /></div>}
         </Panel>
       </div>
@@ -65,7 +65,7 @@ function GovernanceOverview({ web }: { web: WebClient }) {
         <DataTableToolbar search={{ label: t('搜索操作或操作人 ID'), placeholder: t('搜索操作或操作人 ID'), maxLength: 128, value: search, onChange: setSearch, onSubmit: () => setQuery(current => ({ ...current, search, page: 1 })) }}>
           <SimpleSelect label={t('事件状态')} value={query.status} className="w-36" onChange={status => setQuery(current => ({ ...current, status: status as DashboardQuery['status'], page: 1 }))} options={[{ value: '', label: t('全部状态') }, { value: 'normal', label: t('常规') }, { value: 'attention', label: t('需关注') }]} />
         </DataTableToolbar>
-        <DataTable compactHiddenColumns={['actor', 'created']} table={table} pending={summary.isPending} busy={summary.isFetching} error={summary.error} onRetry={() => void summary.refetch()} wrapperClassName="rounded-xl" className="[&_th:last-child]:text-right" empty={{ icon: ScrollText, title: t('没有匹配的操作记录'), hint: t('试试其他关键词、状态或统计范围。') }} />
+        <DataTable compactHiddenColumns={['actor', 'created']} table={table} pending={summary.isPending} busy={summary.isFetching} error={summary.error} onRetry={() => void summary.refetch()} wrapperClassName="rounded-xl border-overview-line/80" className="[&_th]:h-10 [&_td]:py-3 [&_th:last-child]:text-right" empty={{ icon: ScrollText, title: t('没有匹配的操作记录'), hint: t('试试其他关键词、状态或统计范围。') }} />
         <DataTablePagination page={query.page} pageSize={data?.page_size ?? 10} total={data?.audit_total ?? 0} disabled={summary.isFetching} onPageChange={page => setQuery(current => ({ ...current, page }))} />
       </div>
     </Panel>

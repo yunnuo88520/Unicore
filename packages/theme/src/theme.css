@@ -17,6 +17,7 @@
   /* Palette mapped onto runtime tokens that switch with [data-theme]/[data-accent]. */
   --color-background: var(--bg);
   --color-workspace: var(--workspace-background);
+  --color-overview-line: var(--overview-border);
   --color-surface: var(--surface);
   --color-surface-soft: var(--surface-soft);
   --color-field: var(--surface-alt);
@@ -137,6 +138,7 @@
   /* Shadows from tokens. */
   --shadow-control: var(--elevation-control);
   --shadow-card: var(--elevation-card);
+  --shadow-overview: var(--elevation-overview);
   --shadow-floating: var(--elevation-floating);
   --shadow-overlay: var(--elevation-overlay);
   /* Tailwind shadow utilities require full shadows, not the legacy color-only tokens. */
@@ -234,11 +236,4 @@
     content: attr(data-placeholder);
     @apply pointer-events-none float-left h-0 text-muted;
   }
-}
-
-/* Overview charts use one stable blue and neutral comparison series in every theme. */
-.overview-panel {
-  --brand-accent: var(--preset-ocean);
-  --primary: var(--preset-ocean);
-  --focus: var(--preset-ocean);
 }

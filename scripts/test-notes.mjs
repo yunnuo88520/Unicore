@@ -32,6 +32,7 @@ try{
    assert.equal(features.notes,enabled);
    const manifest=JSON.parse(readFileSync(`apps/${app}/static/.vite/manifest.json`,'utf8'));
    assert.equal(Object.keys(manifest).some(key=>key.endsWith('/modules/notes/notes.tsx')),enabled,`${app}: notes page chunk exclusion`);
+   assert.equal(Object.keys(manifest).some(key=>key.endsWith('/modules/notes/overview.tsx')),enabled,`${app}: notes overview chunk exclusion`);
    assert(Object.keys(manifest).some(key=>key.endsWith('/pages/appearance.tsx')),`${app}: settings foundation retained`);
   }
   run('go',['build','-tags',tags,'-o',join(directory,'server'),'./cmd/server'],env);

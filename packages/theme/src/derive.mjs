@@ -26,6 +26,7 @@ export function derivePalette(accent, modes) {
     // Legacy shadow-tint/modal remain colors: shell CSS composes them into its own shadows.
     const key = '#000000';
     const elevations = {
+      'elevation-overview': `0 1px 2px ${opacity(key, dark ? .12 : .03)}`,
       'elevation-control': `0 1px 2px ${opacity(key, dark ? .12 : .06)}, 0 1px 3px ${opacity(key, dark ? .16 : .10)}`,
       'elevation-card': `0 2px 4px -1px ${opacity(key, dark ? .12 : .06)}, 0 4px 6px -1px ${opacity(key, dark ? .18 : .10)}`,
       'elevation-floating': `0 1px 1px ${opacity(key, dark ? .14 : .04)}, 0 4px 6px -1px ${opacity(key, dark ? .10 : .05)}, 0 12px 24px ${opacity(key, dark ? .16 : .08)}`,

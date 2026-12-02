@@ -6,10 +6,10 @@ import { useI18n } from './i18n';
 import './shell.css';
 
 type WorkspaceLayoutProps = {
-  navigation: ReactNode; header: ReactNode; children: ReactNode; overlays?: ReactNode;
-  navigationOpen: boolean; onNavigationClose: () => void; contentClassName?: string; navigationCollapsed?: boolean;
+  navigation: ReactNode; header: ReactNode; children: ReactNode; footer?: ReactNode; overlays?: ReactNode;
+  navigationOpen: boolean; onNavigationClose: () => void; contentClassName?: string; navigationCollapsed?: boolean; canvas?: 'default' | 'overview';
 };
-export function WorkspaceLayout({ navigation, header, children, overlays, navigationOpen, onNavigationClose, contentClassName = '', navigationCollapsed = false }: WorkspaceLayoutProps) {
+export function WorkspaceLayout({ navigation, header, children, footer, overlays, navigationOpen, onNavigationClose, contentClassName = '', navigationCollapsed = false, canvas = 'default' }: WorkspaceLayoutProps) {
   const { t } = useI18n();
   useEffect(() => {
     if (!navigationOpen) return;
@@ -17,7 +17,7 @@ export function WorkspaceLayout({ navigation, header, children, overlays, naviga
     window.addEventListener('keydown', close);
     return () => window.removeEventListener('keydown', close);
   }, [navigationOpen, onNavigationClose]);
-  return <div className={`app-shell bg-workspace ${navigationCollapsed ? 'nav-collapsed' : ''}`} dir="ltr">
+  return <div data-canvas={canvas} className={`app-shell bg-workspace ${navigationCollapsed ? 'nav-collapsed' : ''}`} dir="ltr">
     <div className="titlebar-strip" aria-hidden="true" />
     <a className="fixed top-[-100px] start-5 z-50 rounded-sm border-2 border-primary bg-surface px-2.5 py-2.5 text-sm focus:top-3" href="#main-content"
       onClick={event => { event.preventDefault(); document.getElementById('main-content')?.focus(); }}>
@@ -27,9 +27,10 @@ export function WorkspaceLayout({ navigation, header, children, overlays, naviga
     <aside id="workspace-navigation" className={`sidebar z-30 flex flex-col gap-4 overflow-hidden bg-surface-soft p-3 ${navigationOpen ? 'is-open' : ''}`} aria-label={t('主导航')}>
       {navigation}
     </aside>
-    <div className="main-shell flex min-h-dvh min-w-0 w-full flex-col bg-workspace">
-      <header className="topbar sticky top-0 z-20 flex h-16 min-w-0 items-center justify-between gap-4 bg-workspace px-3 max-md:px-4">{header}</header>
-      <main id="main-content" tabIndex={-1} className={`main-content mx-auto flex w-full min-w-0 flex-1 flex-col px-3 outline-none max-md:px-4 max-md:pt-2 ${contentClassName}`}>{children}</main>
+    <div data-canvas={canvas} className="main-shell flex min-h-dvh min-w-0 w-full flex-col bg-workspace">
+      <header className="topbar sticky top-0 z-20 flex h-16 shrink-0 min-w-0 items-center justify-between gap-4 bg-workspace px-3 max-md:px-4">{header}</header>
+      <main id="main-content" tabIndex={-1} className={`main-content mx-auto flex min-h-0 w-full min-w-0 flex-1 flex-col px-3 outline-none max-md:px-4 max-md:pt-2 ${contentClassName}`}>{children}</main>
+      {footer && <div className="shrink-0">{footer}</div>}
     </div>
     {overlays}
   </div>;

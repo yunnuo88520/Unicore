@@ -57,6 +57,7 @@ html, body { overflow-x: clip; }
 :root[data-layout=compact] .topbar { height: 60px; }
 :root[data-content=full] .main-content { max-inline-size: none; }
 :root[data-content=centered] .main-content { max-inline-size: var(--content-max); }
+.main-content.settings-content { max-inline-size: min(var(--content-max), 64rem); }
 :root[data-sidebar=inset] .app-shell > .sidebar { background: var(--workspace-background); border-color: transparent; box-shadow: none; }
 :root[data-sidebar=floating] .app-shell { --shell-sidebar-gap: 28px; }
 :root[data-sidebar=floating] .app-shell > .sidebar {
@@ -70,6 +71,8 @@ html, body { overflow-x: clip; }
    restores its original 12px inset underneath, and elastic overscroll is
    disabled so the whole page cannot be pulled down. */
 .titlebar-strip { display: none; }
+/* The shared shell owns overview canvas styling, including its header and footer. */
+.main-shell[data-canvas=overview] { --workspace-background: var(--overview-canvas); }
 :root[data-desktop=mac] { overscroll-behavior: none; }
 :root[data-desktop=mac] .app-shell { --shell-titlebar-height: 28px; padding-block-start: 28px; }
 :root[data-desktop=mac] .app-shell :where(*) { --wails-draggable: no-drag; }
@@ -84,7 +87,15 @@ html, body { overflow-x: clip; }
   z-index: 25;
   --wails-draggable: drag;
 }
+:root[data-desktop=mac] .app-shell[data-canvas=overview] > .titlebar-strip { background: var(--overview-canvas); }
 :root[data-desktop=mac] .app-shell .topbar { top: 28px; }
+/* Native windows keep chrome/footer in view while long pages scroll inside the content slot. */
+:root[data-desktop=mac] .app-shell > .main-shell {
+  block-size: calc(100dvh - var(--shell-titlebar-height) - var(--shell-frame-block-margin));
+  overflow: hidden;
+}
+:root[data-desktop=mac] .app-shell .main-content { overflow-y: auto; }
+:root[data-desktop=mac] .app-shell > .main-shell > .topbar { position: relative; top: auto; }
 /* Keep the inset geometry without framing the header and content as separate panels. */
 @media (min-width: 768px) {
   :root:not([data-layout=full]):is([data-sidebar=inset], [data-sidebar=floating]) .main-shell {

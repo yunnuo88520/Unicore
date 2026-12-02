@@ -31,6 +31,16 @@ func TestNotesEditionDesktop(t *testing.T) {
 	if list.Code != want {
 		t.Fatalf("list: %s", list.Code)
 	}
+	overview := b.NotesOverview(7)
+	if overview.Code != want {
+		t.Fatalf("overview: %s", overview.Code)
+	}
+	if edition.Notes && (overview.Data.Total != 1 || len(overview.Data.Activity) != 7) {
+		t.Fatalf("overview data: %+v", overview)
+	}
+	if edition.Notes && b.NotesOverview(8).Code != "NOTE_INVALID" {
+		t.Fatal("invalid summary range accepted")
+	}
 	if !edition.Notes {
 		if b.UpdateNote("id", contracts.NoteUpdate{}).Code != want || b.DeleteNote("id", contracts.NoteVersion{}).Code != want {
 			t.Fatal("omitted native write available")

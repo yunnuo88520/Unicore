@@ -12,6 +12,7 @@ test(`layout matrix preserves shell geometry and stable appearance controls at $
   test.setTimeout(60000);
   await page.addInitScript(()=>localStorage.setItem('unicore.preferences.v1',JSON.stringify({direction:'rtl',locale:'zh-CN'})));
   await page.emulateMedia({reducedMotion:'reduce'});await installStandalone(instance);await page.goto(instance.url);
+  await expect(page.getByRole('region',{name:'笔记统计',exact:true})).toBeVisible();
   await page.getByRole('button',{name:'主题设置',exact:true}).click();
   const drawer=page.getByRole('dialog',{name:'主题设置',exact:true});
   const choose=async(group:string,value:string)=>{await drawer.locator(`.preference-${group}`).getByRole('button',{name:value,exact:true}).click();};
@@ -26,7 +27,7 @@ test(`layout matrix preserves shell geometry and stable appearance controls at $
       const state=await page.evaluate(()=>{
         const rect=(selector:string)=>{const r=document.querySelector(selector)!.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width,top:r.top,bottom:r.bottom};};
         const header=document.querySelector('.topbar')!,sheet=document.querySelector('.main-shell')!;
-        return {viewport:innerWidth,overflow:document.documentElement.scrollWidth>innerWidth+1,main:rect('.main-shell'),content:rect('.main-content'),navigation:rect('.sidebar'),header:rect('.topbar'),headerRadius:parseFloat(getComputedStyle(header).borderTopLeftRadius),sheetRadius:parseFloat(getComputedStyle(sheet).borderTopLeftRadius),headerBackground:getComputedStyle(header).backgroundColor,sheetBackground:getComputedStyle(sheet).backgroundColor,canvasBackground:getComputedStyle(document.querySelector('.app-shell')!).backgroundColor,headerDivider:parseFloat(getComputedStyle(header).borderBottomWidth),dir:document.documentElement.dir,
+        return {viewport:innerWidth,overflow:document.documentElement.scrollWidth>innerWidth+1,main:rect('.main-shell'),content:rect('.main-content'),navigation:rect('.sidebar'),header:rect('.topbar'),headerRadius:parseFloat(getComputedStyle(header).borderTopLeftRadius),sheetRadius:parseFloat(getComputedStyle(sheet).borderTopLeftRadius),headerBackground:getComputedStyle(header).backgroundColor,sheetBackground:getComputedStyle(sheet).backgroundColor,cardBackground:getComputedStyle(document.querySelector('.overview-stat')!).backgroundColor,headerDivider:parseFloat(getComputedStyle(header).borderBottomWidth),dir:document.documentElement.dir,
           controls:[...document.querySelectorAll('.preference-content .preference-choice')].map(node=>node.getBoundingClientRect().left),
           navigationHidden:getComputedStyle(document.querySelector('.sidebar')!).transform!=='none'};
       });
@@ -34,7 +35,7 @@ test(`layout matrix preserves shell geometry and stable appearance controls at $
       expect(state.overflow,context).toBe(false);expect(state.dir,context).toBe('ltr');
       expect(state.headerDivider,context).toBe(0);
       expect(state.headerBackground,context).toBe(state.sheetBackground);
-      expect(state.headerBackground,context).toBe(state.canvasBackground);
+      expect(state.headerBackground,context).not.toBe(state.cardBackground);
       expect(state.main.left,context).toBeGreaterThanOrEqual(-1);expect(state.main.right,context).toBeLessThanOrEqual(width+1);
       expect(state.content.left,context).toBeGreaterThanOrEqual(state.main.left-1);expect(state.content.right,context).toBeLessThanOrEqual(state.main.right+1);
       expect(state.controls[0],context).toBeLessThan(state.controls[1]);
@@ -146,17 +147,18 @@ test('navigation renders the persisted section tree with collapsed directories a
   await expect(sidebar.getByRole('button',{name:labelOf('site'),exact:true})).toBeVisible();
 });
 
-test('workspace headers share an uninterrupted canvas in both themes',async({page,instance},info)=>{
+test('workspace headers share the main canvas and overview cards stay distinct in both themes',async({page,instance},info)=>{
   await installStandalone(instance);await page.goto(instance.url);
-  await expect(page.getByRole('heading',{name:'工作台概览'})).toBeVisible();
+  await expect(page.getByRole('region',{name:'笔记统计',exact:true})).toBeVisible();
   await mkdir('build/acceptance/layout',{recursive:true});
   for(const theme of ['light','dark'])for(const sidebar of ['plain','inset','floating']){
     await page.evaluate(value=>{localStorage.setItem('unicore.preferences.v1',JSON.stringify({...value,navCollapsed:false}));window.dispatchEvent(new StorageEvent('storage',{key:'unicore.preferences.v1'}));},{theme,sidebar});
     await expect(page.locator('html')).toHaveAttribute('data-theme',theme);
     await expect(page.locator('html')).toHaveAttribute('data-sidebar',sidebar);
-    const canvas=await page.locator('.app-shell').evaluate(node=>getComputedStyle(node).backgroundColor);
+    const canvas=await page.locator('.main-shell').evaluate(node=>getComputedStyle(node).backgroundColor);
     await expect(page.locator('.topbar')).toHaveCSS('background-color',canvas);
-    await expect(page.locator('.main-shell')).toHaveCSS('background-color',canvas);
+    await expect(page.locator('.overview-stat').first()).not.toHaveCSS('background-color',canvas);
+    await expect(page.locator('.main-shell')).toHaveAttribute('data-canvas','overview');
     await expect(page.locator('.topbar')).toHaveCSS('border-bottom-width','0px');
     await expect(page.locator('.topbar')).toHaveCSS('backdrop-filter','none');
     await page.screenshot({path:`build/acceptance/layout/${info.project.name}-${sidebar}-${theme}.png`,fullPage:true});
@@ -165,6 +167,12 @@ test('workspace headers share an uninterrupted canvas in both themes',async({pag
       await page.screenshot({path:`build/acceptance/layout/${info.project.name}-${sidebar}-${theme}-rail.png`,fullPage:true});
     }
   }
+  await page.goto(`${instance.url}/notes`);
+  await expect(page.getByRole('heading',{name:'个人笔记',exact:true})).toBeVisible();
+  await expect(page.locator('.main-shell')).toHaveAttribute('data-canvas','default');
+  const defaultCanvas=await page.locator('.app-shell').evaluate(node=>getComputedStyle(node).backgroundColor);
+  await expect(page.locator('.main-shell')).toHaveCSS('background-color',defaultCanvas);
+  await expect(page.locator('.topbar')).toHaveCSS('background-color',defaultCanvas);
 });
 
 test('workspace shell height accounts for the macOS titlebar and inset frame',async({page,instance},info)=>{

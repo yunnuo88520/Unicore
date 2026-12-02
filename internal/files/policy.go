@@ -11,6 +11,53 @@ import (
 	"github.com/yunnuo/unicore/internal/contracts"
 )
 
+// ParseExtensions normalizes newline- or comma-separated extensions (with or without leading dots) into unique lowercase entries.
+func ParseExtensions(raw string) []string {
+	seen := map[string]bool{}
+	var result []string
+	for _, field := range strings.FieldsFunc(raw, func(r rune) bool { return r == '\n' || r == '\r' || r == ',' }) {
+		clean := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(field)), ".")
+		if clean == "" || seen[clean] {
+			continue
+		}
+		seen[clean] = true
+		result = append(result, clean)
+	}
+	return result
+}
+
+// MatchesExtensions checks whether name ends with any extension in extensions (case-insensitive). Empty slice allows all files.
+func MatchesExtensions(name string, extensions []string) bool {
+	if len(extensions) == 0 {
+		return true
+	}
+	lower := strings.ToLower(name)
+	for _, ext := range extensions {
+		clean := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(ext)), ".")
+		if clean != "" && strings.HasSuffix(lower, "."+clean) {
+			return true
+		}
+	}
+	return false
+}
+
+// UploadConstraint expresses module-specific size and extension rules enforced alongside global storage policies.
+type UploadConstraint struct {
+	MaxSize           int64
+	AllowedExtensions []string
+}
+
+// ValidateUploadConstraint checks a file name and byte size against a business module's own UploadConstraint.
+func ValidateUploadConstraint(name string, size int64, constraint UploadConstraint) error {
+	if size <= 0 || (constraint.MaxSize > 0 && size > constraint.MaxSize) {
+		return ErrInvalid
+	}
+	if !MatchesExtensions(name, constraint.AllowedExtensions) {
+		return ErrInvalid
+	}
+	return nil
+}
+
 func policyLines(value string) []string {
 	result := []string{}
 	for _, line := range strings.Split(value, "\n") {
@@ -90,14 +137,7 @@ func (s *Service) uploadTarget(ctx context.Context, name string, selected *strin
 	if err != nil {
 		return "", err
 	}
-	allowed := len(extensions) == 0
-	for _, ext := range extensions {
-		if strings.HasSuffix(strings.ToLower(name), "."+strings.TrimPrefix(strings.ToLower(ext), ".")) {
-			allowed = true
-			break
-		}
-	}
-	if !allowed {
+	if !MatchesExtensions(name, extensions) {
 		return "", ErrInvalid
 	}
 	// An omitted path selects the first configured path, or the managed default

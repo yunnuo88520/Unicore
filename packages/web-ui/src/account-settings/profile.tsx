@@ -80,7 +80,7 @@ function IdentityCard({ client, profile, onChanged, onSaved }: {
         <Button variant="secondary" size="sm" className="h-8" onClick={() => setEmailOpen(true)}>{t('更换邮箱')}</Button>
       </span>
     </SettingsRow>
-    {avatarOpen && avatarFiles && <FileUploadDialog client={{ ...client, files: avatarFiles }} title={t('上传头像')} maxSize={2 * 1024 * 1024} accept="image/png,image/jpeg,image/gif"
+    {avatarOpen && avatarFiles && <FileUploadDialog client={{ ...client, files: avatarFiles }} title={t('上传头像')} maxSize={2 * 1024 * 1024} accept="image/png,image/jpeg,image/gif" hideUploadPath typeErrorMessage={t('请选择 PNG、JPEG 或 GIF 图片')}
       onUploaded={file => { setAvatarOpen(false); setAvatarFileID(file.file_id); save.mutate({ display_name: profile.display_name || '', avatar_file_id: file.file_id }); }}
       onClose={() => setAvatarOpen(false)} />}
     {emailOpen && <EmailChangeDialog web={web} email={profile.user.email} onClose={() => setEmailOpen(false)} onChanged={() => { onChanged(); onSaved(); }} />}

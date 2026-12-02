@@ -74,3 +74,9 @@ func (r *Responses) Delete(id string, in contracts.NoteVersion) contracts.Action
 	code := noteCode(err)
 	return contracts.ActionResultResponse{Code: code, Message: contracts.ErrorCatalog[code].Message, Data: contracts.ActionResult{Success: err == nil}, RequestID: presenter.RequestID()}
 }
+
+func (r *Responses) Overview(days int) contracts.NoteOverviewResponse {
+	data, err := r.notes.Overview(context.Background(), "local", days)
+	code := noteCode(err)
+	return contracts.NoteOverviewResponse{Code: code, Message: contracts.ErrorCatalog[code].Message, Data: data, RequestID: presenter.RequestID()}
+}

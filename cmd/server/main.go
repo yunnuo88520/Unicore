@@ -28,6 +28,7 @@ import (
 	"github.com/yunnuo/unicore/internal/adapter/storage/platformsql"
 	"github.com/yunnuo/unicore/internal/adapter/storage/sqlstore"
 	"github.com/yunnuo/unicore/internal/bootstrap"
+	"github.com/yunnuo/unicore/internal/bootstrap/filelocal"
 	"github.com/yunnuo/unicore/internal/config"
 	"github.com/yunnuo/unicore/internal/contracts"
 	"github.com/yunnuo/unicore/internal/files"
@@ -128,7 +129,18 @@ func run(args []string) (result error) {
 		// Closed by main after the final error log, not by the resource stack.
 		logSink = sink
 	}
-	manager, err := install.Open(ctx, install.Options{DataDir: options.DataDir, Profile: options.Profile, SecretKey: os.Getenv("APP_SECRET_KEY"), BootstrapToken: os.Getenv("APP_BOOTSTRAP_TOKEN"), AdminPath: os.Getenv("APP_ADMIN_PATH")})
+	manager, err := install.Open(ctx, install.Options{
+		DataDir:        options.DataDir,
+		Profile:        options.Profile,
+		SecretKey:      os.Getenv("APP_SECRET_KEY"),
+		BootstrapToken: os.Getenv("APP_BOOTSTRAP_TOKEN"),
+		AdminPath:      os.Getenv("APP_ADMIN_PATH"),
+		LocalUpload: filelocal.Policy{
+			MaxSizeMB:         options.Upload.MaxSizeMB,
+			PartSizeMB:        options.Upload.PartSizeMB,
+			AllowedExtensions: options.Upload.AllowedExtensions,
+		},
+	})
 	if err != nil {
 		return fmt.Errorf("initialization failed: %w", err)
 	}

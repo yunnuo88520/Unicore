@@ -94,10 +94,11 @@ test('Tailwind compiles semantic surface, chart, role and complete shadow utilit
       return { content: readFileSync(path, 'utf8'), base: '', path: String(path) };
     },
   });
-  const css = compiler.build(['type-display', 'type-body', 'bg-surface-raised', 'border-line-strong', 'text-chart-8', 'shadow-tint', 'shadow-modal', 'ease-enter', 'transition-colors']);
-  for (const name of ['type-display', 'type-body', 'bg-surface-raised', 'border-line-strong', 'text-chart-8', 'shadow-tint', 'shadow-modal', 'ease-enter']) assert.ok(css.includes(`.${name} {`), `${name} must compile`);
+  const css = compiler.build(['type-display', 'type-body', 'bg-surface-raised', 'border-line-strong', 'border-overview-line', 'text-chart-8', 'shadow-tint', 'shadow-modal', 'shadow-overview', 'ease-enter', 'transition-colors']);
+  for (const name of ['type-display', 'type-body', 'bg-surface-raised', 'border-line-strong', 'border-overview-line', 'text-chart-8', 'shadow-tint', 'shadow-modal', 'shadow-overview', 'ease-enter']) assert.ok(css.includes(`.${name} {`), `${name} must compile`);
   assert.ok(css.includes('--tw-shadow: var(--elevation-control)'));
   assert.ok(css.includes('--tw-shadow: var(--elevation-overlay)'));
+  assert.ok(css.includes('--tw-shadow: var(--elevation-overview)'));
   assert.ok(css.includes('font-size: var(--type-body-size)'));
 });
 

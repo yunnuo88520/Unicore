@@ -70,6 +70,10 @@ func runDesktop() (result error) {
 	if err != nil {
 		return err
 	}
+	optionsUpload, err := config.UploadConfig(os.Getenv)
+	if err != nil {
+		return err
+	}
 	// Binding generation must not initialize or touch real user data.
 	bridge := desktop.New(bootstrap.Core())
 	// Desktop always keeps durable logs under the data directory; stderr
@@ -116,7 +120,11 @@ func runDesktop() (result error) {
 		if err != nil {
 			return err
 		}
-		fileService, err := filelocal.New(store, directory)
+		fileService, err := filelocal.NewWithPolicy(store, directory, filelocal.Policy{
+			MaxSizeMB:         optionsUpload.MaxSizeMB,
+			PartSizeMB:        optionsUpload.PartSizeMB,
+			AllowedExtensions: optionsUpload.AllowedExtensions,
+		})
 		if err != nil {
 			return err
 		}

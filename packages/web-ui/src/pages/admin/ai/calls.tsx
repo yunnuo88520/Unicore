@@ -5,9 +5,9 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { createColumnHelper, createPaginatedRowModel, rowPaginationFeature, tableFeatures, useTable, type PaginationState, type TableOptions } from '@tanstack/react-table';
 import { ScrollText } from 'lucide-react';
 import type { McpCall } from '@unicore/sdk';
-import { Badge, Button, Modal, PageHeader, SimpleSelect, selectOptions } from '@unicore/ui';
+import { Badge, Button, Modal, SimpleSelect, selectOptions } from '@unicore/ui';
 import { currentLocale, t, useI18n, useLocale } from '../../../i18n';
-import { DataTable, DataTablePagination, DataTableToolbar } from '../../../components/data-table';
+import { ListPageShell } from '../../../components/page-shells';
 import type { PageProps } from '../../../router';
 
 const PAGE_SIZE = 50;
@@ -81,21 +81,32 @@ export function AdminAiCallsPage({ client }: PageProps) {
     { label: t('错误码'), value: call.error_code || '—' },
     { label: t('追踪 ID'), value: call.request_id },
   ];
-  return <div className="flex min-w-0 flex-col gap-6">
-    <PageHeader title={t('调用记录')} description={t('仅记录调用元数据；原始参数、结果与令牌不入库，客户端自报信息仅供参考。')} />
-    <div className="flex min-w-0 flex-col gap-4">
-      <DataTableToolbar summary={{ label: t('调用记录'), value: total }} search={{ label: t('按能力筛选'), placeholder: t('按能力筛选'), value: filters.name, maxLength: 128, onChange: value => { setFilters(current => ({ ...current, name: value })); setPage(1); } }}>
-          <SimpleSelect label={t('按状态筛选')} value={filters.status} onChange={value => { setFilters(current => ({ ...current, status: value })); setPage(1); }} className="h-9 w-40" aria-label={t('按状态筛选')}
-            options={selectOptions(<>{<option value="">{t('全部状态')}</option>}{statuses.map(status => <option key={status} value={status}>{status === 'succeeded' ? t('成功') : status === 'failed' ? t('失败') : status === 'denied' ? t('已拒绝') : status === 'rate_limited' ? t('限流') : status === 'cancelled' ? t('已取消') : status === 'timed_out' ? t('超时') : status === 'input_invalid' ? t('参数无效') : t('服务错误')}</option>)}</>)} />
-      </DataTableToolbar>
-      <DataTable table={table} pending={list.isPending} busy={list.isFetching}
-        error={list.isError ? { message: list.error.message } : null} onRetry={() => void list.refetch()}
-        empty={{ icon: ScrollText, title: t('暂无调用记录'), hint: t('外部客户端通过 /mcp 调用能力后，元数据会出现在这里。') }}
-        className="min-w-[900px]" />
-      <DataTablePagination page={page} pageSize={PAGE_SIZE} total={total}
-        onPageChange={next => setPage(next)} disabled={list.isFetching} />
-    </div>
-    {detail && <Modal title={t('调用详情')} onClose={() => setDetail(null)}>
+  return <ListPageShell
+    title={t('调用记录')}
+    description={t('仅记录调用元数据；原始参数、结果与令牌不入库，客户端自报信息仅供参考。')}
+    toolbar={{
+      summary: { label: t('调用记录'), value: total },
+      search: {
+        label: t('按能力筛选'),
+        placeholder: t('按能力筛选'),
+        value: filters.name,
+        maxLength: 128,
+        onChange: value => { setFilters(current => ({ ...current, name: value })); setPage(1); },
+      },
+      filters: <SimpleSelect label={t('按状态筛选')} value={filters.status} onChange={value => { setFilters(current => ({ ...current, status: value })); setPage(1); }} aria-label={t('按状态筛选')}
+        options={selectOptions(<>{<option value="">{t('全部状态')}</option>}{statuses.map(status => <option key={status} value={status}>{status === 'succeeded' ? t('成功') : status === 'failed' ? t('失败') : status === 'denied' ? t('已拒绝') : status === 'rate_limited' ? t('限流') : status === 'cancelled' ? t('已取消') : status === 'timed_out' ? t('超时') : status === 'input_invalid' ? t('参数无效') : t('服务错误')}</option>)}</>)} />,
+    }}
+    table={{
+      table,
+      pending: list.isPending,
+      busy: list.isFetching,
+      error: list.isError ? { message: list.error.message } : null,
+      onRetry: () => void list.refetch(),
+      empty: { icon: ScrollText, title: t('暂无调用记录'), hint: t('外部客户端通过 /mcp 调用能力后，元数据会出现在这里。') },
+      className: 'min-w-[900px]',
+    }}
+    pagination={{ page, pageSize: PAGE_SIZE, total, onPageChange: next => setPage(next), disabled: list.isFetching }}
+    overlays={detail && <Modal title={t('调用详情')} onClose={() => setDetail(null)}>
       <div className="flex flex-col gap-3 text-sm">
         <p className="flex items-center gap-2"><StatusBadge call={detail} /><code className="font-mono text-xs text-muted">{detail.name}</code></p>
         <p className="text-muted">{timeText(detail.started_at)} · {detail.duration_ms} ms</p>
@@ -108,5 +119,5 @@ export function AdminAiCallsPage({ client }: PageProps) {
         <p className="rounded-lg bg-surface-alt p-3 text-xs leading-relaxed text-muted">{t('操作者显示名与凭证名称为读取时的投影；原始参数与结果永不入库。')}</p>
       </div>
     </Modal>}
-  </div>;
+  />;
 }

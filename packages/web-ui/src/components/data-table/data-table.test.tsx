@@ -104,6 +104,27 @@ it('drives server-side pagination from explicit page state', async () => {
   expect(screen.getByRole('button', { name: '上一页' })).toBeDisabled();
 });
 
+it('never renders page 1 / 0 and hides empty or single-page controls unless alwaysShow is set', () => {
+  const emptyPager: DataTablePager = {
+    state: { pagination: { pageIndex: 0, pageSize: 20 } },
+    getPageCount: () => 0,
+    getCanPreviousPage: () => false,
+    getCanNextPage: () => false,
+    previousPage: () => {},
+    nextPage: () => {},
+  };
+  const emptyView = render(<DataTablePagination table={emptyPager} />);
+  expect(emptyView.container).toBeEmptyDOMElement();
+  emptyView.rerender(<DataTablePagination table={emptyPager} alwaysShow />);
+  expect(screen.getByText('第 1 / 1 页')).toBeInTheDocument();
+  expect(screen.queryByText('第 1 / 0 页')).not.toBeInTheDocument();
+  emptyView.unmount();
+
+  const single = render(<DataTablePagination page={1} pageSize={20} total={1} onPageChange={() => {}} />);
+  expect(screen.getByText('共 1 条')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: '上一页' })).not.toBeInTheDocument();
+});
+
 it('binds client-side pagination to the table instance state', async () => {
   const calls: string[] = [];
   const pager: DataTablePager = {

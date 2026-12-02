@@ -23,7 +23,7 @@ it.each(['#000000', '#ffffff', '#be316b', '#087e68', '#3265d4', '#a56217', '#596
     const changed = Object.keys(baseline[mode]).filter(key => baseline[mode][key] !== palette[mode][key]);
     expect(changed.every(key => accentVariables.includes(key))).toBe(true);
     for (const key of Object.keys(modes[mode])) expect(palette[mode][key]).toBe(modes[mode][key as keyof typeof modes.light]);
-    for (const role of ['control', 'card', 'floating', 'overlay']) {
+    for (const role of ['control', 'card', 'floating', 'overlay', 'overview']) {
       expect(palette[mode][`elevation-${role}`]).toBe(baseline[mode][`elevation-${role}`]);
       expect(palette[mode][`elevation-${role}`]).toMatch(/^0 /);
     }

@@ -719,60 +719,6 @@ func (r *Repository) DeleteSession(ctx context.Context, hash string) error {
 	_, err := r.exec(ctx, r.Store.DB, "DELETE FROM unicore_sessions WHERE token_hash=?", hash)
 	return err
 }
-func (r *Repository) Dashboard(ctx context.Context) (contracts.Dashboard, error) {
-	result := contracts.Dashboard{Audit: []contracts.AuditEntry{}}
-	for _, query := range []struct {
-		sql  string
-		args []any
-		out  *int
-	}{
-		{"SELECT COUNT(*) FROM unicore_users", nil, &result.TotalUsers},
-		{"SELECT COUNT(*) FROM unicore_users WHERE created_at>=?", []any{time.Now().UTC().Truncate(24 * time.Hour).Unix()}, &result.TodayNewUsers},
-		{"SELECT COUNT(*) FROM unicore_users WHERE last_login_at>=?", []any{time.Now().Add(-7 * 24 * time.Hour).Unix()}, &result.ActiveUsers7d},
-	} {
-		if err := r.row(ctx, r.Store.DB, query.sql, query.args...).Scan(query.out); err != nil {
-			return result, err
-		}
-	}
-	rows, err := r.rows(ctx, r.Store.DB, "SELECT id,actor_id,action,created_at FROM unicore_audit_logs ORDER BY created_at DESC,id DESC LIMIT 10")
-	if err != nil {
-		return result, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var entry contracts.AuditEntry
-		if err := rows.Scan(&entry.ID, &entry.ActorID, &entry.Action, &entry.CreatedAt); err != nil {
-			return result, err
-		}
-		result.Audit = append(result.Audit, entry)
-	}
-	if err = rows.Err(); err != nil {
-		return result, err
-	}
-	// Seven-day audit activity for the overview chart: one bucket per UTC day.
-	activityRows, err := r.rows(ctx, r.Store.DB, "SELECT created_at FROM unicore_audit_logs WHERE created_at>=? ORDER BY created_at", time.Now().UTC().Add(-7*24*time.Hour).Unix())
-	if err != nil {
-		return result, err
-	}
-	defer activityRows.Close()
-	buckets := map[string]int{}
-	for activityRows.Next() {
-		var created int64
-		if err = activityRows.Scan(&created); err != nil {
-			return result, err
-		}
-		buckets[time.Unix(created, 0).UTC().Format("2006-01-02")]++
-	}
-	if err = activityRows.Err(); err != nil {
-		return result, err
-	}
-	result.Activity7d = []contracts.ActivityDay{}
-	for offset := 6; offset >= 0; offset-- {
-		day := time.Now().UTC().AddDate(0, 0, -offset).Format("2006-01-02")
-		result.Activity7d = append(result.Activity7d, contracts.ActivityDay{Date: day, Count: buckets[day]})
-	}
-	return result, nil
-}
 
 // assignment validates the entire set before any writes. Account editors cannot grant roles.
 func (r *Repository) assignment(ctx context.Context, tx *sql.Tx, single string, ids *[]string, previous []string, actor contracts.User) ([]string, error) {

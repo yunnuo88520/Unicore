@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 import { derivePalette } from '../packages/theme/src/derive.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const modeKeys = ['bg', 'surface', 'surface-alt', 'surface-raised', 'surface-inset', 'surface-hover', 'text', 'muted', 'border', 'border-strong', 'success', 'danger', 'info', 'warning', 'avatar-bg', 'avatar-text', 'terminal-bg', 'terminal-bar', 'terminal-line', 'terminal-text', 'terminal-dim', 'terminal-info', 'terminal-warn', 'terminal-error', 'terminal-debug', ...Array.from({ length: 8 }, (_, i) => `chart-${i + 1}`)];
+const modeKeys = ['bg', 'surface', 'surface-alt', 'surface-raised', 'surface-inset', 'surface-hover', 'text', 'muted', 'border', 'border-strong', 'overview-canvas', 'overview-border', 'success', 'danger', 'info', 'warning', 'avatar-bg', 'avatar-text', 'terminal-bg', 'terminal-bar', 'terminal-line', 'terminal-text', 'terminal-dim', 'terminal-info', 'terminal-warn', 'terminal-error', 'terminal-debug', ...Array.from({ length: 8 }, (_, i) => `chart-${i + 1}`)];
 export const typographyRoles = ['display', 'title', 'headline', 'body', 'caption'];
 const fail = (path, requirement) => { throw new Error(`Invalid theme source: ${path} ${requirement}`); };
 function object(value, path, keys) {

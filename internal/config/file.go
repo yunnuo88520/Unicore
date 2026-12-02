@@ -20,20 +20,23 @@ const DefaultFileName = "config.yaml"
 
 // File contains startup options only. Installation records and secrets stay in the data directory.
 type File struct {
-	Listen           string `json:"listen" yaml:"listen"`
-	Profile          string `json:"profile" yaml:"profile"`
-	DataDir          string `json:"data_dir" yaml:"data_dir"`
-	Deployment       string `json:"deployment" yaml:"deployment"`
-	LogLevel         string `json:"log_level" yaml:"log_level"`
-	LogFormat        string `json:"log_format" yaml:"log_format"`
-	LogFile          *bool  `json:"log_file" yaml:"log_file"`
-	LogMaxAgeDays    *int   `json:"log_max_age_days" yaml:"log_max_age_days"`
-	LogMaxSizeMB     *int   `json:"log_max_size_mb" yaml:"log_max_size_mb"`
-	LogMaxTotalMB    *int   `json:"log_max_total_mb" yaml:"log_max_total_mb"`
-	MonitorListen    string `json:"monitor_listen" yaml:"monitor_listen"`
-	ShutdownTimeout  string `json:"shutdown_timeout" yaml:"shutdown_timeout"`
-	ReadinessTimeout string `json:"readiness_timeout" yaml:"readiness_timeout"`
-	APIDocs          bool   `json:"api_docs" yaml:"api_docs"`
+	Listen                  string  `json:"listen" yaml:"listen"`
+	Profile                 string  `json:"profile" yaml:"profile"`
+	DataDir                 string  `json:"data_dir" yaml:"data_dir"`
+	Deployment              string  `json:"deployment" yaml:"deployment"`
+	LogLevel                string  `json:"log_level" yaml:"log_level"`
+	LogFormat               string  `json:"log_format" yaml:"log_format"`
+	LogFile                 *bool   `json:"log_file" yaml:"log_file"`
+	LogMaxAgeDays           *int    `json:"log_max_age_days" yaml:"log_max_age_days"`
+	LogMaxSizeMB            *int    `json:"log_max_size_mb" yaml:"log_max_size_mb"`
+	LogMaxTotalMB           *int    `json:"log_max_total_mb" yaml:"log_max_total_mb"`
+	UploadMaxSizeMB         *int    `json:"upload_max_size_mb,omitempty" yaml:"upload_max_size_mb,omitempty"`
+	UploadPartSizeMB        *int    `json:"upload_part_size_mb,omitempty" yaml:"upload_part_size_mb,omitempty"`
+	UploadAllowedExtensions *string `json:"upload_allowed_extensions,omitempty" yaml:"upload_allowed_extensions,omitempty"`
+	MonitorListen           string  `json:"monitor_listen" yaml:"monitor_listen"`
+	ShutdownTimeout         string  `json:"shutdown_timeout" yaml:"shutdown_timeout"`
+	ReadinessTimeout        string  `json:"readiness_timeout" yaml:"readiness_timeout"`
+	APIDocs                 bool    `json:"api_docs" yaml:"api_docs"`
 }
 
 func webFileLookup(path string, lookup Lookup) (Lookup, error) {
@@ -69,6 +72,15 @@ func webFileLookup(path string, lookup Lookup) (Lookup, error) {
 	if file.LogMaxTotalMB != nil {
 		values["APP_LOG_MAX_TOTAL_MB"] = strconv.Itoa(*file.LogMaxTotalMB)
 	}
+	if file.UploadMaxSizeMB != nil {
+		values["APP_UPLOAD_MAX_SIZE_MB"] = strconv.Itoa(*file.UploadMaxSizeMB)
+	}
+	if file.UploadPartSizeMB != nil {
+		values["APP_UPLOAD_PART_SIZE_MB"] = strconv.Itoa(*file.UploadPartSizeMB)
+	}
+	if file.UploadAllowedExtensions != nil {
+		values["APP_UPLOAD_ALLOWED_EXTENSIONS"] = *file.UploadAllowedExtensions
+	}
 	return func(key string) string {
 		if value := lookup(key); value != "" {
 			return value
@@ -84,7 +96,8 @@ func Generate(path string) error {
 		return err
 	}
 	file := File{Listen: defaults.Listen, Profile: defaults.Profile, DataDir: defaults.DataDir, Deployment: "tar", LogLevel: defaults.Log.Level, LogFormat: defaults.Log.Format, MonitorListen: defaults.MonitorListen, ShutdownTimeout: defaults.ShutdownTimeout.String(), ReadinessTimeout: defaults.ReadinessTimeout.String(), APIDocs: defaults.APIDocs,
-		LogFile: &defaults.Log.File, LogMaxAgeDays: &defaults.Log.MaxAgeDays, LogMaxSizeMB: &defaults.Log.MaxSizeMB, LogMaxTotalMB: &defaults.Log.MaxTotalMB}
+		LogFile: &defaults.Log.File, LogMaxAgeDays: &defaults.Log.MaxAgeDays, LogMaxSizeMB: &defaults.Log.MaxSizeMB, LogMaxTotalMB: &defaults.Log.MaxTotalMB,
+		UploadMaxSizeMB: &defaults.Upload.MaxSizeMB, UploadPartSizeMB: &defaults.Upload.PartSizeMB}
 	var data []byte
 	if strings.EqualFold(filepath.Ext(path), ".json") {
 		data, err = json.MarshalIndent(file, "", "  ")
@@ -125,7 +138,7 @@ func decodeJSON(data []byte) (File, error) {
 		if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
 			return File{}, errors.New("startup configuration fields cannot be null")
 		}
-		if field != "profile" && field != "monitor_listen" && bytes.Equal(bytes.TrimSpace(raw), []byte(`""`)) {
+		if field != "profile" && field != "monitor_listen" && field != "upload_allowed_extensions" && bytes.Equal(bytes.TrimSpace(raw), []byte(`""`)) {
 			return File{}, errors.New("required startup configuration fields cannot be empty")
 		}
 	}
@@ -143,7 +156,7 @@ func decodeYAML(data []byte) (File, error) {
 		return file, errors.New("startup configuration must be a YAML mapping")
 	}
 	root := document.Content[0]
-	allowed := map[string]bool{"listen": true, "profile": true, "data_dir": true, "deployment": true, "log_level": true, "log_format": true, "log_file": true, "log_max_age_days": true, "log_max_size_mb": true, "log_max_total_mb": true, "monitor_listen": true, "shutdown_timeout": true, "readiness_timeout": true, "api_docs": true}
+	allowed := map[string]bool{"listen": true, "profile": true, "data_dir": true, "deployment": true, "log_level": true, "log_format": true, "log_file": true, "log_max_age_days": true, "log_max_size_mb": true, "log_max_total_mb": true, "upload_max_size_mb": true, "upload_part_size_mb": true, "upload_allowed_extensions": true, "monitor_listen": true, "shutdown_timeout": true, "readiness_timeout": true, "api_docs": true}
 	seen := map[string]bool{}
 	for index := 0; index < len(root.Content); index += 2 {
 		key, value := root.Content[index], root.Content[index+1]
@@ -155,13 +168,13 @@ func decodeYAML(data []byte) (File, error) {
 		if key.Value == "api_docs" || key.Value == "log_file" {
 			tag = "!!bool"
 		}
-		if key.Value == "log_max_age_days" || key.Value == "log_max_size_mb" || key.Value == "log_max_total_mb" {
+		if key.Value == "log_max_age_days" || key.Value == "log_max_size_mb" || key.Value == "log_max_total_mb" || key.Value == "upload_max_size_mb" || key.Value == "upload_part_size_mb" {
 			tag = "!!int"
 		}
 		if value.Kind != yaml.ScalarNode || value.Tag != tag {
 			return file, errors.New("invalid startup configuration field type")
 		}
-		if key.Value != "profile" && key.Value != "monitor_listen" && value.Value == "" {
+		if key.Value != "profile" && key.Value != "monitor_listen" && key.Value != "upload_allowed_extensions" && value.Value == "" {
 			return file, errors.New("required startup configuration fields cannot be empty")
 		}
 	}

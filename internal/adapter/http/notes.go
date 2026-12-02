@@ -72,7 +72,7 @@ func mountNotes(api chi.Router, config Config) {
 				manageAll = administratorRequest(r) && platform.IsSuper(session.User)
 				// The personal screen opts into an owner-scoped view; the
 				// default list resolves the caller's notes:access data scope.
-				if r.Method == http.MethodGet && r.URL.Query().Get("view") != "mine" {
+				if r.Method == http.MethodGet && r.URL.Query().Get("view") != "mine" && !strings.HasSuffix(r.URL.Path, "/notes/overview") {
 					filter, err := identity.Store.DataScope(r.Context(), session.User, "notes:access")
 					if err != nil {
 						webError(w, err)
@@ -89,6 +89,18 @@ func mountNotes(api chi.Router, config Config) {
 			fn(w, r, service, scope, visibility)
 		}
 	}
+	api.Get("/notes/overview", handler(func(w http.ResponseWriter, r *http.Request, n *notesusecase.Notes, scope string, _ notesusecase.NoteVisibility) {
+		days := 7
+		if raw := r.URL.Query().Get("days"); raw != "" {
+			days, _ = strconv.Atoi(raw)
+		}
+		data, err := n.Overview(r.Context(), scope, days)
+		if err != nil {
+			webError(w, err)
+			return
+		}
+		success(w, data)
+	}))
 	for _, prefix := range []string{"", "/admin"} {
 		api.Get(prefix+"/notes", handler(func(w http.ResponseWriter, r *http.Request, n *notesusecase.Notes, scope string, visibility notesusecase.NoteVisibility) {
 			q := contracts.NoteQuery{Search: r.URL.Query().Get("search"), Status: r.URL.Query().Get("status"), Sort: "updated_at", Direction: "desc", Page: 1}

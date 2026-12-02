@@ -11,7 +11,7 @@ import { NotFoundPage } from './pages/not-found';
 import { ServerErrorPage } from './pages/error';
 import { NavigationProgressBar, PageLoader, navigationFinish, navigationStart, pageSkeletonForPath, type PageSkeletonVariant } from './components/page-loader';
 
-export type PageProps = { page: Page; client: AppClient; metadata: Bootstrap; registry: DashboardWidgetRegistry; theme: Theme; setTheme: (theme: Theme) => void; refresh: () => void };
+export type PageProps = { page: Page; client: AppClient; metadata: Bootstrap; registry: DashboardWidgetRegistry; theme: Theme; setTheme: (theme: Theme) => void; refresh: () => void; routeSearch?: Record<string, string> };
 export type PageComponent = (props: PageProps) => ReactNode;
 
 type ShellOptions = { client: AppClient; registry: DashboardWidgetRegistry; administratorPage?: PageComponent; consoles?: readonly import('./console-registry').ConsoleDefinition[] };
@@ -71,7 +71,9 @@ class PageErrorBoundary extends Component<{ children: ReactNode }, { error: Erro
 /** A route body that swaps in the administrator implementation for matching realms. */
 function frame(userLoader: () => Promise<{ default: PageComponent }>, adminEligible = false, skeleton: PageSkeletonVariant = 'content', showHeading = true) {
   function Frame() {
-    const props = usePageProps();
+    const base = usePageProps();
+    const routeSearch = useSearch({ strict: false }) as Record<string, string>;
+    const props = { ...base, routeSearch };
     const { administratorPage } = useShellOptions();
     const administration = props.metadata.identity_realm === 'administrator';
     if (administration && adminEligible && administratorPage) return <PageErrorBoundary>{administratorPage(props)}</PageErrorBoundary>;
@@ -107,7 +109,7 @@ export function createWorkspaceRouter(options: { history: () => RouterHistory; b
     }) as unknown as AnyRoute;
   }
   const tree = rootRoute.addChildren([
-    pageRoute('/', () => import('./pages/overview').then(module => ({ default: module.OverviewPage })), { search: { oidc: '' } }),
+    pageRoute('/', () => import('./pages/overview').then(module => ({ default: module.OverviewPage })), { adminEligible: true, search: { oidc: '' } }),
     ...(options.consoles ? [createRoute({ getParentRoute: () => rootRoute, path: '/workspaces/$', component: () => null }) as unknown as AnyRoute] : []),
     pageRoute('/home', () => import('./pages/home').then(module => ({ default: module.HomePage }))),
     pageRoute('/install', () => import('./pages/install').then(module => ({ default: module.InstallPage }))),
@@ -120,7 +122,7 @@ export function createWorkspaceRouter(options: { history: () => RouterHistory; b
     pageRoute('/verify-email', () => import('./pages/auth').then(module => ({ default: module.VerifyEmailPage })), { search: { token: '' } }),
     pageRoute('/reset-password', () => import('./pages/auth').then(module => ({ default: module.ResetPasswordPage })), { search: { token: '' } }),
     ...(__FEATURE_NOTES__ ? [
-      pageRoute('/notes', () => import('./modules/notes/notes').then(module => ({ default: module.NotesPage }))),
+      pageRoute('/notes', () => import('./modules/notes/notes').then(module => ({ default: module.NotesPage })), { search: { search: '', create: '' } }),
       pageRoute('/note-management', () => import('./modules/notes/management'), { adminEligible: true }),
     ] : []),
     pageRoute('/access-tokens', () => import('./pages/admin/access-tokens').then(module => ({ default: module.AdminAccessTokensPage })), { adminEligible: true }),

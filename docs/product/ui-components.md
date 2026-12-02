@@ -34,6 +34,10 @@ setTranslator(t);
 | Card | `@unicore/ui` | 面板表面与 Header/Title/Description/Content/Footer 组合；`asChild` 可渲染为链接瓦片；默认及 `variant="soft"` 提供无可见边框/阴影的柔和表面，`outlined` 提供边框表面 |
 | Input | `@unicore/ui` | FormDrawer 内固定上置标签、36px 输入与细边框；独立流程支持浮动标签；`appearance="search"` 提供导航快速筛选，外部 label 必须关联 |
 | PageHeader | `@unicore/ui` | 节标题 + 可选描述 + 操作槽；无外壳，放 CardContent 或裸用 |
+| PageContainer / PageSection | `@unicore/ui` | 页面外层宽度/间距容器（`width="form"` 限制表单最大宽度 `max-w-5xl`）与二级分节容器（`PageHeader as="h2"` + 正文） |
+| FormSection / FormGrid / FormActionsBar | `@unicore/ui` | 配置/表单分段（左标题说明 + 右 `outlined` 卡片，自动注入上置标签）、响应式双列字段网格与底部操作栏 |
+| DescriptionList | `@unicore/ui` | 结构化只读键值展示卡片（支持 1–3 列与跨列） |
+| ListPageShell / FormPageShell | `@unicore/web-ui/shells` | 列表页与配置/表单页标准骨架；内置加载骨架、错误重试、宽度约束与组件节奏 |
 | StatCard | `@unicore/ui` | 仪表盘指标卡；支持 Card 的 `variant="soft"`；图标默认降噪，`tone="success"` 只用于承载语义的状态 |
 | EmptyState | `@unicore/ui` | 空/加载/错误三态；`icon/title/description/action`，原生 role 透传，外壳由调用方决定 |
 | Input / Textarea / NativeSelect | `@unicore/ui` | 共享控制面样式，`aria-invalid` 自动切换警示色 |

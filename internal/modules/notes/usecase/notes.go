@@ -18,6 +18,7 @@ var ErrNoteNotFound = errors.New("note not found")
 var ErrNoteConflict = errors.New("note version conflict")
 
 type NoteRepository interface {
+	Overview(context.Context, string, int) (contracts.NoteOverview, error)
 	List(context.Context, string, contracts.NoteQuery, NoteVisibility) (contracts.NoteList, error)
 	Read(context.Context, string, string, NoteVisibility) (contracts.NoteEntry, error)
 	Create(context.Context, string, contracts.NoteInput) (contracts.NoteEntry, error)
@@ -138,3 +139,14 @@ func (n *Notes) Delete(ctx context.Context, scope, id string, version int) error
 	return n.Repo.Delete(ctx, scope, id, version)
 }
 func NoteID() string { return coredomain.NewEntity(time.Now()).ID }
+
+// Overview always uses the caller-owned scope, never a broadened department view.
+func (n *Notes) Overview(ctx context.Context, scope string, days int) (contracts.NoteOverview, error) {
+	if scope == "" {
+		return contracts.NoteOverview{}, domain.ErrNoteInvalid
+	}
+	if _, ok := coredomain.ReportingWindow(days, time.Now()); !ok {
+		return contracts.NoteOverview{}, domain.ErrNoteInvalid
+	}
+	return n.Repo.Overview(ctx, scope, days)
+}

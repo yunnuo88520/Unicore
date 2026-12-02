@@ -893,7 +893,20 @@ export const constraints = {
       "today_new_users",
       "active_users_7d",
       "audit",
-      "activity_7d"
+      "activity_7d",
+      "days",
+      "generated_at",
+      "new_users",
+      "previous_new_users",
+      "events",
+      "previous_events",
+      "attention",
+      "previous_attention",
+      "activity",
+      "top_actions",
+      "audit_total",
+      "page",
+      "page_size"
     ],
     "properties": {
       "total_users": {
@@ -916,6 +929,61 @@ export const constraints = {
         "items": {
           "$ref": "#/components/schemas/ActivityDay"
         }
+      },
+      "days": {
+        "type": "integer"
+      },
+      "generated_at": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "new_users": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "previous_new_users": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "events": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "previous_events": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "attention": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "previous_attention": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "activity": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/DashboardActivity"
+        }
+      },
+      "top_actions": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/DashboardAction"
+        }
+      },
+      "audit_total": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "page": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "page_size": {
+        "type": "integer",
+        "minimum": 0
       }
     }
   },
@@ -9982,6 +10050,223 @@ export const constraints = {
         "maxLength": 64
       },
       "message": {
+        "type": "string"
+      }
+    }
+  },
+  "DashboardQuery": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "days",
+      "search",
+      "status",
+      "page"
+    ],
+    "properties": {
+      "days": {
+        "type": "integer",
+        "enum": [
+          7,
+          30,
+          90
+        ]
+      },
+      "search": {
+        "type": "string",
+        "maxLength": 128
+      },
+      "status": {
+        "type": "string",
+        "enum": [
+          "",
+          "normal",
+          "attention"
+        ]
+      },
+      "page": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100000
+      }
+    }
+  },
+  "DashboardActivity": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "date",
+      "count",
+      "attention"
+    ],
+    "properties": {
+      "date": {
+        "type": "string"
+      },
+      "count": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "attention": {
+        "type": "integer",
+        "minimum": 0
+      }
+    }
+  },
+  "DashboardAction": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "action",
+      "count"
+    ],
+    "properties": {
+      "action": {
+        "type": "string"
+      },
+      "count": {
+        "type": "integer",
+        "minimum": 0
+      }
+    }
+  },
+  "NoteOverviewDay": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "date",
+      "created",
+      "updated"
+    ],
+    "properties": {
+      "date": {
+        "type": "string"
+      },
+      "created": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "updated": {
+        "type": "integer",
+        "minimum": 0
+      }
+    }
+  },
+  "NoteOverviewRecent": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "id",
+      "title",
+      "status",
+      "updated_at"
+    ],
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "title": {
+        "type": "string"
+      },
+      "status": {
+        "type": "string",
+        "enum": [
+          "open",
+          "done"
+        ]
+      },
+      "updated_at": {
+        "type": "integer",
+        "minimum": 0
+      }
+    }
+  },
+  "NoteOverview": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "days",
+      "generated_at",
+      "total",
+      "open",
+      "done",
+      "created",
+      "previous_created",
+      "updated",
+      "previous_updated",
+      "activity",
+      "recent"
+    ],
+    "properties": {
+      "days": {
+        "type": "integer"
+      },
+      "generated_at": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "total": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "open": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "done": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "created": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "previous_created": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "updated": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "previous_updated": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "activity": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/NoteOverviewDay"
+        }
+      },
+      "recent": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/NoteOverviewRecent"
+        }
+      }
+    }
+  },
+  "NoteOverviewResponse": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "code",
+      "message",
+      "data",
+      "request_id"
+    ],
+    "properties": {
+      "code": {
+        "type": "string"
+      },
+      "message": {
+        "type": "string"
+      },
+      "data": {
+        "$ref": "#/components/schemas/NoteOverview"
+      },
+      "request_id": {
         "type": "string"
       }
     }

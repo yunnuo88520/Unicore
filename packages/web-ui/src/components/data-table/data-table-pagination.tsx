@@ -32,14 +32,16 @@ export type DataTablePaginationProps = {
   onPageSizeChange?: (size: number) => void;
   pageSizeOptions?: number[];
   disabled?: boolean;
+  /** Keep rendering pagination controls even when empty or single-page. */
+  alwaysShow?: boolean;
   /** Extra classes for the bar root; pages may carry stable test hooks here. */
   className?: string;
 };
 
-export function DataTablePagination({ table, page, pageSize, total, onPageChange, onPageSizeChange, pageSizeOptions = [10, 20, 50], disabled = false, className }: DataTablePaginationProps) {
+export function DataTablePagination({ table, page, pageSize, total, onPageChange, onPageSizeChange, pageSizeOptions = [10, 20, 50], disabled = false, alwaysShow = false, className }: DataTablePaginationProps) {
   const current = table ? table.state.pagination.pageIndex + 1 : page ?? 1;
   const size = table ? table.state.pagination.pageSize : pageSize ?? pageSizeOptions[0];
-  const pageCount = table ? table.getPageCount?.() ?? 1 : total != null && size > 0 ? Math.max(1, Math.ceil(total / size)) : 1;
+  const pageCount = table ? Math.max(1, table.getPageCount?.() ?? 1) : total != null && size > 0 ? Math.max(1, Math.ceil(total / size)) : 1;
   const canPrevious = table ? table.getCanPreviousPage() : current > 1;
   const canNext = table ? table.getCanNextPage() : current < pageCount;
   const goPrevious = () => table ? table.previousPage() : onPageChange?.(current - 1);
@@ -48,6 +50,13 @@ export function DataTablePagination({ table, page, pageSize, total, onPageChange
     if (table) table.setPageSize?.(next);
     onPageSizeChange?.(next);
   };
+  const singlePage = pageCount <= 1 && !canPrevious && !canNext && !onPageSizeChange;
+  if (!alwaysShow && singlePage) {
+    if (table || (total ?? 0) === 0) return null;
+    return <div className={cn('flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 px-1 text-xs text-muted', className)}>
+      <span className="tabular-nums">{t('共 {{count}} 条', { count: total ?? 0 })}</span>
+    </div>;
+  }
   return <div className={cn('flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 px-1 text-xs text-muted', className)}>
     {!table && <span className="tabular-nums">{t('共 {{count}} 条', { count: total ?? 0 })}</span>}
     <div className="ms-auto flex min-w-0 flex-wrap items-center justify-end gap-2">

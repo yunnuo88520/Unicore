@@ -13,7 +13,7 @@
 | 主题与布局控件 | AppearanceDrawer / AppearanceControls | 选项来自 preferenceOptions，标签满足完整类型映射；控件固定 LTR，工作区统一 LTR |
 | 表单与校验 | `@unicore/form` / useAppForm、AppForm、AppField | 契约约束经 constraintsToZod 生成 Zod schema 驱动 RHF；label/hint 收已翻译 ReactNode；服务端 AppError.fields 用 applyServerError 合并（聚焦限本表单）、pending 防重；新建/编辑实体默认 FormDrawer + AppForm `layout="panel"`，AppFormBody 独立滚动，AppFormFooter 固定操作 |
 | 反馈与控件 | `@unicore/ui`（useMessage / FormDrawer / Modal / ConfirmDialog / Tabs / Switch / Tooltip / Table 等） | 使用统一消息、焦点/关闭和键盘行为，避免自写重复弹层；Modal 用于确认、查看与短临时任务 |
-| 数据列表 | `packages/web-ui/src/components/data-table`（DataTable / DataTableToolbar / DataTablePagination / DataTableSortHeader / DataTableRowActions / DataTableEmpty） | 列表页统一使用共享数据表格套件呈现（工具栏、骨架加载、错误重试、空态、分页），禁止逐页手写 TanStack Table 装配循环；页面仍负责取数、权限与列定义 |
+| 列表与页面骨架 | `@unicore/web-ui/shells`（`ListPageShell` / `FormPageShell`）与 `components/data-table` | 列表页优先组合 `ListPageShell`（统一工具栏对齐、骨架加载、错误重试、空态、分页），配置/页面表单优先组合 `FormPageShell` + `FormSection` + `FormGrid`（限制宽度 `max-w-5xl`、上置标签），禁止逐页手写 TanStack Table 装配循环或超宽屏裸拉表单；页面仍负责取数、权限与列定义 |
 | 路由加载占位 | `packages/web-ui/src/components/page-loader.tsx` | 按 page key 登记 dashboard/list/cards/feed/form/monitor/editor/content；笔记卡片、事件流与表格分别匹配各自结构，路由 pending 与 lazy fallback 共用类型，特殊路由通过 skeleton 覆盖；未知页面使用中性内容占位。页面请求加载仍由自身数据组件呈现 |
 | 站点页脚 | `SiteFooter` + `WorkspaceLayout` | 版权独立一行居中，备案与自定义内容可换行；短页由 flex + mt-auto 推到底部，末行距底部 12px（compact 为 16px），main 不叠加底部留白；长页随内容延伸，不使用覆盖正文的 fixed 定位 |
 | 富文本 | `@unicore/ui/editor` / RichTextEditor | Tiptap 受限标签、选择范围、变量插入、源码净化、纯文本粘贴；服务端再次校验，场景页复用组件 |
@@ -37,7 +37,7 @@ return <button aria-label={t('保存')}>{t('保存')}</button>;
 
 静态检查不能证明动态数据与任意新流程的全部状态。新增界面仍必须实际切换中英文，验证 loading/empty/error/success、表单错误、消息、弹窗与英文长标签；在 preferences.spec.ts 的英文巡检加入新的管理页/标签。布局改动运行 layout.spec.ts，覆盖 375/767/768/850/900/1280px、三种布局/侧栏、两种内容宽度，含旧 RTL 数据恢复 LTR，并断言正文未被导航覆盖，而非只检查 scrollWidth。桌面共享改动还需真实 Wails 窗口，不能用 HTTP 替代。
 
-列表页将 PageHeader（唯一 h1、必要描述、主操作）放在列表 Card 外，卡片内保留工具栏、表格与分页。独立业务分区使用 CardTitle 或 `PageHeader as="h2"`，不再重复页面标题；加载/空态/错误态不移除页面标题。边框与语义表面构成默认层次，不按页面硬编码颜色、主题或阴影。功能性加载、进度和展开动效沿用共享原语并尊重减少动态偏好；具体限制见 [UI 组件约定](../product/ui-conventions.md)。
+列表页优先使用 `ListPageShell`（或组合 `PageHeader` + `DataTableToolbar` + `DataTable` + `DataTablePagination`），不再外包多层 `Card`/`CardContent`；独立业务分区使用 `PageSection`、`DescriptionList` 或 `FormSection`，不重复页面标题；加载/空态/错误态不移除页面标题。边框与语义表面构成默认层次，不按页面硬编码颜色、主题或阴影。功能性加载、进度和展开动效沿用共享原语并尊重减少动态偏好；具体限制见 [UI 组件约定](../product/ui-conventions.md)。
 
 管理端操作日志与邮件模板复用这些入口，详见 [管理工具](admin-tools.md)。模板正文/主题属于业务内容，语言巡检仅排除输入及 `.rich-content`/`.tiptap` 排版层，不跳过整个页面。
 
@@ -47,8 +47,12 @@ return <button aria-label={t('保存')}>{t('保存')}</button>;
 
 移动端（375px）验收必须覆盖**带数据的状态**：所有宽表格（输入行、多列矩阵）必须收在 `overflow-x-auto` 容器内滚动，双列栅格窄屏需显式 `grid-cols-1` 约束轨道，防止 min-content 撑开文档；E2E 对整页断言无横向溢出时必须让页面处于含数据的真实状态，仅验空态视为未覆盖。侧栏默认区域、成员与顺序由代码显式定义（业务区固定序列，系统设置组仅放全局设置类页面），不存在字母序兜底；调整默认结构必须随实现显式变更，操作员经菜单管理编辑区域树并持久化（[ADR-0036](../adr/ADR-0036-navigation-regions-granular-authorization.md)）。
 
-持久分片上传统一使用 file-upload-dialog.tsx / AppClient.files.uploadFile；支持暂停/刷新续传、指纹核对和确认字节进度。平台专用安全投影 uploadPolicy，配置页不得向用户端暴露。详见 [存储手册](storage.md)。
+持久分片上传统一使用 `@unicore/web-ui/upload`（`FileUploadDialog`）/ `AppClient.files.uploadFile`；支持按模块传入 `allowedExtensions`、`accept`（支持 `.ext`、`type/*` 与 MIME）、`maxSize`、`uploadPath`、`hideUploadPath`、`description` 与 `typeErrorMessage`，并支持 `multiple` / `maxFiles` / `onBatchUploaded` 多文件顺序队列与单文件暂停/刷新续传、指纹核对和确认字节进度。平台专用安全投影 uploadPolicy，配置页不得向用户端暴露。详见 [存储手册](storage.md)。
 
 工作区页签使用共享 Tabs（受控 items API）或带同一默认样式的 TabsPrimitive；边框分段栏与强调色选中态统一，长标签在栏内单行滚动，不撑宽页面。className 只作用于容器，不复制到每个 Trigger。面板由调用方提供稳定 id、aria-labelledby，并保留 Radix 的方向键/Home/End 与焦点行为。Standalone 只渲染实际适用能力，不以“不适用”卡片或管理员权限说明暴露平台功能。
 
 表单实现按[表单交互规范](../product/form-interaction.md)：实体抽屉使用固定上置标签、surface 底色与细边框，字段间隔 16px，帮助紧随字段，默认失焦校验；候选搜索使用浮层，不改变后续字段位置。新建/编辑实体以 FormDrawer 为默认入口，组合 `AppForm layout="panel"`、`AppFormBody` 与 `AppFormFooter`，不得逐页设置滚动正文、sticky footer 或抽屉宽度。字段默认单列；只在没有长帮助文字且语义相关时成对排列，显式 `grid-cols-1 items-start sm:grid-cols-2`，375px 单列。必要时使用 `size="lg"`。列表不要再套 Card/CardContent；工具栏、单层表格与分页直接排列。确认、查看和短临时任务仍用 Modal，危险操作用 ConfirmDialog；认证、安装、设置按自身流程。新建页面前阅读该规范。
+
+### 桌面长页面与页脚
+
+`WorkspaceLayout` 的 `footer` 插槽独立于 `main-content`，由组合入口传入 `SiteFooter`。macOS Wails 的共享 shell 扣除 28px 标题条与 inset/floating 外框后固定窗口高度，正文在 `main-content` 内纵向滚动，顶栏与页脚不随长页面移出窗口；Web 继续使用文档滚动。业务页面不设置窗口高度、页脚定位或侧栏偏移。布局验收同时覆盖长概览、720px 窗口、三种侧栏与原生标题条几何。

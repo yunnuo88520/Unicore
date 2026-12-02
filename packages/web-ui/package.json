@@ -10,6 +10,8 @@
     "./admin": "./src/admin-app.tsx",
     "./i18n": "./src/i18n.ts",
     "./layout": "./src/workspace-layout.tsx",
+    "./shells": "./src/components/page-shells.tsx",
+    "./upload": "./src/file-upload-dialog.tsx",
     "./router": "./src/router.tsx",
     "./widgets/activity": "./src/widgets/activity.tsx",
     "./pages/forbidden": "./src/pages/forbidden.tsx"

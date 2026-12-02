@@ -407,7 +407,12 @@ test('drag reordering and cross-region moves save the whole tree, survive a relo
   // Use the adjacent overview and announcements rows in the business region.
   const sibling = 'announcements';
   const siblingRow = `tr[data-node="${sibling}"]`;
-  const nodeOrder = () => page.locator('tbody tr[data-node]').evaluateAll(rows => rows.map(row => row.getAttribute('data-node') ?? ''));
+  const nodeOrder = async () => {
+    // The heading renders before the menu query, including after a reload.
+    await expect(page.locator('tr[data-node="overview"]')).toBeVisible();
+    await expect(page.locator(siblingRow)).toBeVisible();
+    return page.locator('tbody tr[data-node]').evaluateAll(rows => rows.map(row => row.getAttribute('data-node') ?? ''));
+  };
   expect(await nodeOrder()).toEqual(expect.arrayContaining(['overview', sibling]));
   const indexOf = async (id: string) => (await nodeOrder()).indexOf(id);
   expect(await indexOf('overview')).toBeLessThan(await indexOf(sibling));

@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bot, Copy, Info, ShieldCheck } from 'lucide-react';
 import type { McpConfig, McpConfigPatch } from '@unicore/sdk';
-import { Badge, Button, Card, CardContent, Input, PageHeader, Switch, Textarea, useMessage } from '@unicore/ui';
+import { Badge, Button, Card, CardContent, FormActionsBar, FormGrid, FormSection, Input, Switch, Textarea, useMessage } from '@unicore/ui';
+import { FormPageShell } from '../../../components/page-shells';
 import { defineMessages, t, useLocale } from '../../../i18n';
 import type { PageProps } from '../../../router';
 
@@ -64,16 +65,16 @@ export function AdminAiAccessPage({ client }: PageProps) {
   const value = (key: keyof McpConfig['limits']) => draft[key] ?? String(config.data?.limits[key] ?? '');
   const change = (key: string, update: string) => setDraft(current => ({ ...current, [key]: update }));
   const dirty = Object.keys(draft).length > 0;
-  const render = (children: React.ReactNode) => <div className="flex min-w-0 flex-col gap-6"><PageHeader title={t('接入配置')} description={t('启用 MCP 服务并约束外部调用的频率与体积；配置保存采用版本校验，冲突时请刷新重试。')} />{children}</div>;
-  if (config.isPending) return render(<Card><CardContent className="py-10 text-center text-sm text-muted" role="status">{t('正在读取接入配置…')}</CardContent></Card>);
-  if (config.isError) return render(<Card><CardContent className="flex flex-col items-start gap-3 py-8" role="alert">
-    <p className="text-sm text-danger">{t(config.error.message)}</p>
-    <Button variant="secondary" onClick={() => void config.refetch()}>{t('重试')}</Button>
-  </CardContent></Card>);
   const data = config.data;
-  const enabled = draft.enabled !== undefined ? draft.enabled === 'true' : data.enabled;
-  return render(<div className="flex min-w-0 flex-col gap-6">
-    <Card>
+  const enabled = data ? (draft.enabled !== undefined ? draft.enabled === 'true' : data.enabled) : false;
+  return <FormPageShell
+    title={t('接入配置')}
+    description={t('启用 MCP 服务并约束外部调用的频率与体积；配置保存采用版本校验，冲突时请刷新重试。')}
+    pending={config.isPending}
+    error={config.error}
+    onRetry={() => void config.refetch()}
+    busy={save.isPending}
+    banner={data && <Card variant="outlined">
       <CardContent className="flex flex-wrap items-center gap-3 text-sm">
         <Bot size={20} className="shrink-0 text-accent" aria-hidden="true" />
         <span className="text-muted">{t('服务状态')}</span>
@@ -86,52 +87,63 @@ export function AdminAiAccessPage({ client }: PageProps) {
           </Button>
         </span>
       </CardContent>
-    </Card>
-    <form onSubmit={event => { event.preventDefault(); save.mutate({ ...draft, enabled: String(enabled), pat_enabled: String(draft.pat_enabled !== undefined ? draft.pat_enabled === 'true' : data.pat_enabled), oauth_enabled: String(draft.oauth_enabled !== undefined ? draft.oauth_enabled === 'true' : data.oauth_enabled), write_enabled: String(draft.write_enabled !== undefined ? draft.write_enabled === 'true' : data.write_enabled) }); }}
-      aria-busy={save.isPending}>
-      <Card>
-        <CardContent className="flex flex-col gap-5 px-4 py-5">
-          <div className="flex flex-wrap items-center gap-4 border-b border-line pb-5">
-            <label className="flex flex-1 min-w-52 items-center justify-between gap-3 text-sm font-medium">
-              <span>{t('启用 MCP 服务')}<span className="ms-2 block text-xs font-normal text-muted">{t('关闭后 /mcp 返回 503，在途读取会被取消')}</span></span>
-              <Switch checked={enabled} disabled={save.isPending} aria-label={t('启用 MCP 服务')} onChange={value => change('enabled', String(value))} />
-            </label>
-            <label className="flex flex-1 min-w-52 items-center justify-between gap-3 text-sm font-medium">
-              <span>{t('允许个人令牌接入')}<span className="ms-2 block text-xs font-normal text-muted">{t('仅在服务启用时生效')}</span></span>
-              <Switch checked={draft.pat_enabled !== undefined ? draft.pat_enabled === 'true' : data.pat_enabled} disabled={save.isPending} aria-label={t('允许个人令牌接入')} onChange={value => change('pat_enabled', String(value))} />
-            </label>
-            <label className="flex flex-1 min-w-52 items-center justify-between gap-3 text-sm font-medium">
-              <span>{t('允许 OAuth 接入')}<span className="ms-2 block text-xs font-normal text-muted">{t('外部应用经授权码 + PKCE 获取令牌；需先在「OAuth 接入」页注册客户端')}</span></span>
-              <Switch checked={draft.oauth_enabled !== undefined ? draft.oauth_enabled === 'true' : data.oauth_enabled} disabled={save.isPending} aria-label={t('允许 OAuth 接入')} onChange={value => change('oauth_enabled', String(value))} />
-            </label>
-            <label className="flex flex-1 min-w-52 items-center justify-between gap-3 text-sm font-medium">
-              <span>{t('允许写入调用')}<span className="ms-2 block text-xs font-normal text-muted">{t('写阶段：开放 write 效果工具，OAuth 令牌还需携带 mcp.write 授权；破坏性操作始终关闭')}</span></span>
-              <Switch checked={draft.write_enabled !== undefined ? draft.write_enabled === 'true' : data.write_enabled} disabled={save.isPending} aria-label={t('允许写入调用')} onChange={value => change('write_enabled', String(value))} />
-            </label>
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {limitFields.map(field => <div key={field.id} className="flex flex-col gap-2 text-sm font-medium">
-              <Input label={t(field.label)} type="number" required min={1} value={value(limitKey[field.id])} disabled={save.isPending}
-                onChange={event => change(limitKey[field.id], event.target.value)} />
-              <span className="text-xs font-normal text-muted">{t(field.hint)}</span>
-            </div>)}
-          </div>
-          <div className="flex flex-col gap-2 border-t border-line pt-5 text-sm font-medium">
-            <Textarea label={t('允许的浏览器 Origin')} rows={2} maxLength={2048} disabled={save.isPending}
-              value={draft.allowed_origins ?? data.allowed_origins} onChange={event => change('allowed_origins', event.target.value)}
-              placeholder="https://console.example.com" />
-            <span className="flex items-start gap-2 text-xs leading-relaxed font-normal text-muted">
-              <ShieldCheck size={15} className="shrink-0" aria-hidden="true" />
-              {t('同源 base_url 隐式可信；额外来源请逐条精确登记（空格或逗号分隔），http 仅允许本机回环地址。')}
-            </span>
-          </div>
-        </CardContent>
-      </Card>
-      <div className="flex flex-wrap items-center justify-end gap-3">
-        <p className="me-auto flex items-center gap-2 text-xs text-muted"><Info size={14} aria-hidden="true" />{t('协议版本 {{protocols}}，当前实现能力：工具发现与调用', { protocols: data.supported_protocols.join(' / ') })}</p>
-        {dirty && <Button type="button" variant="ghost" disabled={save.isPending} onClick={() => setDraft({})}>{t('重置')}</Button>}
-        <Button type="submit" pending={save.isPending} disabled={!dirty}>{t('保存接入配置')}</Button>
-      </div>
-    </form>
-  </div>);
+    </Card>}
+    onSubmit={data ? event => {
+      event.preventDefault();
+      save.mutate({
+        ...draft,
+        enabled: String(enabled),
+        pat_enabled: String(draft.pat_enabled !== undefined ? draft.pat_enabled === 'true' : data.pat_enabled),
+        oauth_enabled: String(draft.oauth_enabled !== undefined ? draft.oauth_enabled === 'true' : data.oauth_enabled),
+        write_enabled: String(draft.write_enabled !== undefined ? draft.write_enabled === 'true' : data.write_enabled),
+      });
+    } : undefined}
+    footer={data && <FormActionsBar hint={<span className="flex items-center gap-2"><Info size={14} aria-hidden="true" />{t('协议版本 {{protocols}}，当前实现能力：工具发现与调用', { protocols: data.supported_protocols.join(' / ') })}</span>}>
+      {dirty && <Button type="button" variant="ghost" disabled={save.isPending} onClick={() => setDraft({})}>{t('重置')}</Button>}
+      <Button type="submit" pending={save.isPending} disabled={!dirty}>{t('保存接入配置')}</Button>
+    </FormActionsBar>}
+  >
+    {data && <>
+      <FormSection title={t('接入与认证')} description={t('控制外部客户端如何接入以及是否允许写入操作。')}>
+        <div className="flex flex-col divide-y divide-line">
+          <label className="flex items-center justify-between gap-4 pb-3.5 text-sm font-medium">
+            <span className="min-w-0">{t('启用 MCP 服务')}<span className="mt-0.5 block text-xs font-normal text-muted">{t('关闭后 /mcp 返回 503，在途读取会被取消')}</span></span>
+            <Switch checked={enabled} disabled={save.isPending} aria-label={t('启用 MCP 服务')} onChange={value => change('enabled', String(value))} />
+          </label>
+          <label className="flex items-center justify-between gap-4 py-3.5 text-sm font-medium">
+            <span className="min-w-0">{t('允许个人令牌接入')}<span className="mt-0.5 block text-xs font-normal text-muted">{t('仅在服务启用时生效')}</span></span>
+            <Switch checked={draft.pat_enabled !== undefined ? draft.pat_enabled === 'true' : data.pat_enabled} disabled={save.isPending} aria-label={t('允许个人令牌接入')} onChange={value => change('pat_enabled', String(value))} />
+          </label>
+          <label className="flex items-center justify-between gap-4 py-3.5 text-sm font-medium">
+            <span className="min-w-0">{t('允许 OAuth 接入')}<span className="mt-0.5 block text-xs font-normal text-muted">{t('外部应用经授权码 + PKCE 获取令牌；需先在「OAuth 接入」页注册客户端')}</span></span>
+            <Switch checked={draft.oauth_enabled !== undefined ? draft.oauth_enabled === 'true' : data.oauth_enabled} disabled={save.isPending} aria-label={t('允许 OAuth 接入')} onChange={value => change('oauth_enabled', String(value))} />
+          </label>
+          <label className="flex items-center justify-between gap-4 pt-3.5 text-sm font-medium">
+            <span className="min-w-0">{t('允许写入调用')}<span className="mt-0.5 block text-xs font-normal text-muted">{t('写阶段：开放 write 效果工具，OAuth 令牌还需携带 mcp.write 授权；破坏性操作始终关闭')}</span></span>
+            <Switch checked={draft.write_enabled !== undefined ? draft.write_enabled === 'true' : data.write_enabled} disabled={save.isPending} aria-label={t('允许写入调用')} onChange={value => change('write_enabled', String(value))} />
+          </label>
+        </div>
+      </FormSection>
+      <FormSection title={t('并发与限流')} description={t('约束单次调用超时、载荷大小、并发数与保留周期。')}>
+        <FormGrid>
+          {limitFields.map(field => <div key={field.id} className="flex min-w-0 flex-col gap-1.5 text-sm font-medium">
+            <Input label={t(field.label)} type="number" required min={1} value={value(limitKey[field.id])} disabled={save.isPending}
+              onChange={event => change(limitKey[field.id], event.target.value)} />
+            <span className="text-xs font-normal text-muted">{t(field.hint)}</span>
+          </div>)}
+        </FormGrid>
+      </FormSection>
+      <FormSection title={t('跨域访问')} description={t('限制允许直接连接服务端的浏览器来源。')}>
+        <div className="flex min-w-0 flex-col gap-2 text-sm font-medium">
+          <Textarea label={t('允许的浏览器 Origin')} rows={3} maxLength={2048} disabled={save.isPending}
+            value={draft.allowed_origins ?? data.allowed_origins} onChange={event => change('allowed_origins', event.target.value)}
+            placeholder="https://console.example.com" />
+          <span className="flex items-start gap-2 text-xs leading-relaxed font-normal text-muted">
+            <ShieldCheck size={15} className="shrink-0" aria-hidden="true" />
+            {t('同源 base_url 隐式可信；额外来源请逐条精确登记（空格或逗号分隔），http 仅允许本机回环地址。')}
+          </span>
+        </div>
+      </FormSection>
+    </>}
+  </FormPageShell>;
 }

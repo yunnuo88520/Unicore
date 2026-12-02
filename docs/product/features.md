@@ -35,7 +35,7 @@ FEATURE_NOTES=false make dev-web
 | --- | --- |
 | 业务装配 | 不装配笔记领域、用例和仓储实现 |
 | HTTP 与桌面桥 | 不注册笔记 CRUD、附件 API 或 Wails 桥贡献 |
-| 界面 | 不生成笔记页面 chunk，不显示笔记导航 |
+| 界面 | 不生成笔记页面及 Demo 概览 chunk，不显示笔记导航、指标、继续工作或笔记明细；保留框架概览外壳、可用入口和应用注册的组件 |
 | 权限 | 不注册笔记模块权限点 |
 | 新数据库 | 不执行 `module.notes` 迁移 |
 | 既有数据库 | 保留笔记表、数据及迁移账本；重新开启后可继续使用 |
@@ -71,7 +71,7 @@ OTA 会校验构建特性，不能跨笔记裁剪状态自动更新。调整产�
 
 1. 从 `internal/module/manifest.json` 和组合根移除笔记模块注册及桥贡献，再删除 `internal/modules/notes`。
 2. 从 OpenAPI 移除 Note 相关 schema、CRUD 和附件 operation，执行 `pnpm generate`，清理 SDK 的手写适配。
-3. 删除前端笔记模块、路由和导航引用，并同步构建特性声明。
+3. 删除前端笔记模块（含 `modules/notes/overview.tsx`）、路由和导航引用；移除通用 `pages/overview.tsx` 中对 Notes demo 的可选装配，同步构建特性声明，保留共享概览组件与应用自己的组件。
 4. 新项目可移除 Catalog 中的 `module.notes` 登记及对应迁移；已经交付的项目应保留历史 SQL 与账本，通过向前迁移处理数据退役。
 5. 清理笔记专用测试和发行检查中的引用，执行 `make docs`、`make test` 及目标 profile 构建。
 

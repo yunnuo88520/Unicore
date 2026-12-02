@@ -107,12 +107,12 @@ func TestYAMLStartupConfiguration(t *testing.T) {
 	if err != nil || options.Listen != "127.0.0.1:3000" || options.Deployment != "tar" {
 		t.Fatal(options, err)
 	}
-	if err := os.WriteFile(path, []byte("# startup settings\nlisten: 127.0.0.1:9001\nlog_level: warn\napi_docs: true\n"), 0600); err != nil {
+	if err := os.WriteFile(path, []byte("# startup settings\nlisten: 127.0.0.1:9001\nlog_level: warn\napi_docs: true\nupload_max_size_mb: 2048\nupload_part_size_mb: 16\nupload_allowed_extensions: iso,tar.gz\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	env := map[string]string{"APP_CONFIG": path, "APP_LISTEN": "127.0.0.1:9002"}
 	options, err = LoadWeb([]string{"--listen", "127.0.0.1:9003"}, func(key string) string { return env[key] })
-	if err != nil || options.Listen != "127.0.0.1:9003" || options.Log.Level != "warn" || !options.APIDocs {
+	if err != nil || options.Listen != "127.0.0.1:9003" || options.Log.Level != "warn" || !options.APIDocs || options.Upload.MaxSizeMB != 2048 || options.Upload.PartSizeMB != 16 || options.Upload.AllowedExtensions != "iso,tar.gz" {
 		t.Fatal(options, err)
 	}
 	for _, invalid := range []string{"", "null", "[]", "listen: null", "listen: 42", "api_docs: yes", "api_docs: 'true'", "data_dir: ''", "lissten: localhost:3000", "listen: localhost:3000\nlisten: localhost:9000", "{}\n---\n{}", "{}\n---", "listen: [localhost:3000]", "listen: &host localhost:3000\nmonitor_listen: *host", "? [listen]\n: localhost:3000", "api_docs: null"} {

@@ -4139,10 +4139,9 @@ export const operations = {
       "admin:access"
     ],
     "permissionMode": "all",
-    "superAdmin": false,
+    "superAdmin": true,
     "csrf": false,
-    "identityRealm": "administrator",
-    "uiPage": "overview"
+    "identityRealm": "administrator"
   },
   "adminRoleOptions": {
     "method": "GET",
@@ -5682,6 +5681,28 @@ export const operations = {
     "superAdmin": true,
     "csrf": true,
     "identityRealm": "administrator"
+  },
+  "notesOverview": {
+    "method": "GET",
+    "path": "/api/v1/notes/overview",
+    "requestSchema": null,
+    "responseSchema": "NoteOverviewResponse",
+    "binaryRequest": false,
+    "binaryResponse": false,
+    "multipartRequest": false,
+    "profiles": [
+      "web-platform",
+      "web-standalone"
+    ],
+    "access": "platform-session",
+    "permissions": [
+      "notes:access"
+    ],
+    "permissionMode": "all",
+    "superAdmin": false,
+    "csrf": false,
+    "identityRealm": "user",
+    "uiPage": "overview"
   }
 } as const;
 export type OperationId = keyof typeof operations;
@@ -5977,6 +5998,7 @@ export interface OperationInputs {
   resumeStorageMigration: undefined;
   cancelStorageMigration: undefined;
   retryFailedStorageMigration: undefined;
+  notesOverview: undefined;
 }
 export interface OperationData {
   bootstrap: Models.BootstrapResponse['data'];
@@ -6270,4 +6292,5 @@ export interface OperationData {
   resumeStorageMigration: Models.ActionResultResponse['data'];
   cancelStorageMigration: Models.ActionResultResponse['data'];
   retryFailedStorageMigration: Models.ActionResultResponse['data'];
+  notesOverview: Models.NoteOverviewResponse['data'];
 }

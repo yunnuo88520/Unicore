@@ -27,8 +27,17 @@ func DefaultActions(n contracts.Navigation) []contracts.NavigationNode {
 	}
 	sort.Strings(keys)
 	result := []contracts.NavigationNode{}
+	// Shared framework pages may host optional module actions. Seed only
+	// operations retained by the compiled catalogue, even when the page remains.
+	available := map[string]bool{}
+	for _, operation := range APIOperations() {
+		available[operation.OperationID] = true
+	}
 	for _, key := range keys {
 		op := ops[key]
+		if !available[op.ID] {
+			continue
+		}
 		if op.Policy.UIPage == "" || op.Policy.SuperAdmin || len(op.Policy.Permissions) == 0 {
 			continue
 		}

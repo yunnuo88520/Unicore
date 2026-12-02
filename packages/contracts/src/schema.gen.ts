@@ -235,6 +235,19 @@ export interface Dashboard {
   active_users_7d: number;
   audit: Array<AuditEntry>;
   activity_7d: Array<ActivityDay>;
+  days: number;
+  generated_at: number;
+  new_users: number;
+  previous_new_users: number;
+  events: number;
+  previous_events: number;
+  attention: number;
+  previous_attention: number;
+  activity: Array<DashboardActivity>;
+  top_actions: Array<DashboardAction>;
+  audit_total: number;
+  page: number;
+  page_size: number;
 }
 
 export interface SettingEntry {
@@ -2487,4 +2500,56 @@ export interface StorageMigrationListResponse {
   data: StorageMigrationList;
   request_id: string;
   message?: string;
+}
+
+export interface DashboardQuery {
+  days: 7 | 30 | 90;
+  search: string;
+  status: "" | "normal" | "attention";
+  page: number;
+}
+
+export interface DashboardActivity {
+  date: string;
+  count: number;
+  attention: number;
+}
+
+export interface DashboardAction {
+  action: string;
+  count: number;
+}
+
+export interface NoteOverviewDay {
+  date: string;
+  created: number;
+  updated: number;
+}
+
+export interface NoteOverviewRecent {
+  id: string;
+  title: string;
+  status: "open" | "done";
+  updated_at: number;
+}
+
+export interface NoteOverview {
+  days: number;
+  generated_at: number;
+  total: number;
+  open: number;
+  done: number;
+  created: number;
+  previous_created: number;
+  updated: number;
+  previous_updated: number;
+  activity: Array<NoteOverviewDay>;
+  recent: Array<NoteOverviewRecent>;
+}
+
+export interface NoteOverviewResponse {
+  code: string;
+  message: string;
+  data: NoteOverview;
+  request_id: string;
 }

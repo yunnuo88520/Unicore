@@ -24,6 +24,7 @@ import (
 // NotesAPI is the native surface a notes bridge contribution provides; the
 // bridge keeps only response shaping so the core never imports the module.
 type NotesAPI interface {
+	Overview(days int) contracts.NoteOverviewResponse
 	List(q contracts.NoteQuery) contracts.NoteListResponse
 	Create(in contracts.NoteInput) contracts.NoteResponse
 	Update(id string, in contracts.NoteUpdate) contracts.NoteResponse
@@ -94,6 +95,12 @@ func (b *Bridge) MonitorEvents() contracts.MonitorEventListResponse {
 
 func notAvailable() string { return contracts.ErrorCatalog["NOT_AVAILABLE"].Message }
 
+func (b *Bridge) NotesOverview(days int) contracts.NoteOverviewResponse {
+	if b.notes == nil {
+		return contracts.NoteOverviewResponse{Code: "NOT_AVAILABLE", Message: notAvailable(), RequestID: presenter.RequestID()}
+	}
+	return b.notes.Overview(days)
+}
 func (b *Bridge) ListNotes(q contracts.NoteQuery) contracts.NoteListResponse {
 	if b.notes == nil {
 		return contracts.NoteListResponse{Code: "NOT_AVAILABLE", Message: notAvailable(), RequestID: presenter.RequestID()}

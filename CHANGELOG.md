@@ -7,6 +7,7 @@ All notable changes to Unicore are documented here. 本文件只记录面向使�
 
 ### 中文
 
+- 站内通知支持由 UI 模块按类型声明默认详情入口，点击消息内容或键盘激活标题即可打开；保留独立操作按钮与无入口消息的展开行为。
 - 修复并发站内通知投递及 MySQL 去重键冲突，刷新保留已读状态。包含 platform@3 的版本须停服备份后人工部署，回退须使用升级前快照和匹配的旧程序。
 - 将 API 文档移为默认关闭的独立 Web 公开只读入口，定向清理旧内置菜单且保留业务配置；菜单管理明确允许显示与当前账号实际可见性，并显示多个限制原因。
 
@@ -18,6 +19,7 @@ All notable changes to Unicore are documented here. 本文件只记录面向使�
 
 ### English
 
+- Let UI modules declare a default detail destination for each inbox type, opened through message content or keyboard title activation; preserve independent action buttons and expansion for informational messages.
 - Fix concurrent inbox delivery and MySQL deduplication key collisions while preserving read status. Deploy versions containing platform@3 manually after stopping and backing up the instance. Rollback requires the pre-upgrade snapshot and matching old application.
 - Move API documentation to an independent public read-only Web entry, disabled by default; retire only obsolete built-in menus while preserving business configuration, and explain simultaneous current-account sidebar restrictions.
 

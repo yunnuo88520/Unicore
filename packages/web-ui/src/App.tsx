@@ -243,7 +243,8 @@ function WorkspaceShell() {
   }
   const props: PageProps = { page, client, metadata: data, registry, theme, setTheme, refresh };
   return <PagePropsProvider value={props}>
-    <WorkspaceLayout
+    <WorkspaceLayout footer={<SiteFooter metadata={data} />}
+      canvas={page === 'overview' ? 'overview' : 'default'}
       navigationOpen={mobileOpen}
       onNavigationClose={() => setMobileOpen(false)}
       contentClassName={page === 'site' ? 'settings-content' : ''}
@@ -267,7 +268,6 @@ function WorkspaceShell() {
               {!pageOwnsHeading(page) && <PageHeader title={t(routes[page].label)} />}
               <Outlet />
             </div>}
-      <SiteFooter metadata={data} />
     </WorkspaceLayout>
   </PagePropsProvider>;
 }

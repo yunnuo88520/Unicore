@@ -68,3 +68,29 @@ func TestStoragePath(t *testing.T) {
 		t.Fatalf("cloud without bucket = %q", bare)
 	}
 }
+
+func TestUploadConstraintsAndExtensions(t *testing.T) {
+	exts := ParseExtensions(" .ISO , tar.gz\nISO\n ")
+	if len(exts) != 2 || exts[0] != "iso" || exts[1] != "tar.gz" {
+		t.Fatalf("ParseExtensions = %#v", exts)
+	}
+	if !MatchesExtensions("ubuntu-24.04.ISO", exts) || !MatchesExtensions("rootfs.tar.gz", exts) {
+		t.Fatal("MatchesExtensions rejected valid files")
+	}
+	if MatchesExtensions("payload.exe", exts) {
+		t.Fatal("MatchesExtensions accepted disallowed extension")
+	}
+	if !MatchesExtensions("anything.bin", nil) {
+		t.Fatal("empty extension list must allow all files")
+	}
+	rule := UploadConstraint{MaxSize: 1024, AllowedExtensions: exts}
+	if err := ValidateUploadConstraint("firmware.iso", 512, rule); err != nil {
+		t.Fatalf("ValidateUploadConstraint rejected valid file: %v", err)
+	}
+	if err := ValidateUploadConstraint("firmware.iso", 2048, rule); err != ErrInvalid {
+		t.Fatalf("ValidateUploadConstraint accepted oversized file: %v", err)
+	}
+	if err := ValidateUploadConstraint("firmware.zip", 512, rule); err != ErrInvalid {
+		t.Fatalf("ValidateUploadConstraint accepted disallowed extension: %v", err)
+	}
+}

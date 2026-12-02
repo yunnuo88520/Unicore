@@ -14,7 +14,11 @@ import (
 
 func TestAggregateLifecycleConvention(t *testing.T) {
 	// Value objects are immutable computed values, never database aggregates.
-	exceptions := map[string]string{"BaseEntity": "the lifecycle base itself", "Analysis": "computed text analysis value object"}
+	exceptions := map[string]string{
+		"BaseEntity":   "the lifecycle base itself",
+		"Analysis":     "computed text analysis value object",
+		"ReportWindow": "computed UTC reporting bounds, never persisted as an aggregate",
+	}
 	files, err := parser.ParseDir(token.NewFileSet(), ".", func(info fs.FileInfo) bool { return !strings.HasSuffix(info.Name(), "_test.go") }, 0)
 	if err != nil {
 		t.Fatal(err)

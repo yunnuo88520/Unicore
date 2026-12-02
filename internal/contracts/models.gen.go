@@ -232,11 +232,24 @@ type AuditEntry struct {
 }
 
 type Dashboard struct {
-	TotalUsers    int           `json:"total_users"`
-	TodayNewUsers int           `json:"today_new_users"`
-	ActiveUsers7d int           `json:"active_users_7d"`
-	Audit         []AuditEntry  `json:"audit"`
-	Activity7d    []ActivityDay `json:"activity_7d"`
+	TotalUsers        int                 `json:"total_users"`
+	TodayNewUsers     int                 `json:"today_new_users"`
+	ActiveUsers7d     int                 `json:"active_users_7d"`
+	Audit             []AuditEntry        `json:"audit"`
+	Activity7d        []ActivityDay       `json:"activity_7d"`
+	Days              int                 `json:"days"`
+	GeneratedAt       int                 `json:"generated_at"`
+	NewUsers          int                 `json:"new_users"`
+	PreviousNewUsers  int                 `json:"previous_new_users"`
+	Events            int                 `json:"events"`
+	PreviousEvents    int                 `json:"previous_events"`
+	Attention         int                 `json:"attention"`
+	PreviousAttention int                 `json:"previous_attention"`
+	Activity          []DashboardActivity `json:"activity"`
+	TopActions        []DashboardAction   `json:"top_actions"`
+	AuditTotal        int                 `json:"audit_total"`
+	Page              int                 `json:"page"`
+	PageSize          int                 `json:"page_size"`
 }
 
 type SettingEntry struct {
@@ -2489,4 +2502,56 @@ type StorageMigrationListResponse struct {
 	Data      StorageMigrationList `json:"data"`
 	RequestID string               `json:"request_id"`
 	Message   string               `json:"message,omitempty"`
+}
+
+type DashboardQuery struct {
+	Days   int    `json:"days"`
+	Search string `json:"search"`
+	Status string `json:"status"`
+	Page   int    `json:"page"`
+}
+
+type DashboardActivity struct {
+	Date      string `json:"date"`
+	Count     int    `json:"count"`
+	Attention int    `json:"attention"`
+}
+
+type DashboardAction struct {
+	Action string `json:"action"`
+	Count  int    `json:"count"`
+}
+
+type NoteOverviewDay struct {
+	Date    string `json:"date"`
+	Created int    `json:"created"`
+	Updated int    `json:"updated"`
+}
+
+type NoteOverviewRecent struct {
+	ID        string `json:"id"`
+	Title     string `json:"title"`
+	Status    string `json:"status"`
+	UpdatedAt int    `json:"updated_at"`
+}
+
+type NoteOverview struct {
+	Days            int                  `json:"days"`
+	GeneratedAt     int                  `json:"generated_at"`
+	Total           int                  `json:"total"`
+	Open            int                  `json:"open"`
+	Done            int                  `json:"done"`
+	Created         int                  `json:"created"`
+	PreviousCreated int                  `json:"previous_created"`
+	Updated         int                  `json:"updated"`
+	PreviousUpdated int                  `json:"previous_updated"`
+	Activity        []NoteOverviewDay    `json:"activity"`
+	Recent          []NoteOverviewRecent `json:"recent"`
+}
+
+type NoteOverviewResponse struct {
+	Code      string       `json:"code"`
+	Message   string       `json:"message"`
+	Data      NoteOverview `json:"data"`
+	RequestID string       `json:"request_id"`
 }

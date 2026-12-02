@@ -306,7 +306,10 @@ test('scheduled execution, persisted enablement, real admin charts and Scalar co
   }
 
   await page.goto(`${instance.url}/admin`);
-  const activity = page.getByRole('region', { name: '近 7 日平台活动', exact: true });
+  // The scoped dashboards render the activity trend inline on the governance
+  // overview (heading 平台活动, accessible chart image) instead of the old
+  // standalone widget region.
+  const activity = page.getByRole('img', { name: '操作事件与需关注的每日趋势', exact: true });
   await expect(activity).toBeVisible();
   const chart = activity.locator('.recharts-wrapper');
   await expect(chart).toBeVisible();

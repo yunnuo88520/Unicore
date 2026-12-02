@@ -161,11 +161,11 @@ test('standalone: the local view serves the tabbed console with the same semanti
   await page.getByRole('tab', { name: '运行事件' }).click();
   await expect(page.getByText('实例已启动')).toBeVisible();
   await expect(page.getByText(/对象存储探活失败|定时任务失败|系统通知|平台/)).toHaveCount(0);
-  // The framework demo remains; only the live monitoring summary is removed.
+  // The scoped standalone overview is the local dashboard: the framework demo
+  // sections (运行状态摘要 / 我的项目 / 最近动态) were removed with it, and the
+  // page header stays the shared workspace overview.
   await page.goto(instance.url);
   await expect(page.getByRole('region', { name: '运行状态摘要' })).toHaveCount(0);
-  await expect(page.getByRole('region', { name: '运行状态', exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { name: '我的项目', exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { name: '最近动态', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '工作台概览', exact: true })).toBeVisible();
   await expect(page.getByText(/Wails Bridge|Web 平台|CLI/)).toHaveCount(0);
 });

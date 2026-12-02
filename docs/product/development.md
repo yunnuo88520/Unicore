@@ -139,3 +139,9 @@ make build-web build-cli
 优先在 `/api/v1/<module>/<business-version>/...` 组织业务版本。确需独立根时，在唯一 OpenAPI 声明完整 `/api/vN/...` 路径与 x-unicore 策略，生成 SDK operation，然后通过 `httpadapter.Config.APIVersions` 登记 `APIVersion{Root: "/api/v2", Register: registerBusiness}`。Register 接收受控 Chi router；嵌套注册仍逐叶子匹配完整契约。不要自行 Mount 原始 handler、重写成 v1 或手拼客户端路径。
 
 所有显式根共享维护模式（bootstrap/admin/health 例外）、profile、会话/权限、PAT、CSRF/Origin、登录限流、审计与 JSON 错误。模块用 `httpadapter.RequestSession(r)` 读取已鉴权主体，不能通过重新读 Cookie 扩大 Bearer 主体。v1 的认证/OIDC/文件接口保持原路径，不自动复制；未知根 404，未声明叶子 fail-closed。新增模块的真实路由↔契约遍历须覆盖完整注册表。
+
+## 扩展概览
+
+框架提供按管理、个人及本地上下文区分的概览外壳和共享可视化，不要求派生产品保留笔记。管理页在 `pages/admin/overview.tsx` 单独装配，通用个人/本地入口在 `pages/overview.tsx`，共享 KPI、趋势、面板和表面规范位于 `components/overview/`。默认笔记业务模板独立放在 `modules/notes/overview.tsx`，用于演示真实数据、继续工作、筛选与近期更新；`FEATURE_NOTES=false` 时该 chunk 与笔记请求一并移除，框架入口仍可使用。
+
+接入自己的业务时，先关闭或替换 Notes demo，再通过 `DashboardWidgetRegistry` 注册唯一 id 的 widget，并将 registry 传入对应的 `Workspace` 或 `AdminWorkspace`。widget 在组件内经 AppClient/Query 读取真实数据，自行依据形态、工作台和授权判断呈现；服务端独立鉴权。完整业务工作台也可使用前述独立控制台扩展。不要用运行正常常量、样例指标或重复活动图填补生产空态；新增指标先确定主体、时间口径和数据源，按各工作台职责组织内容。

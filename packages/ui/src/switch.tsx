@@ -11,12 +11,12 @@ export const Switch = forwardRef<HTMLButtonElement, SwitchProps>(function Switch
   useLocale();
   const generated = useId();
   const switchId = id ?? generated;
-  return <span className={cn('inline-flex items-center gap-2', className)}>
+  return <span className={cn('inline-flex shrink-0 items-center gap-2', className)}>
     <SwitchPrimitive.Root {...props} ref={ref} id={switchId} checked={checked} disabled={disabled} onCheckedChange={onChange} aria-label={props['aria-label'] ?? (typeof children === 'string' ? children : undefined)}
       className="peer inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border border-line bg-surface-alt transition-colors outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-55 data-[state=checked]:bg-button">
       <SwitchPrimitive.Thumb className="pointer-events-none block size-3.5 translate-x-0.5 rounded-full bg-surface shadow transition-transform data-[state=checked]:translate-x-[18px]" />
     </SwitchPrimitive.Root>
-    <span aria-hidden="true" className="text-xs text-muted">{checked ? t('已开启') : t('已关闭')}</span>
+    <span aria-hidden="true" className="whitespace-nowrap text-xs text-muted">{checked ? t('已开启') : t('已关闭')}</span>
   </span>;
 });
 

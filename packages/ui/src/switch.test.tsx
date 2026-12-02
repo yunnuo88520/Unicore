@@ -13,6 +13,8 @@ it('switch toggles through onChange and reflects the checked state', async () =>
   expect(onChange).toHaveBeenCalledWith(true);
   rerender(<Switch checked onChange={onChange} />);
   expect(screen.getByRole('switch')).toHaveAttribute('data-state', 'checked');
+  expect(screen.getByText('已开启')).toHaveClass('whitespace-nowrap');
+  expect(screen.getByText('已开启').parentElement).toHaveClass('shrink-0');
 });
 
 it('disabled switch ignores interaction', async () => {

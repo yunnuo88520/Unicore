@@ -7,6 +7,21 @@ export { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter }
 export { StatCard, type StatCardProps } from './stat-card';
 export { EmptyState, type EmptyStateProps } from './empty-state';
 export { PageHeader, type PageHeaderProps } from './page-header';
+export {
+  PageContainer,
+  PageSection,
+  FormSection,
+  FormGrid,
+  FormActionsBar,
+  DescriptionList,
+  type PageContainerProps,
+  type PageSectionProps,
+  type FormSectionProps,
+  type FormGridProps,
+  type FormActionsBarProps,
+  type DescriptionItem,
+  type DescriptionListProps,
+} from './page-layout';
 export { Alert, type AlertProps } from './alert';
 export { Drawer, DrawerTrigger, DrawerClose, DrawerContent, FormDrawer } from './drawer';
 export { Popover, PopoverTrigger, PopoverAnchor, PopoverClose, PopoverContent } from './popover';

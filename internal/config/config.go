@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"regexp"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -86,17 +88,64 @@ func (options Log) Validate() error {
 	return nil
 }
 
+type Upload struct {
+	MaxSizeMB         int
+	PartSizeMB        int
+	AllowedExtensions string
+}
+
+var uploadExtensionPattern = regexp.MustCompile(`^\.?[a-zA-Z0-9]+(?:[._-][a-zA-Z0-9]+)*$`)
+
+// UploadConfig parses local upload policy overrides from environment or config lookup.
+func UploadConfig(lookup Lookup) (Upload, error) {
+	options := Upload{AllowedExtensions: strings.TrimSpace(lookup("APP_UPLOAD_ALLOWED_EXTENSIONS"))}
+	var err error
+	if options.MaxSizeMB, err = intValue(lookup("APP_UPLOAD_MAX_SIZE_MB"), 100); err != nil {
+		return Upload{}, fmt.Errorf("upload max size MB must be an integer")
+	}
+	if options.PartSizeMB, err = intValue(lookup("APP_UPLOAD_PART_SIZE_MB"), 8); err != nil {
+		return Upload{}, fmt.Errorf("upload part size MB must be an integer")
+	}
+	return options, options.Validate()
+}
+
+func (options Upload) Validate() error {
+	if options.MaxSizeMB < 1 || options.MaxSizeMB > 65536 {
+		return fmt.Errorf("upload max size MB must be between 1 and 65536")
+	}
+	if options.PartSizeMB < 5 || options.PartSizeMB > 64 {
+		return fmt.Errorf("upload part size MB must be between 5 and 64")
+	}
+	if len(options.AllowedExtensions) > 16000 {
+		return fmt.Errorf("upload allowed extensions exceed 16000 characters")
+	}
+	count := 0
+	for _, entry := range strings.FieldsFunc(options.AllowedExtensions, func(r rune) bool { return r == '\n' || r == '\r' || r == ',' }) {
+		entry = strings.TrimSpace(entry)
+		if entry == "" {
+			continue
+		}
+		count++
+		if count > 200 || len(entry) > 40 || !uploadExtensionPattern.MatchString(entry) {
+			return fmt.Errorf("invalid upload extension %q", entry)
+		}
+	}
+	return nil
+}
+
 type Web struct {
 	Listen, Profile, DataDir, Deployment, MonitorListen string
 	Log                                                 Log
+	Upload                                              Upload
 	ShutdownTimeout, ReadinessTimeout                   time.Duration
 	APIDocs                                             bool
 }
 
 type webFlags struct {
 	Web
-	configPath, shutdown, ready, docs  string
-	logFile, logAge, logSize, logTotal string
+	configPath, shutdown, ready, docs                string
+	logFile, logAge, logSize, logTotal               string
+	uploadMaxSize, uploadPartSize, uploadAllowedExts string
 }
 
 func LoadWeb(args []string, lookup Lookup) (Web, error) {
@@ -133,6 +182,9 @@ func parseWeb(args []string, lookup Lookup) (webFlags, error) {
 	flags.StringVar(&parsed.logAge, "log-max-age-days", lookup("APP_LOG_MAX_AGE_DAYS"), "rotated log retention in days; 0 keeps them forever")
 	flags.StringVar(&parsed.logSize, "log-max-size-mb", lookup("APP_LOG_MAX_SIZE_MB"), "single log file rotation threshold in MB")
 	flags.StringVar(&parsed.logTotal, "log-max-total-mb", lookup("APP_LOG_MAX_TOTAL_MB"), "total rotated log cap in MB; 0 disables the cap")
+	flags.StringVar(&parsed.uploadMaxSize, "upload-max-size-mb", lookup("APP_UPLOAD_MAX_SIZE_MB"), "standalone single-file upload limit in MiB (1-65536)")
+	flags.StringVar(&parsed.uploadPartSize, "upload-part-size-mb", lookup("APP_UPLOAD_PART_SIZE_MB"), "standalone multipart chunk size in MiB (5-64)")
+	flags.StringVar(&parsed.uploadAllowedExts, "upload-allowed-extensions", lookup("APP_UPLOAD_ALLOWED_EXTENSIONS"), "standalone comma-separated allowed upload extensions")
 	flags.StringVar(&options.MonitorListen, "monitor-listen", lookup("APP_MONITOR_LISTEN"), "optional literal loopback monitoring listener")
 	flags.StringVar(&parsed.shutdown, "shutdown-timeout", value(lookup, "APP_SHUTDOWN_TIMEOUT", "5s"), "request drain deadline")
 	flags.StringVar(&parsed.ready, "readiness-timeout", value(lookup, "APP_READINESS_TIMEOUT", "2s"), "dependency probe deadline")
@@ -172,6 +224,16 @@ func (parsed webFlags) validate() (Web, error) {
 		return options, err
 	}
 	if err = options.Log.Validate(); err != nil {
+		return options, err
+	}
+	if options.Upload.MaxSizeMB, err = intValue(parsed.uploadMaxSize, 100); err != nil {
+		return options, fmt.Errorf("upload max size MB must be an integer")
+	}
+	if options.Upload.PartSizeMB, err = intValue(parsed.uploadPartSize, 8); err != nil {
+		return options, fmt.Errorf("upload part size MB must be an integer")
+	}
+	options.Upload.AllowedExtensions = strings.TrimSpace(parsed.uploadAllowedExts)
+	if err = options.Upload.Validate(); err != nil {
 		return options, err
 	}
 	if options.Profile != "" && options.Profile != "web-platform" && options.Profile != "web-standalone" {
@@ -227,8 +289,11 @@ Priority: flags > APP_* environment > explicit YAML/JSON file > defaults.
   --log-file=true|false       APP_LOG_FILE (false; desktop always writes files)
   --log-max-age-days DAYS     APP_LOG_MAX_AGE_DAYS (0 = keep rotated logs forever)
   --log-max-size-mb MB        APP_LOG_MAX_SIZE_MB (10)
-  --log-max-total-mb MB       APP_LOG_MAX_TOTAL_MB (500; 0 = unlimited)
-  --shutdown-timeout DURATION  APP_SHUTDOWN_TIMEOUT (5s)
+  --log-max-total-mb MB          APP_LOG_MAX_TOTAL_MB (500; 0 = unlimited)
+  --upload-max-size-mb MiB       APP_UPLOAD_MAX_SIZE_MB (100; standalone local limit)
+  --upload-part-size-mb MiB      APP_UPLOAD_PART_SIZE_MB (8; standalone chunk size)
+  --upload-allowed-extensions    APP_UPLOAD_ALLOWED_EXTENSIONS (empty = unrestricted)
+  --shutdown-timeout DURATION    APP_SHUTDOWN_TIMEOUT (5s)
   --readiness-timeout DURATION APP_READINESS_TIMEOUT (2s)
   --api-docs=true|false       APP_API_DOCS (false)
   --monitor-listen ADDRESS    APP_MONITOR_LISTEN (off; literal loopback only)

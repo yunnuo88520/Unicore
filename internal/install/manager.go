@@ -48,7 +48,10 @@ var (
 	ErrNotEmpty  = errors.New("database reset requires explicit confirmation")
 )
 
-type Options struct{ DataDir, Profile, SecretKey, BootstrapToken, AdminPath string }
+type Options struct {
+	DataDir, Profile, SecretKey, BootstrapToken, AdminPath string
+	LocalUpload                                            filelocal.Policy
+}
 type record struct {
 	LockVersion int               `json:"lock_version,omitempty"`
 	Reinstall   *reinstallTarget  `json:"reinstall,omitempty"`
@@ -79,6 +82,7 @@ type Manager struct {
 	mail           *mailer.Service
 	files          *files.Service
 	adminOverride  string
+	localUpload    filelocal.Policy
 }
 
 func Open(ctx context.Context, options Options) (manager *Manager, err error) {
@@ -97,7 +101,7 @@ func Open(ctx context.Context, options Options) (manager *Manager, err error) {
 	if !locked {
 		return nil, errors.New("data directory is already in use")
 	}
-	m := &Manager{directory: directory, lock: lock, adminOverride: options.AdminPath}
+	m := &Manager{directory: directory, lock: lock, adminOverride: options.AdminPath, localUpload: options.LocalUpload}
 	defer func() {
 		if err != nil {
 			_ = m.Close()
@@ -226,7 +230,7 @@ func (m *Manager) attach(store *sqlstore.Store) error {
 	m.settingService = &settings.Service{Store: store, Profile: m.config.Profile, Secrets: m.secret, Branding: nil}
 	if m.config.Profile != runtime.WebPlatform {
 		var err error
-		m.files, err = filelocal.WithSecrets(store, m.directory, m.secret)
+		m.files, err = filelocal.WithPolicy(store, m.directory, m.secret, m.localUpload)
 		if err != nil {
 			return err
 		}

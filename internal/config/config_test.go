@@ -62,4 +62,22 @@ func TestLoggingOptions(t *testing.T) {
 	if _, err = LoadWeb([]string{"--log-file=maybe"}, func(string) string { return "" }); err == nil {
 		t.Fatal("accepted invalid --log-file")
 	}
+	up, err := LoadWeb([]string{"--upload-max-size-mb", "4096", "--upload-part-size-mb", "16", "--upload-allowed-extensions", ".iso,bin"}, func(string) string { return "" })
+	if err != nil || up.Upload.MaxSizeMB != 4096 || up.Upload.PartSizeMB != 16 || up.Upload.AllowedExtensions != ".iso,bin" {
+		t.Fatalf("upload flags: %+v %v", up.Upload, err)
+	}
+	for key, bad := range map[string]string{
+		"APP_UPLOAD_MAX_SIZE_MB":        "0",
+		"APP_UPLOAD_PART_SIZE_MB":       "4",
+		"APP_UPLOAD_ALLOWED_EXTENSIONS": "*.iso",
+	} {
+		if _, err = UploadConfig(func(k string) string {
+			if k == key {
+				return bad
+			}
+			return ""
+		}); err == nil {
+			t.Fatalf("accepted invalid %s=%s", key, bad)
+		}
+	}
 }

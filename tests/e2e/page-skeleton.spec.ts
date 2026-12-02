@@ -25,7 +25,10 @@ async function expectSkeleton(page: Page, info: TestInfo, name: string, variant:
   const skeleton = page.locator(`[data-page-skeleton="${variant}"]`);
   await expect(skeleton).toBeVisible();
   await expect(skeleton.locator(`[data-skeleton-region="${region}"]`)).toBeVisible();
-  expect(await page.locator('h1').count()).toBeLessThanOrEqual(1);
+  // One accessible page heading: React 19 keeps the previous route's tree in
+  // the DOM with display:none while a chunk is pending, so the accessible
+  // role query — not raw DOM count — is the user-facing invariant.
+  expect(await page.getByRole('heading', { level: 1 }).count()).toBeLessThanOrEqual(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
   const directory = `build/acceptance/workspace-polish/page-skeleton/${info.project.name}`;
   await mkdir(directory, { recursive: true });

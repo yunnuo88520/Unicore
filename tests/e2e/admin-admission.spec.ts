@@ -73,7 +73,7 @@ test('administrator login requires management access and preserves the user work
   expect(adminBootstrap.identity_realm).toBe('administrator');
   expect(adminBootstrap.current_user.id).toBe(manager.id);
   await expect(page.locator('[data-page-skeleton]')).toHaveCount(0);
-  await expect(page.getByRole('region', { name: '运行状态', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '管理工作台', exact: true })).toBeVisible();
   await page.screenshot({ path: `${directory}/delegated-manager-admitted.png`, fullPage: true, animations: 'disabled' });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });

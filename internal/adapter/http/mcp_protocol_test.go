@@ -208,8 +208,8 @@ func TestMCPProtocolInteropOverHTTP(t *testing.T) {
 		t.Fatalf("notes.search failed: %v %+v", err, result)
 	}
 	structured, _ := result.StructuredContent.(map[string]any)
-	if structured["total"] != float64(1) {
-		t.Fatalf("search total = %v, want 1", structured["total"])
+	if structured["total"] != json.Number("1") {
+		t.Fatalf("search total = %v (%T), want JSON number 1", structured["total"], structured["total"])
 	}
 	// Calling the closed capability yields the unified unavailability semantics.
 	if _, err = session.CallTool(ctx, &sdk.CallToolParams{Name: "notes.get", Arguments: map[string]any{}}); err == nil {
@@ -244,8 +244,8 @@ func TestMCPProtocolInteropOverHTTP(t *testing.T) {
 		t.Fatalf("legacy notes.search failed: %v %+v", err, legacyResult)
 	}
 	legacyStructured, _ := legacyResult.StructuredContent.(map[string]any)
-	if legacyStructured["total"] != float64(1) {
-		t.Fatalf("legacy search total = %v, want 1", legacyStructured["total"])
+	if legacyStructured["total"] != json.Number("1") {
+		t.Fatalf("legacy search total = %v (%T), want JSON number 1", legacyStructured["total"], legacyStructured["total"])
 	}
 }
 
@@ -310,8 +310,8 @@ func TestMCPProtocolOAuthInteropOverHTTP(t *testing.T) {
 		t.Fatalf("oauth notes.search failed: %v %+v", err, result)
 	}
 	structured, _ := result.StructuredContent.(map[string]any)
-	if structured["total"] != float64(1) {
-		t.Fatalf("oauth search total = %v, want 1", structured["total"])
+	if structured["total"] != json.Number("1") {
+		t.Fatalf("oauth search total = %v (%T), want JSON number 1", structured["total"], structured["total"])
 	}
 	session.Close()
 

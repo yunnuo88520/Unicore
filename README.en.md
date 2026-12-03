@@ -37,7 +37,7 @@ Platform provides unified accounts, multiple roles, email verification, OIDC, an
 - **Platform administration:** role grants, menus, departments and posts, announcements, an inbox, email, and Webhook notifications.
 - **Operations:** Web tar packages and Docker, offline encrypted backups, signed updates, logs, and runtime monitoring.
 
-Disable the notes demo at build time with `FEATURE_NOTES=false`; see [feature trimming](docs/product/features.md). See [getting started](website/pages/en/getting-started.md) and [support](docs/support.md) for availability and limitations.
+The framework source includes an optional notes demo, disable it with `FEATURE_NOTES=false`; applications exported by `pnpm create:project` do not contain Notes. See [application template and feature flags](docs/product/features.md), [getting started](website/pages/en/getting-started.md), and [support](docs/support.md) for availability and limitations.
 
 ## Create your application
 
@@ -54,19 +54,18 @@ make install
 make dev
 ```
 
-The creator replaces product names, the Go module, commands, and desktop identifiers, then initializes an independent Git repository with an upstream reference. It does not create a remote repository or push code. Continue with the [development guide](docs/product/development.md), or add note tags in the [first feature tutorial](docs/product/first-feature.md).
+The creator replaces product names, the Go module, commands, and desktop identifiers, then initializes an independent Git repository with an upstream reference. It does not create a remote repository or push code. Continue with the [development guide](docs/product/development.md); the framework source [first feature tutorial](docs/product/first-feature.md) remains available for practice but is not exported to applications.
 
-## Trim the demo and optional features
+## Framework demo and template trimming
 
-Notes is an optional module. After creating your project, build without the demo:
+Notes in the framework source is an optional reference module, not an application template dependency. It can be disabled when running the framework directly:
 
 ```sh
 FEATURE_NOTES=false make build-web
-# Also omit in-app updates
 FEATURE_NOTES=false FEATURE_UPDATER=false make build-web
 ```
 
-This omits notes pages, APIs, permissions, navigation, and business implementation. New databases skip notes migrations; existing data and migration history are retained. Development frontend and backend processes must use matching flags. Existing Platform menu configuration and grants are also retained; other menus remain editable, and re-enabling Notes uses the saved configuration. Read [feature trimming](docs/product/features.md) for details.
+Applications exported by `pnpm create:project` from the clean `framework-template` already exclude Notes source, APIs, pages, permissions, migrations, tests, and the framework regression suite that depends on Notes fixtures; downstream projects do not need to delete it manually and should add tests for their own modules. Applications created from an older full template must explicitly accept `template_flavor: clean` during upgrade; see [framework source upgrades](docs/product/framework-upgrade.md) and [application template and feature flags](docs/product/features.md).
 
 ## Quick start
 

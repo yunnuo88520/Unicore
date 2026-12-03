@@ -1414,6 +1414,7 @@
     "scripts/framework-sync.mjs",
     "scripts/framework-sync.test.mjs",
     "scripts/framework-template.mjs",
+    "scripts/template-clean.mjs",
     "scripts/generate-brand.mjs",
     "scripts/generate-contracts.mjs",
     "scripts/generate-migrations.mjs",

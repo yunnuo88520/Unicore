@@ -55,7 +55,7 @@ Docker 仅显示日志和更新信息，即便存在可信包也不启用安装�
 
 程序回滚与数据库恢复是两条边界：OTA 失败只回滚程序与安装目录，从不回写或回滚数据目录/数据库；数据库层面的恢复只能用升级前完整快照加匹配旧程序执行（见 [发行与恢复门禁](release.md#跨版本升级门禁)），不能用旧程序直接打开已不兼容的新库。
 
-自动化覆盖：`internal/adapter/updateinstall` 的原生测试在真实 helper 与真实应用夹具上演练损坏包（摘要不符）、未知发行者签名、下载中断、新程序启动失败与中断交换五个失败路径，全部在三系统 CI 的原生 runner 上运行，并断言旧程序可再次启动、用户数据保留、state.json 留有可诊断终态；签名与兼容性拒绝另有 updates 服务级测试。人工覆盖：Windows/amd64 成功路径已按 [Windows 原生 OTA 验证](release.md#windows-原生-ota-验证) 实测；更新页交互（按钮点击流程）中的失败表现、Windows 失败路径的 UI 会话、macOS 与 Linux 桌面 OTA 的真实机器运行、Authenticode 严格策略仍属未测范围，发布说明按实际情况声明，不得以文档改写替代实测。
+自动化覆盖：`internal/adapter/updateinstall` 的原生测试在真实 helper 与真实应用夹具上演练损坏包（摘要不符）、未知发行者签名、下载中断、新程序启动失败与中断交换五个失败路径，全部在三系统 CI 的原生 runner 上运行，并断言旧程序可再次启动、用户数据保留、state.json 留有可诊断终态；签名与兼容性拒绝另有 updates 服务级测试。人工覆盖：Windows/amd64 成功路径已按 [Windows 原生 OTA 验证](release.md#windows-原生-ota-验证) 实测；macOS/arm64 clean 模板成功路径已在隔离 app 实例实测，覆盖 HTTPS 测试渠道、Ed25519 签名、bundle 替换、重启与启动确认。更新页交互（按钮点击流程）中的失败表现、Windows 失败路径的 UI 会话、Linux 桌面 OTA 的真实机器运行及 Authenticode 严格策略仍属未测范围，发布说明按实际情况声明，不得以文档改写替代实测。
 
 停服并确认没有 helper 持有 updates/apply.lock 或实例锁后，读取 plan.json 的 root/new_root，结合 VERSION、manifest 与 state 确认哪份是旧包。Unix 原子交换保留旧包在安装父目录 .unicore-update-<任务ID>-*/ 下；Windows 保留 previous.exe 和元数据备份。保留数据目录，恢复已核对的完整旧包后启动、检查 ready 与登录。不要直接删除锁文件来绕过活跃锁。
 
@@ -87,7 +87,7 @@ gh secret set UNICORE_UPDATE_SIGNING_KEY --repo owner/repository < /secure/offli
 
 macOS 使用临时 keychain，codesign hardened runtime + timestamp，notarytool submit --wait，stapler staple/validate，Gatekeeper 与 app ID 复验，最后删除临时 keychain/证书。Windows 使用 SDK signtool SHA256/RFC3161 时间戳与 verify /pa，临时 PFX 完成后删除；HSM/云签名需替换此适配脚本。Linux 没有这两类平台签名，仍必须通过 OTA 发行签名。打包脚本独立检查实际系统签名后记录 platform_signature，运行时如包声明系统签名也再次校验；不把环境变量直接当成功证明。
 
-按当前提交、目标 OS 与部署方式分别记录检查结果；自动化与原生构建不替代完整更新和失败恢复。Windows/amd64 的隔离成功路径使用 [Windows 原生 OTA 验证](release.md#windows-原生-ota-验证) 夹具复现，支持限制见 [支持范围](../support.md)。
+按当前提交、目标 OS 与部署方式分别记录检查结果；自动化与原生构建不替代完整更新和失败恢复。Windows/amd64 与 macOS/arm64 的隔离成功路径分别使用 [Windows 原生 OTA 验证](release.md#windows-原生-ota-验证) 与 `scripts/test-native-update.mjs` 夹具复现；夹具重建下一版时必须保留 `desktop,production,...` Wails 标签，否则新程序会被 Wails 启动守卫拒绝并自动回滚。支持限制见 [支持范围](../support.md)。
 
 ## 数据库兼容与正式版边界
 

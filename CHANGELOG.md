@@ -16,6 +16,7 @@ All notable changes to Unicore are documented here. 本文件只记录面向使�
 - 修复派生 CLI 的出站 HTTP 客户端被依赖检查误拒绝；保留领域、用例和服务端装配边界，并说明标准库服务端调用需要额外审查。
 - 修复个人中心弹窗状态变化时抢走正在编辑的输入焦点，避免未提交的昵称被恢复。
 - 修复 macOS 桌面 DMG 打包时源镜像残留文件锁导致的转换失败；使用独立镜像副本保留安装器布局并完成压缩校验。
+- 应用模板改为 clean 基线：`framework-template` 不再导出 Notes demo、相关接线/契约/迁移/测试及框架回归套件，`pnpm create:project` 直接生成干净业务项目；旧 full 模板应用需显式执行 `framework:sync --accept-template-flavor`，已有 Notes 数据的应用保留自有模块与迁移。
 
 ### English
 
@@ -28,6 +29,7 @@ All notable changes to Unicore are documented here. 本文件只记录面向使�
 - Allow derived CLI adapters to use outbound HTTP clients while retaining domain, use case, and server assembly boundaries; document the separate review needed for standard-library server calls.
 - Keep focus in an active account settings field when the modal state changes, so a nickname being edited is not restored prematurely.
 - Fix macOS desktop DMG conversion failures caused by lingering source-image locks; compress an independent image copy while preserving the installer layout and integrity checks.
+- Switch the application template to a clean baseline: `framework-template` no longer exports the Notes demo, its wiring/contracts/migrations/tests, or the framework regression suite, and `pnpm create:project` produces a clean business project directly. Existing full-template applications require explicit `framework:sync --accept-template-flavor` adoption; applications that use Notes keep their own modules and migrations.
 
 ## 0.2.1 — 2026-11-26
 

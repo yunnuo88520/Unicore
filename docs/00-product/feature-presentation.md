@@ -145,7 +145,7 @@ Platform 两工作台在“账号菜单 → 个人中心 → 访问令牌”提�
 
 ## 笔记附件与安装连接
 
-笔记是默认开启的可裁剪业务样板（`FEATURE_NOTES=false`）。关闭时不提供笔记菜单、页面路由、动作和附件入口；服务端 capabilities.features.notes 同时控制已持久化菜单的呈现。系统设置及其他现有基础功能不因笔记开关被裁剪。
+框架源码中的笔记是默认开启的可裁剪业务样板（`FEATURE_NOTES=false`）；应用模板由 clean `framework-template` 导出，默认不含 Notes。关闭时不提供笔记菜单、页面路由、动作和附件入口；服务端 capabilities.features.notes 同时控制已持久化菜单的呈现。系统设置及其他现有基础功能不因笔记开关被裁剪。
 
 Platform 和 Standalone 的笔记编辑弹窗复用 FileUploadDialog；上传先加入草稿，保存后关联，最多五个。Platform 上传复用 notes:create/update 及 notes* helper API 显式授权，不要求 files:*；头像使用本人会话的 avatar* API。Standalone Web 使用本地业务 API，桌面经原生桥传片及系统保存对话框下载；均校验本地 ready 归属，无云管理页面。
 

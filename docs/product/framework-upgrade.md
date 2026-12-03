@@ -29,6 +29,19 @@ make build-web build-cli build-ops
 
 业务进入 `internal/modules/<slug>` 等自己的目录，尽量减少对框架公共文件的修改。API、页面、权限、迁移和跨 Profile 约束见[应用开发](development.md)。当前源码集成使用 Git 三方合并，没有可以隔离所有定制改动的稳定插件 ABI。
 
+## 应用模板的 clean 基线
+
+`framework-template` 发布 clean 业务基线：不包含 Notes 参考业务源码、接口、页面、权限、迁移或测试，也不携带依赖 Notes 夹具的框架回归测试套件。`pnpm create:project` 从该模板导出的应用，初始提交即不含 Notes，`project.provenance.json` 记录 `template_flavor`；应用按业务补充自己的 Go、Vitest 与 E2E 用例。框架仓库的 `main` 仍保留 Notes demo 与完整回归套件，用于源码开发和参考，不会随应用模板导出。决策与数据边界记录在框架维护资料 ADR-0055；应用模板不携带维护者 ADR。
+
+从旧版 full 模板创建的应用在 `framework:check` 会显示 `template_flavor` 从 `full` 变为 `clean`。工具拒绝静默删除：审阅移除范围、已部署数据和业务迁移后，在升级分支执行：
+
+```sh
+pnpm framework:check
+pnpm framework:sync --accept-template-flavor
+```
+
+接受后 `project.provenance.json` 与 `template.flavor.json` 更新为 `clean`，后续同步只合并 clean 模板。已使用 Notes 作为业务或保留笔记数据的应用不要切换模板：保留自己的业务模块、历史 SQL 与账本，或继续维护自己的 fork。`--continue` 沿用本次已接受的 flavor；`--abort` 不改变应用分支。
+
 ## 检查与同步
 
 先提交自己的业务改动和身份配置，在单独的升级分支操作：

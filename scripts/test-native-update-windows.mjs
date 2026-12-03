@@ -51,7 +51,7 @@ writeFileSync(join(installDir, 'manifest.json'), JSON.stringify({version: curren
 // 2. Build the next version into staging using go build (faster than full wails for version-only change).
 const goExe = 'go';
 const env = {...process.env, CGO_ENABLED: '1', GOOS: 'windows', GOARCH: 'amd64'};
-run(goExe, ['build', '-tags', 'desktop,updater', '-ldflags', `-X ${product.go.module}/internal/buildinfo.Version=${next}`, '-o', join(staging, config.outputfilename + '.exe'), './cmd/desktop'], {env});
+run(goExe, ['build', '-tags', 'desktop,production,updater', '-ldflags', `-X ${product.go.module}/internal/buildinfo.Version=${next}`, '-o', join(staging, config.outputfilename + '.exe'), './cmd/desktop'], {env});
 writeFileSync(join(staging, 'VERSION'), next + '\n');
 writeFileSync(join(staging, 'manifest.json'), JSON.stringify({version: next, profile: 'desktop', os: 'windows', arch: 'amd64', commit: commit, ...migration, features}));
 

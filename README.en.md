@@ -33,7 +33,7 @@ Platform provides unified accounts, multiple roles, email verification, OIDC, an
 
 - **Business development:** layered Go code, module registration, database migrations, and a notes sample with attachments, concurrent editing, and authorization.
 - **Shared UI:** a responsive workspace, forms, tables, charts, Chinese and English interfaces, and device appearance preferences.
-- **Contracts and integration:** OpenAPI, generated Go/TypeScript DTOs and SDKs, and Cookie/JWT/personal access token authentication.
+- **Contracts and integration:** OpenAPI, generated Go/TypeScript DTOs and SDKs, and Cookie/JWT/personal access token authentication; named JSON operations can opt into body limits up to 4 MiB while the shared default remains 64 KiB.
 - **Platform administration:** role grants, menus, departments and posts, announcements, an inbox, email, and Webhook notifications.
 - **Operations:** Web tar packages and Docker, offline encrypted backups, signed updates, logs, and runtime monitoring.
 

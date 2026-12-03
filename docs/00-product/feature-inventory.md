@@ -158,6 +158,7 @@ Platform 两工作台与 Standalone 两载体共用连续的顶栏/正文背景�
 | --- | --- | --- | --- | --- | --- |
 | 部门业务产物受控下载端口 | 已实现：签发/消费复核主体与资源，私有字节转发及同范围 ZIP；模块实现资源仓储/引用/清理 | 不装配部门治理 | 不装配 | 模块自管，无框架 metadata 迁移 | `internal/files/controlled.go`、[ADR-0052](../adr/ADR-0052-department-resources-controlled-downloads.md) |
 | 显式 API 根版本注册 | 已实现，完整契约叶子及共享安全门控 | Web 载体可登记本地业务，desktop 无 HTTP 根；不增加平台身份 | 不适用 | 无 | `internal/adapter/http/api_versions.go`、[ADR-0053](../adr/ADR-0053-explicit-api-version-registration.md) |
+| 按 operation 声明 JSON 请求体预算 | 已实现：具名 JSON operation 可声明 1 KiB–4 MiB，通用默认 64 KiB，运行时超限 413 | Web 使用同一传输预算；desktop 原生桥不经过 HTTP，业务字段约束保持等效 | 不适用（无 HTTP server） | 无新增持久化、设置或权限点 | `scripts/contract-artifacts.mjs`、`internal/adapter/http/web.go`、[接口契约](../02-standards/api-contract.md) |
 
 ## 独立开发者工具
 

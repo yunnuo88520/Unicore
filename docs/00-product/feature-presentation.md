@@ -139,6 +139,10 @@ Platform 的“角色权限”使用共享树，默认页面授权只补浏览 A
 
 上述治理 UI 仍仅 Platform 管理端提供。Standalone 两载体虽按 Catalog 同步执行 platform 迁移，不新增身份、管理 API、治理占位或入口；CLI 无数据库和 UI。
 
+## Web JSON 请求体预算
+
+按 operation 声明的 JSON 请求体预算属于 Web 传输层能力，不新增菜单、页面、权限点、设置或仪表盘。Platform 与 Standalone Web 的通用 decoder 默认 64 KiB，具名业务 operation 可显式声明 1 KiB–4 MiB；主体、权限、CSRF 和 profile 访问规则保持原契约。Standalone desktop 经原生桥复用业务字段约束，不经过 HTTP 请求体限制；CLI 不装配 HTTP server。请求体超限使用统一 413 / BODY_TOO_LARGE，页面继续通过 SDK 处理错误，不回显提交内容。
+
 ## 客户端与个人 API 凭证
 
 Platform 两工作台在“账号菜单 → 个人中心 → 访问令牌”提供单角色 PAT 的创建、固定期限/永久、备注、一次性秘密、元数据、续期和作废；“超级管理员 → 访问令牌管理”仅超级管理员可见，可搜索全部用户的令牌并代用户签发、续期和作废。原生客户端使用客户端 Token API，不在浏览器保存 JWT。Standalone 两载体与 CLI 不装配令牌 UI 或接口。详见 [API 认证](../product/api-authentication.md)。

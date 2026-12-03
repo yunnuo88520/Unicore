@@ -33,7 +33,7 @@ Platform 支持统一账号、多角色、邮箱验证、OIDC 和服务端权限
 
 - **业务开发**：分层 Go 代码、模块注册、数据库迁移，以及包含附件、并发编辑和权限校验的可选笔记 demo。
 - **共享界面**：响应式工作区、表单、表格、图表、中英文界面与设备级外观设置。
-- **契约与集成**：OpenAPI 契约、生成的 Go/TypeScript DTO 与 SDK、Cookie/JWT/个人访问令牌认证。
+- **契约与集成**：OpenAPI 契约、生成的 Go/TypeScript DTO 与 SDK、Cookie/JWT/个人访问令牌认证；具名 JSON operation 可按需声明最高 4 MiB 请求体，通用默认保持 64 KiB。
 - **平台管理**：角色授权、菜单、部门与岗位、公告、站内信、邮件和 Webhook 通知。
 - **部署运维**：Web tar 包与 Docker、离线加密备份、签名更新、日志及运行监控。
 

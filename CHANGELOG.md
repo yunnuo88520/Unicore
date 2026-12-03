@@ -5,6 +5,8 @@ All notable changes to Unicore are documented here. 本文件只记录面向使�
 
 ## Unreleased
 
+## 0.2.2 — 2026-12-03
+
 ### 中文
 
 - 站内通知支持由 UI 模块按类型声明默认详情入口，点击消息内容或键盘激活标题即可打开；保留独立操作按钮与无入口消息的展开行为。
@@ -17,6 +19,10 @@ All notable changes to Unicore are documented here. 本文件只记录面向使�
 - 修复个人中心弹窗状态变化时抢走正在编辑的输入焦点，避免未提交的昵称被恢复。
 - 修复 macOS 桌面 DMG 打包时源镜像残留文件锁导致的转换失败；使用独立镜像副本保留安装器布局并完成压缩校验。
 - 应用模板改为 clean 基线：`framework-template` 不再导出 Notes demo、相关接线/契约/迁移/测试及框架回归套件，`pnpm create:project` 直接生成干净业务项目；旧 full 模板应用需显式执行 `framework:sync --accept-template-flavor`，已有 Notes 数据的应用保留自有模块与迁移。
+- 新增分工作台业务概览，统一页面、工具栏与分页布局；笔记 demo 的概览随模块裁剪，普通用户统计保持本人范围。
+- 文件上传弹窗支持多文件队列与逐文件状态，笔记附件复用相同上传流程；修复单机首次启动的上传配置。
+- 具名 JSON operation 可通过 `x-unicore.maxBodyBytes` 显式声明最高 4 MiB 请求体，通用默认仍为 64 KiB；超限继续返回 413，部署代理需单独允许对应业务路径的预算。
+- 将间接 Echo 依赖升级至 4.16.3，并更新 Go 与前端依赖组；适配 MCP SDK 1.9.0 的精确 JSON 数字解码，保留现有协议与授权校验。
 
 ### English
 
@@ -30,6 +36,10 @@ All notable changes to Unicore are documented here. 本文件只记录面向使�
 - Keep focus in an active account settings field when the modal state changes, so a nickname being edited is not restored prematurely.
 - Fix macOS desktop DMG conversion failures caused by lingering source-image locks; compress an independent image copy while preserving the installer layout and integrity checks.
 - Switch the application template to a clean baseline: `framework-template` no longer exports the Notes demo, its wiring/contracts/migrations/tests, or the framework regression suite, and `pnpm create:project` produces a clean business project directly. Existing full-template applications require explicit `framework:sync --accept-template-flavor` adoption; applications that use Notes keep their own modules and migrations.
+- Add workspace-specific business dashboards and consistent page, toolbar, and pagination layouts. Notes demo dashboards follow module trimming, and personal statistics remain scoped to the current owner.
+- Support multi-file queues and individual upload states in the shared upload dialog, reuse that flow for note attachments, and fix upload configuration on first standalone startup.
+- Let named JSON operations explicitly declare body limits up to 4 MiB through `x-unicore.maxBodyBytes`, retaining the shared 64 KiB default and 413 overflow errors. Deployment proxies must separately allow the declared budget for each affected business route.
+- Upgrade the indirect Echo dependency to 4.16.3 and refresh Go and frontend dependency groups; accommodate exact JSON number decoding in MCP SDK 1.9.0 while retaining protocol and authorization checks.
 
 ## 0.2.1 — 2026-11-26
 

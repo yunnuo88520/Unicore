@@ -64,6 +64,14 @@ function mergeBase(dir, upstream) {
   }
 }
 
+function templateFlavor(dir, commit) {
+  try { return JSON.parse(git(dir, 'show', `${commit}:template.flavor.json`)).flavor; } catch { return 'full'; }
+}
+
+function applicationFlavor(provenance) {
+  return provenance.template_flavor ?? 'full';
+}
+
 // Version projections are the only JSON paths a sync may auto-resolve inside
 // files that also carry application content. Dependencies, scripts, OpenAPI
 // paths and desktop metadata are application work — including same-named
@@ -150,6 +158,9 @@ export function checkTemplate(dir = process.cwd()) {
   const changed = git(dir, 'diff', '--name-only', `${base}..${upstream}`).split('\n').filter(Boolean);
   return {
     framework_version: provenance.framework_version,
+    template_flavor: applicationFlavor(provenance),
+    upstream_template_flavor: templateFlavor(dir, upstream),
+    flavor_mismatch: applicationFlavor(provenance) !== templateFlavor(dir, upstream),
     local_template_version: git(dir, 'show', `${base}:VERSION`).trim(),
     upstream_template_version: git(dir, 'show', `${upstream}:VERSION`).trim(),
     upstream_commits: Number(git(dir, 'rev-list', '--count', `${base}..${upstream}`)),
@@ -215,8 +226,10 @@ function finishSync(dir, state) {
   };
   const provenance = JSON.parse(state.provenanceContent);
   provenance.framework_integration = integration;
+  provenance.template_flavor = state.upstreamFlavor;
   writeFileSync(join(stage, 'product.identity.json'), state.identityContent);
   writeFileSync(join(stage, 'project.provenance.json'), JSON.stringify(provenance, null, 2) + '\n');
+  writeFileSync(join(stage, 'template.flavor.json'), `${JSON.stringify({ flavor: state.upstreamFlavor }, null, 2)}\n`);
   // The application's product version is untouchable: whatever VERSION the upstream
   // template carried, the merge keeps the application's own and the version
   // projections regenerate from it below, so upstream structure changes are received
@@ -261,19 +274,25 @@ export function continueTemplateSync(dir = process.cwd()) {
   unchanged(dir, state);
   return finishSync(dir, state);
 }
-export function syncTemplate(dir = process.cwd()) {
-  requireDerived(dir);
+export function syncTemplate(dir = process.cwd(), { acceptTemplateFlavor = false } = {}) {
+  const provenance = requireDerived(dir);
   if (existsSync(stateFile(dir))) throw Error('A sync is pending. Resolve it with framework:sync --continue or discard its isolated worktree with framework:sync --abort.');
   if (git(dir, 'status', '--porcelain')) throw Error(`Commit or stash local changes before syncing:\n${git(dir, 'status', '--porcelain')}`);
   const originalBranch = git(dir, 'symbolic-ref', '--short', 'HEAD');
   const upstream = fetchTemplate(dir);
   const base = mergeBase(dir, upstream);
   if (base === upstream) return { up_to_date: true, upstream_version: git(dir, 'show', `${upstream}:VERSION`).trim() };
-  const applicationRepo = applicationRepository(dir, requireDerived(dir));
+  const currentFlavor = applicationFlavor(provenance);
+  const upstreamFlavor = templateFlavor(dir, upstream);
+  if (currentFlavor !== upstreamFlavor && !acceptTemplateFlavor) {
+    throw Error(`Template flavor changed: application ${currentFlavor} -> upstream ${upstreamFlavor}. Review the projected removal and rerun with framework:sync --accept-template-flavor; the application remains unchanged until then.`);
+  }
+  const applicationRepo = applicationRepository(dir, provenance);
+
   const tempRoot = mkdtempSync(join(tmpdir(), 'unicore-sync-'));
   const stamp = new Date().toISOString().replace(/[:.]/g, '-') + '-' + basename(tempRoot).slice(-6);
   const state = { project: realpathSync(dir), tempRoot, worktree: join(tempRoot, 'tree'), stamp,
-    applicationRepository: applicationRepo, backup: `backup/pre-sync-${stamp}`, originalHead: git(dir, 'rev-parse', 'HEAD'), originalBranch, upstream,
+    applicationRepository: applicationRepo, backup: `backup/pre-sync-${stamp}`, originalHead: git(dir, 'rev-parse', 'HEAD'), originalBranch, upstream, currentFlavor, upstreamFlavor, acceptTemplateFlavor,
     identity: loadIdentity(dir), frameworkIdentity: validateIdentity(JSON.parse(git(dir, 'show', `${upstream}:product.identity.json`))),
     identityContent: readFileSync(join(dir, 'product.identity.json'), 'utf8'), provenanceContent: readFileSync(join(dir, 'project.provenance.json'), 'utf8'),
     applicationVersion: readFileSync(join(dir, 'VERSION'), 'utf8'),
@@ -311,7 +330,7 @@ export function syncTemplate(dir = process.cwd()) {
       // application dependencies, scripts, business API paths — and same-named
       // version fields in business objects — leave the whole file conflicted for
       // manual resolution. Every other conflict stays manual too.
-      const ours = new Set(['VERSION', 'CHANGELOG.md', 'README.md', 'README.en.md', 'assets/updates/config.json', 'assets/theme/tokens.json']);
+      const ours = new Set(['VERSION', 'CHANGELOG.md', 'README.md', 'README.en.md', 'assets/updates/config.json', 'assets/theme/tokens.json', 'template.flavor.json']);
       const conflicted = conflicts.split('\n').filter(Boolean);
       const resolved = [];
       for (const path of conflicted) {
@@ -352,11 +371,12 @@ if (command === 'check' || command === 'sync') {
       console.log(report.up_to_date
         ? `PASS framework-template is up to date (${report.local_template_version}); worktree ${report.worktree_clean ? 'clean' : 'dirty'}`
         : `TODO framework-template ${report.local_template_version} -> ${report.upstream_template_version}: ${report.upstream_commits} commits, ${report.changed_files.length} files; worktree ${report.worktree_clean ? 'clean' : 'dirty'}`);
+      if (report.flavor_mismatch) console.log(`TODO template flavor ${report.template_flavor} -> ${report.upstream_template_flavor}; use framework:sync --accept-template-flavor after review`);
       if (report.conflict_files?.length) console.log(`Preview conflicts in:\n${report.conflict_files.map(file => `  ${file}`).join('\n')}`);
     } else {
       const option = process.argv[3];
-      if (option && !['--continue', '--abort'].includes(option)) throw Error('Use framework:sync [--continue|--abort]');
-      const report = option === '--continue' ? continueTemplateSync(root) : option === '--abort' ? abortTemplateSync(root) : syncTemplate(root);
+      if (option && !['--continue', '--abort', '--accept-template-flavor'].includes(option)) throw Error('Use framework:sync [--continue|--abort|--accept-template-flavor]');
+      const report = option === '--continue' ? continueTemplateSync(root) : option === '--abort' ? abortTemplateSync(root) : syncTemplate(root, { acceptTemplateFlavor: option === '--accept-template-flavor' });
       if (report.aborted) { console.log('Aborted isolated framework sync; application branch unchanged.'); process.exit(0); }
       console.log(report.up_to_date
         ? `PASS framework-template already at ${report.upstream_version}`

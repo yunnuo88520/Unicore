@@ -13,7 +13,9 @@ SDK HttpTransport 的业务方法调用生成 operation，统一处理 Cookie、
 
 启动 `APP_API_DOCS=true build/bin/server` 后，在线 `/api-docs` 使用随应用打包的 Swagger UI（本地依赖，无 CDN 外呼）读取 `/openapi.json`，兼容路径 `/docs/api` 跳转到该参考页。默认关闭时 `/openapi.json` 与 `/docs/api` 返回 404，独立 `/api-docs` 也返回 404。生成文件 `packages/contracts/reference.gen.html` 仍是不依赖脚本的离线参考，与在线页分别保留。文档包含全部 profile 的操作，当前实例只装配适用能力；文档不携带实例配置或凭据。页面和原始契约启用后均公开可读，无需登录；文档不受管理员权限保护，也不代表业务 API 免鉴权。API 文档不注册为工作台/菜单页面；旧绑定在启动时定向移除。参考页通过 AppClient 加载契约，禁用请求测试（`supportedSubmitMethods: []`）、校验外呼与持久化认证，不保存 Cookie、令牌或其他凭据；独立 API 调用仍受各 operation 的认证、CSRF 和权限控制。
 
-上传 operation 可在 x-unicore.maxBodyBytes 声明 1–768 KiB 的 JSON 体上限；通用 decoder 按真实路由读取元数据，未声明仍为 64 KiB。当前品牌 PUT 单独为 768 KiB，图片原始上限为 500 KiB；禁止为新增上传全局放大所有 API。品牌图片格式或解码失败、原始字节超限、解码内存预算超限分别返回 BRAND_INVALID、BRAND_UPLOAD_TOO_LARGE、BRAND_IMAGE_TOO_LARGE，不能混为文件大小错误。公开品牌 PNG 与 manifest 是固定格式静态资源接口，不属于 JSON 业务契约。
+具名 JSON 请求 operation 可在 `x-unicore.maxBodyBytes` 显式声明 1 KiB–4 MiB（1024–4194304 字节，整数）的请求体上限。通用 decoder 按真实路由读取元数据，未声明仍为 64 KiB；扩大生成器允许范围不会改变已有 operation 的预算。该上限计算序列化后的完整 UTF-8 JSON 字节，包括包装字段、转义及 base64 膨胀，不按字符数或原始文件大小计算；超限（含未知 Content-Length 的流式请求）返回 413 / BODY_TOO_LARGE，不回显提交值，字段约束、权限、CSRF 与 profile 策略继续生效。大 JSON 仅为特定业务显式选择，不得全局放大所有 API；二进制文件继续使用文件上传与 file_id 引用。
+
+当前品牌 PUT 单独为 768 KiB，图片原始上限为 500 KiB。品牌图片格式或解码失败、原始字节超限、解码内存预算超限分别返回 BRAND_INVALID、BRAND_UPLOAD_TOO_LARGE、BRAND_IMAGE_TOO_LARGE，不能混为文件大小错误。公开品牌 PNG 与 manifest 是固定格式静态资源接口，不属于 JSON 业务契约。部署代理须允许目标 operation 的显式预算，见 [Web 部署](../product/deployment.md)；自定义处理器须复用契约预算的 decoder，独立解析流的专用接口仍以其处理器限制为准。
 
 安装数据库输入使用 DatabaseInput 结构化字段，tls 为布尔开关且默认关闭；dsn 仅为旧客户端兼容，禁止混传。verifyDatabase 返回 DatabaseCheck。清空库名、归属保护与持久化是服务端业务不变量，见 [安装规范](../00-product/feature-installation.md)。
 

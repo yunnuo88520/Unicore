@@ -492,7 +492,7 @@ server {
 }
 ```
 
-分片接口独立放大请求上限，站点通用 JSON 请求仍为 2 MiB；应用自己的策略还会限制文件总大小。代理/CDN 也应允许相应请求体与完成合并时长，不能只增大 Nginx 一处。旧版整文件上传上限示例为 1 GiB，不代表当前产品的文件策略上限或性能承诺。
+分片接口独立放大请求上限。示例 Nginx 的站点级上限为 2 MiB，这是代理限制；应用通用 JSON decoder 默认 64 KiB，具名业务 operation 可通过契约 `x-unicore.maxBodyBytes` 显式声明 1 KiB–4 MiB，既有接口不会自动放宽。声明超过 2 MiB 时，在该业务路径的精确 `location` 中设置对应 `client_max_body_size`（例如 `4m`），并保留普通路径的限制；若已有该路径的代理规则，直接在原规则中调整。反代 Host/协议、超时及 CDN 也须覆盖实际请求体；JSON 上限计算完整序列化后的 UTF-8 字节，超限返回 413。文件总大小仍由应用文件策略限制。旧版整文件上传上限示例为 1 GiB，不代表当前产品的文件策略上限或性能承诺。
 
 Ubuntu/Debian 可以把配置保存到 `/etc/nginx/sites-available/unicore.conf`，然后：
 
@@ -518,7 +518,7 @@ app.example.com {
 }
 ```
 
-通用 JSON 请求的应用侧上限仍为 2 MiB，分片路径按上文 Nginx 一节同样的思路放宽；`request_body` 只需覆盖最大分片体积，应用策略继续约束文件总大小。
+Caddy 示例的 `request_body` 是代理上限，不改变应用通用 JSON decoder 的 64 KiB 默认值或 operation 显式预算。业务 JSON 可按契约单独声明最高 4 MiB；分片路径按上文 Nginx 一节同样的思路放宽，代理上限须覆盖目标请求体，应用策略继续约束文件总大小。
 
 安装前固定最终域名和 HTTPS。安装 origin 会用于 Secure Cookie 和 OIDC 回调；只在后台修改“站点地址”不会改变这两个边界。反代需保留外部 Host 和协议，推荐根域部署，不把改后台路径当子路径托管。Go 当前记录真实 socket IP，不信任 `X-Forwarded-For` 作为客户端地址，反代后设备页 IP 可能是代理地址。
 

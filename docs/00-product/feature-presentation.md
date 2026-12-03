@@ -139,13 +139,17 @@ Platform 的“角色权限”使用共享树，默认页面授权只补浏览 A
 
 上述治理 UI 仍仅 Platform 管理端提供。Standalone 两载体虽按 Catalog 同步执行 platform 迁移，不新增身份、管理 API、治理占位或入口；CLI 无数据库和 UI。
 
+## Web JSON 请求体预算
+
+按 operation 声明的 JSON 请求体预算属于 Web 传输层能力，不新增菜单、页面、权限点、设置或仪表盘。Platform 与 Standalone Web 的通用 decoder 默认 64 KiB，具名业务 operation 可显式声明 1 KiB–4 MiB；主体、权限、CSRF 和 profile 访问规则保持原契约。Standalone desktop 经原生桥复用业务字段约束，不经过 HTTP 请求体限制；CLI 不装配 HTTP server。请求体超限使用统一 413 / BODY_TOO_LARGE，页面继续通过 SDK 处理错误，不回显提交内容。
+
 ## 客户端与个人 API 凭证
 
 Platform 两工作台在“账号菜单 → 个人中心 → 访问令牌”提供单角色 PAT 的创建、固定期限/永久、备注、一次性秘密、元数据、续期和作废；“超级管理员 → 访问令牌管理”仅超级管理员可见，可搜索全部用户的令牌并代用户签发、续期和作废。原生客户端使用客户端 Token API，不在浏览器保存 JWT。Standalone 两载体与 CLI 不装配令牌 UI 或接口。详见 [API 认证](../product/api-authentication.md)。
 
 ## 笔记附件与安装连接
 
-笔记是默认开启的可裁剪业务样板（`FEATURE_NOTES=false`）。关闭时不提供笔记菜单、页面路由、动作和附件入口；服务端 capabilities.features.notes 同时控制已持久化菜单的呈现。系统设置及其他现有基础功能不因笔记开关被裁剪。
+框架源码中的笔记是默认开启的可裁剪业务样板（`FEATURE_NOTES=false`）；应用模板由 clean `framework-template` 导出，默认不含 Notes。关闭时不提供笔记菜单、页面路由、动作和附件入口；服务端 capabilities.features.notes 同时控制已持久化菜单的呈现。系统设置及其他现有基础功能不因笔记开关被裁剪。
 
 Platform 和 Standalone 的笔记编辑弹窗复用 FileUploadDialog；上传先加入草稿，保存后关联，最多五个。Platform 上传复用 notes:create/update 及 notes* helper API 显式授权，不要求 files:*；头像使用本人会话的 avatar* API。Standalone Web 使用本地业务 API，桌面经原生桥传片及系统保存对话框下载；均校验本地 ready 归属，无云管理页面。
 

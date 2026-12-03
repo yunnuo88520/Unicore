@@ -169,13 +169,18 @@ func success(w http.ResponseWriter, data any) {
 	}{"OK", "", data, w.Header().Get("X-Request-ID")})
 }
 func decode(w http.ResponseWriter, r *http.Request, value any) bool {
+	operation, _ := apispec.Lookup(strings.ToLower(r.Method), chi.RouteContext(r.Context()).RoutePattern())
+	return decodeOperation(w, r, value, operation)
+}
+
+func decodeOperation(w http.ResponseWriter, r *http.Request, value any, operation apispec.Operation) bool {
 	media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if err != nil || media != "application/json" {
 		failure(w, 415, "UNSUPPORTED_MEDIA_TYPE", "请使用 application/json")
 		return false
 	}
 	limit := 64 * 1024
-	if operation, ok := apispec.Lookup(strings.ToLower(r.Method), chi.RouteContext(r.Context()).RoutePattern()); ok && operation.Policy.MaxBodyBytes > 0 {
+	if operation.Policy.MaxBodyBytes > 0 {
 		limit = operation.Policy.MaxBodyBytes
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, int64(limit))
@@ -194,13 +199,10 @@ func decode(w http.ResponseWriter, r *http.Request, value any) bool {
 		failure(w, 400, "INVALID_JSON", "只允许一个 JSON 对象")
 		return false
 	}
-	operation, ok := apispec.Lookup(strings.ToLower(r.Method), chi.RouteContext(r.Context()).RoutePattern())
-	if ok {
-		schema := operation.RequestBody.Content["application/json"].Schema.Ref
-		if schema != "" {
-			fields := apispec.ValidateJSON(strings.TrimPrefix(schema, "#/components/schemas/"), raw)
-			return validationResult(w, fields)
-		}
+	schema := operation.RequestBody.Content["application/json"].Schema.Ref
+	if schema != "" {
+		fields := apispec.ValidateJSON(strings.TrimPrefix(schema, "#/components/schemas/"), raw)
+		return validationResult(w, fields)
 	}
 	return true
 }

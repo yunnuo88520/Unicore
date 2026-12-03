@@ -19,13 +19,13 @@ make build-web build-cli build-ops
 
 可选 `--repository https://github.com/OWNER/REPO` 配置自己的 origin（也接受以 .git 结尾的 HTTPS GitHub 地址），同时更新界面文档入口、.github/ISSUE_TEMPLATE/config.yml 及 SUPPORT/SECURITY/CONTRIBUTING/CODE_OF_CONDUCT 中的仓库链接；未提供时仍需自行添加 origin。创建器只配置本地仓库，不创建 GitHub 仓库或推送。main 为初始开发分支；framework 远端的 push URL 禁用，仍可 fetch 上游模板。project.provenance.json 的上游 URL、MIT 版权和原作者头保持不变。支持邮箱、维护者策略、工作流和 UNICORE_WIKI_REPOSITORY 仍须按应用实际情况审阅，勿把框架 CI 徽章当作派生应用验证。导出后运行 pnpm check:residuals 确认产品可见面无框架身份残留；面向用户文案与模板文档的改动不得重新引入框架名。
 
-框架可共享部分主要在 packages/*、internal/platform/settings/files/install/adapter 与 scripts；样板业务在 internal/modules/notes 及其前端模块。当前没有能隔离全部改动的插件 ABI，团队应尽量让自己的业务进入独立目录，少修改框架基座。
+框架可共享部分主要在 packages/*、internal/platform/settings/files/install/adapter 与 scripts。框架源码中的 Notes 参考业务不再导出到应用模板；模板发布时由 `scripts/template-clean.mjs` 移除其源码、共享接线、接口、迁移、测试与模板文档。当前没有能隔离全部改动的插件 ABI，团队仍应尽量让自己的业务进入独立目录，少修改框架基座。
 
 应用侧完整操作以会随模板分发的[创建、源码同步、冲突处理与上游反馈](../product/framework-upgrade.md)为准。源码 ZIP 没有共同祖先，不承诺自动合并；这与应用二进制 OTA 是两条独立路径。
 
 ## 维护者发布模板
 
-`main` 的完整质量与构建工作流通过后，模板发布工作流从同一提交生成、推送线性延续的 `framework-template`。它核对该提交仍为当前 main；过期的 CI 不发布旧模板。质量检查包含 `pnpm verify:derived`：从真实分发清单创建改名应用并执行其 make docs、make test 与 Web/CLI/运维构建。模板分支不包含维护者治理资料，也不携带 main 历史。失败时检查真实导出和派生回归，不能强推新孤儿历史。
+`main` 的完整质量与构建工作流通过后，模板发布工作流从同一提交生成、推送线性延续的 `framework-template`。它核对该提交仍为当前 main；过期的 CI 不发布旧模板。模板导出现在先应用 `scripts/template-clean.mjs` 的 clean 业务投影，再生成 README、AI 上下文与模板提交；模板提交记录 `Template-Flavor: clean`。模板不带框架回归测试套件，因为共享夹具依赖 Notes 示例；main 的 `make test` 继续承担框架回归，派生的 `make test` 检查生成、文档、类型与构建，应用自行补充业务测试。质量检查包含 `pnpm verify:derived`：从真实分发清单创建改名应用并执行其 make docs、make test 与 Web/CLI/运维构建；涉及模板更新时还要运行 `pnpm verify:derived upgrade`，校验业务数据与冲突处理。模板分支不包含维护者治理资料，也不携带 main 历史。失败时检查真实导出和派生回归，不能强推新孤儿历史。基线选型、flavor 兼容与数据边界见 [ADR-0055](../adr/ADR-0055-clean-application-template-baseline.md)。
 
 手工补发仅在已审阅的干净提交中执行：
 

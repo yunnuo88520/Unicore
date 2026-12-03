@@ -65,7 +65,9 @@ function edit(root, path, transform) {
   if (!existsSync(full)) return;
   if (lstatSync(full).isSymbolicLink()) throw new Error(`clean template refuses symbolic link: ${path}`);
   const before = readFileSync(full, 'utf8');
-  const after = transform(before, path);
+  // Temporary fixture clones may use autocrlf without the framework attributes.
+  // Normalize only edited source files; published migration bytes stay untouched.
+  const after = transform(before.replaceAll('\r\n', '\n'), path);
   if (after !== before) writeFileSync(full, after);
 }
 

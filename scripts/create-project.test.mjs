@@ -9,6 +9,7 @@ import {join,dirname,resolve,relative,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createProject} from './create-project.mjs';
 import {exportTemplateTree} from './framework-template.mjs';
+import {applyCleanTemplate} from './template-clean.mjs';
 import {createHash,generateKeyPairSync,verify} from 'node:crypto';
 import {signUpdates} from './update-sign.mjs';
 
@@ -20,7 +21,7 @@ process.env.GIT_COMMITTER_NAME='Fixture';process.env.GIT_COMMITTER_EMAIL='fixtur
 // Shared creator fixture: a whitelisted template source with internal documents,
 // untracked noise and a project-template distribution manifest.
 function materializeFixtureSource(source){
-  const files={'go.mod':'module github.com/yunnuo/unicore\n','VERSION':'0.1.0\n','Makefile':'LDFLAGS := -X $(GO_MODULE)/internal/buildinfo.Version=$(VERSION)\n','framework.manifest.json':'{}','assets/updates/config.json':'{"repository":"upstream/repo","keys":{"upstream":"test"}}','package.json':'{\n  "name": "unicore",\n  "version": "0.1.0"\n}\n','assets/theme/tokens.json':'{\n  "author": "yunnuo <ymz@ebox.vip>",\n  "brand": {\n    "name": "Unicore",\n    "accent": "#6662ec"\n  }\n}\n','assets/brand/identity.json':'{\n  "author": "yunnuo <ymz@ebox.vip>",\n  "bundleId": "vip.ebox.unicore"\n}\n','cmd/desktop/wails.json':'{\n  "name": "Unicore",\n  "outputfilename": "unicore-desktop",\n  "info": {\n    "productName": "Unicore",\n    "productVersion": "0.1.0",\n    "comments": "Unicore · Go + React"\n  }\n}\n','packages/contracts/openapi.json':'{\n  "info": {\n    "title": "Unicore platform foundation API"\n  },\n  "paths": {}\n}\n','apps/web/index.html':'<!doctype html><html><head><meta name="description" content="Unicore · 一份核心，运行于每个终端" /><title>Unicore · 工作空间</title></head><body></body></html>\n','apps/web/admin.html':'<!doctype html><html><head><meta name="description" content="Unicore · 一份核心，运行于每个终端" /><title>Unicore · 管理后台</title></head><body></body></html>\n','apps/desktop/index.html':'<!doctype html><html><head><title>Unicore · 桌面工作空间</title></head><body></body></html>\n','assets/theme/resolved.gen.json':'{\n  "brand": {\n    "name": "Unicore",\n    "accent": "#6662ec"\n  }\n}\n','assets/brand/wordmark.svg':'<svg><text x="82" y="54">Unicore<tspan fill="#6662ec">.</tspan></text></svg>\n','apps/web/public/site.webmanifest':'{"name":"Unicore","short_name":"Unicore"}','apps/desktop/public/site.webmanifest':'{"name":"Unicore","short_name":"Unicore"}','deploy/tar/unicore.service':'[Unit]\nDescription=Unicore application server\n\n[Service]\nUser=unicore\nGroup=unicore\nWorkingDirectory=/var/lib/unicore\nEnvironmentFile=-/etc/unicore/unicore.env\nExecStart=/opt/unicore/current/bin/server\n','deploy/tar/nginx.conf.example':'server {\n    root /opt/unicore/current/web;\n}\n','deploy/docker/compose.yaml':'services:\n  app:\n    image: ${UNICORE_IMAGE:-unicore:local}\n    volumes:\n      - unicore_data:/data\nvolumes:\n  unicore_data:\n','deploy/docker/compose.dev.yaml':'services:\n  db:\n    environment:\n      POSTGRES_USER: unicore\n','deploy/docker/Dockerfile':'FROM scratch\nLABEL org.opencontainers.image.title="Unicore"\n','main.go':'package main // github.com/yunnuo/unicore/internal/domain\n','docs/product/faq.md':'# FAQ\n\n发行流程会在 Release 发布后构建 `ghcr.io/yunnuo88520/unicore` 镜像。\n','LICENSE':'MIT license fixture','data/private.txt':'must not copy','.env':'must not copy'};
+  const files={'go.mod':'module github.com/yunnuo/unicore\n','VERSION':'0.1.0\n','Makefile':'LDFLAGS := -X $(GO_MODULE)/internal/buildinfo.Version=$(VERSION)\n','framework.manifest.json':'{}','assets/updates/config.json':'{"repository":"upstream/repo","keys":{"upstream":"test"}}','package.json':'{\n  "name": "unicore",\n  "version": "0.1.0"\n}\n','assets/theme/tokens.json':'{\n  "author": "yunnuo <ymz@ebox.vip>",\n  "brand": {\n    "name": "Unicore",\n    "accent": "#6662ec"\n  }\n}\n','assets/brand/identity.json':'{\n  "author": "yunnuo <ymz@ebox.vip>",\n  "bundleId": "vip.ebox.unicore"\n}\n','cmd/desktop/wails.json':'{\n  "name": "Unicore",\n  "outputfilename": "unicore-desktop",\n  "info": {\n    "productName": "Unicore",\n    "productVersion": "0.1.0",\n    "comments": "Unicore · Go + React"\n  }\n}\n','packages/contracts/openapi.json':'{\n  "info": {\n    "title": "Unicore platform foundation API"\n  },\n  "paths": {}\n}\n','apps/web/index.html':'<!doctype html><html><head><meta name="description" content="Unicore · 一份核心，运行于每个终端" /><title>Unicore · 工作空间</title></head><body></body></html>\n','apps/web/admin.html':'<!doctype html><html><head><meta name="description" content="Unicore · 一份核心，运行于每个终端" /><title>Unicore · 管理后台</title></head><body></body></html>\n','apps/desktop/index.html':'<!doctype html><html><head><title>Unicore · 桌面工作空间</title></head><body></body></html>\n','assets/theme/resolved.gen.json':'{\n  "brand": {\n    "name": "Unicore",\n    "accent": "#6662ec"\n  }\n}\n','assets/brand/wordmark.svg':'<svg><text x="82" y="54">Unicore<tspan fill="#6662ec">.</tspan></text></svg>\n','apps/web/public/site.webmanifest':'{"name":"Unicore","short_name":"Unicore"}','apps/desktop/public/site.webmanifest':'{"name":"Unicore","short_name":"Unicore"}','deploy/tar/unicore.service':'[Unit]\nDescription=Unicore application server\n\n[Service]\nUser=unicore\nGroup=unicore\nWorkingDirectory=/var/lib/unicore\nEnvironmentFile=-/etc/unicore/unicore.env\nExecStart=/opt/unicore/current/bin/server\n','deploy/tar/nginx.conf.example':'server {\n    root /opt/unicore/current/web;\n}\n','deploy/docker/compose.yaml':'services:\n  app:\n    image: ${UNICORE_IMAGE:-unicore:local}\n    build:\n      args:\n        FEATURE_NOTES: ${FEATURE_NOTES:-true}\n    volumes:\n      - unicore_data:/data\nvolumes:\n  unicore_data:\n','deploy/docker/compose.dev.yaml':'services:\n  db:\n    environment:\n      POSTGRES_USER: unicore\n','deploy/docker/Dockerfile':'FROM scratch\nARG FEATURE_LICENSE=false\nARG FEATURE_UPDATER=true\nARG FEATURE_NOTES=true\nRUN FEATURE_LICENSE=${FEATURE_LICENSE} FEATURE_UPDATER=${FEATURE_UPDATER} FEATURE_NOTES=${FEATURE_NOTES} node scripts/build-features.mjs --tags > /tmp/build-tags.txt\nLABEL org.opencontainers.image.title="Unicore"\n','main.go':'package main // github.com/yunnuo/unicore/internal/domain\n','docs/product/faq.md':'# FAQ\n\n发行流程会在 Release 发布后构建 `ghcr.io/yunnuo88520/unicore` 镜像。\n','LICENSE':'MIT license fixture','data/private.txt':'must not copy','.env':'must not copy'};
   files['product.identity.json']=JSON.stringify({author:'yunnuo <ymz@ebox.vip>',schemaVersion:1,product:{name:'Unicore',slug:'unicore',description:'Unicore workspace'},go:{module:'github.com/yunnuo/unicore'},cli:{command:'unicore',opsCommand:'unicore-ops',description:'Unicore CLI'},desktop:{bundleId:'vip.ebox.unicore',outputName:'unicore-desktop'},deployment:{serviceName:'unicore',serviceUser:'unicore',installDirectory:'/opt/unicore',dataDirectory:'/var/lib/unicore',image:'unicore',volume:'unicore_data'},release:{artifactPrefix:'unicore'}},null,2)+'\n';
   files['packages/web-ui/src/shell-tools.tsx']="export const workspaceLinks = { documentation: 'https://github.com/yunnuo88520/Unicore/tree/main/docs', quickStart: 'https://github.com/yunnuo88520/Unicore#readme' };\n";
   files['.github/ISSUE_TEMPLATE/config.yml']='# Author: yunnuo <ymz@ebox.vip>\ncontact_links:\n  - url: https://github.com/yunnuo88520/Unicore/blob/main/SUPPORT.md\n';
@@ -46,6 +47,31 @@ function exportTemplateCommit(git,source,version,trailer=null){
   const args=trailer?['commit-tree',tree,'-m',`Framework template ${version}`,'-m',`Source: ${trailer}`]:['commit-tree',tree,'-m',`Framework template ${version}`];
   return git(...args).toString().trim();
 }
+
+test('clean projection handles CRLF sources without changing published SQL',()=>{
+ const root=mkdtempSync(join(tmpdir(),'unicore-clean-crlf-'));
+ const files={
+  'deploy/docker/Dockerfile':'FROM scratch\nARG FEATURE_NOTES=true\nRUN FEATURE_LICENSE=${FEATURE_LICENSE} FEATURE_UPDATER=${FEATURE_UPDATER} FEATURE_NOTES=${FEATURE_NOTES} build\n',
+  'deploy/docker/compose.yaml':'services:\n  app:\n    build:\n      args:\n        FEATURE_NOTES: ${FEATURE_NOTES:-true}\n',
+  'packages/sdk/src/index.ts':'export interface NoteClient {\n listNotes(): void;\n}\nexport interface FileClient {}\n',
+  'cmd/server/main.go':'package main\nimport (\n\tnotesmodule "github.com/yunnuo/unicore/internal/modules/notes"\n)\nfunc register() {\n\tmodule.Register(notesmodule.Module)\n}\n',
+  'migrations/core/sqlite/0001_fixture.sql':'-- Published migration bytes stay frozen.\nSELECT 1;\n',
+ };
+ try{
+  for(const [path,text] of Object.entries(files)){
+   mkdirSync(dirname(join(root,path)),{recursive:true});
+   writeFileSync(join(root,path),text.replaceAll('\n','\r\n'));
+  }
+  const migration=readFileSync(join(root,'migrations/core/sqlite/0001_fixture.sql'));
+  applyCleanTemplate(root);
+  for(const path of Object.keys(files).filter(path=>!path.endsWith('.sql'))){
+   const output=readFileSync(join(root,path),'utf8');
+   assert.doesNotMatch(output,/FEATURE_NOTES|NoteClient|listNotes|notesmodule|\r/);
+  }
+  assert.match(readFileSync(join(root,'packages/sdk/src/index.ts'),'utf8'),/export interface FileClient \{\}/);
+  assert.deepEqual(readFileSync(join(root,'migrations/core/sqlite/0001_fixture.sql')),migration);
+ }finally{rmSync(root,{recursive:true,force:true});}
+});
 
 test('project export and destination boundaries',()=>{
  const root=mkdtempSync(join(tmpdir(),'unicore-creator-')),source=join(root,'source');mkdirSync(source);
@@ -224,7 +250,7 @@ test('baseline validation exports the given source, never the caller directory',
   // Ship the real generator so the source exports itself through --export-tree,
   // exactly like a current framework checkout does during baseline validation.
   mkdirSync(join(source,'scripts'),{recursive:true});
-  for(const script of ['framework-template.mjs','distribution.mjs']) writeFileSync(join(source,'scripts',script),readFileSync(resolve(dirname(fileURLToPath(import.meta.url)),script)));
+  for(const script of ['framework-template.mjs','template-clean.mjs','distribution.mjs']) writeFileSync(join(source,'scripts',script),readFileSync(resolve(dirname(fileURLToPath(import.meta.url)),script)));
   const git=(...args)=>execFileSync('git',['-C',source,...args],{stdio:'pipe'});
   git('init','-q');git('add','.');git('commit','-qm','fixture');
   const template=exportTemplateCommit(git,source,'0.1.0');

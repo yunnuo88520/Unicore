@@ -33,11 +33,11 @@ Platform 支持统一账号、多角色、邮箱验证、OIDC 和服务端权限
 
 - **业务开发**：分层 Go 代码、模块注册、数据库迁移，以及包含附件、并发编辑和权限校验的可选笔记 demo。
 - **共享界面**：响应式工作区、表单、表格、图表、中英文界面与设备级外观设置。
-- **契约与集成**：OpenAPI 契约、生成的 Go/TypeScript DTO 与 SDK、Cookie/JWT/个人访问令牌认证。
+- **契约与集成**：OpenAPI 契约、生成的 Go/TypeScript DTO 与 SDK、Cookie/JWT/个人访问令牌认证；具名 JSON operation 可按需声明最高 4 MiB 请求体，通用默认保持 64 KiB。
 - **平台管理**：角色授权、菜单、部门与岗位、公告、站内信、邮件和 Webhook 通知。
 - **部署运维**：Web tar 包与 Docker、离线加密备份、签名更新、日志及运行监控。
 
-笔记 demo 可用 `FEATURE_NOTES=false` 在构建时关闭，详见 [功能裁剪](docs/product/features.md)。各形态的能力和限制见 [快速开始](docs/product/index.md) 与 [支持范围](docs/support.md)。
+框架源码包含可选的笔记 demo，可用 `FEATURE_NOTES=false` 在构建时关闭；`pnpm create:project` 导出的应用模板不含 Notes，详见 [应用模板与功能开关](docs/product/features.md)。各形态的能力和限制见 [快速开始](docs/product/index.md) 与 [支持范围](docs/support.md)。
 
 ## 创建自己的应用
 
@@ -54,19 +54,18 @@ make install
 make dev
 ```
 
-创建器替换产品名称、Go module、命令和桌面标识，初始化独立 Git 仓库并保留框架来源。它不会创建远程仓库或推送代码。接下来阅读 [开发指南](docs/product/development.md)，或跟随 [第一个功能教程](docs/product/first-feature.md) 给笔记增加标签。
+创建器替换产品名称、Go module、命令和桌面标识，初始化独立 Git 仓库并保留框架来源。它不会创建远程仓库或推送代码。接下来阅读 [开发指南](docs/product/development.md)；框架源码中的 [第一个功能教程](docs/product/first-feature.md) 可供练习，但不会随应用模板导出。
 
-## 裁剪示例与可选功能
+## 框架源码 demo 与模板裁剪
 
-笔记不是框架必需模块。创建项目后，可直接构建不含笔记 demo 的产品：
+框架源码中的 Notes 是可选的参考业务，不是应用模板依赖。直接运行框架源码时可关闭它：
 
 ```sh
 FEATURE_NOTES=false make build-web
-# 同时关闭应用内更新
 FEATURE_NOTES=false FEATURE_UPDATER=false make build-web
 ```
 
-关闭后不装配笔记页面、API、权限、导航或业务实现，新库不执行笔记迁移。开发模式须给前后端设置相同开关；已有实例保留数据和迁移历史。Platform 既有菜单配置与授权也会保留，其他菜单仍可正常保存，重新启用后沿用原配置。完整说明见 [功能裁剪](docs/product/features.md)。
+`pnpm create:project` 从 clean `framework-template` 导出的应用已经移除 Notes 源码、接口、页面、权限、迁移、测试及依赖 Notes 的框架回归套件；业务应用不需要在每个下游手工删除，并应为自己的模块补充测试。旧版 full 模板创建的应用升级时需显式接受 `template_flavor: clean`，见 [框架源码升级](docs/product/framework-upgrade.md) 与 [应用模板与功能开关](docs/product/features.md)。
 
 ## 快速开始
 

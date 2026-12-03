@@ -5,6 +5,9 @@ server {
     listen 80;
     server_name localhost;
     client_max_body_size 2m;
+    # JSON decoding defaults to 64 KiB; a named operation can opt into up to 4 MiB.
+    # For a larger declared budget, add client_max_body_size 4m to that route's
+    # exact location and retain its proxy headers; keep the general limit here.
     # All assets and HTML are served by the same binary; no filesystem web root.
     location ^~ /assets/ {
         proxy_pass http://127.0.0.1:3000;

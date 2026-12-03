@@ -9,6 +9,7 @@ import {join,dirname,resolve,relative,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createProject} from './create-project.mjs';
 import {exportTemplateTree} from './framework-template.mjs';
+import {applyCleanTemplate} from './template-clean.mjs';
 import {createHash,generateKeyPairSync,verify} from 'node:crypto';
 import {signUpdates} from './update-sign.mjs';
 
@@ -46,6 +47,31 @@ function exportTemplateCommit(git,source,version,trailer=null){
   const args=trailer?['commit-tree',tree,'-m',`Framework template ${version}`,'-m',`Source: ${trailer}`]:['commit-tree',tree,'-m',`Framework template ${version}`];
   return git(...args).toString().trim();
 }
+
+test('clean projection handles CRLF sources without changing published SQL',()=>{
+ const root=mkdtempSync(join(tmpdir(),'unicore-clean-crlf-'));
+ const files={
+  'deploy/docker/Dockerfile':'FROM scratch\nARG FEATURE_NOTES=true\nRUN FEATURE_LICENSE=${FEATURE_LICENSE} FEATURE_UPDATER=${FEATURE_UPDATER} FEATURE_NOTES=${FEATURE_NOTES} build\n',
+  'deploy/docker/compose.yaml':'services:\n  app:\n    build:\n      args:\n        FEATURE_NOTES: ${FEATURE_NOTES:-true}\n',
+  'packages/sdk/src/index.ts':'export interface NoteClient {\n listNotes(): void;\n}\nexport interface FileClient {}\n',
+  'cmd/server/main.go':'package main\nimport (\n\tnotesmodule "github.com/yunnuo/unicore/internal/modules/notes"\n)\nfunc register() {\n\tmodule.Register(notesmodule.Module)\n}\n',
+  'migrations/core/sqlite/0001_fixture.sql':'-- Published migration bytes stay frozen.\nSELECT 1;\n',
+ };
+ try{
+  for(const [path,text] of Object.entries(files)){
+   mkdirSync(dirname(join(root,path)),{recursive:true});
+   writeFileSync(join(root,path),text.replaceAll('\n','\r\n'));
+  }
+  const migration=readFileSync(join(root,'migrations/core/sqlite/0001_fixture.sql'));
+  applyCleanTemplate(root);
+  for(const path of Object.keys(files).filter(path=>!path.endsWith('.sql'))){
+   const output=readFileSync(join(root,path),'utf8');
+   assert.doesNotMatch(output,/FEATURE_NOTES|NoteClient|listNotes|notesmodule|\r/);
+  }
+  assert.match(readFileSync(join(root,'packages/sdk/src/index.ts'),'utf8'),/export interface FileClient \{\}/);
+  assert.deepEqual(readFileSync(join(root,'migrations/core/sqlite/0001_fixture.sql')),migration);
+ }finally{rmSync(root,{recursive:true,force:true});}
+});
 
 test('project export and destination boundaries',()=>{
  const root=mkdtempSync(join(tmpdir(),'unicore-creator-')),source=join(root,'source');mkdirSync(source);

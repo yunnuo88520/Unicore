@@ -26,13 +26,13 @@
     "@unicore/sdk": "workspace:*",
     "@unicore/theme": "workspace:*",
     "@unicore/ui": "workspace:*",
-    "lucide-react": "^1.77.0",
+    "lucide-react": "^1.84.0",
     "qrcode": "^1.5.4",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-hook-form": "^7.92.0",
-    "recharts": "^3.11.0",
-    "swagger-ui-dist": "5.35.1"
+    "recharts": "^3.11.3",
+    "swagger-ui-dist": "5.36.0"
   },
   "devDependencies": {
     "@types/qrcode": "^1.5.6"

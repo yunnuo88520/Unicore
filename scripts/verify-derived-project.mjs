@@ -166,6 +166,10 @@ try{
     // generated artifacts with the customization. The customization also
     // performs the application's own 2.3.4 release: its VERSION, its app-owned
     // changelog replacing the framework history, and the version projections.
+    // The application also customizes its own instructions — a real downstream
+    // edits AGENTS.md — which the framework roll below evolves on its side:
+    // that same-file, non-version overlap is what stops the sync by hand.
+    writeFileSync(join(app,'AGENTS.md'),readFileSync(join(app,'AGENTS.md'),'utf8')+'# Harbor Desk workspace notes: drill evidence stays in build/ and never ships.\n');
     run('pnpm',['install','--frozen-lockfile']);
     writeFileSync(join(app,'VERSION'),'2.3.4\n');
     writeFileSync(join(app,'CHANGELOG.md'),`<!-- Author: yunnuo <ymz@ebox.vip> -->\n# Changelog\n\nAll notable changes to this application are documented here. The framework's own release history lives upstream and reaches this repository through framework source upgrades; it is not part of this file.\n\n## 2.3.4 — ${new Date().toISOString().slice(0,10)}\n\n### 中文\n\n- 基于 Unicore ${creationVersion} 创建。\n\n### English\n\n- Created from Unicore ${creationVersion}.\n\n## Unreleased\n`);
@@ -187,6 +191,11 @@ try{
     // 2.3.4 on its own) now has a pending update whose common ancestor is the
     // creation template commit.
     writeFileSync(join(fixture.source,'docs/product/upgrade-roll.md'),'<!-- Author: yunnuo <ymz@ebox.vip> -->\n# Framework template roll evidence\n');
+    // The roll also evolves the framework instructions, so the drill's application
+    // customization of the same file is a genuine manual conflict scene — version
+    // overlaps alone (VERSION, package.json fields, the wholly generated
+    // version.gen.go) resolve automatically and would stop for nothing.
+    writeFileSync(join(fixture.source,'AGENTS.md'),readFileSync(join(fixture.source,'AGENTS.md'),'utf8')+'# Framework roll note: task skills are the entry point for every workflow.\n');
     const rollManifest=JSON.parse(readFileSync(join(fixture.source,'distribution/manifest.json')));
     rollManifest.template_files.push('docs/product/upgrade-roll.md');
     writeFileSync(join(fixture.source,'distribution/manifest.json'),JSON.stringify(rollManifest,null,2)+'\n');
@@ -204,8 +213,9 @@ try{
     if(check.conflict_files?.length) console.log(`Preview conflicts (resolved below like a real downstream): ${check.conflict_files.join(', ')}`);
     const attempted=tryRun('pnpm',['framework:sync']);
     if(attempted.ok) throw Error('expected the sync to stop for manual conflict resolution');
-    // A same-file edit on both sides (the app released its own VERSION while
-    // the framework moved on) stops the sync for manual resolution.
+    // A genuine same-file edit on both sides (the app customized AGENTS.md while
+    // the framework roll evolved it) stops the sync for manual resolution; the
+    // version overlaps in the preview never do.
     const stage=attempted.output.match(/files in (.+), then run/)?.[1];
     if(!stage) throw Error(`sync failed without a conflict scene:\n${attempted.output.slice(-800)}`);
     // Resolve like a real downstream: product-owned surfaces keep our side; every
@@ -215,6 +225,13 @@ try{
     const conflicted=attempted.output.split('\n').map(l=>l.trim())
       .filter(line=>line&&!/\s/.test(line)&&/^[\w./-]+$/.test(line)&&line!==stage);
     if(!conflicted.length) throw Error(`sync failed without a conflict scene:\n${attempted.output}`);
+    // The wholly generated version file and the version-only projections must
+    // never reach the manual list: the syncer resolves them and finishSync
+    // regenerates them from the application VERSION.
+    if(conflicted.includes('internal/buildinfo/version.gen.go')) throw Error('wholly generated version.gen.go should resolve automatically, not stop the sync');
+    for(const path of ['package.json','packages/contracts/openapi.json']){
+      if(conflicted.includes(path)) throw Error(`version-only projection ${path} should resolve automatically, not stop the sync`);
+    }
     for(const path of conflicted) git(stage,'checkout',ours.has(path)?'--ours':'--theirs','--',path);
     if(conflicted.includes('migrations/catalog.json')) reapplyWorkordersCatalog(stage);
     for(const path of conflicted) git(stage,'add','--',path);

@@ -21,7 +21,7 @@ import (
 
 // inboxRecipient resolves the inbox owner and its repository. Platform
 // sessions own their account inbox; the standalone local surface owns the
-// single "local" recipient (mirroring the notes local actor convention) and
+// single "local" recipient (mirroring the local actor convention) and
 // reads through the neutral inbox repository; the identity service stays
 // an assembly omission on that profile. Administrative surfaces are
 // platform-only.

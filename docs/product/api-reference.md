@@ -16,7 +16,11 @@ Web Platform（`web-platform`）和 Standalone Web（`web-standalone`）默认�
 
 菜单管理中的“允许显示”只表达保存的显示配置。当前账号侧栏仍取决于功能是否启用、运行形态、工作台范围、区域/菜单/父级隐藏或停用、角色菜单授权和页面权限；多项条件同时失败会同时提示。提示使用已保存配置和当前账号的真实侧栏结果，未保存草稿不改变侧栏，也不扩大服务端授权；版本不一致时先刷新再确认。
 
+具名 JSON 请求可在 OpenAPI operation 的 `x-unicore.maxBodyBytes` 显式声明 1024–4194304 字节，运行 `pnpm generate` 后随契约生效。通用 decoder 未声明时仍限 64 KiB；该预算按完整序列化后的 UTF-8 JSON 字节计算，超限返回 413 / BODY_TOO_LARGE，字段约束与访问策略继续生效。大 JSON 应只用于必要业务，二进制文件继续走文件上传与 file_id 引用；代理/CDN 也须允许对应体积，见 [部署说明](deployment.md)。桌面原生桥与 CLI 不经过这一 HTTP 限制。
+
 ## English
+
+Named JSON request operations can declare `x-unicore.maxBodyBytes` from 1024 to 4194304 bytes in OpenAPI; run `pnpm generate` after editing the contract. The shared decoder still defaults to 64 KiB. Limits count the complete serialized UTF-8 JSON body; overflow returns 413 / BODY_TOO_LARGE, and schema and access checks remain in force. Opt in only for operations that need it, use file uploads and file_id references for binary data, and configure proxies/CDNs to allow the declared body size. Native desktop bridges and CLI calls do not use this HTTP limit.
 
 Online API documentation is **disabled by default** on both `web-platform` and `web-standalone`. Enable it with `api_docs: true`, `APP_API_DOCS=true`, or `--api-docs=true`. Open `/api-docs` at the instance root for the independent read-only reference, or `/openapi.json` for the raw contract. `/docs/api` redirects to `/api-docs`. All three addresses return 404 when disabled.
 

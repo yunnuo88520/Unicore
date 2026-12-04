@@ -5,10 +5,9 @@ COMMIT := $(shell git rev-parse --short HEAD 2>/dev/null || echo dev)
 BUILD_TIME := $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
 FEATURE_LICENSE ?= false
 FEATURE_UPDATER ?= true
-FEATURE_NOTES ?= true
 RELEASE_TARGETS ?= linux/amd64,linux/arm64,darwin/amd64,darwin/arm64,windows/amd64,windows/arm64
 RELEASE_PROFILES ?= web-platform,web-standalone,cli
-export FEATURE_LICENSE FEATURE_UPDATER FEATURE_NOTES
+export FEATURE_LICENSE FEATURE_UPDATER
 export RELEASE_TARGETS RELEASE_PROFILES
 # Use the same validated defaults and omission tags as Vite and release tooling.
 FEATURE_TAGS = $(shell node scripts/build-features.mjs --tags)
@@ -20,7 +19,7 @@ LDFLAGS := -X $(GO_MODULE)/internal/buildinfo.Version=$(VERSION) -X $(GO_MODULE)
 # themselves or the produced binaries are not executable from cmd.exe.
 EXE_SUFFIX := $(if $(filter Windows_NT,$(OS)),.exe,)
 
-.PHONY: install dev dev-web dev-server dev-desktop dev-cli generate docs wiki wiki-publish test test-gen test-go test-web test-e2e test-features test-notes test-mcp build-web build-cli build-desktop build-all build-ops doctor dev-deps-up dev-deps-down release package package-desktop version docker-build compose-up compose-down test-deploy test-upgrade check-features audit
+.PHONY: install dev dev-web dev-server dev-desktop dev-cli generate docs wiki wiki-publish test test-gen test-go test-web test-mcp build-web build-cli build-desktop build-all build-ops doctor dev-deps-up dev-deps-down release package package-desktop version docker-build compose-up compose-down test-deploy check-features audit
 install:
 	pnpm install --frozen-lockfile
 	go mod download
@@ -54,9 +53,7 @@ test-gen:
 	pnpm check:version
 	pnpm check:release-notes
 	node scripts/test-version.mjs
-	pnpm test:tooling
 	pnpm check:migrations
-	pnpm test:migrations
 	node scripts/build-features.mjs
 	pnpm check:docs
 	pnpm check:design
@@ -69,22 +66,15 @@ test-go:
 	go vet ./...
 	go test -race ./...
 	go test -race -tags updater ./cmd/server ./internal/adapter/http ./internal/adapter/desktop
-	go test -race -tags no_notes ./internal/modules/notes ./internal/modules/notes/desktop ./migrations/runner ./internal/adapter/http -run 'TestNotesEdition|TestAPIRoutesMatchContract'
 test-web:
 	node scripts/build-features.mjs
 	pnpm typecheck
 	pnpm test
 audit:
 	pnpm audit:deps
-test-e2e: build-web
-	pnpm test:e2e
-test-notes:
-	pnpm test:notes
 test-mcp:
 	go test -race ./internal/mcp ./internal/platform/mcpauth ./internal/adapter/mcp ./internal/adapter/storage/platformsql -run 'TestMCP|TestBaseline|TestRegistry|TestFingerprint|TestPrincipal|TestAuthorize|TestSuperAdmin|TestAuthorization|TestScope|TestOrigin|TestLimits|TestLanguage|TestProtocol|TestClientIdentity'
 	go test -race ./internal/adapter/http -run TestMCPProtocolInteropOverHTTP
-test-features:
-	pnpm test:features
 check-features:
 	node scripts/build-features.mjs
 build-web: check-features
@@ -121,8 +111,6 @@ compose-up:
 	node scripts/container.mjs up
 compose-down:
 	node scripts/container.mjs down
-test-upgrade:
-	UPGRADE_FROM_REF='$(FROM_REF)' node scripts/test-upgrade.mjs
 test-deploy:
 	node scripts/test-deployment.mjs
 

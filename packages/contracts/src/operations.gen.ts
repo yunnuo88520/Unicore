@@ -1263,8 +1263,7 @@ export const operations = {
     ],
     "access": "authenticated",
     "permissions": [
-      "files:access",
-      "notes:access"
+      "files:access"
     ],
     "permissionMode": "any",
     "superAdmin": false,
@@ -1788,8 +1787,7 @@ export const operations = {
     ],
     "access": "authenticated",
     "permissions": [
-      "files:access",
-      "notes:access"
+      "files:access"
     ],
     "permissionMode": "any",
     "superAdmin": false,
@@ -1815,292 +1813,6 @@ export const operations = {
     "superAdmin": true,
     "csrf": true,
     "identityRealm": "administrator"
-  },
-  "listNotes": {
-    "method": "GET",
-    "path": "/api/v1/notes",
-    "requestSchema": null,
-    "responseSchema": "NoteListResponse",
-    "binaryRequest": false,
-    "binaryResponse": false,
-    "multipartRequest": false,
-    "profiles": [
-      "web-platform",
-      "web-standalone"
-    ],
-    "access": "platform-session",
-    "permissions": [
-      "notes:access"
-    ],
-    "permissionMode": "all",
-    "superAdmin": false,
-    "csrf": false,
-    "identityRealm": "user",
-    "uiPage": "notes"
-  },
-  "createNote": {
-    "method": "POST",
-    "path": "/api/v1/notes",
-    "requestSchema": "NoteInput",
-    "responseSchema": "NoteResponse",
-    "binaryRequest": false,
-    "binaryResponse": false,
-    "multipartRequest": false,
-    "profiles": [
-      "web-platform",
-      "web-standalone"
-    ],
-    "access": "platform-session",
-    "permissions": [
-      "notes:create"
-    ],
-    "permissionMode": "all",
-    "superAdmin": false,
-    "csrf": true,
-    "identityRealm": "user",
-    "uiPage": "notes"
-  },
-  "updateNote": {
-    "method": "PUT",
-    "path": "/api/v1/notes/{id}",
-    "requestSchema": "NoteUpdate",
-    "responseSchema": "NoteResponse",
-    "binaryRequest": false,
-    "binaryResponse": false,
-    "multipartRequest": false,
-    "profiles": [
-      "web-platform",
-      "web-standalone"
-    ],
-    "access": "platform-session",
-    "permissions": [
-      "notes:update"
-    ],
-    "permissionMode": "all",
-    "superAdmin": false,
-    "csrf": true,
-    "identityRealm": "user",
-    "uiPage": "notes"
-  },
-  "deleteNote": {
-    "method": "DELETE",
-    "path": "/api/v1/notes/{id}",
-    "requestSchema": "NoteVersion",
-    "responseSchema": "ActionResultResponse",
-    "binaryRequest": false,
-    "binaryResponse": false,
-    "multipartRequest": false,
-    "profiles": [
-      "web-platform",
-      "web-standalone"
-    ],
-    "access": "platform-session",
-    "permissions": [
-      "notes:delete"
-    ],
-    "permissionMode": "all",
-    "superAdmin": false,
-    "csrf": true,
-    "identityRealm": "user",
-    "uiPage": "notes"
-  },
-  "adminListNotes": {
-    "method": "GET",
-    "path": "/api/v1/admin/notes",
-    "requestSchema": null,
-    "responseSchema": "NoteListResponse",
-    "binaryRequest": false,
-    "binaryResponse": false,
-    "multipartRequest": false,
-    "profiles": [
-      "web-platform"
-    ],
-    "access": "authenticated",
-    "permissions": [
-      "admin:access",
-      "notes:access"
-    ],
-    "permissionMode": "all",
-    "superAdmin": false,
-    "csrf": false,
-    "identityRealm": "administrator",
-    "uiPage": "notes"
-  },
-  "adminCreateNote": {
-    "method": "POST",
-    "path": "/api/v1/admin/notes",
-    "requestSchema": "NoteInput",
-    "responseSchema": "NoteResponse",
-    "binaryRequest": false,
-    "binaryResponse": false,
-    "multipartRequest": false,
-    "profiles": [
-      "web-platform"
-    ],
-    "access": "authenticated",
-    "permissions": [
-      "admin:access",
-      "notes:create"
-    ],
-    "permissionMode": "all",
-    "superAdmin": false,
-    "csrf": true,
-    "identityRealm": "administrator",
-    "uiPage": "notes"
-  },
-  "listNoteManagement": {
-    "method": "GET",
-    "path": "/api/v1/admin/notes/management",
-    "requestSchema": null,
-    "responseSchema": "NoteManagementListResponse",
-    "binaryRequest": false,
-    "binaryResponse": false,
-    "multipartRequest": false,
-    "profiles": [
-      "web-platform"
-    ],
-    "access": "authenticated",
-    "permissions": [
-      "notes:manage:read"
-    ],
-    "permissionMode": "all",
-    "superAdmin": false,
-    "csrf": false,
-    "identityRealm": "administrator",
-    "uiPage": "note-management"
-  },
-  "previewManagedNote": {
-    "method": "GET",
-    "path": "/api/v1/admin/notes/management/{owner}/{id}",
-    "requestSchema": null,
-    "responseSchema": "ManagedNoteDetailResponse",
-    "binaryRequest": false,
-    "binaryResponse": false,
-    "multipartRequest": false,
-    "profiles": [
-      "web-platform"
-    ],
-    "access": "authenticated",
-    "identityRealm": "administrator",
-    "permissionMode": "all",
-    "permissions": [
-      "notes:manage:preview",
-      "notes:manage:read"
-    ],
-    "superAdmin": false,
-    "csrf": false,
-    "uiPage": "note-management"
-  },
-  "editManagedNote": {
-    "method": "PUT",
-    "path": "/api/v1/admin/notes/management/{owner}/{id}",
-    "requestSchema": "ManagedNoteEditInput",
-    "responseSchema": "ActionResultResponse",
-    "binaryRequest": false,
-    "binaryResponse": false,
-    "multipartRequest": false,
-    "profiles": [
-      "web-platform"
-    ],
-    "access": "authenticated",
-    "identityRealm": "administrator",
-    "permissionMode": "all",
-    "permissions": [
-      "notes:manage:edit",
-      "notes:manage:preview",
-      "notes:manage:read"
-    ],
-    "superAdmin": false,
-    "csrf": true,
-    "uiPage": "note-management"
-  },
-  "updateNoteManagementStatus": {
-    "method": "PATCH",
-    "path": "/api/v1/admin/notes/management/{owner}/{id}",
-    "requestSchema": "NoteManagementStatusInput",
-    "responseSchema": "ActionResultResponse",
-    "binaryRequest": false,
-    "binaryResponse": false,
-    "multipartRequest": false,
-    "profiles": [
-      "web-platform"
-    ],
-    "access": "authenticated",
-    "identityRealm": "administrator",
-    "csrf": true,
-    "permissions": [
-      "notes:manage:update",
-      "notes:manage:read"
-    ],
-    "permissionMode": "all",
-    "superAdmin": false,
-    "uiPage": "note-management"
-  },
-  "deleteManagedNote": {
-    "method": "DELETE",
-    "path": "/api/v1/admin/notes/management/{owner}/{id}",
-    "requestSchema": "NoteVersion",
-    "responseSchema": "ActionResultResponse",
-    "binaryRequest": false,
-    "binaryResponse": false,
-    "multipartRequest": false,
-    "profiles": [
-      "web-platform"
-    ],
-    "access": "authenticated",
-    "identityRealm": "administrator",
-    "csrf": true,
-    "permissions": [
-      "notes:manage:delete",
-      "notes:manage:read"
-    ],
-    "permissionMode": "all",
-    "superAdmin": false,
-    "uiPage": "note-management"
-  },
-  "adminUpdateNote": {
-    "method": "PUT",
-    "path": "/api/v1/admin/notes/{id}",
-    "requestSchema": "NoteUpdate",
-    "responseSchema": "NoteResponse",
-    "binaryRequest": false,
-    "binaryResponse": false,
-    "multipartRequest": false,
-    "profiles": [
-      "web-platform"
-    ],
-    "access": "authenticated",
-    "permissions": [
-      "admin:access",
-      "notes:update"
-    ],
-    "permissionMode": "all",
-    "superAdmin": false,
-    "csrf": true,
-    "identityRealm": "administrator",
-    "uiPage": "notes"
-  },
-  "adminDeleteNote": {
-    "method": "DELETE",
-    "path": "/api/v1/admin/notes/{id}",
-    "requestSchema": "NoteVersion",
-    "responseSchema": "ActionResultResponse",
-    "binaryRequest": false,
-    "binaryResponse": false,
-    "multipartRequest": false,
-    "profiles": [
-      "web-platform"
-    ],
-    "access": "authenticated",
-    "permissions": [
-      "admin:access",
-      "notes:delete"
-    ],
-    "permissionMode": "all",
-    "superAdmin": false,
-    "csrf": true,
-    "identityRealm": "administrator",
-    "uiPage": "notes"
   },
   "updateOverview": {
     "method": "GET",
@@ -4589,210 +4301,6 @@ export const operations = {
     "csrf": true,
     "identityRealm": "administrator"
   },
-  "notesListFiles": {
-    "method": "GET",
-    "path": "/api/v1/notes/files",
-    "requestSchema": null,
-    "responseSchema": "FileListResponse",
-    "binaryRequest": false,
-    "binaryResponse": false,
-    "multipartRequest": false,
-    "profiles": [
-      "web-platform",
-      "web-standalone"
-    ],
-    "access": "platform-session",
-    "permissions": [
-      "notes:access"
-    ],
-    "permissionMode": "all",
-    "superAdmin": false,
-    "csrf": false,
-    "identityRealm": "user",
-    "uiPage": "notes"
-  },
-  "notesFileAccess": {
-    "method": "POST",
-    "path": "/api/v1/notes/files/{id}/access",
-    "requestSchema": null,
-    "responseSchema": "FileAccessResponse",
-    "binaryRequest": false,
-    "binaryResponse": false,
-    "multipartRequest": false,
-    "profiles": [
-      "web-platform",
-      "web-standalone"
-    ],
-    "access": "platform-session",
-    "permissions": [
-      "notes:access"
-    ],
-    "permissionMode": "all",
-    "superAdmin": false,
-    "csrf": true,
-    "identityRealm": "user",
-    "uiPage": "notes"
-  },
-  "notesDeleteFile": {
-    "method": "DELETE",
-    "path": "/api/v1/notes/files/{id}",
-    "requestSchema": null,
-    "responseSchema": "ActionResultResponse",
-    "binaryRequest": false,
-    "binaryResponse": false,
-    "multipartRequest": false,
-    "profiles": [
-      "web-platform",
-      "web-standalone"
-    ],
-    "access": "platform-session",
-    "permissions": [
-      "notes:create",
-      "notes:update"
-    ],
-    "permissionMode": "any",
-    "superAdmin": false,
-    "csrf": true,
-    "identityRealm": "user",
-    "uiPage": "notes"
-  },
-  "notesFileUploadPolicy": {
-    "method": "GET",
-    "path": "/api/v1/notes/files/policy",
-    "requestSchema": null,
-    "responseSchema": "UploadPolicyResponse",
-    "binaryRequest": false,
-    "binaryResponse": false,
-    "multipartRequest": false,
-    "profiles": [
-      "web-platform",
-      "web-standalone"
-    ],
-    "access": "platform-session",
-    "permissions": [
-      "notes:access"
-    ],
-    "permissionMode": "all",
-    "superAdmin": false,
-    "csrf": false,
-    "identityRealm": "user",
-    "uiPage": "notes"
-  },
-  "notesCreateMultipartUpload": {
-    "method": "POST",
-    "path": "/api/v1/notes/files/multipart",
-    "requestSchema": "MultipartUploadInput",
-    "responseSchema": "MultipartUploadResponse",
-    "binaryRequest": false,
-    "binaryResponse": false,
-    "multipartRequest": false,
-    "profiles": [
-      "web-platform",
-      "web-standalone"
-    ],
-    "access": "platform-session",
-    "permissions": [
-      "notes:create",
-      "notes:update"
-    ],
-    "permissionMode": "any",
-    "superAdmin": false,
-    "csrf": true,
-    "identityRealm": "user",
-    "uiPage": "notes"
-  },
-  "notesMultipartUpload": {
-    "method": "GET",
-    "path": "/api/v1/notes/files/multipart/{id}",
-    "requestSchema": null,
-    "responseSchema": "MultipartUploadResponse",
-    "binaryRequest": false,
-    "binaryResponse": false,
-    "multipartRequest": false,
-    "profiles": [
-      "web-platform",
-      "web-standalone"
-    ],
-    "access": "platform-session",
-    "permissions": [
-      "notes:access"
-    ],
-    "permissionMode": "all",
-    "superAdmin": false,
-    "csrf": false,
-    "identityRealm": "user",
-    "uiPage": "notes"
-  },
-  "notesSignUploadPart": {
-    "method": "POST",
-    "path": "/api/v1/notes/files/multipart/{id}/parts",
-    "requestSchema": "UploadPartInput",
-    "responseSchema": "FileUploadGrantResponse",
-    "binaryRequest": false,
-    "binaryResponse": false,
-    "multipartRequest": false,
-    "profiles": [
-      "web-platform",
-      "web-standalone"
-    ],
-    "access": "platform-session",
-    "permissions": [
-      "notes:create",
-      "notes:update"
-    ],
-    "permissionMode": "any",
-    "superAdmin": false,
-    "csrf": true,
-    "identityRealm": "user",
-    "uiPage": "notes"
-  },
-  "notesUploadLocalPart": {
-    "method": "PUT",
-    "path": "/api/v1/notes/files/multipart/{id}/parts/{part}",
-    "requestSchema": null,
-    "responseSchema": "ActionResultResponse",
-    "binaryRequest": true,
-    "binaryResponse": false,
-    "multipartRequest": false,
-    "profiles": [
-      "web-platform",
-      "web-standalone"
-    ],
-    "access": "platform-session",
-    "permissions": [
-      "notes:create",
-      "notes:update"
-    ],
-    "permissionMode": "any",
-    "superAdmin": false,
-    "csrf": true,
-    "identityRealm": "user",
-    "streamingUpload": true,
-    "uiPage": "notes"
-  },
-  "notesCompleteMultipartUpload": {
-    "method": "POST",
-    "path": "/api/v1/notes/files/multipart/{id}/complete",
-    "requestSchema": null,
-    "responseSchema": "FileEntryResponse",
-    "binaryRequest": false,
-    "binaryResponse": false,
-    "multipartRequest": false,
-    "profiles": [
-      "web-platform",
-      "web-standalone"
-    ],
-    "access": "platform-session",
-    "permissions": [
-      "notes:create",
-      "notes:update"
-    ],
-    "permissionMode": "any",
-    "superAdmin": false,
-    "csrf": true,
-    "identityRealm": "user",
-    "uiPage": "notes"
-  },
   "avatarListFiles": {
     "method": "GET",
     "path": "/api/v1/account/avatar/files",
@@ -5681,28 +5189,6 @@ export const operations = {
     "superAdmin": true,
     "csrf": true,
     "identityRealm": "administrator"
-  },
-  "notesOverview": {
-    "method": "GET",
-    "path": "/api/v1/notes/overview",
-    "requestSchema": null,
-    "responseSchema": "NoteOverviewResponse",
-    "binaryRequest": false,
-    "binaryResponse": false,
-    "multipartRequest": false,
-    "profiles": [
-      "web-platform",
-      "web-standalone"
-    ],
-    "access": "platform-session",
-    "permissions": [
-      "notes:access"
-    ],
-    "permissionMode": "all",
-    "superAdmin": false,
-    "csrf": false,
-    "identityRealm": "user",
-    "uiPage": "overview"
   }
 } as const;
 export type OperationId = keyof typeof operations;
@@ -5802,19 +5288,6 @@ export interface OperationInputs {
   adminCompleteFileUpload: undefined;
   adminFileAccess: undefined;
   adminDeleteFile: undefined;
-  listNotes: undefined;
-  createNote: Models.NoteInput;
-  updateNote: Models.NoteUpdate;
-  deleteNote: Models.NoteVersion;
-  adminListNotes: undefined;
-  adminCreateNote: Models.NoteInput;
-  listNoteManagement: undefined;
-  previewManagedNote: undefined;
-  editManagedNote: Models.ManagedNoteEditInput;
-  updateNoteManagementStatus: Models.NoteManagementStatusInput;
-  deleteManagedNote: Models.NoteVersion;
-  adminUpdateNote: Models.NoteUpdate;
-  adminDeleteNote: Models.NoteVersion;
   updateOverview: undefined;
   adminUpdateOverview: undefined;
   checkUpdate: undefined;
@@ -5943,15 +5416,6 @@ export interface OperationInputs {
   createPersonalToken: Models.PersonalTokenInput;
   revokePersonalToken: undefined;
   rotateTokenSigningKey: undefined;
-  notesListFiles: undefined;
-  notesFileAccess: undefined;
-  notesDeleteFile: undefined;
-  notesFileUploadPolicy: undefined;
-  notesCreateMultipartUpload: Models.MultipartUploadInput;
-  notesMultipartUpload: undefined;
-  notesSignUploadPart: Models.UploadPartInput;
-  notesUploadLocalPart: undefined;
-  notesCompleteMultipartUpload: undefined;
   avatarListFiles: undefined;
   avatarFileAccess: undefined;
   avatarDeleteFile: undefined;
@@ -5998,7 +5462,6 @@ export interface OperationInputs {
   resumeStorageMigration: undefined;
   cancelStorageMigration: undefined;
   retryFailedStorageMigration: undefined;
-  notesOverview: undefined;
 }
 export interface OperationData {
   bootstrap: Models.BootstrapResponse['data'];
@@ -6096,19 +5559,6 @@ export interface OperationData {
   adminCompleteFileUpload: Models.FileEntryResponse['data'];
   adminFileAccess: Models.FileAccessResponse['data'];
   adminDeleteFile: Models.ActionResultResponse['data'];
-  listNotes: Models.NoteListResponse['data'];
-  createNote: Models.NoteResponse['data'];
-  updateNote: Models.NoteResponse['data'];
-  deleteNote: Models.ActionResultResponse['data'];
-  adminListNotes: Models.NoteListResponse['data'];
-  adminCreateNote: Models.NoteResponse['data'];
-  listNoteManagement: Models.NoteManagementListResponse['data'];
-  previewManagedNote: Models.ManagedNoteDetailResponse['data'];
-  editManagedNote: Models.ActionResultResponse['data'];
-  updateNoteManagementStatus: Models.ActionResultResponse['data'];
-  deleteManagedNote: Models.ActionResultResponse['data'];
-  adminUpdateNote: Models.NoteResponse['data'];
-  adminDeleteNote: Models.ActionResultResponse['data'];
   updateOverview: Models.UpdateOverviewResponse['data'];
   adminUpdateOverview: Models.UpdateOverviewResponse['data'];
   checkUpdate: Models.UpdateOverviewResponse['data'];
@@ -6237,15 +5687,6 @@ export interface OperationData {
   createPersonalToken: Models.PersonalTokenCreatedResponse['data'];
   revokePersonalToken: Models.ActionResultResponse['data'];
   rotateTokenSigningKey: Models.ActionResultResponse['data'];
-  notesListFiles: Models.FileListResponse['data'];
-  notesFileAccess: Models.FileAccessResponse['data'];
-  notesDeleteFile: Models.ActionResultResponse['data'];
-  notesFileUploadPolicy: Models.UploadPolicyResponse['data'];
-  notesCreateMultipartUpload: Models.MultipartUploadResponse['data'];
-  notesMultipartUpload: Models.MultipartUploadResponse['data'];
-  notesSignUploadPart: Models.FileUploadGrantResponse['data'];
-  notesUploadLocalPart: Models.ActionResultResponse['data'];
-  notesCompleteMultipartUpload: Models.FileEntryResponse['data'];
   avatarListFiles: Models.FileListResponse['data'];
   avatarFileAccess: Models.FileAccessResponse['data'];
   avatarDeleteFile: Models.ActionResultResponse['data'];
@@ -6292,5 +5733,4 @@ export interface OperationData {
   resumeStorageMigration: Models.ActionResultResponse['data'];
   cancelStorageMigration: Models.ActionResultResponse['data'];
   retryFailedStorageMigration: Models.ActionResultResponse['data'];
-  notesOverview: Models.NoteOverviewResponse['data'];
 }

@@ -19,10 +19,10 @@ const root_ = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const config = JSON.parse(readFileSync(join(root_, 'cmd/desktop/wails.json'), 'utf8'));
 const identity = JSON.parse(readFileSync(join(root_, 'assets/brand/identity.json'), 'utf8'));
 const product = JSON.parse(readFileSync(join(root_, 'product.identity.json'), 'utf8'));
-const features = {license: false, updater: true, notes: true};
+const features = {license: false, updater: true, notes: false};
 const compiledFeatures = JSON.parse(readFileSync(join(root_, 'apps/desktop/static/features.json'), 'utf8'));
-for (const [feature, enabled] of Object.entries(features)) {
-  if (compiledFeatures[feature] !== enabled) throw Error('Rebuild the desktop with default features: FEATURE_LICENSE=false, FEATURE_UPDATER=true, FEATURE_NOTES=true');
+for (const feature of ['license', 'updater']) {
+  if (compiledFeatures[feature] !== features[feature]) throw Error('Rebuild the desktop with default features: FEATURE_LICENSE=false, FEATURE_UPDATER=true');
 }
 const current = readFileSync(join(root_, 'VERSION'), 'utf8').trim();
 const parts = current.split('.').map(Number);
@@ -51,7 +51,7 @@ writeFileSync(join(installDir, 'manifest.json'), JSON.stringify({version: curren
 // 2. Build the next version into staging using go build (faster than full wails for version-only change).
 const goExe = 'go';
 const env = {...process.env, CGO_ENABLED: '1', GOOS: 'windows', GOARCH: 'amd64'};
-run(goExe, ['build', '-tags', 'desktop,updater', '-ldflags', `-X ${product.go.module}/internal/buildinfo.Version=${next}`, '-o', join(staging, config.outputfilename + '.exe'), './cmd/desktop'], {env});
+run(goExe, ['build', '-tags', 'desktop,production,updater', '-ldflags', `-X ${product.go.module}/internal/buildinfo.Version=${next}`, '-o', join(staging, config.outputfilename + '.exe'), './cmd/desktop'], {env});
 writeFileSync(join(staging, 'VERSION'), next + '\n');
 writeFileSync(join(staging, 'manifest.json'), JSON.stringify({version: next, profile: 'desktop', os: 'windows', arch: 'amd64', commit: commit, ...migration, features}));
 
@@ -78,7 +78,7 @@ const manifest = Buffer.from(JSON.stringify({
   artifacts: [{
     artifact, profile: 'desktop', os: 'windows', arch: 'amd64',
     schema_generation: gen, schema_fingerprint: fp,
-    license: false, updater: true,
+    license: false, updater: true, notes_disabled: true,
     size: bytes.length,
     sha256: createHash('sha256').update(bytes).digest('hex'),
     platform_signature: 'unsigned'

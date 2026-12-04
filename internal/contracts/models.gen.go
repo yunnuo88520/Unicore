@@ -763,120 +763,6 @@ type FileAccessResponse struct {
 	RequestID string     `json:"request_id"`
 }
 
-type NoteInput struct {
-	Title         string    `json:"title"`
-	Body          string    `json:"body"`
-	Status        string    `json:"status"`
-	AttachmentIds *[]string `json:"attachment_ids,omitempty"`
-}
-
-type NoteUpdate struct {
-	Title         string   `json:"title"`
-	Body          string   `json:"body"`
-	Status        string   `json:"status"`
-	AttachmentIds []string `json:"attachment_ids"`
-	Version       int      `json:"version"`
-}
-
-type NoteVersion struct {
-	Version int `json:"version"`
-}
-
-type NoteEntry struct {
-	ID            string           `json:"id"`
-	Title         string           `json:"title"`
-	Body          string           `json:"body"`
-	Status        string           `json:"status"`
-	AttachmentIds []string         `json:"attachment_ids"`
-	Version       int              `json:"version"`
-	CreatedAt     int              `json:"created_at"`
-	UpdatedAt     int              `json:"updated_at"`
-	Capabilities  NoteCapabilities `json:"capabilities"`
-}
-
-type NoteQuery struct {
-	Search    string `json:"search"`
-	Status    string `json:"status"`
-	Sort      string `json:"sort"`
-	Direction string `json:"direction"`
-	Page      int    `json:"page"`
-}
-
-type NoteList struct {
-	Items    []NoteEntry `json:"items"`
-	Total    int         `json:"total"`
-	Page     int         `json:"page"`
-	PageSize int         `json:"page_size"`
-}
-
-type ManagedNoteEditInput struct {
-	Title   string `json:"title"`
-	Body    string `json:"body"`
-	Version int    `json:"version"`
-}
-
-type ManagedNoteDetail struct {
-	Title   string `json:"title"`
-	Body    string `json:"body"`
-	Status  string `json:"status"`
-	Version int    `json:"version"`
-}
-
-type ManagedNoteDetailResponse struct {
-	Code      string            `json:"code"`
-	Message   string            `json:"message"`
-	RequestID string            `json:"request_id"`
-	Data      ManagedNoteDetail `json:"data"`
-}
-
-type NoteManagementStatusInput struct {
-	Status  string `json:"status"`
-	Version int    `json:"version"`
-}
-
-type NoteManagementEntry struct {
-	ID            string `json:"id"`
-	OwnerID       string `json:"owner_id"`
-	OwnerName     string `json:"owner_name"`
-	OwnerUsername string `json:"owner_username"`
-	Title         string `json:"title"`
-	Version       int    `json:"version"`
-	CanPreview    bool   `json:"can_preview"`
-	CanEdit       bool   `json:"can_edit"`
-	CanUpdate     bool   `json:"can_update"`
-	CanDelete     bool   `json:"can_delete"`
-	Status        string `json:"status"`
-	UpdatedAt     int    `json:"updated_at"`
-}
-
-type NoteManagementList struct {
-	Items    []NoteManagementEntry `json:"items"`
-	Total    int                   `json:"total"`
-	Page     int                   `json:"page"`
-	PageSize int                   `json:"page_size"`
-}
-
-type NoteManagementListResponse struct {
-	Code      string             `json:"code"`
-	Message   string             `json:"message"`
-	Data      NoteManagementList `json:"data"`
-	RequestID string             `json:"request_id"`
-}
-
-type NoteResponse struct {
-	Code      string    `json:"code"`
-	Message   string    `json:"message"`
-	Data      NoteEntry `json:"data"`
-	RequestID string    `json:"request_id"`
-}
-
-type NoteListResponse struct {
-	Code      string   `json:"code"`
-	Message   string   `json:"message"`
-	Data      NoteList `json:"data"`
-	RequestID string   `json:"request_id"`
-}
-
 type UpdateRelease struct {
 	Version     string `json:"version"`
 	Notes       string `json:"notes"`
@@ -1724,11 +1610,6 @@ type PostListResponse struct {
 	RequestID string   `json:"request_id"`
 }
 
-type NoteCapabilities struct {
-	Update bool `json:"update"`
-	Delete bool `json:"delete"`
-}
-
 type FileCapabilities struct {
 	Download bool `json:"download"`
 	Delete   bool `json:"delete"`
@@ -2520,38 +2401,4 @@ type DashboardActivity struct {
 type DashboardAction struct {
 	Action string `json:"action"`
 	Count  int    `json:"count"`
-}
-
-type NoteOverviewDay struct {
-	Date    string `json:"date"`
-	Created int    `json:"created"`
-	Updated int    `json:"updated"`
-}
-
-type NoteOverviewRecent struct {
-	ID        string `json:"id"`
-	Title     string `json:"title"`
-	Status    string `json:"status"`
-	UpdatedAt int    `json:"updated_at"`
-}
-
-type NoteOverview struct {
-	Days            int                  `json:"days"`
-	GeneratedAt     int                  `json:"generated_at"`
-	Total           int                  `json:"total"`
-	Open            int                  `json:"open"`
-	Done            int                  `json:"done"`
-	Created         int                  `json:"created"`
-	PreviousCreated int                  `json:"previous_created"`
-	Updated         int                  `json:"updated"`
-	PreviousUpdated int                  `json:"previous_updated"`
-	Activity        []NoteOverviewDay    `json:"activity"`
-	Recent          []NoteOverviewRecent `json:"recent"`
-}
-
-type NoteOverviewResponse struct {
-	Code      string       `json:"code"`
-	Message   string       `json:"message"`
-	Data      NoteOverview `json:"data"`
-	RequestID string       `json:"request_id"`
 }

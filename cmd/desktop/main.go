@@ -21,9 +21,6 @@ import (
 	"github.com/yunnuo/unicore/assets/theme"
 	"github.com/yunnuo/unicore/internal/config"
 	"github.com/yunnuo/unicore/internal/logging"
-	"github.com/yunnuo/unicore/internal/module"
-	notesmodule "github.com/yunnuo/unicore/internal/modules/notes"
-	_ "github.com/yunnuo/unicore/internal/modules/notes/desktop"
 	"github.com/yunnuo/unicore/internal/monitor"
 	"github.com/yunnuo/unicore/internal/runtime"
 
@@ -110,7 +107,6 @@ func runDesktop() (result error) {
 		if err := updateGuard(); err != nil {
 			return err
 		}
-		module.Register(notesmodule.Module)
 		store, service, err := local.Open(context.Background(), os.Getenv("APP_DATA_DIR"))
 		if err != nil {
 			return err

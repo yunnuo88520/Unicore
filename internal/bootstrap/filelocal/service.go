@@ -69,7 +69,7 @@ func WithPolicy(store *sqlstore.Store, directory string, key files.Secrets, cfg 
 		}
 		return bloblocal.New(filepath.Join(directory, "files")), nil
 	}}
-	service.References = localFileReferenceCheckers(store)
+	service.References = nil
 	if err := service.Cleanup(context.Background()); err != nil {
 		return nil, err
 	}

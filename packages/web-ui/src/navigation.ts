@@ -107,7 +107,7 @@ export function defaultNavigation(_surface: NavigationSection['surfaces'], profi
     const group = 'group' in route ? String(route.group) : '';
     // Standalone and desktop collapse the monitor group into the single
     // tabbed console page; every other platform-only group stays hidden.
-    if (!platform && (id === 'note-management' || group === 'administration' || (group === 'monitor' && id !== 'monitor') || (group === 'system' && id !== 'edition'))) continue;
+    if (!platform && (group === 'administration' || (group === 'monitor' && id !== 'monitor') || (group === 'system' && id !== 'edition'))) continue;
     const systemTopLevel = platform && id === 'files';
     const surfaces: NavigationSection['surfaces'] = platform ? routeSurfaces(id) : bothSurfaces;
     const sectionId = platform && (systemTopLevel || group === 'system' || group === 'administration' || group === 'monitor' || group === 'ai') ? 'system' : 'business';

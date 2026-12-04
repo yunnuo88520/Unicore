@@ -29,7 +29,7 @@ type Error struct {
 	Category Category
 	// Code is the stable classification recorded in call metadata and admin
 	// views. Business errors carry the module's own code (for example
-	// "notes_invalid"); other categories use the category constant.
+	// "module_invalid"); other categories use the category constant.
 	Code string
 	// detail stays internal: logs may print it, clients never receive it.
 	detail string

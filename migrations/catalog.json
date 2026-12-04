@@ -58,8 +58,7 @@
       ],
       "namespaces": [
         "core",
-        "platform",
-        "module.notes"
+        "platform"
       ]
     },
     "web-standalone": {
@@ -70,8 +69,7 @@
       ],
       "namespaces": [
         "core",
-        "platform",
-        "module.notes"
+        "platform"
       ]
     },
     "desktop": {
@@ -80,8 +78,7 @@
       ],
       "namespaces": [
         "core",
-        "platform",
-        "module.notes"
+        "platform"
       ]
     },
     "cli": {
@@ -140,22 +137,6 @@
             "sqlite": "platform/sqlite/0003_inbox_dedup_key_encoding.sql",
             "postgres": "platform/postgres/0003_inbox_dedup_key_encoding.sql",
             "mysql": "platform/mysql/0003_inbox_dedup_key_encoding.sql"
-          }
-        }
-      ]
-    },
-    {
-      "id": "module.notes",
-      "depends_on": [
-        "core"
-      ],
-      "migrations": [
-        {
-          "version": 1,
-          "files": {
-            "sqlite": "modules/notes/sqlite/0001_initial.sql",
-            "postgres": "modules/notes/postgres/0001_initial.sql",
-            "mysql": "modules/notes/mysql/0001_initial.sql"
           }
         }
       ]

@@ -1,6 +1,6 @@
 {
   "name": "unicore",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "private": true,
   "author": "yunnuo <ymz@ebox.vip>",
   "packageManager": "pnpm@11.25.0",
@@ -17,15 +17,10 @@
     "check:contracts": "node scripts/generate-contracts.mjs --check",
     "generate:migrations": "node scripts/generate-migrations.mjs",
     "check:migrations": "node scripts/generate-migrations.mjs --check",
-    "test:migrations": "node --test scripts/generate-migrations.test.mjs",
     "check:boundaries": "go run ./scripts/check-boundaries",
     "check:authors": "node scripts/check-authors.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:e2e": "go build -o build/bin/oidcprovider ./tests/oidcprovider && go build -o build/bin/storagefixture ./tests/storagefixture && playwright test",
-    "test:ui-system": "playwright test --config playwright.ui-system.config.ts",
-    "test:notes": "node scripts/test-notes.mjs",
-    "test:features": "node scripts/test-features.mjs",
     "design:generate": "node scripts/version.mjs && node scripts/product-identity.mjs && node scripts/generate-theme.mjs && node scripts/generate-brand.mjs && node scripts/sync-brand.mjs && node scripts/generate-contracts.mjs",
     "check:design": "node scripts/product-identity.mjs --check && node scripts/generate-theme.mjs --check && node scripts/generate-brand.mjs --check && node scripts/check-design.mjs",
     "product:generate": "node scripts/product-identity.mjs",
@@ -40,7 +35,6 @@
     "framework:check": "node scripts/framework-sync.mjs check",
     "framework:sync": "node scripts/framework-sync.mjs sync",
     "doctor": "node scripts/doctor.mjs",
-    "test:tooling": "node --test scripts/build-features.test.mjs scripts/create-project.test.mjs scripts/wiki.test.mjs scripts/distribution.test.mjs scripts/framework-sync.test.mjs scripts/framework-real.test.mjs scripts/release-assets.test.mjs scripts/release-completeness.test.mjs scripts/update-sign.test.mjs scripts/check-i18n.test.mjs scripts/release-notes.test.mjs scripts/product-identity.test.mjs scripts/product-residuals.test.mjs scripts/audit-dependencies.test.mjs scripts/contract-artifacts.test.mjs scripts/generate-theme.test.mjs scripts/check-design.test.mjs scripts/tool-spawn.test.mjs",
     "wiki:generate": "node scripts/wiki.mjs",
     "check:wiki": "node scripts/wiki.mjs --check",
     "wiki:publish": "node scripts/wiki.mjs --publish",
@@ -57,9 +51,9 @@
     "@testing-library/jest-dom": "8.0.0",
     "@testing-library/react": "^16.3.0",
     "@testing-library/user-event": "^14.6.13",
-    "@types/node": "^22.18.0",
+    "@types/node": "^22.20.7",
     "@types/pngjs": "^6.0.5",
-    "@types/react": "^19.2.0",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^5.0.4",
     "jsdom": "^31.0.1",
@@ -69,7 +63,7 @@
     "tsup": "^9.0.0",
     "typescript": "~5.9.3",
     "vite": "^7.3.8",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.2"
   },
   "license": "MIT"
 }

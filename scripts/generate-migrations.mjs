@@ -136,7 +136,7 @@ export function buildMetadata(project = root) {
       return { version: m.version, files: generated };
     });
   }
-  if (!ids.includes('core') || !ids.includes('platform') || !ids.includes('module.notes')) fail('required namespaces missing');
+  if (!ids.includes('core') || !ids.includes('platform')) fail('required namespaces missing');
   const order = topological(c.namespaces);
   const allSQL = roots.flatMap(r => walkSQL(base, r));
   if (allSQL.length !== files.size || allSQL.some(p => !files.has(p))) fail('unregistered SQL in new-generation roots');
@@ -152,7 +152,7 @@ export function buildMetadata(project = root) {
     const ds = unique(p.dialects, 'profile dialects'), members = unique(p.namespaces, 'profile namespace members');
     const supported = id === 'cli' ? [] : id === 'desktop' ? ['sqlite'] : dialects;
     if (JSON.stringify(ds) !== JSON.stringify(supported)) fail('profile dialect support mismatch');
-    if (id === 'cli' ? members.length : !members.includes('core') || !members.includes('module.notes')) fail('profile required membership mismatch');
+    if (id === 'cli' ? members.length : !members.includes('core')) fail('profile required membership mismatch');
     // ADR-0045 phase two: the notification inbox lives in the platform namespace
     // and assembles for both standalone carriers as well; CLI stays empty.
     if ((id === 'web-platform' || id === 'web-standalone' || id === 'desktop') !== members.includes('platform')) fail('platform namespace profile leak or omission');

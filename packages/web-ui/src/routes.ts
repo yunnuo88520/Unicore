@@ -1,11 +1,10 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Single source of page facts (labels, permissions, icons, nav groups); backend authorization remains authoritative.
 // Module pages merge in from src/modules; the backend module registry stays authoritative for grants.
-import { notes } from './modules/notes';
 import {defineMessages} from './i18n';
 import type { Bootstrap } from '@unicore/sdk';
 import { pageSurfaces } from './module-registry';
-import { Bell, Activity, Bot, Circle, Cloud, Cpu, FileText, Files, LayoutDashboard, ListChecks, Mail, Megaphone, Network, NotebookPen, PackageCheck, Palette, Radar, ScrollText, Settings2, ShieldCheck, UserCog, UserRound, Webhook, Wrench, type LucideIcon } from 'lucide-react';
+import { Bell, Activity, Bot, Circle, Cloud, Cpu, FileText, Files, LayoutDashboard, ListChecks, Mail, Megaphone, Network, PackageCheck, Palette, Radar, ScrollText, Settings2, ShieldCheck, UserCog, UserRound, Webhook, Wrench, type LucideIcon } from 'lucide-react';
 
 // Dev-only component catalog: define-replaced to false in production builds, so the
 // page facts, route and module are tree-shaken out of shipped bundles. Tests assert
@@ -15,7 +14,6 @@ const devRoutes = import.meta.env.DEV && !import.meta.env.VITEST ? defineMessage
 }) : {};
 
 export const routes = defineMessages({
-  ...(__FEATURE_NOTES__ ? notes.routes : {} as typeof notes.routes),
   ...devRoutes,
   overview: { label: '工作台概览', title: '工作台概览', description: '查看当前工作台的数据与待处理内容。', icon: LayoutDashboard },
   site: { label: '基础设置', title: '基础设置', description: '集中管理站点、品牌与适用的实例配置。', permission: 'settings:read', icon: Settings2, group: 'system' },
@@ -82,7 +80,6 @@ export function isAdministrator(metadata?: Bootstrap): boolean {
 }
 export function canAccess(page: Page, metadata?: Bootstrap): boolean {
   if (page === 'files') return metadata?.profile === 'web-platform' && isAdministrator(metadata);
-  if ((page === 'notes' || page === 'note-management') && (!__FEATURE_NOTES__ || !metadata?.capabilities.features?.notes)) return false;
   if (page === 'access-tokens') return isAdministrator(metadata);
   // Registration bounds both menu visibility and deep links, including super
   // administrators and persisted menus from an older build.

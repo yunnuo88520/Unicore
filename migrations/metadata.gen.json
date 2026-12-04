@@ -108,34 +108,6 @@
       ]
     },
     {
-      "id": "module.notes",
-      "depends_on": [
-        "core"
-      ],
-      "migrations": [
-        {
-          "version": 1,
-          "files": {
-            "mysql": {
-              "path": "modules/notes/mysql/0001_initial.sql",
-              "bytes": 950,
-              "checksum": "34a001e8c32ed363814368794864c69e8489d40ff3e3d3ad66438ffb67601f5d"
-            },
-            "postgres": {
-              "path": "modules/notes/postgres/0001_initial.sql",
-              "bytes": 1086,
-              "checksum": "796504e8df5157bcf3da1da962db81de1d47d9c6e08797285d024d904387802f"
-            },
-            "sqlite": {
-              "path": "modules/notes/sqlite/0001_initial.sql",
-              "bytes": 1024,
-              "checksum": "c134a5c86db0a1b2635ed20a2a17067e5966d1f1f23a49e7693b6bc9b3dbcb9c"
-            }
-          }
-        }
-      ]
-    },
-    {
       "id": "platform",
       "depends_on": [
         "core"
@@ -218,20 +190,17 @@
       ],
       "namespaces": [
         "core",
-        "module.notes",
         "platform"
       ],
       "order": [
         "core",
-        "module.notes",
         "platform"
       ],
       "levels": {
         "core": 2,
-        "module.notes": 1,
         "platform": 3
       },
-      "schema_fingerprint": "6487e002aefc55d283b54865bfe9c8d7a3f5798ee1aea26fe1b74f738d5c3fc4"
+      "schema_fingerprint": "e1d4f8750a66d13637471085e36ee0e6a6f5082632f870ebdec01a45235fb796"
     },
     "web-platform": {
       "dialects": [
@@ -241,20 +210,17 @@
       ],
       "namespaces": [
         "core",
-        "module.notes",
         "platform"
       ],
       "order": [
         "core",
-        "module.notes",
         "platform"
       ],
       "levels": {
         "core": 2,
-        "module.notes": 1,
         "platform": 3
       },
-      "schema_fingerprint": "b3354c87b64b1518c5bbe5d453dd614087f1334a4f997bdd5832ca2d73b33bdd"
+      "schema_fingerprint": "87c662c5f5f55dae3bac1d342294bcd879493843d001540ed01f9d0ccbb906f0"
     },
     "web-standalone": {
       "dialects": [
@@ -264,20 +230,17 @@
       ],
       "namespaces": [
         "core",
-        "module.notes",
         "platform"
       ],
       "order": [
         "core",
-        "module.notes",
         "platform"
       ],
       "levels": {
         "core": 2,
-        "module.notes": 1,
         "platform": 3
       },
-      "schema_fingerprint": "b3354c87b64b1518c5bbe5d453dd614087f1334a4f997bdd5832ca2d73b33bdd"
+      "schema_fingerprint": "87c662c5f5f55dae3bac1d342294bcd879493843d001540ed01f9d0ccbb906f0"
     }
   }
 }

@@ -3402,5 +3402,10 @@
   "单文件最大 {{size}} · 最多可同时上传 {{count}} 个文件": "Up to {{size}} per file · max {{count}} files",
   "已完成 {{done}} / {{total}} 个文件": "{{done}} / {{total}} files completed",
   "上传队列": "Upload queue",
-  "移除文件 {{name}}": "Remove {{name}}"
+  "移除文件 {{name}}": "Remove {{name}}",
+  "业务数据、附件与通知": "Business data, attachments and notifications",
+  "本地业务数据与附件": "Local business data and attachments",
+  "用业务记录整理信息，为业务内容添加附件；平台与单机都保留各自的工作空间。": "Organize business records and attach files to them in platform or local workspaces.",
+  "数据范围决定角色成员在业务数据、文件等列表中能看到的数据。": "The data scope controls what role members see in business lists such as records and files.",
+  "新建第一个部门，让业务数据与文件按组织范围可见。": "Create the first department so business data and files follow the org scope."
 }

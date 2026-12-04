@@ -121,10 +121,6 @@ export function createWorkspaceRouter(options: { history: () => RouterHistory; b
     pageRoute('/registration-success', () => import('./pages/auth').then(module => ({ default: module.LoginPage }))),
     pageRoute('/verify-email', () => import('./pages/auth').then(module => ({ default: module.VerifyEmailPage })), { search: { token: '' } }),
     pageRoute('/reset-password', () => import('./pages/auth').then(module => ({ default: module.ResetPasswordPage })), { search: { token: '' } }),
-    ...(__FEATURE_NOTES__ ? [
-      pageRoute('/notes', () => import('./modules/notes/notes').then(module => ({ default: module.NotesPage })), { search: { search: '', create: '' } }),
-      pageRoute('/note-management', () => import('./modules/notes/management'), { adminEligible: true }),
-    ] : []),
     pageRoute('/access-tokens', () => import('./pages/admin/access-tokens').then(module => ({ default: module.AdminAccessTokensPage })), { adminEligible: true }),
     pageRoute('/site', () => import('./pages/appearance').then(module => ({ default: module.AdminMailSettingsPage })), { adminEligible: true, search: { tab: '' } }),
     pageRoute('/account-policy', () => import('./pages/appearance').then(module => ({ default: module.AdminMailSettingsPage })), { adminEligible: true }),

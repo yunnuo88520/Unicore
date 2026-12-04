@@ -21,7 +21,7 @@ var manifestFS embed.FS
 
 // manifestEntry is one declared module; entries without an edition are part
 // of every build. Optional editions may use an enabling tag or the manifest's
-// disabled_tag for default-enabled modules such as notes.
+// disabled_tag for default-enabled business modules.
 type manifestEntry struct {
 	Slug    string `json:"slug"`
 	Edition string `json:"edition"`

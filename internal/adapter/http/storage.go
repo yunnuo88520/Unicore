@@ -6,7 +6,6 @@ import (
 	"context"
 	"github.com/go-chi/chi/v5"
 	"github.com/yunnuo/unicore/internal/contracts"
-	"github.com/yunnuo/unicore/internal/edition"
 	"github.com/yunnuo/unicore/internal/files"
 	"github.com/yunnuo/unicore/internal/platform"
 	"io"
@@ -127,12 +126,9 @@ func mountStorage(api chi.Router, config Config) {
 		}
 		success(w, contracts.ActionResult{Success: true})
 	}).ServeHTTP)
-	for _, prefix := range []string{"", "/admin", "/notes", "/account/avatar"} {
-		if prefix == "/notes" && !edition.Notes {
-			continue
-		}
+	for _, prefix := range []string{"", "/admin", "/account/avatar"} {
 		routeHandler := handler
-		business := prefix == "/notes" || prefix == "/account/avatar"
+		business := prefix == "/account/avatar"
 		if business {
 			routeHandler = func(_ string, fn func(http.ResponseWriter, *http.Request, *files.Service, files.Actor)) http.HandlerFunc {
 				return func(w http.ResponseWriter, r *http.Request) {
@@ -328,13 +324,9 @@ func mountStorage(api chi.Router, config Config) {
 		}
 
 		api.Post(prefix+"/files/{id}/access", routeHandler("", func(w http.ResponseWriter, r *http.Request, s *files.Service, a files.Actor) {
-			// The contract allows files:access OR notes:access here. Plain
-			// signing needs the files grant; attachment signing rides on note
-			// reading and stays limited to files actually attached to a note
-			// inside the session's current read scope.
+			// Plain file signing needs the files grant; avatar files use the local business surface.
 			session, _ := r.Context().Value(policySessionKey{}).(contracts.Session)
-			noteID := strings.TrimSpace(r.URL.Query().Get("note_id"))
-			if !business && !platform.Has(session.User, "files:access") && noteID == "" {
+			if !business && !platform.Has(session.User, "files:access") {
 				webError(w, platform.ErrForbidden)
 				return
 			}
@@ -342,11 +334,8 @@ func mountStorage(api chi.Router, config Config) {
 			// grant never outlives the scope it was approved under.
 			scopes := []files.ScopeFilter{}
 			scopePermission := "files:access"
-			if noteID != "" {
-				scopePermission = "notes:access"
-			}
 			filter := platform.ScopeFilter{}
-			if !a.Admin && session.User.ID != "" && (!business || noteID != "" && prefix == "/notes") {
+			if !a.Admin && session.User.ID != "" && !business {
 				if identity := config.Install.Identity(false); identity != nil {
 					resolved, err := identity.Store.DataScope(r.Context(), session.User, scopePermission)
 					if err != nil {
@@ -355,20 +344,6 @@ func mountStorage(api chi.Router, config Config) {
 					}
 					filter = resolved
 					scopes = append(scopes, files.ScopeFilter{All: filter.All, CreatorIDs: filter.UserIDs})
-				}
-			}
-			if noteID != "" && prefix != "/account/avatar" {
-				if session.User.ID != "" && !platform.Has(session.User, "notes:access") {
-					webError(w, platform.ErrForbidden)
-					return
-				}
-				store, _, _, _ := config.Install.Services()
-				if store == nil {
-					failure(w, 404, "NOT_FOUND", "文件不存在")
-					return
-				}
-				if !allowNoteAttachment(w, r, config, a, noteID, filter) {
-					return
 				}
 			}
 			v, e := s.AccessScoped(r.Context(), a, chi.URLParam(r, "id"), scopes...)

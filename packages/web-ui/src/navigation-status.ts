@@ -54,7 +54,6 @@ export function navigationStatuses(metadata: Bootstrap, config: NavigationConfig
     const page = node.type === 'page' ? node.route_id : node.type === 'link' ? registeredPath(node.url ?? '') : undefined;
     if (node.type === 'link' && !validNavigationUrl(node.url ?? '')) reasons.add('target');
     if (node.type === 'page' || page) {
-      if ((page === 'notes' || page === 'note-management') && (!__FEATURE_NOTES__ || !metadata.capabilities.features?.notes)) reasons.add('feature');
       if (!isRegisteredPage(page)) reasons.add('unavailable');
       else {
         const route = routes[page];

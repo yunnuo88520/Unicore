@@ -20,7 +20,6 @@ const actions = defineMessages({
   'storage.location.updated': '更新存储位置', 'storage.location.deleted': '删除存储位置',
   'file.created': '上传文件', 'file.updated': '更新文件', 'file.deleted': '删除文件',
   'logs.viewed': '打开实时日志', 'logs.exported': '导出操作日志', 'updates.apply_requested': '申请安装系统更新',
-  'notes.created': '新增笔记', 'notes.updated': '更新笔记', 'notes.deleted': '删除笔记',
   'tasks.created': '新增定时任务', 'tasks.updated': '更新定时任务', 'tasks.deleted': '删除定时任务', 'tasks.triggered': '触发定时任务',
 });
 

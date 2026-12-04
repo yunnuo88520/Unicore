@@ -20,7 +20,7 @@ const result = await client.login({
 if (result.mfa_required) {
   await client.completeMFA(result.challenge_token!, authenticatorOrRecoveryCode);
 }
-const notes = await client.call('listNotes');
+const files = await client.call('listFiles');
 await client.logout();
 ```
 
@@ -41,13 +41,13 @@ SDK 的 ClientTokenSession 在内存保存凭证并合并并发刷新；不会�
 ```sh
 # 令牌从你使用的秘密管理工具注入，不写入代码仓库。
 curl -H "Authorization: Bearer $UNICORE_API_TOKEN" \
-  https://your-instance.example/api/v1/notes
+  https://your-instance.example/api/v1/files
 ```
 
 ```ts
 import { BearerTransport } from '@unicore/sdk';
 const api = new BearerTransport('https://your-instance.example', tokenFromSecureStore);
-const notes = await api.call('listNotes');
+const files = await api.call('listFiles');
 ```
 
 每用户最多 50 条有效令牌，每签发操作者每小时最多创建 30 次。列表支持名称、备注搜索，管理列表还支持用户名搜索，并按页读取。PAT 只获得绑定角色当前的权限点、operation 授权和数据范围，不会叠加账号其他角色。角色对用户与管理 API 的授权仍按具体 operation 区分；界面不再逐项选择 API。认证、本人账号恢复/凭证管理及超级管理员专属 API 不接受 PAT，即使绑定 super_admin 也不能绕过。

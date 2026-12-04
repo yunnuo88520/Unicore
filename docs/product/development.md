@@ -1,7 +1,7 @@
 <!-- Author: yunnuo <ymz@ebox.vip> -->
 # 创建自己的应用
 
-本页介绍如何创建独立产品、运行应用，以及定位业务扩展入口。创建后可以先 [裁剪笔记 demo 与可选能力](features.md)，再接入自己的业务；需要练习完整开发流程时，可选做 [笔记标签教程](first-feature.md)。
+本页介绍如何创建独立产品、运行应用，以及定位业务扩展入口。创建后按 [应用模板与功能开关](features.md) 配置可选集成，再接入自己的业务模块；框架源码中的 Notes demo 仅供阅读和对照，不随应用模板导出。
 
 ## 创建项目
 
@@ -46,12 +46,12 @@ Git 来源中选中的文件有未提交修改时，创建器默认拒绝导出�
 | `internal/domain`、`internal/usecase` | 共享领域规则、用例与 ports |
 | `internal/modules/<slug>/` | 自包含业务模块，包含领域、用例、存储和模块描述符 |
 | `internal/adapter/http` | HTTP 传输、输入校验和接口装配 |
-| `internal/modules/notes/desktop` | 笔记模块的 Wails 桥贡献 |
+| `internal/modules/<slug>/desktop` | 业务模块的 Wails 桥贡献 |
 | `packages/contracts/openapi.json` | API 与 DTO 的源契约 |
 | `packages/web-ui/src/modules/` | 共享 React 业务页面 |
 | `migrations/catalog.json` | 数据库命名空间、版本与依赖 |
 
-领域层不依赖 HTTP、Wails、SQL 或认证；用例通过 ports 访问外部能力。CLI 直接调用共享 Core，不引入平台身份或数据库。完整示例见 [笔记模块源码导读](https://unicore.ebox.vip/03-runbooks/business-example)，分层规则见 [后端参考](https://unicore.ebox.vip/02-standards/backend)。
+领域层不依赖 HTTP、Wails、SQL 或认证；用例通过 ports 访问外部能力。CLI 直接调用共享 Core，不引入平台身份或数据库。参考实现见上游框架源码，分层规则见 [后端参考](https://unicore.ebox.vip/02-standards/backend)。
 
 ## 添加接口、权限和页面
 
@@ -87,7 +87,7 @@ Web 在线接口参考可通过 `APP_API_DOCS=true` 开启独立 `/api-docs` 和
 业务主体关系（如代理与订单的归属）属于业务模块，框架只提供身份、授权与数据范围基础。模块按既有三层完成服务端校验，前端传入的角色名、主体 ID 或工作台 ID 一律不可信：
 
 1. **权限点与 operation**：每个读写 operation 在契约中声明 `x-unicore.permissions`/`permissionMode`；handler 用 `require(...)` 复核权限点，运行时策略中间件按访问类与授权集 fail-closed。
-2. **数据范围**：需要按组织或本人收敛时，用 `identity.Store.DataScope(ctx, user, "<资源权限点>")` 解析 `ScopeFilter`，用户拥有的资源逐行用 `scope.Contains(subjectID)` 校验；部门拥有的资源用 `DepartmentScope(ctx, user, "<资源权限点>")` 与 `ContainsDepartment`，保留空部门且不枚举成员。写操作在存储事务内持有安装锁，用户资源用 `AuthorizeScopedMutation`，部门资源用 `AuthorizeDepartmentMutation`，转移用 `AuthorizeDepartmentTransfer` 同时校验持久化源与目标，并交集校验浏览及写权限范围。笔记管理（`internal/adapter/http/notes.go`）是完整参考实现。
+2. **数据范围**：需要按组织或本人收敛时，用 `identity.Store.DataScope(ctx, user, "<资源权限点>")` 解析 `ScopeFilter`，用户拥有的资源逐行用 `scope.Contains(subjectID)` 校验；部门拥有的资源用 `DepartmentScope(ctx, user, "<资源权限点>")` 与 `ContainsDepartment`，保留空部门且不枚举成员。写操作在存储事务内持有安装锁，用户资源用 `AuthorizeScopedMutation`，部门资源用 `AuthorizeDepartmentMutation`，转移用 `AuthorizeDepartmentTransfer` 同时校验持久化源与目标，并交集校验浏览及写权限范围。业务管理接口按同样的权限、数据范围与事务锁校验实现。
 3. **主体关系**：超出现有数据范围表达的业务归属（如"代理只能看被授权的订单"）由模块自建关系表并在查询与写入两侧校验；同一账号持有多角色时按显式权限并集生效，业务上下文不得放大授权。
 
 ## 应用发版与框架版本
@@ -96,11 +96,11 @@ Web 在线接口参考可通过 `APP_API_DOCS=true` 开启独立 `/api-docs` 和
 
 ## 数据库迁移与文件
 
-数据库变更在自己的业务命名空间内追加迁移，由 Catalog 声明版本和依赖。当前三个图形 profile 均包含 `core`、`platform` 和默认开启的 `module.notes` 命名空间；Standalone 创建相应表不表示装配平台账号或管理能力。CLI 不装配数据库。具体集合以 `migrations/catalog.json` 为准。
+数据库变更在自己的业务命名空间内追加迁移，由 Catalog 声明版本和依赖。当前三个图形 profile 均包含 `core` 与 `platform`；业务模块按自己的命名空间追加迁移。Standalone 创建相应表不表示装配平台账号或管理能力。CLI 不装配数据库。具体集合以 `migrations/catalog.json` 为准。
 
 框架表保留 `unicore_` 前缀，业务表可自行命名。已交付的迁移 SQL 保持原字节和 checksum；新增版本需提供各适用方言的 SQL、兼容说明及恢复步骤。见 [数据库迁移](https://unicore.ebox.vip/02-standards/database-migrations)。
 
-文件通过 `file_id` 与存储 port 使用，业务不拼磁盘路径或持久保存签名 URL。笔记附件同时支持 Platform 与 Standalone，见 [文件存储](storage.md)。
+文件通过 `file_id` 与存储 port 使用，业务不拼磁盘路径或持久保存签名 URL。业务附件同时支持 Platform 与 Standalone，见 [文件存储](storage.md)。
 
 ## 扩展设置、通知与后台任务
 
@@ -118,7 +118,7 @@ make test
 make build-web build-cli
 ```
 
-页面变更还需检查权限状态、双语和窄屏；桌面变更在目标系统构建并验证原生窗口。数据库变更应使用隔离实例验证适用方言。运行时升级前按 [备份恢复](backup.md) 演练恢复。
+模板导出时不携带框架回归测试套件，因为共享夹具依赖 Notes 示例；初始 `make test` 仍执行生成、文档、类型和构建检查。接入业务后应为模块补充 Go、Vitest 与 E2E 用例，而不是批量回拷框架测试，避免重新引入示例依赖并在同步时制造冲突。页面变更还需检查权限状态、双语和窄屏；桌面变更在目标系统构建并验证原生窗口。数据库变更应使用隔离实例验证适用方言。运行时升级前按 [备份恢复](backup.md) 演练恢复。
 
 新建业务源码可使用 `product.identity.json` 的团队作者配置，框架已有文件保留原作者与许可证。通过 `pnpm framework:check` 检查上游模板，使用 `pnpm framework:sync` 合并更新，流程见 [框架源码升级](framework-upgrade.md)。
 
@@ -126,7 +126,7 @@ make build-web build-cli
 
 ## 替换示例业务
 
-笔记与 CLI 文本分析均为参考业务。关闭笔记的构建命令、永久移除源码的入口以及既有实例的数据处理，见 [裁剪示例与可选能力](features.md)。笔记模块的角色配置示例见 [源码导读](https://unicore.ebox.vip/03-runbooks/business-example#角色与权限示例)。
+框架源码中的笔记与 CLI 文本分析均为参考业务，应用模板已移除 Notes。业务模块从 `internal/modules/<slug>` 接入；构建开关、旧模板应用的迁移与数据边界见 [应用模板与功能开关](features.md)。
 
 ### 部门业务产物的受控下载
 
@@ -142,6 +142,6 @@ make build-web build-cli
 
 ## 扩展概览
 
-框架提供按管理、个人及本地上下文区分的概览外壳和共享可视化，不要求派生产品保留笔记。管理页在 `pages/admin/overview.tsx` 单独装配，通用个人/本地入口在 `pages/overview.tsx`，共享 KPI、趋势、面板和表面规范位于 `components/overview/`。默认笔记业务模板独立放在 `modules/notes/overview.tsx`，用于演示真实数据、继续工作、筛选与近期更新；`FEATURE_NOTES=false` 时该 chunk 与笔记请求一并移除，框架入口仍可使用。
+框架提供按管理、个人及本地上下文区分的概览外壳和共享可视化。管理页在 `pages/admin/overview.tsx` 单独装配，通用个人/本地入口在 `pages/overview.tsx`，共享 KPI、趋势、面板和表面规范位于 `components/overview/`。
 
-接入自己的业务时，先关闭或替换 Notes demo，再通过 `DashboardWidgetRegistry` 注册唯一 id 的 widget，并将 registry 传入对应的 `Workspace` 或 `AdminWorkspace`。widget 在组件内经 AppClient/Query 读取真实数据，自行依据形态、工作台和授权判断呈现；服务端独立鉴权。完整业务工作台也可使用前述独立控制台扩展。不要用运行正常常量、样例指标或重复活动图填补生产空态；新增指标先确定主体、时间口径和数据源，按各工作台职责组织内容。
+接入自己的业务时，通过 `DashboardWidgetRegistry` 注册唯一 id 的 widget，并将 registry 传入对应的 `Workspace` 或 `AdminWorkspace`。widget 在组件内经 AppClient/Query 读取真实数据，自行依据形态、工作台和授权判断呈现；服务端独立鉴权。完整业务工作台也可使用前述独立控制台扩展。不要用运行正常常量、样例指标或重复活动图填补生产空态；新增指标先确定主体、时间口径和数据源，按各工作台职责组织内容。

@@ -14,4 +14,4 @@ make test
 make dev
 ```
 
-Open /install on first Web launch (desktop initializes its local database; CLI has no database). Boundaries and deployment guides live in [docs/product](docs/product/index.md). Notes is an optional demo; see [feature trimming](docs/product/features.md).
+Open /install on first Web launch (desktop initializes its local database; CLI has no database). Boundaries and deployment guides live in [docs/product](docs/product/index.md). This template excludes the optional Notes reference business; see [feature flags](docs/product/features.md).

@@ -15,12 +15,12 @@ import type { PageProps } from '../router';
 import './home.css';
 
 const forms = defineMessages([
-  { id: 'platform', name: '多用户平台', icon: Users, title: '让团队在同一处协作', description: '通过浏览器访问，共享业务空间，以账号、角色和权限管理协作边界。', points: ['统一账号与角色权限', '笔记、业务附件与通知', '独立的管理工作台'], carrier: 'Web' },
-  { id: 'standalone', name: '单机', icon: Laptop, title: '把专注留给自己的工作', description: '通过本地 Web 或桌面应用使用，同一套单机业务，无需创建账号或登录。', points: ['本地笔记与业务附件', 'Web 与桌面两种载体', '设备外观与本机运行监控'], carrier: 'Web / Desktop' },
+  { id: 'platform', name: '多用户平台', icon: Users, title: '让团队在同一处协作', description: '通过浏览器访问，共享业务空间，以账号、角色和权限管理协作边界。', points: ['统一账号与角色权限', '业务数据、附件与通知', '独立的管理工作台'], carrier: 'Web' },
+  { id: 'standalone', name: '单机', icon: Laptop, title: '把专注留给自己的工作', description: '通过本地 Web 或桌面应用使用，同一套单机业务，无需创建账号或登录。', points: ['本地业务数据与附件', 'Web 与桌面两种载体', '设备外观与本机运行监控'], carrier: 'Web / Desktop' },
   { id: 'cli', name: '命令行', icon: Terminal, title: '让工具融入现有流程', description: '从终端直接调用共享核心，处理标准输入与结构化输出，不启动图形界面。', points: ['直接调用共享核心', '支持脚本与管道', '无界面、无自身持久化'], carrier: 'CLI' },
 ]);
 const features = defineMessages([
-  { icon: FileText, title: '从日常业务开始', description: '用笔记整理信息，为业务内容添加附件；平台与单机都保留各自的工作空间。', scope: 'Platform / Standalone' },
+  { icon: FileText, title: '从日常业务开始', description: '用业务记录整理信息，为业务内容添加附件；平台与单机都保留各自的工作空间。', scope: 'Platform / Standalone' },
   { icon: ShieldCheck, title: '把协作边界说清楚', description: '平台通过统一账号、多角色和细粒度权限管理访问，支持双重验证与操作审计。', scope: 'Platform' },
   { icon: Network, title: '让消息找到合适的人', description: '平台将业务事件交给通知渠道，支持站内信、邮件、企业微信与 Webhook。', scope: 'Platform' },
   { icon: Terminal, title: '为自己的业务留出空间', description: '从共享核心扩展业务，通过 Web、桌面或命令行承载适用的能力。', scope: 'Core' },

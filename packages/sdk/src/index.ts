@@ -4,15 +4,15 @@
 import {fileFingerprint,retryDelay} from './upload';
 import type { FileCatalogList, StorageMigrationCreateInput, StorageMigrationCurrent, StorageMigrationJob, StorageMigrationList, StorageMigrationSummary } from '@unicore/contracts';
 export type { FileCatalogEntry, FileCatalogList, StorageMigrationCreateInput, StorageMigrationCurrent, StorageMigrationFailure, StorageMigrationJob, StorageMigrationList, StorageMigrationSummary, StorageMigrationSummaryItem } from '@unicore/contracts';
-import type { NoteOverview, NoteOverviewResponse, DashboardQuery, InboxListResponse, MultipartUploadInput, PersonalTokenInput, PersonalToken, PersonalTokenList, PersonalTokenCreated, AdminPersonalTokenInput, PersonalTokenRenewInput, ClientTokenPair, ClientTokenLogin, NotifyConfiguration, NotifyTemplate, NotifyPreview, NotifyTest, AccountProfile, ProfileInput, TOTPSetup, RecoveryCodes, LoginDevices, UploadPolicy, MultipartUpload, AnnouncementReadStatus, AnnouncementEntry, AnnouncementPublic, AnnouncementInput, AnnouncementUpdate, AnnouncementQuery, AnnouncementList, AnnouncementFeed, AnnouncementSelection, AuditLogQuery, AuditLogExport, MailTemplate, MailTemplateInput, MailTemplateTestInput, UpdateOverview, UpdateJob, UpdateApplyInput, UpdateOverviewResponse, UpdateJobResponse, NoteEntry, LogTailList, NoteInput, NoteUpdate, NoteQuery, NoteList, NoteResponse, NoteListResponse, NoteVersion, ActionResultResponse, StorageLocation, StorageLocationInput, StorageLocationList, FileEntry, FileList, FileAccess, FileListResponse, FileEntryResponse, UploadPolicyResponse, MultipartUploadResponse, Branding, BrandingInput, BrandingResponse, Bootstrap, BootstrapResponse, ExecuteInput, ExecuteOutput, ExecuteResponse, InstallStatus, InstallInput, InstallResult, DatabaseInput, DatabaseCheck, LoginInput, Session, Captcha, Dashboard, User, UserList, UserCreate, UserUpdate, AdminPasswordResetInput, AdminPasswordReset, Settings, SettingsResponse, SettingPatch, AuthPolicy, RegisterInput, EmailRequest, ResetInput, MailJobList, EmailChallenge, EmailCodeInput, MailTemplateList, Role, RoleList, RoleOptions, PermissionDefinition, RoleSaveInput, MenuList, MenuSaveInput, MenuRoleAssignmentInput, NavigationSection, NavigationNode, NavigationPage, NavigationRoleAssignment, Navigation, APIOperation, APIOperationList, Post, PostList, PostSaveInput, NoteCapabilities, FileCapabilities, DictionarySummary, DictionaryList, DictionaryItemEntry, DictionaryDetail, DictionaryCreateInput, DictionaryUpdateInput, DictionaryItemsInput, Department, DepartmentList, DepartmentSaveInput, OIDCInfo, OIDCStart, OIDCBindLoginInput, OIDCCheckInfo, AuditLogList, ChangePasswordInput, TaskList, TaskEntry, TaskUpdateInput, TaskTrigger, TaskCreateInput, TaskEditInput, TaskRunList, ActionResult, InboxList, FileUploadInput, FileUploadGrant, MonitorSnapshot, MonitorSnapshotResponse, MonitorEventList, MonitorEvent, MonitorEventListResponse, MonitorAlertRules, MonitorAlertRule, MonitorAlertRulesResponse, McpConfig, McpConfigPatch, McpLimits, McpTool, McpToolList, McpPolicy, McpPolicyPatch, McpCall, McpCallList, McpAccessInfo, McpOauthAuthorizeView, McpOauthConsentInput, McpOauthConsentResult, McpOauthGrantList, McpOauthClient, McpOauthClientList, McpOauthClientCreateInput, McpOauthClientCreated, McpOauthClientUpdateInput, McpOauthClientSecret, McpOauthAdminGrantList } from '@unicore/contracts';
+import type { DashboardQuery, InboxListResponse, MultipartUploadInput, PersonalTokenInput, PersonalToken, PersonalTokenList, PersonalTokenCreated, AdminPersonalTokenInput, PersonalTokenRenewInput, ClientTokenPair, ClientTokenLogin, NotifyConfiguration, NotifyTemplate, NotifyPreview, NotifyTest, AccountProfile, ProfileInput, TOTPSetup, RecoveryCodes, LoginDevices, UploadPolicy, MultipartUpload, AnnouncementReadStatus, AnnouncementEntry, AnnouncementPublic, AnnouncementInput, AnnouncementUpdate, AnnouncementQuery, AnnouncementList, AnnouncementFeed, AnnouncementSelection, AuditLogQuery, AuditLogExport, MailTemplate, MailTemplateInput, MailTemplateTestInput, UpdateOverview, UpdateJob, UpdateApplyInput, UpdateOverviewResponse, UpdateJobResponse, LogTailList, ActionResultResponse, StorageLocation, StorageLocationInput, StorageLocationList, FileEntry, FileList, FileAccess, FileListResponse, FileEntryResponse, UploadPolicyResponse, MultipartUploadResponse, Branding, BrandingInput, BrandingResponse, Bootstrap, BootstrapResponse, ExecuteInput, ExecuteOutput, ExecuteResponse, InstallStatus, InstallInput, InstallResult, DatabaseInput, DatabaseCheck, LoginInput, Session, Captcha, Dashboard, User, UserList, UserCreate, UserUpdate, AdminPasswordResetInput, AdminPasswordReset, Settings, SettingsResponse, SettingPatch, AuthPolicy, RegisterInput, EmailRequest, ResetInput, MailJobList, EmailChallenge, EmailCodeInput, MailTemplateList, Role, RoleList, RoleOptions, PermissionDefinition, RoleSaveInput, MenuList, MenuSaveInput, MenuRoleAssignmentInput, NavigationSection, NavigationNode, NavigationPage, NavigationRoleAssignment, Navigation, APIOperation, APIOperationList, Post, PostList, PostSaveInput, FileCapabilities, DictionarySummary, DictionaryList, DictionaryItemEntry, DictionaryDetail, DictionaryCreateInput, DictionaryUpdateInput, DictionaryItemsInput, Department, DepartmentList, DepartmentSaveInput, OIDCInfo, OIDCStart, OIDCBindLoginInput, OIDCCheckInfo, AuditLogList, ChangePasswordInput, TaskList, TaskEntry, TaskUpdateInput, TaskTrigger, TaskCreateInput, TaskEditInput, TaskRunList, ActionResult, InboxList, FileUploadInput, FileUploadGrant, MonitorSnapshot, MonitorSnapshotResponse, MonitorEventList, MonitorEvent, MonitorEventListResponse, MonitorAlertRules, MonitorAlertRule, MonitorAlertRulesResponse, McpConfig, McpConfigPatch, McpLimits, McpTool, McpToolList, McpPolicy, McpPolicyPatch, McpCall, McpCallList, McpAccessInfo, McpOauthAuthorizeView, McpOauthConsentInput, McpOauthConsentResult, McpOauthGrantList, McpOauthClient, McpOauthClientList, McpOauthClientCreateInput, McpOauthClientCreated, McpOauthClientUpdateInput, McpOauthClientSecret, McpOauthAdminGrantList } from '@unicore/contracts';
 import { operations, type OperationId, type OperationInputs, type OperationData } from '@unicore/contracts/operations';
 import { validate, type SchemaName } from '@unicore/contracts/validate';
 export { validate, constraints, type SchemaName } from '@unicore/contracts/validate';
 export { constraintsToZod, zodFieldErrors } from '@unicore/contracts/zod';
 export { operations, type OperationId } from '@unicore/contracts/operations';
 
-export type { NoteOverview, NoteOverviewDay, NoteOverviewRecent, DashboardQuery, DashboardActivity, DashboardAction, PersonalTokenInput, PersonalToken, PersonalTokenList, PersonalTokenCreated, AdminPersonalTokenInput, PersonalTokenRenewInput, ClientTokenPair, ClientTokenLogin, NotifyConfiguration, NotifyTemplate, NotifyPreview, NotifyTest, AccountProfile, TOTPSetup, RecoveryCodes, LoginDevices, UploadPolicy, MultipartUpload, AnnouncementReadStatus, AnnouncementEntry, AnnouncementPublic, AnnouncementInput, AnnouncementUpdate, AnnouncementQuery, AnnouncementList, AnnouncementFeed, AnnouncementSelection, AuditLogQuery, AuditLogExport, MailTemplate, MailTemplateInput, MailTemplateTestInput, UpdateOverview, UpdateJob, UpdateApplyInput, UpdateRelease, NoteEntry, LogTailList, NoteInput, NoteUpdate, NoteQuery, NoteList, StorageLocation, StorageLocationInput, StorageLocationList, FileEntry, FileList, FileAccess, Branding, BrandingInput, Bootstrap, ExecuteInput, ExecuteOutput, Profile, InstallStatus, InstallInput, InstallResult, DatabaseInput, DatabaseCheck, LoginInput, Session, Captcha, Dashboard, User, UserList, UserCreate, UserUpdate, AdminPasswordResetInput, AdminPasswordReset, Settings, SettingPatch, AuthPolicy, RegisterInput, EmailRequest, ResetInput, MailJobList, EmailChallenge, EmailCodeInput, MailTemplateList, Role, RoleList, RoleOptions, PermissionDefinition, DictionaryItemsInput, DictionaryUpdateInput, DictionaryCreateInput, DictionaryDetail, DictionaryItemEntry, DictionaryList, DictionarySummary, MenuSaveInput, MenuRoleAssignmentInput, MenuList, RoleSaveInput, NavigationSection, NavigationNode, NavigationPage, NavigationRoleAssignment, Navigation, APIOperation, APIOperationList, Post, PostList, PostSaveInput, NoteCapabilities, FileCapabilities, Department, DepartmentList, DepartmentSaveInput, OIDCInfo, OIDCStart, OIDCBindLoginInput, OIDCCheckInfo, AuditLogList, ChangePasswordInput, TaskList, TaskEntry, TaskUpdateInput, TaskTrigger, TaskCreateInput, TaskEditInput, TaskRunList, ActionResult, InboxList, InboxEntry, FileUploadInput, FileUploadGrant, MonitorSnapshot, MonitorHttpService, MonitorDatabase, MonitorStorageService, MonitorTasksSummary, MonitorTaskHealth, MonitorEventList, MonitorEvent, MonitorAlertRules, MonitorAlertRule, McpConfig, McpConfigPatch, McpLimits, McpTool, McpToolList, McpPolicy, McpPolicyPatch, McpCall, McpCallList, McpAccessInfo, McpOauthAuthorizeView, McpOauthConsentInput, McpOauthConsentResult, McpOauthGrantList, McpOauthClient, McpOauthClientList, McpOauthClientCreateInput, McpOauthClientCreated, McpOauthClientUpdateInput, McpOauthClientSecret, McpOauthAdminGrantList } from '@unicore/contracts';
-export type { ManagedNoteDetail, ManagedNoteEditInput, NoteManagementEntry, NoteManagementStatusInput } from '@unicore/contracts';
+export type { DashboardQuery, DashboardActivity, DashboardAction, PersonalTokenInput, PersonalToken, PersonalTokenList, PersonalTokenCreated, AdminPersonalTokenInput, PersonalTokenRenewInput, ClientTokenPair, ClientTokenLogin, NotifyConfiguration, NotifyTemplate, NotifyPreview, NotifyTest, AccountProfile, TOTPSetup, RecoveryCodes, LoginDevices, UploadPolicy, MultipartUpload, AnnouncementReadStatus, AnnouncementEntry, AnnouncementPublic, AnnouncementInput, AnnouncementUpdate, AnnouncementQuery, AnnouncementList, AnnouncementFeed, AnnouncementSelection, AuditLogQuery, AuditLogExport, MailTemplate, MailTemplateInput, MailTemplateTestInput, UpdateOverview, UpdateJob, UpdateApplyInput, UpdateRelease, LogTailList, StorageLocation, StorageLocationInput, StorageLocationList, FileEntry, FileList, FileAccess, Branding, BrandingInput, Bootstrap, ExecuteInput, ExecuteOutput, Profile, InstallStatus, InstallInput, InstallResult, DatabaseInput, DatabaseCheck, LoginInput, Session, Captcha, Dashboard, User, UserList, UserCreate, UserUpdate, AdminPasswordResetInput, AdminPasswordReset, Settings, SettingPatch, AuthPolicy, RegisterInput, EmailRequest, ResetInput, MailJobList, EmailChallenge, EmailCodeInput, MailTemplateList, Role, RoleList, RoleOptions, PermissionDefinition, DictionaryItemsInput, DictionaryUpdateInput, DictionaryCreateInput, DictionaryDetail, DictionaryItemEntry, DictionaryList, DictionarySummary, MenuSaveInput, MenuRoleAssignmentInput, MenuList, RoleSaveInput, NavigationSection, NavigationNode, NavigationPage, NavigationRoleAssignment, Navigation, APIOperation, APIOperationList, Post, PostList, PostSaveInput, FileCapabilities, Department, DepartmentList, DepartmentSaveInput, OIDCInfo, OIDCStart, OIDCBindLoginInput, OIDCCheckInfo, AuditLogList, ChangePasswordInput, TaskList, TaskEntry, TaskUpdateInput, TaskTrigger, TaskCreateInput, TaskEditInput, TaskRunList, ActionResult, InboxList, InboxEntry, FileUploadInput, FileUploadGrant, MonitorSnapshot, MonitorHttpService, MonitorDatabase, MonitorStorageService, MonitorTasksSummary, MonitorTaskHealth, MonitorEventList, MonitorEvent, MonitorAlertRules, MonitorAlertRule, McpConfig, McpConfigPatch, McpLimits, McpTool, McpToolList, McpPolicy, McpPolicyPatch, McpCall, McpCallList, McpAccessInfo, McpOauthAuthorizeView, McpOauthConsentInput, McpOauthConsentResult, McpOauthGrantList, McpOauthClient, McpOauthClientList, McpOauthClientCreateInput, McpOauthClientCreated, McpOauthClientUpdateInput, McpOauthClientSecret, McpOauthAdminGrantList } from '@unicore/contracts';
+export type { } from '@unicore/contracts';
 
 export class AppError extends Error {
   constructor(public readonly code: string, message: string, public readonly requestId = '', public readonly fields: Record<string, string> = {}) { super(message); this.name = 'AppError'; }
@@ -56,9 +56,8 @@ export interface AppClient {
  updateBranding?(input: BrandingInput): Promise<Branding>;
   apiDocument?():Promise<Record<string,unknown>>;
   web?: WebClient;
- notes?: NoteClient;
  files?: FileClient;
- businessFiles?(scope:'notes'|'avatar'):FileClient;
+ businessFiles?(scope:'avatar'):FileClient;
  storage?: StorageClient;
  fileCatalog?: FileCatalogClient;
  storageMigrations?: StorageMigrationsClient;
@@ -66,13 +65,6 @@ export interface AppClient {
   resetSession?(): void;
 }
 
-export interface NoteClient {
- notesOverview(days?:number):Promise<NoteOverview>;
- listNotes(query:NoteQuery, view?: 'mine'):Promise<NoteList>;
- createNote(input:NoteInput):Promise<NoteEntry>;
- updateNote(id:string,input:NoteUpdate):Promise<NoteEntry>;
- deleteNote(id:string,version:number):Promise<{success:boolean}>;
-}
 
 export interface FileClient {
  downloadFile?(id:string):Promise<void>;
@@ -238,11 +230,6 @@ export interface WebClient extends InboxClient {
   updateRole(id: string, input: RoleSaveInput): Promise<Role>;
   deleteRole(id: string): Promise<Role>;
   menuConfig(): Promise<MenuList>;
-  listNoteManagement(query: { owner_id?: string; search?: string; status: string; page: number }): Promise<import('@unicore/contracts').NoteManagementList>;
-  previewManagedNote(owner: string, id: string): Promise<OperationData['previewManagedNote']>;
-  editManagedNote(owner: string, id: string, input: OperationInputs['editManagedNote']): Promise<OperationData['editManagedNote']>;
-  updateNoteManagementStatus(owner: string, id: string, input: OperationInputs['updateNoteManagementStatus']): Promise<ActionResult>;
-  deleteManagedNote(owner: string, id: string, version: number): Promise<ActionResult>;
   saveMenuConfig(input: MenuSaveInput): Promise<MenuList>;
   assignMenuRoles(id: string, input: MenuRoleAssignmentInput): Promise<RoleList>;
   dictionaries(): Promise<DictionaryList>;
@@ -298,10 +285,6 @@ const administratorOperations: Partial<Record<OperationId, OperationId>> = {
 
  updateOverview:"adminUpdateOverview",checkUpdate:"adminCheckUpdate",applyUpdate:"adminApplyUpdate",
   "bootstrap": "adminBootstrap",
-  "listNotes": "adminListNotes",
-  "createNote": "adminCreateNote",
-  "updateNote": "adminUpdateNote",
-  "deleteNote": "adminDeleteNote",
   "execute": "adminExecute",
   "captcha": "adminCaptcha",
   "login": "adminLogin",
@@ -335,7 +318,6 @@ export class HttpTransport implements AppClient, WebClient, FileClient, StorageC
  readonly notifications:InboxClient=this;
   readonly transport = 'http' as const;
  readonly updates:UpdateClient={overview:()=>this.call('updateOverview'),check:()=>this.call('checkUpdate',undefined,{headers:{'Content-Type':'application/json'},timeoutMs:20000}),apply:input=>this.call('applyUpdate',input)};
-  readonly notes:NoteClient=this;
   readonly web: WebClient = this;
  readonly files:FileClient=this;
  readonly storage:StorageClient=this;
@@ -369,7 +351,7 @@ export class HttpTransport implements AppClient, WebClient, FileClient, StorageC
   private sessionChanged(event: SessionEvent) { this.epoch++; for (const listener of this.listeners) listener(event); }
   resetSession() { this.csrf = ''; this.identity = ''; this.authenticated = false; this.bootstrapped = false; this.sessionChanged('external'); }
   constructor(private readonly baseURL = '', private readonly fetcher: typeof fetch = globalThis.fetch.bind(globalThis), realm: 'user'|'administrator' = 'user', private readonly bearerToken?:string) { this.administrator = realm === 'administrator'; }
-  businessFiles(scope:'notes'|'avatar'):FileClient {
+  businessFiles(scope:'avatar'):FileClient {
     const call=this.fileCalls(scope);
     return {
       uploadPolicy:()=>call('fileUploadPolicy'),
@@ -381,7 +363,7 @@ export class HttpTransport implements AppClient, WebClient, FileClient, StorageC
       migrateFile:async()=>{throw new AppError('NOT_AVAILABLE','此运行形态不提供文件管理');},
     };
   }
-  private fileCalls(scope?:'notes'|'avatar'):HttpTransport['call'] {
+  private fileCalls(scope?:'avatar'):HttpTransport['call'] {
     // Business endpoints have the same generated DTOs as their generic peers.
     return ((id:OperationId,...args:unknown[])=> {
       const mapped=scope ? `${scope}${id[0].toUpperCase()}${id.slice(1)}` : id;
@@ -613,11 +595,6 @@ export class HttpTransport implements AppClient, WebClient, FileClient, StorageC
   updateRole(id: string, input: RoleSaveInput) { return this.call('updateRole', input, { params: { id } }); }
   deleteRole(id: string) { return this.call('deleteRole', undefined, { params: { id } }); }
   menuConfig() { return this.call('listMenus'); }
-  listNoteManagement(query: { owner_id?: string; search?: string; status: string; page: number }) { return this.call('listNoteManagement', undefined, { query }); }
-  previewManagedNote(owner: string, id: string) { return this.call('previewManagedNote', undefined, { params: { owner, id } }); }
-  editManagedNote(owner: string, id: string, input: OperationInputs['editManagedNote']) { return this.call('editManagedNote', input, { params: { owner, id } }); }
-  updateNoteManagementStatus(owner: string, id: string, input: OperationInputs['updateNoteManagementStatus']) { return this.call('updateNoteManagementStatus', input, { params: { owner, id } }); }
-  deleteManagedNote(owner: string, id: string, version: number) { return this.call('deleteManagedNote', { version }, { params: { owner, id } }); }
   saveMenuConfig(input: MenuSaveInput) { return this.call('saveMenus', input); }
   assignMenuRoles(id: string, input: MenuRoleAssignmentInput) { return this.call('assignMenuRoles', input, { params: { id } }); }
   dictionaries() { return this.call('listDictionaries'); }
@@ -665,7 +642,7 @@ export class HttpTransport implements AppClient, WebClient, FileClient, StorageC
  migrateFile(id:string,locationID:string){return this.call('migrateFile',{location_id:locationID},{params:{id},timeoutMs:600000});}
  uploadPolicy(){return this.call('fileUploadPolicy');}
  uploadStatus(id:string){return this.call('multipartUpload',undefined,{params:{id}});}
- async uploadFile(file:File,options?:UploadOptions,scope?:'notes'|'avatar'):Promise<FileEntry>{
+ async uploadFile(file:File,options?:UploadOptions,scope?:'avatar'):Promise<FileEntry>{
   const call=this.fileCalls(scope);
   const epoch=this.epoch;const stop=new AbortController();
   const signal=options?.signal?AbortSignal.any([options.signal,stop.signal]):stop.signal;
@@ -716,11 +693,6 @@ export class HttpTransport implements AppClient, WebClient, FileClient, StorageC
    throw error;
   }finally{unsubscribe();}
  }
-  notesOverview(days=7) { return this.call('notesOverview',undefined,{query:{days}}); }
-  listNotes(query:NoteQuery, view?: 'mine') { return this.call('listNotes',undefined,{query:{...query,...(view && !this.administrator ? {view} : {})}}); }
-  createNote(input:NoteInput) { return this.call('createNote',input); }
-  updateNote(id:string,input:NoteUpdate) { return this.call('updateNote',input,{params:{id}}); }
-  deleteNote(id:string,version:number) { return this.call('deleteNote',{version},{params:{id}}); }
   settings() { return this.call(this.platform ? 'adminSettings' : 'localSettings'); }
   personalTokens(search='',page=1){return this.call('personalTokens',undefined,{query:{search,page}});}
   createPersonalToken(input:PersonalTokenInput){return this.call('createPersonalToken',input);}
@@ -767,11 +739,6 @@ export interface DesktopBridge {
  Updates?():Promise<UpdateOverviewResponse>;
  CheckUpdate?():Promise<UpdateOverviewResponse>;
  ApplyUpdate?(input:UpdateApplyInput):Promise<UpdateJobResponse>;
-  NotesOverview?(days:number):Promise<NoteOverviewResponse>;
-  ListNotes?(query:NoteQuery):Promise<NoteListResponse>;
-  CreateNote?(input:NoteInput):Promise<NoteResponse>;
-  UpdateNote?(id:string,input:NoteUpdate):Promise<NoteResponse>;
-  DeleteNote?(id:string,input:NoteVersion):Promise<ActionResultResponse>;
   Bootstrap(): Promise<BootstrapResponse>;
   Execute(input: ExecuteInput): Promise<ExecuteResponse>;
   Settings?(): Promise<SettingsResponse>;
@@ -803,10 +770,6 @@ export class WailsTransport implements AppClient {
   migrateFile:async()=>{throw new AppError('NOT_AVAILABLE','此运行形态不提供文件管理');},
   downloadFile:async id=>{unwrap(await this.fileBridge().SaveFile!(id));},
  };
- businessFiles(scope:'notes'|'avatar'):FileClient {
-  if(scope!=='notes')throw new AppError('NOT_AVAILABLE','此运行形态不提供平台接口');
-  return this.files;
- }
  private fileBridge():DesktopBridge {
   const bridge=this.bridge();
   if(!bridge.FileUploadPolicy||!bridge.BeginFileUpload||!bridge.FileUploadStatus||!bridge.ReceiveFilePart||!bridge.CompleteFileUpload||!bridge.ListFiles||!bridge.DeleteFile||!bridge.SaveFile)throw new AppError('NOT_AVAILABLE','文件服务尚未就绪');
@@ -840,12 +803,6 @@ export class WailsTransport implements AppClient {
  check:async()=>{const m=this.bridge().CheckUpdate;if(!m)throw new AppError('NOT_AVAILABLE','此版本未启用系统更新');return unwrap(await m());},
  apply:async input=>{const m=this.bridge().ApplyUpdate;if(!m)throw new AppError('NOT_AVAILABLE','此版本未启用系统更新');return unwrap(await m(input));}
  };
-  readonly notes:NoteClient=this;
-  async notesOverview(days=7) { const method=this.bridge().NotesOverview; if(!method)throw new AppError('NOT_AVAILABLE','笔记存储未初始化');return unwrap(await method(days)); }
-  async listNotes(q:NoteQuery) { const method=this.bridge().ListNotes; if(!method)throw new AppError('NOT_AVAILABLE','笔记存储未初始化');return unwrap(await method(q)); }
-  async createNote(input:NoteInput) { const method=this.bridge().CreateNote;if(!method)throw new AppError('NOT_AVAILABLE','笔记存储未初始化');return unwrap(await method(input)); }
-  async updateNote(id:string,input:NoteUpdate) {const method=this.bridge().UpdateNote;if(!method)throw new AppError('NOT_AVAILABLE','笔记存储未初始化');return unwrap(await method(id,input));}
-  async deleteNote(id:string,version:number) {const method=this.bridge().DeleteNote;if(!method)throw new AppError('NOT_AVAILABLE','笔记存储未初始化');return unwrap(await method(id,{version}));}
   constructor(private readonly bridge: () => DesktopBridge, private readonly subscribeInbox?: (listener:(type:string)=>void)=>()=>void) {}
   async bootstrap() { return unwrap(await this.bridge().Bootstrap()); }
   async execute(input: ExecuteInput) { return unwrap(await this.bridge().Execute(input)); }

@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { copyDistribution } from './distribution.mjs';
+import { applyCleanTemplate, cleanFlavor, writeTemplateFlavor } from './template-clean.mjs';
 
 const git = (root, ...args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 
@@ -22,10 +23,12 @@ export function exportTemplateTree(root = process.cwd(), { readmes } = {}) {
   try {
     copyDistribution(root, staging, 'project-template');
     cpSync(join(root, 'product.identity.json'), join(staging, 'product.identity.json'));
+    applyCleanTemplate(staging);
+    writeTemplateFlavor(staging);
     // The framework README links maintainer-facing documents that stay outside the
     // template whitelist; the template tree carries a self-contained pair instead.
-    const readme = readmes?.md ?? `<!-- Author: yunnuo <ymz@ebox.vip> -->\n# Unicore 应用模板\n\n**简体中文** · [English](README.en.md)\n\n本仓库由 [Unicore](https://github.com/yunnuo88520/Unicore) 框架模板生成：一份核心，运行于 Web、桌面与 CLI。产品身份唯一入口为 \`product.identity.json\`，上游源码同步见 docs/product/framework-upgrade.md。\n\n开发：\n\n\`\`\`sh\nmake install\nmake docs\nmake test\nmake dev\n\`\`\`\n\n首次启动访问 /install（桌面自动初始化本地数据库，CLI 不连接数据库）。功能边界与部署指南见 [docs/product](docs/product/index.md)。笔记是可选 demo，关闭方法见 [功能裁剪](docs/product/features.md)。\n`;
-    const readmeEn = readmes?.en ?? `<!-- Author: yunnuo <ymz@ebox.vip> -->\n# Unicore application template\n\n[简体中文](README.md) · **English**\n\nThis repository is generated from the [Unicore](https://github.com/yunnuo88520/Unicore) framework template: one core serving Web, desktop and CLI. \`product.identity.json\` is the single product-identity entry; see docs/product/framework-upgrade.md for upstream source sync.\n\nDevelopment:\n\n\`\`\`sh\nmake install\nmake docs\nmake test\nmake dev\n\`\`\`\n\nOpen /install on first Web launch (desktop initializes its local database; CLI has no database). Boundaries and deployment guides live in [docs/product](docs/product/index.md). Notes is an optional demo; see [feature trimming](docs/product/features.md).\n`;
+    const readme = readmes?.md ?? `<!-- Author: yunnuo <ymz@ebox.vip> -->\n# Unicore 应用模板\n\n**简体中文** · [English](README.en.md)\n\n本仓库由 [Unicore](https://github.com/yunnuo88520/Unicore) 框架模板生成：一份核心，运行于 Web、桌面与 CLI。产品身份唯一入口为 \`product.identity.json\`，上游源码同步见 docs/product/framework-upgrade.md。\n\n开发：\n\n\`\`\`sh\nmake install\nmake docs\nmake test\nmake dev\n\`\`\`\n\n首次启动访问 /install（桌面自动初始化本地数据库，CLI 不连接数据库）。功能边界与部署指南见 [docs/product](docs/product/index.md)。本模板不含可选的 Notes 参考业务；功能开关见 [功能裁剪](docs/product/features.md)。\n`;
+    const readmeEn = readmes?.en ?? `<!-- Author: yunnuo <ymz@ebox.vip> -->\n# Unicore application template\n\n[简体中文](README.md) · **English**\n\nThis repository is generated from the [Unicore](https://github.com/yunnuo88520/Unicore) framework template: one core serving Web, desktop and CLI. \`product.identity.json\` is the single product-identity entry; see docs/product/framework-upgrade.md for upstream source sync.\n\nDevelopment:\n\n\`\`\`sh\nmake install\nmake docs\nmake test\nmake dev\n\`\`\`\n\nOpen /install on first Web launch (desktop initializes its local database; CLI has no database). Boundaries and deployment guides live in [docs/product](docs/product/index.md). This template excludes the optional Notes reference business; see [feature flags](docs/product/features.md).\n`;
     writeFileSync(join(staging, 'README.md'), readme);
     writeFileSync(join(staging, 'README.en.md'), readmeEn);
     // The template tree ships its generated AI context so a fresh checkout passes
@@ -43,7 +46,7 @@ export function exportTemplateTree(root = process.cwd(), { readmes } = {}) {
     // builds the template commit with commit-tree there, and a returned tree sha
     // is only usable while its objects exist in that object database.
     git(root, 'fetch', staging);
-    return { tree: git(root, '-C', staging, 'rev-parse', 'HEAD^{tree}'), version, source_commit: sourceCommit };
+    return { tree: git(root, '-C', staging, 'rev-parse', 'HEAD^{tree}'), version, source_commit: sourceCommit, flavor: cleanFlavor };
   } finally { rmSync(staging, { recursive: true, force: true }); }
 }
 
@@ -56,7 +59,7 @@ export function updateTemplateBranch(root = process.cwd()) {
     const published = git(root, 'ls-remote', '--heads', 'origin', 'refs/heads/framework-template');
     if (published) git(root, 'fetch', 'origin', 'refs/heads/framework-template:refs/remotes/origin/framework-template');
   }
-  const { tree, version, source_commit: sourceCommit } = exportTemplateTree(root);
+  const { tree, version, source_commit: sourceCommit, flavor } = exportTemplateTree(root);
   let parent = null;
   try { parent = git(root, 'rev-parse', '--verify', 'refs/heads/framework-template'); } catch { /* First template commit roots an independent history. */ }
   const expected = parent;
@@ -72,8 +75,8 @@ export function updateTemplateBranch(root = process.cwd()) {
   }
   if (parent && tree === git(root, 'rev-parse', `${parent}^{tree}`)) { git(root, 'update-ref', 'refs/heads/framework-template', parent, expected ?? '0'.repeat(parent.length)); return { parent, commit: parent, tree, updated: false, version, source_commit: sourceCommit }; }
   const commit = parent
-    ? git(root, 'commit-tree', tree, '-p', parent, '-m', `Framework template ${version}`, '-m', `Source: ${sourceCommit}`)
-    : git(root, 'commit-tree', tree, '-m', `Framework template ${version}`, '-m', `Source: ${sourceCommit}`);
+    ? git(root, 'commit-tree', tree, '-p', parent, '-m', `Framework template ${version}`, '-m', `Template-Flavor: ${flavor}`, '-m', `Source: ${sourceCommit}`)
+    : git(root, 'commit-tree', tree, '-m', `Framework template ${version}`, '-m', `Template-Flavor: ${flavor}`, '-m', `Source: ${sourceCommit}`);
   git(root, 'update-ref', 'refs/heads/framework-template', commit, expected ?? '0'.repeat(commit.length));
   return { parent, commit, tree, updated: true, version, source_commit: sourceCommit };
 }

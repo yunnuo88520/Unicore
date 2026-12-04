@@ -38,7 +38,6 @@ const AdminAiAccessPage = lazyPage(() => import('./pages/admin/ai/access').then(
 const AdminAiCallsPage = lazyPage(() => import('./pages/admin/ai/calls').then(m => ({ default: m.AdminAiCallsPage })));
 const AdminAiOauthPage = lazyPage(() => import('./pages/admin/ai/oauth').then(m => ({ default: m.AdminAiOauthPage })));
 const AdminAiToolsPage = lazyPage(() => import('./pages/admin/ai/tools').then(m => ({ default: m.AdminAiToolsPage })));
-const AdminNoteManagementPage = __FEATURE_NOTES__ ? lazyPage(() => import('./modules/notes/management')) : null;
 
 export function AdministrationPage(props: PageProps) {
   useLocale();
@@ -55,7 +54,6 @@ export function AdministrationPage(props: PageProps) {
 function renderAdminPage(props: PageProps) {
   switch (props.page) {
     case 'overview': return <AdminOverviewPage {...props} />;
-    case 'note-management': return AdminNoteManagementPage && <AdminNoteManagementPage {...props} />;
     case 'site': case 'mail': case 'account-policy': return <AdminMailSettingsPage {...props} />;
     case 'storage': return props.client.storage && <AdminStoragePage {...props} />;
     case 'files': return props.client.fileCatalog && <AdminFilesPage {...props} />;

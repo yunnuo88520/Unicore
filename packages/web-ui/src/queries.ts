@@ -6,8 +6,8 @@ import type { Department, WebClient } from '@unicore/sdk';
 const affected = {
  branding: ['branding', 'bootstrap', 'mail-templates'],
   users: ['users', 'posts', 'roles', 'role-options', 'user-role-options', 'admin-role-options', 'administrators', 'bootstrap'],
-  roles: ['roles', 'menu-config', 'role-options', 'user-role-options', 'admin-role-options', 'users', 'administrators', 'bootstrap', 'notes', 'files', 'note-files'],
-  departments: ['departments', 'roles', 'users', 'bootstrap', 'notes', 'files', 'note-files'],
+  roles: ['roles', 'menu-config', 'role-options', 'user-role-options', 'admin-role-options', 'users', 'administrators', 'bootstrap', 'files'],
+  departments: ['departments', 'roles', 'users', 'bootstrap', 'files'],
   posts: ['posts', 'users', 'bootstrap'],
   settings: ['persistent-settings', 'bootstrap', 'auth-policy', 'oidc-public', 'oidc-account', 'oidc-settings', 'mail-policy', 'mail-templates'],
 } as const;

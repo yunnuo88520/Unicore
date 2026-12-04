@@ -761,120 +761,6 @@ export interface FileAccessResponse {
   request_id: string;
 }
 
-export interface NoteInput {
-  title: string;
-  body: string;
-  status: "open" | "done";
-  attachment_ids?: Array<string>;
-}
-
-export interface NoteUpdate {
-  title: string;
-  body: string;
-  status: "open" | "done";
-  attachment_ids: Array<string>;
-  version: number;
-}
-
-export interface NoteVersion {
-  version: number;
-}
-
-export interface NoteEntry {
-  id: string;
-  title: string;
-  body: string;
-  status: "open" | "done";
-  attachment_ids: Array<string>;
-  version: number;
-  created_at: number;
-  updated_at: number;
-  capabilities: NoteCapabilities;
-}
-
-export interface NoteQuery {
-  search: string;
-  status: "" | "open" | "done";
-  sort: "updated_at" | "title";
-  direction: "asc" | "desc";
-  page: number;
-}
-
-export interface NoteList {
-  items: Array<NoteEntry>;
-  total: number;
-  page: number;
-  page_size: number;
-}
-
-export interface ManagedNoteEditInput {
-  title: string;
-  body: string;
-  version: number;
-}
-
-export interface ManagedNoteDetail {
-  title: string;
-  body: string;
-  status: "open" | "done";
-  version: number;
-}
-
-export interface ManagedNoteDetailResponse {
-  code: string;
-  message: string;
-  request_id: string;
-  data: ManagedNoteDetail;
-}
-
-export interface NoteManagementStatusInput {
-  status: "open" | "done";
-  version: number;
-}
-
-export interface NoteManagementEntry {
-  id: string;
-  owner_id: string;
-  owner_name: string;
-  owner_username: string;
-  title: string;
-  version: number;
-  can_preview: boolean;
-  can_edit: boolean;
-  can_update: boolean;
-  can_delete: boolean;
-  status: "open" | "done";
-  updated_at: number;
-}
-
-export interface NoteManagementList {
-  items: Array<NoteManagementEntry>;
-  total: number;
-  page: number;
-  page_size: number;
-}
-
-export interface NoteManagementListResponse {
-  code: string;
-  message: string;
-  data: NoteManagementList;
-  request_id: string;
-}
-
-export interface NoteResponse {
-  code: string;
-  message: string;
-  data: NoteEntry;
-  request_id: string;
-}
-
-export interface NoteListResponse {
-  code: string;
-  message: string;
-  data: NoteList;
-  request_id: string;
-}
-
 export interface UpdateRelease {
   version: string;
   notes: string;
@@ -1722,11 +1608,6 @@ export interface PostListResponse {
   request_id: string;
 }
 
-export interface NoteCapabilities {
-  update: boolean;
-  delete: boolean;
-}
-
 export interface FileCapabilities {
   download: boolean;
   delete: boolean;
@@ -2518,38 +2399,4 @@ export interface DashboardActivity {
 export interface DashboardAction {
   action: string;
   count: number;
-}
-
-export interface NoteOverviewDay {
-  date: string;
-  created: number;
-  updated: number;
-}
-
-export interface NoteOverviewRecent {
-  id: string;
-  title: string;
-  status: "open" | "done";
-  updated_at: number;
-}
-
-export interface NoteOverview {
-  days: number;
-  generated_at: number;
-  total: number;
-  open: number;
-  done: number;
-  created: number;
-  previous_created: number;
-  updated: number;
-  previous_updated: number;
-  activity: Array<NoteOverviewDay>;
-  recent: Array<NoteOverviewRecent>;
-}
-
-export interface NoteOverviewResponse {
-  code: string;
-  message: string;
-  data: NoteOverview;
-  request_id: string;
 }

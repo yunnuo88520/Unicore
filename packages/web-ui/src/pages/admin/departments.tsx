@@ -131,7 +131,7 @@ function DepartmentPanel({ web, metadata }: { web: WebClient; metadata: Bootstra
             : <span className="flex flex-col items-center gap-1.5 py-8">
                 <Network size={24} className="text-subtle" aria-hidden="true" />
                 <strong className="text-sm text-ink">{t('还没有部门')}</strong>
-                <span className="text-xs text-muted">{t('新建第一个部门，让笔记与文件按组织范围可见。')}</span>
+                <span className="text-xs text-muted">{t('新建第一个部门，让业务数据与文件按组织范围可见。')}</span>
                 {can('createDepartment') && <Button size="sm" variant="secondary" className="mt-1" onClick={() => setCreating('root')}><Plus size={14} />{t('新建根部门')}</Button>}
               </span>}
       </div>

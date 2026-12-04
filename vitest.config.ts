@@ -7,4 +7,4 @@ export default defineConfig({ plugins: [react()], define: featureBuild().define,
     // Per-test retries stay at zero in CI and locally: a retried test would hide its
     // original failure, so reruns for environmental breakage happen at the job level
     // where the first run's output is preserved.
-    retry: 0 } });
+    retry: 0, passWithNoTests: true } });

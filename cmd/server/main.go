@@ -38,7 +38,6 @@ import (
 	"github.com/yunnuo/unicore/internal/mailer"
 	"github.com/yunnuo/unicore/internal/mcp"
 	"github.com/yunnuo/unicore/internal/module"
-	notesmodule "github.com/yunnuo/unicore/internal/modules/notes"
 	"github.com/yunnuo/unicore/internal/monitor"
 	"github.com/yunnuo/unicore/internal/notify"
 	"github.com/yunnuo/unicore/internal/observability"
@@ -86,7 +85,6 @@ func main() {
 }
 
 func run(args []string) (result error) {
-	module.Register(notesmodule.Module)
 	startedAt := time.Now()
 	if len(args) > 0 && args[0] == "serve" {
 		args = args[1:]
@@ -372,9 +370,6 @@ func run(args []string) (result error) {
 			return err == nil && values["mcp.write_enabled"] == "true"
 		},
 	})
-	if err := mcpadapter.RegisterNotes(mcpRegistry, manager, mcpOperations); err != nil {
-		return fmt.Errorf("mcp capability registration failed: %w", err)
-	}
 	if err := mcpRegistry.Freeze(); err != nil {
 		return fmt.Errorf("mcp registry freeze failed: %w", err)
 	}

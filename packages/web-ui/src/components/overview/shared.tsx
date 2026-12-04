@@ -111,7 +111,7 @@ export function Extensions({ registry, metadata }: Pick<PageProps, 'registry' | 
 
 export function EntryOverview({ metadata, administrator }: Pick<PageProps, 'metadata'> & { administrator?: boolean }) {
   const { t } = useI18n();
-  const pages: Page[] = administrator ? ['users', 'roles', 'note-management', 'announcements', 'logs', 'site', 'tasks'] : ['notes', 'monitor'];
+  const pages: Page[] = administrator ? ['users', 'roles', 'announcements', 'logs', 'site', 'tasks'] : ['monitor'];
   const allowed = pages.filter(page => canAccess(page, metadata));
   return <Panel title={administrator ? t('管理工作台') : metadata.profile === 'web-platform' ? t('我的工作台') : t('本地工作台')}
     hint={administrator ? t('从已授权的入口开始处理管理工作。全站统计仅向超级管理员开放。') : t('当前没有可展示的数据概览，可从已开放的功能开始工作。')}>

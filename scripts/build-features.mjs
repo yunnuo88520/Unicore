@@ -41,7 +41,7 @@ export function featureBuild() {
   const { features } = readFeatures();
   let output;
   return {
-    define: { __FEATURE_LICENSE__: JSON.stringify(features.license), __FEATURE_UPDATER__: JSON.stringify(features.updater), __FEATURE_NOTES__: JSON.stringify(features.notes) },
+    define: { __FEATURE_LICENSE__: JSON.stringify(features.license), __FEATURE_UPDATER__: JSON.stringify(features.updater) },
     plugin: {
       name: 'unicore-features',
       configResolved(config) { if (config.command === 'build') output = resolve(config.root, config.build.outDir, config.build.assetsDir); },

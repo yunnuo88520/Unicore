@@ -43,10 +43,8 @@ PAT 只继承所选角色，不合并其他角色。令牌作废、角色撤销�
 | 能力 | 行为 |
 | --- | --- |
 | 工具发现与调用 | 支持 Streamable HTTP，实际协议版本见接入配置页 |
-| 笔记只读示例 | `notes.search`、`notes.get`，按角色数据范围和归属返回数据 |
-| 笔记裁剪 | `FEATURE_NOTES=false` 时不注册笔记工具，MCP 底座保留 |
 | 写入工具 | 受写入开关、业务授权及 OAuth `mcp.write` 范围共同约束 |
-| 需要本人确认的工具 | 当前拒绝执行；笔记更新示例属于此类，开启写入开关也不能绕过 |
+| 需要本人确认的工具 | 当前拒绝执行；开启写入开关也不能绕过 |
 | 破坏性工具 | 当前关闭 |
 | Resources / Prompts | 尚未提供 |
 
@@ -65,4 +63,4 @@ MCP 没有独立的 `FEATURE_MCP` 构建开关，使用运行期启停和逐工�
 
 “AI 管理 → 调用记录”提供脱敏调用元数据，不保存原始参数、结果或凭据。服务关闭或权限收紧会影响后续发现与调用。
 
-源码入口为 `internal/adapter/mcp/handler.go`、`internal/mcp/registry.go` 和 `internal/adapter/mcp/notes.go`。
+源码入口为 `internal/adapter/mcp/handler.go` 与 `internal/mcp/registry.go`；业务模块在自己的 adapter 目录注册工具。

@@ -394,7 +394,7 @@ export function RoleEditor({ web, realm, role, source, permissions, onClose, onS
             {DATA_SCOPES.map(scope => <option key={scope} value={scope}>{t(dataScopeLabels[scope])}</option>)}
             </>)} />
           </label>
-          <small className="text-xs leading-5 text-muted">{t('数据范围决定角色成员在笔记、文件等业务列表中能看到的数据。')}</small>
+          <small className="text-xs leading-5 text-muted">{t('数据范围决定角色成员在业务数据、文件等列表中能看到的数据。')}</small>
         </div>
         {scopeLocked && <small className="text-xs text-muted">{t('内置用户角色的数据范围固定为仅本人；复制为自定义角色后可调整。')}</small>}
         {!scopeLocked && dataScope === 'custom' && <div className="flex flex-col gap-1.5">

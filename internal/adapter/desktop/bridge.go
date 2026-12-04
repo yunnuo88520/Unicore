@@ -21,15 +21,6 @@ import (
 	"github.com/yunnuo/unicore/internal/usecase"
 )
 
-// NotesAPI is the native surface a notes bridge contribution provides; the
-// bridge keeps only response shaping so the core never imports the module.
-type NotesAPI interface {
-	Overview(days int) contracts.NoteOverviewResponse
-	List(q contracts.NoteQuery) contracts.NoteListResponse
-	Create(in contracts.NoteInput) contracts.NoteResponse
-	Update(id string, in contracts.NoteUpdate) contracts.NoteResponse
-	Delete(id string, in contracts.NoteVersion) contracts.ActionResultResponse
-}
 
 type Bridge struct {
 	// Notifications is the server-side module delivery surface, never an IPC send API.
@@ -41,7 +32,6 @@ type Bridge struct {
 	settings      *settings.Service
 	files         *files.Service
 	saveFile      func(string, io.Reader) error
-	notes         NotesAPI
 	monitor       *monitor.Service
 }
 
@@ -66,8 +56,6 @@ func NewLocal(core usecase.Executor, service *settings.Service, store *sqlstore.
 	return b
 }
 
-// AttachNotes installs a module-provided native notes capability.
-func (b *Bridge) AttachNotes(api NotesAPI) { b.notes = api }
 
 // SetMonitor installs the runtime monitor service assembled by the desktop
 // composition root; without it the snapshot method reports NOT_AVAILABLE.
@@ -95,36 +83,6 @@ func (b *Bridge) MonitorEvents() contracts.MonitorEventListResponse {
 
 func notAvailable() string { return contracts.ErrorCatalog["NOT_AVAILABLE"].Message }
 
-func (b *Bridge) NotesOverview(days int) contracts.NoteOverviewResponse {
-	if b.notes == nil {
-		return contracts.NoteOverviewResponse{Code: "NOT_AVAILABLE", Message: notAvailable(), RequestID: presenter.RequestID()}
-	}
-	return b.notes.Overview(days)
-}
-func (b *Bridge) ListNotes(q contracts.NoteQuery) contracts.NoteListResponse {
-	if b.notes == nil {
-		return contracts.NoteListResponse{Code: "NOT_AVAILABLE", Message: notAvailable(), RequestID: presenter.RequestID()}
-	}
-	return b.notes.List(q)
-}
-func (b *Bridge) CreateNote(in contracts.NoteInput) contracts.NoteResponse {
-	if b.notes == nil {
-		return contracts.NoteResponse{Code: "NOT_AVAILABLE", Message: notAvailable(), RequestID: presenter.RequestID()}
-	}
-	return b.notes.Create(in)
-}
-func (b *Bridge) UpdateNote(id string, in contracts.NoteUpdate) contracts.NoteResponse {
-	if b.notes == nil {
-		return contracts.NoteResponse{Code: "NOT_AVAILABLE", Message: notAvailable(), RequestID: presenter.RequestID()}
-	}
-	return b.notes.Update(id, in)
-}
-func (b *Bridge) DeleteNote(id string, in contracts.NoteVersion) contracts.ActionResultResponse {
-	if b.notes == nil {
-		return contracts.ActionResultResponse{Code: "NOT_AVAILABLE", Message: notAvailable(), RequestID: presenter.RequestID()}
-	}
-	return b.notes.Delete(id, in)
-}
 
 func (b *Bridge) Bootstrap() contracts.BootstrapResponse {
 	data := runtime.Metadata(runtime.Desktop, "native")

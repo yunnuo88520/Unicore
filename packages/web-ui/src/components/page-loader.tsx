@@ -11,7 +11,7 @@ const PAGE_SKELETONS: Record<string, PageSkeletonVariant> = {
   overview: 'dashboard', home: 'dashboard',
   users: 'list', administrators: 'list', announcements: 'list', 'access-tokens': 'list',
   roles: 'list', posts: 'list', departments: 'list', tasks: 'list', logs: 'list',
-  notes: 'cards', 'note-management': 'list', 'ai-tools': 'list', 'ai-calls': 'list', 'ai-oauth': 'list',
+  'ai-tools': 'list', 'ai-calls': 'list', 'ai-oauth': 'list',
   install: 'form', login: 'form', register: 'form', 'forgot-password': 'form', 'email-login': 'form',
   'resend-verification': 'form', 'registration-success': 'form', 'verify-email': 'form',
   'reset-password': 'form', authorize: 'form', site: 'form', 'account-policy': 'form', mail: 'form',

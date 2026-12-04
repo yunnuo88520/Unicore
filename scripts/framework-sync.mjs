@@ -336,7 +336,7 @@ export function syncTemplate(dir = process.cwd(), { acceptTemplateFlavor = false
       for (const path of conflicted) {
         if (ours.has(path)) { git(stage, 'checkout', '--ours', '--', path); resolved.push(path); continue; }
         const projections = versionProjectionPaths[path];
-        if (projections === undefined && path === 'internal/buildinfo/version.gen.go') { git(stage, 'checkout', '--theirs', '--', path); resolved.push(path); continue; } // wholly generated
+        if (projections === null) { git(stage, 'checkout', '--theirs', '--', path); resolved.push(path); continue; } // wholly generated: finishSync rebuilds it from VERSION
         if (projections && resolveVersionProjectionConflicts(stage, path, projections)) resolved.push(path);
       }
       if (resolved.length) {

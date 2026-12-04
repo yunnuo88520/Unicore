@@ -194,8 +194,11 @@ try{
     // The roll also evolves the framework instructions, so the drill's application
     // customization of the same file is a genuine manual conflict scene — version
     // overlaps alone (VERSION, package.json fields, the wholly generated
-    // version.gen.go) resolve automatically and would stop for nothing.
-    writeFileSync(join(fixture.source,'AGENTS.md'),readFileSync(join(fixture.source,'AGENTS.md'),'utf8')+'# Framework roll note: task skills are the entry point for every workflow.\n');
+    // version.gen.go) resolve automatically and would stop for nothing. The
+    // snapshot carries whitelist source paths: the template's AGENTS.md lives at
+    // distribution/template/AGENTS.md and exports to the root target.
+    const rollAgents=join(fixture.source,'distribution/template/AGENTS.md');
+    writeFileSync(rollAgents,readFileSync(rollAgents,'utf8')+'# Framework roll note: task skills are the entry point for every workflow.\n');
     const rollManifest=JSON.parse(readFileSync(join(fixture.source,'distribution/manifest.json')));
     rollManifest.template_files.push('docs/product/upgrade-roll.md');
     writeFileSync(join(fixture.source,'distribution/manifest.json'),JSON.stringify(rollManifest,null,2)+'\n');

@@ -163,6 +163,7 @@ function RotateSecret({ web, client, onClose, onRotated }: { web: WebClient; cli
         </div>
       : <div className="flex min-w-0 flex-col gap-4">
           <p className="flex items-start gap-2 text-sm"><Lock size={15} className="mt-0.5 shrink-0 text-warning" aria-hidden="true" />{t('轮换后使用旧密钥的客户端将无法通过令牌端点认证，需要更新其配置。')}</p>
+          {rotate.error && <p role="alert" className="text-sm text-danger">{t(rotate.error.message)}</p>}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="secondary" disabled={rotate.isPending} onClick={onClose}>{t('取消')}</Button>
             <Button pending={rotate.isPending} onClick={() => rotate.mutate()}>{t('确认轮换')}</Button>
@@ -179,11 +180,16 @@ function ClientGrants({ web, client, onClose, onChanged }: { web: WebClient; cli
   const revoke = useMutation({
     mutationFn: (id: string) => web.revokeMcpOauthGrant(id),
     onSuccess: () => { setRevoking(''); message.success(t('授权已撤销，其全部令牌已失效')); onChanged(); void list.refetch(); },
+    // A failed revocation returns to the grant list with the named failure;
+    // keeping the confirm open would hide the alert behind its overlay.
+    onError: () => setRevoking(''),
   });
   const date = (value: number) => value ? new Date(value * 1000).toLocaleString(locale) : t('尚未使用');
   return <>
     <Modal title={t('授权记录 · {{v0}}', { v0: client.name })} onClose={onClose}>
       <div className="flex min-w-0 flex-col gap-3">
+        {revoke.error && <p role="alert" className="text-sm text-danger">{t(revoke.error.message)}</p>}
+        {list.isError && <p role="alert" className="text-sm text-danger">{t(list.error.message)}</p>}
         {list.data?.items.length === 0 && <p className="text-sm text-muted">{t('该客户端暂无有效授权。')}</p>}
         {(list.data?.items ?? []).map(grant => <div key={grant.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-line p-3 text-sm">
           <span className="font-medium text-ink">{grant.username}</span>

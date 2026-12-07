@@ -10,15 +10,15 @@ import { defineMessages, t, useLocale } from '../../../i18n';
 import type { PageProps } from '../../../router';
 
 const limitFields = defineMessages([
-  { id: 'timeout', label: '默认超时（秒）', hint: '1–120，单次工具调用上限' },
-  { id: 'max_request_bytes', label: '请求上限（字节）', hint: '1024–4194304' },
-  { id: 'max_result_bytes', label: '结果上限（字节）', hint: '1024–1048576' },
-  { id: 'global_concurrency', label: '全局并发', hint: '1–256，单实例' },
-  { id: 'user_concurrency', label: '用户并发', hint: '1–32，不高于全局' },
-  { id: 'credential_concurrency', label: '凭证并发', hint: '1–16，不高于用户' },
-  { id: 'user_calls_per_minute', label: '用户每分钟调用', hint: '1–10000，同一用户全部凭证合计' },
-  { id: 'credential_calls_per_minute', label: '凭证每分钟调用', hint: '1–10000' },
-  { id: 'log_retention_days', label: '记录保留（天）', hint: '1–180，仅调用元数据' },
+  { id: 'timeout', label: '默认超时（秒）', hint: '1–120，单次工具调用上限', min: 1, max: 120 },
+  { id: 'max_request_bytes', label: '请求上限（字节）', hint: '1024–4194304', min: 1024, max: 4194304 },
+  { id: 'max_result_bytes', label: '结果上限（字节）', hint: '1024–1048576', min: 1024, max: 1048576 },
+  { id: 'global_concurrency', label: '全局并发', hint: '1–256，单实例', min: 1, max: 256 },
+  { id: 'user_concurrency', label: '用户并发', hint: '1–32，不高于全局', min: 1, max: 32 },
+  { id: 'credential_concurrency', label: '凭证并发', hint: '1–16，不高于用户', min: 1, max: 16 },
+  { id: 'user_calls_per_minute', label: '用户每分钟调用', hint: '1–10000，同一用户全部凭证合计', min: 1, max: 10000 },
+  { id: 'credential_calls_per_minute', label: '凭证每分钟调用', hint: '1–10000', min: 1, max: 10000 },
+  { id: 'log_retention_days', label: '记录保留（天）', hint: '1–180，仅调用元数据', min: 1, max: 180 },
 ] as const);
 
 const limitKey = {
@@ -127,7 +127,7 @@ export function AdminAiAccessPage({ client }: PageProps) {
       <FormSection title={t('并发与限流')} description={t('约束单次调用超时、载荷大小、并发数与保留周期。')}>
         <FormGrid>
           {limitFields.map(field => <div key={field.id} className="flex min-w-0 flex-col gap-1.5 text-sm font-medium">
-            <Input label={t(field.label)} type="number" required min={1} value={value(limitKey[field.id])} disabled={save.isPending}
+            <Input label={t(field.label)} type="number" required min={field.min} max={field.max} value={value(limitKey[field.id])} disabled={save.isPending}
               onChange={event => change(limitKey[field.id], event.target.value)} />
             <span className="text-xs font-normal text-muted">{t(field.hint)}</span>
           </div>)}

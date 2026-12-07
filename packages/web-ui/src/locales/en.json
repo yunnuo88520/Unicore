@@ -3412,5 +3412,6 @@
   "仍然保存": "Save anyway",
   "返回编辑": "Back to editing",
   "保存后部分工作台将没有可达页面？": "Save a workspace without reachable pages?",
-  "本次保存会使{{names}}不再有任何可见页面，这些工作台的账号登录后将直接进入无可访问的终态。": "This save leaves {{names}} without any visible page. Accounts of these workspaces land on the no-access terminal state right after signing in."
+  "本次保存会使{{names}}不再有任何可见页面，这些工作台的账号登录后将直接进入无可访问的终态。": "This save leaves {{names}} without any visible page. Accounts of these workspaces land on the no-access terminal state right after signing in.",
+  "按操作者筛选": "Filter by actor"
 }

@@ -58,7 +58,7 @@ Platform 超级管理员在「系统设置 → 账户安全」配置登录会话
 | 个人中心（账号菜单弹窗：个人资料/安全设置/登录会话/访问令牌四分区） | 已实现（侧栏账号卡片与顶栏头像菜单打开；强制 2FA 时钉住安全分区） | 已实现（管理员域镜像） | 不呈现（无账号） | 不适用 |
 | 运行监控（概览/服务/资源/运行事件，含主机硬件图表卡片、会话趋势与事件流） | 不呈现（用户域硬排除） | 已实现（仅 super_admin；系统区域末位「运行监控」目录四页） | 已实现（业务区「运行监控」单页 + 单层 Tabs 四页签，两载体等效；不适用卡片不渲染） | 不适用 |
 | 告警规则管理与告警通知 | 不呈现（用户域硬排除） | 已实现（规则管理内嵌于资源监控页底部，仅 super_admin 渲染；端点 superAdmin+monitor:read；无独立菜单；通知走既有渠道；运行事件页展示告警触发/恢复/归因转移/通知失败） | 已实现（无配置入口，内置默认规则自动启用；告警事件直接呈现在「运行事件」Tab；Web/GUI 等效） | 不适用 |
-| AI 管理（接入配置/工具目录/调用记录/OAuth 接入） | 不呈现（用户域硬排除） | 已实现（仅 super_admin；系统区域「AI 管理」目录四页，位于运行监控之后；`mcp:read` / `mcp:logs:read` / `mcp:clients:read`） | 不呈现（不装配） | 不适用 |
+| AI 管理（接入配置/工具目录/调用记录/OAuth 接入） | 不呈现（用户域硬排除） | 已实现（仅 super_admin；系统区域「AI 管理」目录四页，位于运行监控之后；`mcp:read` / `mcp:logs:read` / `mcp:clients:read`；接入配置固定编辑快照与版本，冲突保留草稿，重新加载后复核） | 不呈现（不装配） | 不适用 |
 | OAuth 同意页（/authorize） | 已实现（无工作台框架的独立确认页：应用名、scope 双语说明、单角色选择、同意/拒绝；未登录由登录墙原位接管；OAuth 关闭或请求非法时显示无效状态） | 不呈现（不装配） | 不装配 | 不适用 |
 | 个人授权应用（个人中心分区） | 已实现（「已授权应用」分区：本人 OAuth 授权列表、绑定角色、scope、最近使用与自撤销；仅平台形态出现，OAuth 关闭时隐藏） | 不呈现（不装配） | 不呈现（不装配） | 不适用 |
 | 个人令牌 MCP 接入提示 | 已实现（访问令牌分区顶部提示：接入地址复制与最小权限角色引导，服务启用且本人视图时显示） | 不呈现（不装配） | 不呈现（不装配） | 不适用 |
@@ -118,7 +118,7 @@ Platform 用户域、管理员域与 Standalone 两载体共享 `@unicore/ui` �
 | Standalone 本地设置/更新 | settings 与 updates 均仅 loopback（Host 与对端本机回环，见 [决策 D3](pending-decisions.md)） | `internal/adapter/http/web.go`、`updates.go` |
 | 维护模式（非管理员域） | 503 维护页/维护响应 | `internal/adapter/http/router.go`、前端 App.tsx |
 | 前端页面无权/不适用 | 独立 403 页（带返回落点与退出登录出口）或 404，不泄露存在性 | `packages/web-ui/src/App.tsx`、`routes.ts` |
-| 零授权账号登录落点 | 终态页「暂无可访问的工作台」：退出登录、重新检查、按 `site.home_enabled` 提供产品首页；工作台根重定向到复核页面授权的 `workspace_home` 落点；强制 2FA 弹窗始终可达，企业回调与恢复码不因页面门控或策略刷新而丢失 | `internal/platform/navigation.go`、`packages/web-ui/src/pages/forbidden.tsx`、[ADR-0056](../adr/ADR-0056-workspace-landing-no-access-terminal.md) |
+| 零授权账号登录落点 | 终态页「暂无可访问的工作台」：退出登录、重新检查、按 `site.home_enabled` 提供产品首页；工作台根与 OIDC 登录成功回调重定向到复核页面授权的 `workspace_home` 落点，绑定与 2FA 回调先打开个人中心再解析落点；强制 2FA 弹窗始终可达，企业回调与恢复码不因页面门控或策略刷新而丢失 | `internal/platform/navigation.go`、`packages/web-ui/src/pages/forbidden.tsx`、[ADR-0056](../adr/ADR-0056-workspace-landing-no-access-terminal.md) |
 
 令牌管理创建表单仅在输入用户名或邮箱后查询候选用户；空搜索在前后端均为空，选择用户后再读取其角色，切换用户清空角色选择。
 

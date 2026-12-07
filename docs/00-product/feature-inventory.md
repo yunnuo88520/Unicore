@@ -139,7 +139,7 @@ Platform 两工作台与 Standalone 两载体共用连续的顶栏/正文背景�
 | MCP 写阶段（P3，部分完成） | 已实现（默认关闭，`mcp.write_enabled`）：write 效果工具执行门、OAuth 令牌 mcp.write 传输预算、destructive 始终关闭、业务错误以 IsError 结果返回；样例写工具 notes.update 声明需本人确认——确认工作流未实现，该类工具当前一律拒绝执行且不进目录；持久幂等、执行状态与未知结果恢复未交付 | 不装配 | 不装配 | settings mcp.write_enabled | `internal/mcp/service.go`、`internal/adapter/mcp/notes.go`、[ADR-0047](../adr/ADR-0047-mcp-server.md) |
 | MCP OAuth 授权服务（P2） | 已实现（默认关闭，`mcp.oauth_enabled`）：发现端点（RFC 9728 + AS metadata）、授权码 + PKCE(S256)、单角色同意复用、不透明令牌（仅存摘要）、refresh 一次性轮换 + 同族重放撤销、RFC 7009 撤销、按小时清扫；`ucm_` 令牌与 PAT 同链鉴权，scope 仅 mcp.read/offline_access | 不装配 | 不装配 | unicore_mcp_oauth_clients / grants / codes / tokens（platform 基线）+ settings mcp.oauth_enabled | `internal/platform/mcpoauth/`、`internal/adapter/mcp/oauth.go`、`internal/adapter/storage/platformsql/mcp_oauth.go`、[ADR-0047](../adr/ADR-0047-mcp-server.md) |
 | OAuth 客户端管理与个人授权（P2） | 已实现：AI 管理「OAuth 接入」页（注册/编辑 CAS/启停/密钥轮换/全局撤销，`mcp:clients:read|write`）；同意页 `/authorize`（登录墙原位继续、单角色选择）；个人中心「已授权应用」（本人授权与自撤销），中英双语 | 不呈现 | 不装配 | 同上 | `packages/web-ui/src/pages/admin/ai/oauth.tsx`、`packages/web-ui/src/pages/authorize.tsx`、`packages/web-ui/src/account-settings/apps.tsx`、`internal/adapter/http/mcp_oauth.go` |
-| AI 管理三页（接入配置/工具目录/调用记录） | 已实现（super_admin；AI 管理目录三页，中英双语） | 不呈现 | 不适用 | 无 | `packages/web-ui/src/pages/admin/ai/`、`internal/adapter/http/mcp.go` |
+| AI 管理三页（接入配置/工具目录/调用记录） | 已实现（super_admin；AI 管理目录三页，中英双语；接入配置草稿固定编辑快照与 CAS 版本，冲突保留草稿，显式重新加载后复核） | 不呈现 | 不适用 | 无 | `packages/web-ui/src/pages/admin/ai/`、`internal/adapter/http/mcp.go` |
 | 能力注册（代码显式注册 + 指纹审查） | 已实现：notes.search/get 只读样例，`FEATURE_NOTES` 裁剪联动 | 不装配 | 不装配 | unicore_mcp_capability_policies | `internal/adapter/mcp/notes.go`、`internal/mcp/registry.go` |
 
 ## 已知差距与待决策
@@ -159,7 +159,7 @@ Platform 两工作台与 Standalone 两载体共用连续的顶栏/正文背景�
 | 部门业务产物受控下载端口 | 已实现：签发/消费复核主体与资源，私有字节转发及同范围 ZIP；模块实现资源仓储/引用/清理 | 不装配部门治理 | 不装配 | 模块自管，无框架 metadata 迁移 | `internal/files/controlled.go`、[ADR-0052](../adr/ADR-0052-department-resources-controlled-downloads.md) |
 | 显式 API 根版本注册 | 已实现，完整契约叶子及共享安全门控 | Web 载体可登记本地业务，desktop 无 HTTP 根；不增加平台身份 | 不适用 | 无 | `internal/adapter/http/api_versions.go`、[ADR-0053](../adr/ADR-0053-explicit-api-version-registration.md) |
 | 按 operation 声明 JSON 请求体预算 | 已实现：具名 JSON operation 可声明 1 KiB–4 MiB，通用默认 64 KiB，运行时超限 413 | Web 使用同一传输预算；desktop 原生桥不经过 HTTP，业务字段约束保持等效 | 不适用（无 HTTP server） | 无新增持久化、设置或权限点 | `scripts/contract-artifacts.mjs`、`internal/adapter/http/web.go`、[接口契约](../02-standards/api-contract.md) |
-| 工作台落点解析与无权限终态 | 已实现：Bootstrap 按页面及祖先菜单授权解析 `workspace_home`，根路径/已登录登录页重定向落点；零授权账号进终态（退出/重检/可选产品首页），深链保留带出口的 403；强制 2FA 弹窗保留企业回调与一次性恢复码 | 不适用（无账号与工作台门禁，共享类型不消费该字段） | 不适用 | 无新表；Bootstrap 契约新增可选 `workspace_home` | `internal/platform/navigation.go`、`internal/adapter/http/web.go`、`packages/web-ui/src/App.tsx`、[ADR-0056](../adr/ADR-0056-workspace-landing-no-access-terminal.md) |
+| 工作台落点解析与无权限终态 | 已实现：Bootstrap 按页面及祖先菜单授权解析 `workspace_home`，根路径/已登录登录页及 OIDC 登录成功回调重定向落点；零授权账号进终态（退出/重检/可选产品首页），深链保留带出口的 403；绑定与 2FA 回调先进入个人中心，弹窗保留一次性恢复码 | 不适用（无账号与工作台门禁，共享类型不消费该字段） | 不适用 | 无新表；Bootstrap 契约新增可选 `workspace_home` | `internal/platform/navigation.go`、`internal/adapter/http/web.go`、`packages/web-ui/src/App.tsx`、[ADR-0056](../adr/ADR-0056-workspace-landing-no-access-terminal.md) |
 
 ## 独立开发者工具
 

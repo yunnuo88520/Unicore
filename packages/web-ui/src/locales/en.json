@@ -2973,7 +2973,7 @@
   "追踪 ID": "Trace ID",
   "启用 MCP 服务": "Enable MCP service",
   "启用 MCP 服务、设置调用限制与浏览器来源白名单。": "Enable the MCP service and bound call frequency, size and browser origins.",
-  "启用 MCP 服务并约束外部调用的频率与体积；配置保存采用版本校验，冲突时请刷新重试。": "Enable the MCP service and bound external call frequency and size; saves are revision-checked, so refresh and retry on conflict.",
+  "启用 MCP 服务并约束外部调用的频率与体积；编辑时保留原始版本，冲突后请重新加载，丢弃草稿并核对最新配置。": "Enable the MCP service and limit external call frequency and size. Edits keep their original revision. After a conflict, reload to discard your draft and review the latest configuration.",
   "审查并开放经代码注册的 MCP 业务工具。": "Review and open MCP business tools registered in code.",
   "查询 MCP 调用的元数据、结果与耗时。": "Inspect MCP call metadata, outcomes and durations.",
   "允许的浏览器 Origin": "Allowed browser origins",

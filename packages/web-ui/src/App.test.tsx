@@ -112,7 +112,7 @@ it.each([undefined, '/'])('lands a zero-grant member on the terminal state even 
   await waitFor(() => expect((api as unknown as { web: { logout: ReturnType<typeof vi.fn> } }).web.logout).toHaveBeenCalled());
 });
 
-it('redirects the workspace root of an account without overview to its landing path', { timeout: 20000 }, async () => {
+it.each(['/', '/?oidc=success'])('redirects %s without overview to the granted landing path', { timeout: 20000 }, async (path) => {
   const operatorMetadata: Bootstrap = {
     ...metadata,
     profile: 'web-platform',
@@ -133,7 +133,7 @@ it('redirects the workspace root of an account without overview to its landing p
   } as Bootstrap;
   const api = client(); vi.mocked(api.bootstrap).mockResolvedValue(operatorMetadata);
   (api as unknown as { web: Record<string, unknown> }).web = webClient();
-  window.history.replaceState(null, '', '/');
+  window.history.replaceState(null, '', path);
   render(<Workspace client={api} />);
   // The root redirects to the backend-resolved landing instead of denying.
   await vi.waitFor(() => expect(window.location.pathname).toBe('/users'), { timeout: 8000 });

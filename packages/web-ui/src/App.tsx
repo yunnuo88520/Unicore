@@ -110,7 +110,9 @@ function WorkspaceShell() {
   const { navCollapsed, layout } = usePreferences();
   const pathname = useRouterState({ select: state => state.location.pathname });
   const searchStr = useRouterState({ select: state => state.location.searchStr });
-  const authCallback = useRouterState({ select: state => new URLSearchParams(state.location.searchStr).has('oidc') });
+  const oidc = new URLSearchParams(searchStr).get('oidc');
+  const authCallback = oidc !== null;
+  const accountCallback = !!oidc && /^(bind_|totp_)/.test(oidc);
   // location.pathname is already basepath-stripped by the router.
   const page = pageFromPath(pathname);
   const data = metadata.data;
@@ -125,11 +127,10 @@ function WorkspaceShell() {
   // bind_/totp_ results and open the modal once. A plain login's oidc values
   // stay owned by the login page.
   useEffect(() => {
-    const oidc = new URLSearchParams(searchStr).get('oidc');
-    if (!oidc || !data?.current_user || !/^(bind_|totp_)/.test(oidc)) return;
+    if (!accountCallback || !data?.current_user) return;
     openAccount('security', oidc);
     void router.navigate({ to: '/', search: {}, replace: true });
-  }, [searchStr, data?.current_user, router]);
+  }, [oidc, accountCallback, data?.current_user, router]);
 
   const enrollment = !!data?.mfa_enrollment_required;
   const refresh = () => { void metadata.refetch(); void router.invalidate(); };
@@ -254,7 +255,9 @@ function WorkspaceShell() {
           ? <ForbiddenPage client={client} metadata={data} landing={landing} />
           : <NoAccessPage client={client} metadata={data} />}
       </main>;
-      if (page === 'overview' && !authCallback && landing && landing !== pathname) return <Navigate to={landing} replace />;
+      // Personal-center callbacks must open their modal before navigation;
+      // a completed login can immediately resolve its granted workspace.
+      if (page === 'overview' && !accountCallback && landing && landing !== pathname) return <Navigate to={landing} replace />;
       return denial;
     }
     const props: PageProps = { page, client, metadata: data, registry, theme, setTheme, refresh };

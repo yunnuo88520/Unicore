@@ -83,3 +83,87 @@ it('renders catalogue role names in both account menus', { timeout: 20000 }, asy
   const dialog = screen.getByRole('menu');
   expect(dialog).toHaveTextContent('运营, 用户');
 });
+
+const webClient = () => ({ logout: vi.fn().mockResolvedValue(undefined), accountProfile: vi.fn().mockResolvedValue({ display_name: '', avatar_url: '' }), users: vi.fn().mockResolvedValue({ items: [], total: 0 }) });
+
+it.each([undefined, '/'])('lands a zero-grant member on the terminal state even with stale home %s', { timeout: 20000 }, async (home) => {
+  const memberMetadata: Bootstrap = {
+    ...metadata,
+    profile: 'web-platform',
+    identity_realm: 'user',
+    workspace_home: home,
+    capabilities: { ...metadata.capabilities, authentication: true, database: true, installation: true, settings: true },
+    current_user: { id: 'u2', username: 'stranger', email: '', status: 'active', roles: ['role-uuid-2'], role_names: ['访客'], permissions: [], created_at: 1, last_login_at: 1, totp_enabled: false, menu_ids: [] },
+    navigation: {
+      version: 1,
+      sections: [{ id: 'business', name: '业务', surfaces: ['user', 'administrator'], visible: true, sort: 10, show_title: true }],
+      nodes: [{ id: 'overview', section_id: 'business', surfaces: ['user', 'administrator'], type: 'page', label: '', icon: 'LayoutDashboard', route_id: 'overview', visible: true, open_mode: 'same_tab', sort: 0, badge_text: '', badge_color: '', badge_dot: false, operation_ids: [], disabled: false }],
+    },
+  } as Bootstrap;
+  const api = client(); vi.mocked(api.bootstrap).mockResolvedValue(memberMetadata);
+  (api as unknown as { web: Record<string, unknown> }).web = webClient();
+  window.history.replaceState(null, '', '/');
+  render(<Workspace client={api} />);
+  // The root no longer loops the 403: the terminal state names the situation
+  // and keeps the exit reachable.
+  expect(await screen.findByRole('heading', { name: '暂无可访问的工作台' }, { timeout: 8000 })).toBeVisible();
+  expect(screen.queryByRole('heading', { name: '没有访问权限' })).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: /退出登录/ }));
+  await waitFor(() => expect((api as unknown as { web: { logout: ReturnType<typeof vi.fn> } }).web.logout).toHaveBeenCalled());
+});
+
+it('redirects the workspace root of an account without overview to its landing path', { timeout: 20000 }, async () => {
+  const operatorMetadata: Bootstrap = {
+    ...metadata,
+    profile: 'web-platform',
+    identity_realm: 'administrator',
+    capabilities: { ...metadata.capabilities, authentication: true, database: true, installation: true, settings: true },
+    current_user: { id: 'u3', username: 'operator', email: '', status: 'active', roles: ['ops'], role_names: ['运营管理员'], permissions: ['users:read'], created_at: 1, last_login_at: 1, totp_enabled: false, menu_ids: ['administration', 'users'] },
+    workspace_home: '/users',
+    admin_path: '/admin',
+    navigation: {
+      version: 1,
+      sections: [{ id: 'system', name: '系统管理', surfaces: ['administrator'], visible: true, sort: 30, show_title: true }],
+      nodes: [
+        { id: 'administration', section_id: 'system', surfaces: ['administrator'], type: 'directory', label: '超级管理员', icon: 'Users', visible: true, open_mode: 'same_tab', sort: 20, badge_text: '', badge_color: '', badge_dot: false, operation_ids: [], disabled: false },
+        { id: 'users', section_id: 'system', parent_id: 'administration', surfaces: ['administrator'], type: 'page', label: '', icon: 'UserRound', route_id: 'users', visible: true, open_mode: 'same_tab', sort: 10, badge_text: '', badge_color: '', badge_dot: false, operation_ids: [], disabled: false },
+        { id: 'edition', section_id: 'system', parent_id: 'administration', surfaces: ['administrator'], type: 'page', label: '', icon: 'PackageCheck', route_id: 'edition', visible: true, open_mode: 'same_tab', sort: 20, badge_text: '', badge_color: '', badge_dot: false, operation_ids: [], disabled: false },
+      ],
+    },
+  } as Bootstrap;
+  const api = client(); vi.mocked(api.bootstrap).mockResolvedValue(operatorMetadata);
+  (api as unknown as { web: Record<string, unknown> }).web = webClient();
+  window.history.replaceState(null, '', '/');
+  render(<Workspace client={api} />);
+  // The root redirects to the backend-resolved landing instead of denying.
+  await vi.waitFor(() => expect(window.location.pathname).toBe('/users'), { timeout: 8000 });
+  expect(screen.queryByRole('heading', { name: '没有访问权限' })).toBeNull();
+});
+
+it('keeps a page-level 403 with workspace exits for denied deep links', { timeout: 20000 }, async () => {
+  const operatorMetadata: Bootstrap = {
+    ...metadata,
+    profile: 'web-platform',
+    identity_realm: 'administrator',
+    capabilities: { ...metadata.capabilities, authentication: true, database: true, installation: true, settings: true },
+    current_user: { id: 'u4', username: 'operator', email: '', status: 'active', roles: ['ops'], role_names: ['运营管理员'], permissions: ['users:read'], created_at: 1, last_login_at: 1, totp_enabled: false, menu_ids: ['administration', 'users'] },
+    workspace_home: '/users',
+    admin_path: '/admin',
+    navigation: {
+      version: 1,
+      sections: [{ id: 'system', name: '系统管理', surfaces: ['administrator'], visible: true, sort: 30, show_title: true }],
+      nodes: [
+        { id: 'administration', section_id: 'system', surfaces: ['administrator'], type: 'directory', label: '超级管理员', icon: 'Users', visible: true, open_mode: 'same_tab', sort: 20, badge_text: '', badge_color: '', badge_dot: false, operation_ids: [], disabled: false },
+        { id: 'users', section_id: 'system', parent_id: 'administration', surfaces: ['administrator'], type: 'page', label: '', icon: 'UserRound', route_id: 'users', visible: true, open_mode: 'same_tab', sort: 10, badge_text: '', badge_color: '', badge_dot: false, operation_ids: [], disabled: false },
+        { id: 'edition', section_id: 'system', parent_id: 'administration', surfaces: ['administrator'], type: 'page', label: '', icon: 'PackageCheck', route_id: 'edition', visible: true, open_mode: 'same_tab', sort: 20, badge_text: '', badge_color: '', badge_dot: false, operation_ids: [], disabled: false },
+      ],
+    },
+  } as Bootstrap;
+  const api = client(); vi.mocked(api.bootstrap).mockResolvedValue(operatorMetadata);
+  (api as unknown as { web: Record<string, unknown> }).web = webClient();
+  window.history.replaceState(null, '', '/edition');
+  render(<Workspace client={api} />);
+  expect(await screen.findByRole('heading', { name: '没有访问权限' }, { timeout: 8000 })).toBeVisible();
+  expect(screen.getByRole('button', { name: '返回我的工作台' })).toBeVisible();
+  expect(screen.getByRole('button', { name: /退出登录/ })).toBeVisible();
+});

@@ -3,7 +3,7 @@
 // and isolated client appearance; the three-way authorization model (menus,
 // buttons, API operations) stays independent of the permission upper bound.
 import { mkdir } from 'node:fs/promises';
-import { chooseOption, test, expect, installPlatform, adminLogin, workspaceLogin, sdkClient, loginClient, navigate, nodeDisplayLabel, pageNode, menuChain, chainActions, materializedOperations, pageBoot, memberPassword, type Instance } from './fixtures';
+import { chooseOption, saveRoleEditor, test, expect, installPlatform, adminLogin, workspaceLogin, sdkClient, loginClient, navigate, nodeDisplayLabel, pageNode, menuChain, chainActions, materializedOperations, pageBoot, memberPassword, type Instance } from './fixtures';
 import { operations } from '../../packages/contracts/src/operations.gen';
 
 const adminPassword = 'administrator-password-strong';
@@ -135,7 +135,7 @@ test('custom roles assign through the console, echo the three grant sets and sur
   // Raw permission points live in the collapsed advanced catalogue.
   await editor.getByRole('button', { name: /高级/ }).click();
   await editor.getByRole('group', { name: '权限点' }).getByRole('checkbox', { name: '使用我的笔记', exact: true }).check();
-  await editor.getByRole('button', { name: '保存', exact: true }).click();
+  await saveRoleEditor(editor, page);
   await expect(editor).toHaveCount(0);
   const admin = sdkClient(instance.url, 'administrator');
   await loginClient(admin, 'admin', adminPassword);
@@ -498,7 +498,7 @@ test('custom department scopes echo in the role editor and guard attached depart
   await pointsPanel.getByRole('checkbox', { name: '使用我的笔记', exact: true }).check();
   await chooseOption(page, '数据范围', '自定义', editor);
   await editor.getByRole('group', { name: '自定义部门范围' }).getByRole('checkbox', { name: '前端组' }).check();
-  await editor.getByRole('button', { name: '保存', exact: true }).click();
+  await saveRoleEditor(editor, page);
   await expect(editor).toHaveCount(0);
   await loginClient(admin, 'admin', adminPassword);
   const roles = await admin.web!.roles();

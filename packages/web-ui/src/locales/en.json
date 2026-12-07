@@ -3402,5 +3402,15 @@
   "单文件最大 {{size}} · 最多可同时上传 {{count}} 个文件": "Up to {{size}} per file · max {{count}} files",
   "已完成 {{done}} / {{total}} 个文件": "{{done}} / {{total}} files completed",
   "上传队列": "Upload queue",
-  "移除文件 {{name}}": "Remove {{name}}"
+  "移除文件 {{name}}": "Remove {{name}}",
+  "返回我的工作台": "Back to my workspace",
+  "暂无可访问的工作台": "No accessible workspace",
+  "账号已登录，但尚未被授予任何页面权限，请联系实例管理员分配角色。": "You are signed in, but no workspace pages have been granted to this account yet. Contact the instance administrator to assign a role.",
+  "前往产品首页": "Go to the product home",
+  "保存无页面授权的角色？": "Save a role without page access?",
+  "该角色没有勾选任何页面，成员登录后将直接进入无可访问工作台的终态，只能退出登录或等待授权变更。": "This role grants no pages. Its members land on the no-access terminal state right after signing in, able only to sign out or wait for a grant change.",
+  "仍然保存": "Save anyway",
+  "返回编辑": "Back to editing",
+  "保存后部分工作台将没有可达页面？": "Save a workspace without reachable pages?",
+  "本次保存会使{{names}}不再有任何可见页面，这些工作台的账号登录后将直接进入无可访问的终态。": "This save leaves {{names}} without any visible page. Accounts of these workspaces land on the no-access terminal state right after signing in."
 }

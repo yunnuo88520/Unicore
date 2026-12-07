@@ -1,7 +1,7 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Unified navigation acceptance: administrator/member drawers and menu/role editors on both viewports.
 import { mkdir } from 'node:fs/promises';
-import { test, expect, adminLogin, installPlatform, workspaceLogin, pageBoot, openPersonalCenter } from './fixtures';
+import { test, expect, adminLogin, installPlatform, workspaceLogin, pageBoot, openPersonalCenter, sdkClient, loginClient } from './fixtures';
 
 const password = 'test-password-strong';
 
@@ -145,4 +145,25 @@ test('member drawer keeps the collapsed surface without a personal directory, bo
   const center = await openPersonalCenter(page);
   await expect(center.getByRole('heading', { name: '个人资料', exact: true })).toBeVisible();
   await page.screenshot({ path: `${directory}/member-drawer.png`, fullPage: true });
+});
+
+test('hiding the last user-page ancestor requires isolation confirmation', async ({ page, instance }) => {
+  await installPlatform(instance);
+  const admin = sdkClient(instance.url, 'administrator');
+  await loginClient(admin, 'admin', 'administrator-password-strong');
+  const nav = await admin.menuConfig();
+  const overview = nav.nodes.find(node => node.route_id === 'overview')!;
+  const directory = { ...overview, id: 'user-pages', type: 'directory' as const, label: 'User pages', route_id: undefined };
+  const nodes = [...nav.nodes.filter(node => !node.surfaces.includes('user')), directory, { ...overview, parent_id: directory.id }];
+  await admin.saveMenuConfig({ version: nav.version, sections: nav.sections, nodes });
+  await adminLogin(page, instance.url, 'admin', 'administrator-password-strong');
+  await page.goto(`${instance.url}/admin/menus`);
+  await page.getByRole('switch', { name: '显示或隐藏 User pages', exact: true }).click();
+  await page.getByRole('button', { name: '保存菜单配置', exact: true }).click();
+  const confirm = page.getByRole('alertdialog', { name: '保存后部分工作台将没有可达页面？' });
+  await expect(confirm).toBeVisible();
+  expect((await admin.menuConfig()).version).toBe(nav.version + 1);
+  await confirm.getByRole('button', { name: '仍然保存', exact: true }).click();
+  await expect(confirm).toBeHidden();
+  await expect.poll(async () => (await admin.menuConfig()).nodes.find(node => node.id === directory.id)?.visible).toBe(false);
 });

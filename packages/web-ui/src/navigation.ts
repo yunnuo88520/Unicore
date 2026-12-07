@@ -182,6 +182,23 @@ function surfacesInclude(surfaces: NavigationSection['surfaces'] | undefined, su
   return !!surfaces?.includes(surface as 'user' | 'administrator');
 }
 
+/** Configured page availability before account grants and capabilities. The
+ * editor's recovery of malformed trees must not make broken ancestors reachable. */
+export function configuredPageSurfaces(config: Pick<NavigationConfig, 'sections' | 'nodes'>): NavigationSection['surfaces'] {
+  const tree = buildMenuTree(config);
+  return bothSurfaces.filter(surface => tree.some(({ section, children }) => {
+    if (!section.visible || !surfacesInclude(section.surfaces, surface)) return false;
+    const reachable = ({ node, children }: MenuTreeNode, parentId?: string): boolean => {
+      if ((node.parent_id || undefined) !== parentId || !node.visible || node.disabled ||
+          !surfacesInclude(node.surfaces, surface) || node.type === 'action') return false;
+      if (node.type === 'page' && (!isRegisteredPage(node.route_id) || !routeSurfaces(node.route_id).includes(surface))) return false;
+      if (node.type === 'link' && !validNavigationUrl(node.url ?? '')) return false;
+      return node.type === 'page' || children.some(child => reachable(child, node.id));
+    };
+    return children.some(child => reachable(child));
+  }));
+}
+
 // ---- Menu editor helpers ----
 // Pure editor-only utilities behind the menu console's tree table: display
 // names, row targets, the registered icon palette, search filtering and

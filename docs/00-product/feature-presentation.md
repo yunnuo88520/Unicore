@@ -117,7 +117,8 @@ Platform 用户域、管理员域与 Standalone 两载体共享 `@unicore/ui` �
 | Standalone 访问业务文件/存储管理 API | `/notes/files*` 本地业务可用；`/files` 通用管理与 `/admin/storage*` 404 | `internal/adapter/http/storage.go` |
 | Standalone 本地设置/更新 | settings 与 updates 均仅 loopback（Host 与对端本机回环，见 [决策 D3](pending-decisions.md)） | `internal/adapter/http/web.go`、`updates.go` |
 | 维护模式（非管理员域） | 503 维护页/维护响应 | `internal/adapter/http/router.go`、前端 App.tsx |
-| 前端页面无权/不适用 | 独立 403 页或 404，不泄露存在性 | `packages/web-ui/src/App.tsx`、`routes.ts` |
+| 前端页面无权/不适用 | 独立 403 页（带返回落点与退出登录出口）或 404，不泄露存在性 | `packages/web-ui/src/App.tsx`、`routes.ts` |
+| 零授权账号登录落点 | 终态页「暂无可访问的工作台」：退出登录、重新检查、按 `site.home_enabled` 提供产品首页；工作台根重定向到复核页面授权的 `workspace_home` 落点；强制 2FA 弹窗始终可达，企业回调与恢复码不因页面门控或策略刷新而丢失 | `internal/platform/navigation.go`、`packages/web-ui/src/pages/forbidden.tsx`、[ADR-0056](../adr/ADR-0056-workspace-landing-no-access-terminal.md) |
 
 令牌管理创建表单仅在输入用户名或邮箱后查询候选用户；空搜索在前后端均为空，选择用户后再读取其角色，切换用户清空角色选择。
 

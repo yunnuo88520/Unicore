@@ -3,7 +3,7 @@
 import { createHmac } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
-import { test as base, expect, openPersonalCenter } from './fixtures';
+import { test as base, expect, openPersonalCenter, installPlatform, sdkClient, loginClient } from './fixtures';
 import type { Page } from '@playwright/test';
 import { capture } from './visual';
 
@@ -296,4 +296,37 @@ test('SSO-only users enroll mandatory TOTP without SMTP and still need MFA on ne
  await page.getByRole('button',{name:'验证并登录',exact:true}).click();
  await expect(page.getByRole('heading',{name:'工作台概览'})).toBeVisible();
  expect((await page.request.get(`${instance.url}/api/v1/notes`)).status()).toBe(200);
+});
+
+test('zero-page SSO mandatory enrollment resumes the authenticated TOTP callback', async ({ page, instance, idp }) => {
+  await installPlatform(instance);
+  const admin = sdkClient(instance.url, 'administrator');
+  await loginClient(admin, 'admin', 'administrator-password-strong');
+  await admin.bootstrap();
+  await admin.patchSettings({ changes: Object.entries({
+    'oidc.enabled': 'true', 'oidc.issuer': idp.url, 'oidc.client_id': 'unicore-test-client',
+    'oidc.client_secret': 'isolated-test-secret', 'oidc.jit_enabled': 'true',
+    'security.force_user_2fa': 'true', 'security.login_captcha': 'false',
+  }).map(([key, value]) => ({ key, value })) });
+  const nav = await admin.menuConfig();
+  await admin.saveMenuConfig({ version: nav.version, sections: nav.sections, nodes: nav.nodes.map(node => node.surfaces.includes('user') ? { ...node, visible: false } : node) });
+  await page.goto(`${instance.url}/login`);
+  await page.getByRole('button', { name: '使用企业账号登录', exact: true }).click();
+  await page.getByRole('button', { name: '确认企业身份', exact: true }).click();
+  const center = page.getByRole('dialog', { name: '个人中心', exact: true });
+  await expect(center).toBeVisible();
+  await center.getByRole('button', { name: '设置身份验证器', exact: true }).click();
+  const setup = page.getByRole('dialog', { name: '设置身份验证器', exact: true });
+  await setup.getByRole('button', { name: '验证企业身份并继续', exact: true }).click();
+  await expect(page).toHaveURL(/prompt=login/);
+  await page.getByRole('button', { name: '确认企业身份', exact: true }).click();
+  await expect(setup.getByLabel('手动密钥', { exact: true })).toBeVisible();
+  await expect(setup.getByRole('img', { name: '身份验证器设置二维码', exact: true })).toBeVisible();
+  const secret = await setup.getByLabel('手动密钥', { exact: true }).inputValue();
+  await setup.getByLabel('身份验证器验证码', { exact: true }).fill(totpCode(secret, Math.floor(Date.now() / 30000)));
+  await setup.getByRole('button', { name: '开启双重验证', exact: true }).click();
+  await expect(center.locator('code')).toHaveCount(10);
+  await expect(center.getByRole('button', { name: '关闭个人中心', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '暂无可访问的工作台', exact: true })).toBeVisible();
+  await expect(page).toHaveURL(instance.url + '/');
 });

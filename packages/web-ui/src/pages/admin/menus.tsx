@@ -11,7 +11,7 @@ import { Alert, Badge, Button, Card, CardContent, Checkbox, ConfirmDialog, Dropd
 import { AppFormBody, AppFormFooter } from '@unicore/form';
 import { AppError, type AppClient, type Bootstrap, type MenuList, type MenuSaveInput, type NavigationNode, type NavigationSection, type RoleList, type WebClient } from '@unicore/sdk';
 import {
-  buildMenuTree, copyMenuNode, defaultNavigation, filterMenuTree, isRegisteredPage, menuNodeLabel, menuNodeTarget,
+  buildMenuTree, configuredPageSurfaces, copyMenuNode, defaultNavigation, filterMenuTree, isRegisteredPage, menuNodeLabel, menuNodeTarget,
   newNavigationNode, routeSurfaces, sectionTitle, validNavigationUrl, type MenuTreeNode,
 } from '../../navigation';
 import { resolveNavigationIcon } from '../../navigation-icons';
@@ -244,6 +244,7 @@ function MenuPanel({ web, metadata }: { web: WebClient; metadata: Bootstrap }) {
   const [deleteNode, setDeleteNode] = useState<string | null>(null);
   const [deleteSection, setDeleteSection] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [confirmIsolated, setConfirmIsolated] = useState<string[] | null>(null);
   const [search, setSearch] = useState('');
   const [surface, setSurface] = useState<SurfaceFilter>('administrator');
   const [assigning, setAssigning] = useState<{ node: NavigationNode; version: number } | null>(null);
@@ -417,8 +418,19 @@ function MenuPanel({ web, metadata }: { web: WebClient; metadata: Bootstrap }) {
     save.mutate({ version: draft.version, sections: [], nodes: [], reset: true });
     setConfirmReset(false);
   };
-  const saveTree = () => {
+  // A surface that loses its last reachable page strands every account of that
+  // workspace on the no-access terminal state after sign-in. Saving is allowed,
+  // but only through an explicit confirmation naming the affected workspaces.
+  const saveTree = (bypassIsolated = false) => {
     if (!draft) return;
+    const persisted = config.data;
+    if (!bypassIsolated && persisted) {
+      const before = configuredPageSurfaces(persisted);
+      const after = configuredPageSurfaces({ nodes: deriveSurfaces(draft.nodes), sections: draft.sections });
+      const losses = before.filter(surface => !after.includes(surface));
+      if (losses.length) { setConfirmIsolated(losses); return; }
+    }
+    setConfirmIsolated(null);
     save.mutate({ version: draft.version, sections: draft.sections, nodes: deriveSurfaces(draft.nodes) });
   };
 
@@ -461,7 +473,7 @@ function MenuPanel({ web, metadata }: { web: WebClient; metadata: Bootstrap }) {
       {dirty && <span role="status" className="text-2xs font-medium text-warning">{t('有未保存的更改')}</span>}
       <div className="flex flex-wrap items-center gap-2 ms-auto">
         <Button variant="secondary" pending={save.isPending} disabled={pending} onClick={() => setConfirmReset(true)}><RotateCcw size={14} />{t('恢复默认')}</Button>
-        <Button pending={save.isPending} disabled={pending} onClick={saveTree}><Save size={14} />{t('保存菜单配置')}</Button>
+        <Button pending={save.isPending} disabled={pending} onClick={() => saveTree()}><Save size={14} />{t('保存菜单配置')}</Button>
       </div>
     </div>
     {assigning && config.data && <MenuRolesDialog web={web} node={assigning.node}
@@ -480,6 +492,11 @@ function MenuPanel({ web, metadata }: { web: WebClient; metadata: Bootstrap }) {
       pending={save.isPending}
       description={t('将清空全部自定义区域与节点，立即恢复注册默认导航树。')}
       onConfirm={submitReset} onCancel={() => setConfirmReset(false)} />}
+    {confirmIsolated && <ConfirmDialog title={t('保存后部分工作台将没有可达页面？')}
+      description={t('本次保存会使{{names}}不再有任何可见页面，这些工作台的账号登录后将直接进入无可访问的终态。', { names: confirmIsolated.map(surface => surface === 'user' ? t('成员端') : t('管理端')).join(', ') })}
+      confirmLabel={t('仍然保存')} cancelLabel={t('返回编辑')}
+      pending={save.isPending}
+      onConfirm={() => saveTree(true)} onCancel={() => setConfirmIsolated(null)} />}
   </CardContent></Card>;
 }
 

@@ -244,21 +244,24 @@ function WorkspaceShell() {
     // path (backend workspace_home, console fallback): the workspace root and the
     // signed-in login path redirect there, deep links keep the page-level 403
     // with exits, and an account without any granted page reaches the terminal
-    // no-access state instead of a dead-end loop. The forced 2FA enrollment keeps
-    // its pinned security modal reachable from every denial state.
+    // no-access state instead of a dead-end loop. A deep link from an account
+    // that holds the management workspace keeps the page-level 403 even without
+    // a landing in this realm — the terminal copy would be false for it. The
+    // forced 2FA enrollment keeps its pinned security modal reachable from
+    // every denial state.
     if (!permitted) {
       if (data.profile !== 'web-platform') return <main className="min-h-dvh bg-background"><NotFoundPage /></main>;
       const consoleMatch = (consoles ?? []).find(item => consoleAccess({ console: item, pageID: '', rest: [] }, data));
       const landing = workspaceHomePath(data) || (consoleMatch ? consoleHref(consoleMatch.id) : '');
-      const denial = <main className="min-h-dvh bg-background">
-        {landing && page !== 'overview'
-          ? <ForbiddenPage client={client} metadata={data} landing={landing} />
-          : <NoAccessPage client={client} metadata={data} />}
-      </main>;
       // Personal-center callbacks must open their modal before navigation;
       // a completed login can immediately resolve its granted workspace.
       if (page === 'overview' && !accountCallback && landing && landing !== pathname) return <Navigate to={landing} replace />;
-      return denial;
+      if (page !== 'overview' && (landing || data.admin_path)) {
+        return <main className="min-h-dvh bg-background">
+          <ForbiddenPage client={client} metadata={data} landing={landing} adminHref={data.admin_path} />
+        </main>;
+      }
+      return <main className="min-h-dvh bg-background"><NoAccessPage client={client} metadata={data} /></main>;
     }
     const props: PageProps = { page, client, metadata: data, registry, theme, setTheme, refresh };
     return <PagePropsProvider value={props}>

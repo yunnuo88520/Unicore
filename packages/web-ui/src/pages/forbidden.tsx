@@ -23,15 +23,17 @@ function LogoutButton({ client }: { client: AppClient }) {
   </Button>;
 }
 
-/** A registered page the account may not open. Rendered only while a landing
- * path exists, so 返回我的工作台 always leads somewhere reachable. */
-export function ForbiddenPage({ client, metadata, landing }: { client: AppClient; metadata: Bootstrap; landing?: string }) {
+/** A registered page the account may not open. Rendered while the account
+ * holds a reachable workspace — a landing path in this realm or the management
+ * workspace in the other — so every exit leads somewhere real. */
+export function ForbiddenPage({ client, metadata, landing, adminHref }: { client: AppClient; metadata: Bootstrap; landing?: string; adminHref?: string }) {
   const { t } = useI18n();
   const navigate = useNavigate();
   const recheck = useRecheck(client);
   return <ErrorPage standalone code="403" title={t('没有访问权限')} detail={<>{t('此页面需要相应权限，请联系实例管理员。')}</>}>
     <GoBackButton />
     {landing && <Button variant="secondary" onClick={() => void navigate({ to: landing })}>{t('返回我的工作台')}</Button>}
+    {adminHref && <Button variant="secondary" onClick={() => window.location.assign(adminHref)}>{t('返回管理工作台')}</Button>}
     {client.web && metadata.current_user && <LogoutButton client={client} />}
   </ErrorPage>;
 }

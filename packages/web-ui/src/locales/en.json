@@ -3413,5 +3413,6 @@
   "MCP 管理 · 调用记录": "MCP Management · Call history",
   "MCP 管理 · OAuth 接入": "MCP Management · OAuth access",
   "查看 MCP 管理": "View MCP management",
-  "管理 MCP 接入": "Manage MCP access"
+  "管理 MCP 接入": "Manage MCP access",
+  "返回管理工作台": "Back to the management workspace"
 }

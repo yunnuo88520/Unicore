@@ -7,11 +7,13 @@ All notable changes to Unicore are documented here. 本文件只记录面向使�
 
 ### 中文
 
+- MCP 治理目录更名：「AI 管理」更名为「MCP 管理」，页面标题、权限组与相关显示名同步；导航节点 ID、路由与权限点标识不变，既有菜单树与角色授权无需迁移。Notes 样例工具照常可裁剪，MCP 底座与四页管理面不受模板裁剪影响。
 - 修复零页面授权账号登录后困在 403 死循环：Bootstrap 新增 `workspace_home` 落点解析，工作台根与已登录访问的登录页重定向到第一个有权页面；无任何可达页面的账号进入带退出登录、重新检查与可选产品首页入口的终态，页面级 403 保留返回工作台出口。混合版本安全：旧前端忽略新字段，旧后端缺失字段时终态兜底。
 - 角色编辑器保存零页面授权、菜单编辑器保存使某工作台失去全部配置可达页面时需显式确认（允许故意停放，运行时终态兜底不依赖提示）；个人中心弹窗提升为 shell 单实例，强制 2FA 注册与一次性恢复码在页面门禁翻转间保持稳定。
 
 ### English
 
+- The MCP governance console is renamed: "AI Management" becomes "MCP Management" across page titles, the permission group and related display names. Navigation node IDs, routes and permission identifiers are unchanged, so existing menu trees and role grants need no migration. The Notes sample tools keep trimming as before; the MCP foundation and its four console pages are unaffected by template pruning.
 - Fix the dead-end 403 loop for accounts without page grants: Bootstrap resolves a `workspace_home` landing path, and the workspace root plus the signed-in login path redirect to the first granted page. Accounts without any reachable page reach a terminal state with sign-out, recheck and an optional product-home entry, while page-level 403 keeps a back-to-workspace exit. Mixed versions stay safe: old frontends ignore the field, and a missing field degrades to the terminal state.
 - Saving a zero-page role in the role editor and menu saves that leave a workspace without configured reachable pages now ask for explicit confirmation (parking stays allowed; the runtime terminal state does not rely on the prompts). The personal center modal becomes a single shell-level instance, keeping forced 2FA enrollment and one-time recovery codes stable across gate changes.
 

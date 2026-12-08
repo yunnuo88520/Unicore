@@ -1,6 +1,6 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Real-backend regressions for management, API-only, explicit button revocation and atomic menu assignment.
-import { test, expect, installPlatform, sdkClient, loginClient, workspaceLogin, adminLogin, memberPassword, chooseOption } from './fixtures';
+import { test, expect, installPlatform, sdkClient, loginClient, workspaceLogin, adminLogin, memberPassword, chooseOption, saveRoleEditor } from './fixtures';
 import { operations } from '../../packages/contracts/src/operations.gen';
 
 for (const change of ['role save', 'menu assignment'] as const) {
@@ -29,7 +29,7 @@ for (const change of ['role save', 'menu assignment'] as const) {
     const latest = (await owner.roles()).items.find(item => item.id === role.id)!;
     expect(latest.version).toBeGreaterThan(role.version);
     const response = page.waitForResponse(response => response.request().method() === operations.updateRole.method && new URL(response.url()).pathname === operations.updateRole.path.replace('{id}', role.id));
-    await dialog.getByRole('button', { name: '保存', exact: true }).click();
+    await saveRoleEditor(dialog, page);
     expect((await response).status()).toBe(409);
     await expect(dialog.getByText('角色已被修改，草稿已保留。请刷新最新角色并重新确认后保存。', { exact: true })).toBeVisible();
     await expect(dialog.getByLabel('角色名称', { exact: true })).toHaveValue('Unsaved snapshot draft');
@@ -44,7 +44,7 @@ for (const change of ['role save', 'menu assignment'] as const) {
     await expect(dialog.getByRole('button', { name: '保存', exact: true })).toBeEnabled();
     expect((await owner.roles()).items.find(item => item.id === role.id)).toEqual(latest);
     await dialog.getByLabel('角色名称', { exact: true }).fill('Confirmed reader');
-    await dialog.getByRole('button', { name: '保存', exact: true }).click();
+    await saveRoleEditor(dialog, page);
     await expect(dialog).toHaveCount(0);
     const confirmed = (await owner.roles()).items.find(item => item.id === role.id)!;
     expect(confirmed.name).toBe('Confirmed reader');
@@ -117,7 +117,7 @@ for (const kind of ['management', 'api-only'] as const) {
       await expect(dialog.getByRole('checkbox', { name: 'fileAccess', exact: true })).toBeChecked();
     }
     await page.screenshot({ path: info.outputPath('grant-editor.png'), fullPage: true });
-    await dialog.getByRole('button', { name: '保存', exact: true }).click();
+    await saveRoleEditor(dialog, page);
     await expect(dialog).toHaveCount(0);
     const owner = sdkClient(instance.url); await loginClient(owner, 'admin', 'administrator-password-strong');
     const role = (await owner.roles()).items.find(role => role.name === `regression-${kind}`)!;

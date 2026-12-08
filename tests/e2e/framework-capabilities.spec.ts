@@ -174,7 +174,7 @@ test('published announcements refresh the live bell, inbox reads persist and for
     await expect(user.getByText('没有访问权限', { exact: true })).toBeVisible();
     await expect(user.getByRole('button', { name: '新增用户', exact: true })).toHaveCount(0);
     await evidence(user, info, '权限拒绝403');
-    await user.getByRole('button', { name: '返回工作台', exact: true }).click();
+    await user.getByRole('button', { name: '返回我的工作台', exact: true }).click();
     await expect(user.getByRole('button', { name: '通知中心', exact: true })).toBeVisible();
   } finally { await memberContext.close(); }
 });

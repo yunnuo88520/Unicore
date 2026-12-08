@@ -3,6 +3,8 @@
 package platform
 
 import (
+	"sort"
+
 	"github.com/yunnuo/unicore/internal/contracts"
 	"github.com/yunnuo/unicore/internal/module"
 )
@@ -185,6 +187,134 @@ func DefaultNavigation() contracts.Navigation {
 	}
 	result.Nodes = append(result.Nodes, DefaultActions(result)...)
 	return result
+}
+
+// WorkspaceHome resolves the signed-in landing path for one projected
+// workspace: the first page in rendered navigation order (sections, then tree
+// depth with siblings ordered by sort and id) that survives the NavigationFor
+// projection and the same page-level upper bounds the shared frontend route
+// guard applies — super-only pages, capability-bound pages and page permission
+// points. An empty result means the account can open no registered page at
+// all; the workspace shell must then present its no-access terminal state
+// with a logout exit instead of a dead-end denial. The frontend re-checks
+// page access before redirecting, so residual registry drift degrades to the
+// terminal state rather than a redirect loop.
+func WorkspaceHome(projected contracts.Navigation, user contracts.User, surface string, capabilities contracts.Capabilities) string {
+	super := IsSuper(user)
+	sectionSort := map[string]int{}
+	for _, section := range projected.Sections {
+		sectionSort[section.ID] = section.Sort
+	}
+	byID := map[string]contracts.NavigationNode{}
+	for _, node := range projected.Nodes {
+		byID[node.ID] = node
+	}
+	// Mirror the shared tree renderer: siblings sort by (sort, id) and a page
+	// inherits its ancestors' position, so the first hit matches what the
+	// sidebar would show first.
+	children := map[string][]contracts.NavigationNode{}
+	roots := map[string]bool{}
+	for _, node := range projected.Nodes {
+		parent := ""
+		if node.ParentID != nil {
+			parent = *node.ParentID
+		}
+		if parent == "" || byID[parent].ID != parent || byID[parent].SectionID != node.SectionID {
+			roots[node.ID] = true
+			continue
+		}
+		children[parent] = append(children[parent], node)
+	}
+	order := func(nodes []contracts.NavigationNode) {
+		sort.Slice(nodes, func(i, j int) bool {
+			if nodes[i].Sort != nodes[j].Sort {
+				return nodes[i].Sort < nodes[j].Sort
+			}
+			return nodes[i].ID < nodes[j].ID
+		})
+	}
+	for _, kids := range children {
+		order(kids)
+	}
+	sectionIDs := make([]string, 0, len(projected.Sections))
+	for _, section := range projected.Sections {
+		sectionIDs = append(sectionIDs, section.ID)
+	}
+	sort.Slice(sectionIDs, func(i, j int) bool {
+		if sectionSort[sectionIDs[i]] != sectionSort[sectionIDs[j]] {
+			return sectionSort[sectionIDs[i]] < sectionSort[sectionIDs[j]]
+		}
+		return sectionIDs[i] < sectionIDs[j]
+	})
+	openable := func(node contracts.NavigationNode) (string, bool) {
+		if node.Type != "page" || node.RouteID == nil || *node.RouteID == "" || !node.Visible || node.Disabled {
+			return "", false
+		}
+		id := *node.RouteID
+		page, registered := NavigationPage(id, surface)
+		if !registered {
+			return "", false
+		}
+		switch id {
+		case "files", "access-tokens":
+			if !super {
+				return "", false
+			}
+		case "edition":
+			if !super || (!capabilities.Updater && !capabilities.License) {
+				return "", false
+			}
+		case "site":
+			if !capabilities.Settings {
+				return "", false
+			}
+		case "notes", "note-management":
+			if !capabilities.Features["notes"] {
+				return "", false
+			}
+		}
+		if page.Permission != "" && !super && !Has(user, page.Permission) {
+			return "", false
+		}
+		return id, true
+	}
+	var visit func(node contracts.NavigationNode) string
+	visit = func(node contracts.NavigationNode) string {
+		// Actions retain structural ancestors in the projection. Their presence
+		// does not grant a page or directory: every rendered level still needs
+		// its own menu grant before it or its descendants can be a landing.
+		if !node.Visible || node.Disabled || !contains(node.Surfaces, surface) || node.Type == "action" ||
+			(!super && (user.MenuIds == nil || !contains(*user.MenuIds, node.ID))) {
+			return ""
+		}
+		if id, ok := openable(node); ok {
+			if id == "overview" {
+				return "/"
+			}
+			return "/" + id
+		}
+		for _, kid := range children[node.ID] {
+			if hit := visit(kid); hit != "" {
+				return hit
+			}
+		}
+		return ""
+	}
+	for _, sectionID := range sectionIDs {
+		sectionRoots := []contracts.NavigationNode{}
+		for _, node := range projected.Nodes {
+			if roots[node.ID] && node.SectionID == sectionID && text(node.ParentID) == "" {
+				sectionRoots = append(sectionRoots, node)
+			}
+		}
+		order(sectionRoots)
+		for _, node := range sectionRoots {
+			if hit := visit(node); hit != "" {
+				return hit
+			}
+		}
+	}
+	return ""
 }
 
 func contains(ids []string, id string) bool {

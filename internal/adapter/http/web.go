@@ -401,13 +401,19 @@ func metadata(config Config, r *http.Request) contracts.Bootstrap {
 			data.CsrfToken = &session.CsrfToken
 			if entries, err := identity.Store.ListMenuConfig(r.Context()); err == nil {
 				// The shared navigation is projected per surface and per member
-				// grants; the frontend renders only this projected tree.
+				// grants; the frontend renders only this projected tree. The
+				// landing path rides the same projection so a signed-in account
+				// without any reachable page resolves to the no-access terminal
+				// state instead of a dead-end denial at the workspace root.
 				surface := "user"
 				if administratorRequest(r) {
 					surface = "administrator"
 				}
 				projected := platform.NavigationFor(contracts.Navigation{Version: entries.Version, Sections: entries.Sections, Nodes: entries.Nodes}, session.User, surface)
 				data.Navigation = &projected
+				if home := platform.WorkspaceHome(projected, session.User, surface, data.Capabilities); home != "" {
+					data.WorkspaceHome = &home
+				}
 			}
 			if identity.Personal != nil {
 				err := identity.Personal.CheckMFAEnrollment(r.Context(), rawSession(r))

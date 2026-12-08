@@ -66,6 +66,17 @@ function meta(permissions: string[], roles = ['super_admin']): Bootstrap {
   return { profile: 'web-platform', identity_realm: 'administrator', capabilities: {}, current_user: { id: 'root', roles, permissions } } as unknown as Bootstrap;
 }
 
+
+// Saving a layout that leaves a workspace without reachable pages asks for
+// confirmation; the dialog renders in a portal, so the follow-up click queries
+// the whole document. Other save flows (role assignment) simply skip it.
+async function submitEditor(scope: HTMLElement | typeof screen, label = '保存') {
+  const container = (scope === screen ? document.body : scope) as HTMLElement;
+  await userEvent.click(within(container).getByRole('button', { name: label }));
+  const confirm = within(document.body).queryByRole('button', { name: '仍然保存' });
+  if (confirm) await userEvent.click(confirm);
+}
+
 it('distinguishes configured display from saved sidebar state and lists simultaneous causes', async () => {
   const config = menuList();
   config.nodes.find(item => item.id === 'administration')!.visible = false;
@@ -113,6 +124,24 @@ function harness(list: MenuList = menuList(), roleItems: Role[] = [role()]) {
 const rowOf = (id: string): HTMLElement | null => document.querySelector<HTMLElement>(`tr[data-node="${id}"]`);
 const regionRow = (id: string): HTMLElement | null => document.querySelector<HTMLElement>(`tr[data-region="${id}"]`);
 const nodeOrder = (): string[] => [...document.querySelectorAll('tbody tr[data-node]')].map(row => row.getAttribute('data-node') ?? '');
+
+it('confirms isolation when hiding the ancestor of the last user page', async () => {
+  const list = menuList();
+  list.nodes = [
+    ...list.nodes.filter(item => !item.surfaces.includes('user')),
+    node({ id: 'user-pages', type: 'directory', label: 'User pages' }),
+    node({ id: 'overview', parent_id: 'user-pages', route_id: 'overview' }),
+  ];
+  const { saveMenuConfig } = harness(list);
+  await screen.findByRole('row', { name: '业务' });
+  await userEvent.click(screen.getByRole('switch', { name: '显示或隐藏 User pages' }));
+  await userEvent.click(screen.getByRole('button', { name: '保存菜单配置' }));
+  const confirm = screen.getByRole('alertdialog', { name: '保存后部分工作台将没有可达页面？' });
+  expect(confirm).toHaveTextContent('成员端');
+  expect(saveMenuConfig).not.toHaveBeenCalled();
+  await userEvent.click(within(confirm).getByRole('button', { name: '仍然保存' }));
+  await vi.waitFor(() => expect(saveMenuConfig).toHaveBeenCalledTimes(1));
+});
 
 // Every row carries one ⋯ more-actions trigger; the menu renders in a portal
 // outside the row, so the open surface is located from the document root.
@@ -244,7 +273,7 @@ it('defaults to the admin workspace and checks route surfaces even with an older
   expect(rowOf('overview')).not.toBeNull();
   expect(rowOf('notes')).not.toBeNull();
   expect(rowOf('announcements')).toBeNull();
-  await userEvent.click(screen.getByRole('button', { name: '保存菜单配置' }));
+  await submitEditor(screen, '保存菜单配置');
   expect(saveMenuConfig.mock.calls[0]?.[0].sections).toEqual(expect.arrayContaining([expect.objectContaining({ id: 'system' })]));
 });
 
@@ -282,7 +311,7 @@ it('creates a page from the region row: the type is picked in the dialog and the
   const labRow = screen.getByText('笔记管理').closest('tr') as HTMLElement;
   expect(labRow.getAttribute('data-node-type')).toBe('page');
   expect(labRow.getAttribute('data-section')).toBe('business');
-  await userEvent.click(screen.getByRole('button', { name: '保存菜单配置' }));
+  await submitEditor(screen, '保存菜单配置');
   await vi.waitFor(() => expect(saveMenuConfig).toHaveBeenCalledTimes(1));
   const payload = saveMenuConfig.mock.calls[0][0] as MenuSaveInput;
   expect(payload.version).toBe(7);
@@ -308,7 +337,7 @@ it('adds a child directory from a directory row with the parent preset to that r
   expect(rowOf('users')).not.toBeNull();
   const createdRow = screen.getByText('嵌套工具').closest('tr') as HTMLElement;
   expect(createdRow.getAttribute('data-section')).toBe('system');
-  await userEvent.click(screen.getByRole('button', { name: '保存菜单配置' }));
+  await submitEditor(screen, '保存菜单配置');
   await vi.waitFor(() => expect(saveMenuConfig).toHaveBeenCalledTimes(1));
   const payload = saveMenuConfig.mock.calls[0][0] as MenuSaveInput;
   const created = payload.nodes.find(item => item.label === '嵌套工具');
@@ -352,7 +381,7 @@ it('adds a child page from a page row with the parent preset to that row', async
   // The management page stays in the current administrator view.
   const labRow = screen.getByText('笔记管理').closest('tr') as HTMLElement;
   expect(labRow.getAttribute('data-node-type')).toBe('page');
-  await userEvent.click(screen.getByRole('button', { name: '保存菜单配置' }));
+  await submitEditor(screen, '保存菜单配置');
   await vi.waitFor(() => expect(saveMenuConfig).toHaveBeenCalledTimes(1));
   const payload = saveMenuConfig.mock.calls[0][0] as MenuSaveInput;
   const created = payload.nodes.find(item => item.route_id === 'note-management');
@@ -372,7 +401,7 @@ it('adds a child page from a link row with the parent preset to that link', asyn
   await userEvent.click(within(dialog).getByRole('combobox', { name: '目标页面（仅已注册路由）' }));
   await userEvent.click(screen.getByRole('option', { name: '笔记管理' }));
   await userEvent.click(within(dialog).getByRole('button', { name: '确定' }));
-  await userEvent.click(screen.getByRole('button', { name: '保存菜单配置' }));
+  await submitEditor(screen, '保存菜单配置');
   await vi.waitFor(() => expect(saveMenuConfig).toHaveBeenCalledTimes(1));
   const payload = saveMenuConfig.mock.calls[0][0] as MenuSaveInput;
   const created = payload.nodes.find(item => item.route_id === 'note-management');
@@ -399,7 +428,7 @@ it('copies a node with its subtree: unique -copy ids, hidden root and re-sorted 
   expect(rowOf('administration-copy')).not.toBeNull();
   expect(rowOf('users-copy')).not.toBeNull();
   expect(nodeOrder().slice(4)).toEqual(['administration', 'users', 'administration-copy', 'users-copy']);
-  await userEvent.click(screen.getByRole('button', { name: '保存菜单配置' }));
+  await submitEditor(screen, '保存菜单配置');
   await vi.waitFor(() => expect(saveMenuConfig).toHaveBeenCalledTimes(1));
   const payload = saveMenuConfig.mock.calls[0][0] as MenuSaveInput;
   const copiedRoot = payload.nodes.find(item => item.id === 'administration-copy');
@@ -455,7 +484,7 @@ it('picks icons from the searchable Lucide catalog and clears back to the defaul
   await userEvent.click(screen.getByRole('button', { name: '使用默认图标' }));
   await userEvent.click(within(reopened).getByRole('button', { name: '确定' }));
   await vi.waitFor(() => expect(screen.queryByRole('dialog', { name: '编辑节点' })).toBeNull());
-  await userEvent.click(screen.getByRole('button', { name: '保存菜单配置' }));
+  await submitEditor(screen, '保存菜单配置');
   await vi.waitFor(() => expect(saveMenuConfig).toHaveBeenCalledTimes(1));
   const payload = saveMenuConfig.mock.calls[0][0] as MenuSaveInput;
   expect(payload.nodes.find(item => item.id === 'overview')?.icon).toBe('');
@@ -475,7 +504,7 @@ it('derives surfaces from the route registry on save: pages follow their group, 
   await userEvent.click(within(dialog).getByRole('combobox', { name: '目标页面（仅已注册路由）' }));
   await userEvent.click(screen.getByRole('option', { name: '基础设置' }));
   await userEvent.click(within(dialog).getByRole('button', { name: '确定' }));
-  await userEvent.click(screen.getByRole('button', { name: '保存菜单配置' }));
+  await submitEditor(screen, '保存菜单配置');
   await vi.waitFor(() => expect(saveMenuConfig).toHaveBeenCalledTimes(1));
   const payload = saveMenuConfig.mock.calls[0][0] as MenuSaveInput;
   // Page nodes mirror routeSurfaces; the management directory aggregates its
@@ -502,7 +531,7 @@ it('moves a node across regions and reorders siblings with the sort arrows', asy
   // render, so the arrows live on the page/link/directory rows only.
   await userEvent.click(within(rowOf('overview')!).getByRole('button', { name: '上移 工作台概览' }));
   expect(screen.getByText('有未保存的更改')).toBeVisible();
-  await userEvent.click(screen.getByRole('button', { name: '保存菜单配置' }));
+  await submitEditor(screen, '保存菜单配置');
   await vi.waitFor(() => expect(saveMenuConfig).toHaveBeenCalledTimes(1));
   const payload = saveMenuConfig.mock.calls[0][0] as MenuSaveInput;
   expect(payload.nodes.find(item => item.id === 'overview')?.section_id).toBe('system');
@@ -521,7 +550,7 @@ it('drags a page into a collapsed directory: the middle of the row re-parents an
   // The collapsed target expands so the moved subtree shows up right away.
   expect(rowOf('overview')!.getAttribute('data-section')).toBe('system');
   expect(screen.getByText('有未保存的更改')).toBeVisible();
-  await userEvent.click(screen.getByRole('button', { name: '保存菜单配置' }));
+  await submitEditor(screen, '保存菜单配置');
   await vi.waitFor(() => expect(saveMenuConfig).toHaveBeenCalledTimes(1));
   const payload = saveMenuConfig.mock.calls[0][0] as MenuSaveInput;
   const moved = payload.nodes.find(item => item.id === 'overview');
@@ -537,7 +566,7 @@ it('drops a directory on a region row: the whole subtree rewrites sections, acti
   dragOnto('administration', regionRow('business')!, 'inside');
   expect(rowOf('administration')!.getAttribute('data-section')).toBe('business');
   expect(screen.getByText('有未保存的更改')).toBeVisible();
-  await userEvent.click(screen.getByRole('button', { name: '保存菜单配置' }));
+  await submitEditor(screen, '保存菜单配置');
   await vi.waitFor(() => expect(saveMenuConfig).toHaveBeenCalledTimes(1));
   const payload = saveMenuConfig.mock.calls[0][0] as MenuSaveInput;
   // Every node of the moved subtree — the invisible action descendant included —
@@ -584,7 +613,7 @@ it('refuses drops that push the subtree past the depth cap and accepts one level
   // One level higher the same subtree fits exactly inside the five-level cap.
   dragOnto('branch', rowOf('d3')!, 'inside');
   expect(screen.getByText('有未保存的更改')).toBeVisible();
-  await userEvent.click(screen.getByRole('button', { name: '保存菜单配置' }));
+  await submitEditor(screen, '保存菜单配置');
   await vi.waitFor(() => expect(saveMenuConfig).toHaveBeenCalledTimes(1));
   const payload = saveMenuConfig.mock.calls[0][0] as MenuSaveInput;
   const branch = payload.nodes.find(item => item.id === 'branch');
@@ -599,7 +628,7 @@ it('keeps same-parent drops a pure reorder and inserts beside nested rows when r
   expect(nodeOrder()).toEqual(['overview', 'announcements', 'link:help', 'administration']);
   dragOnto('overview', rowOf('announcements')!, 'after');
   expect(nodeOrder()).toEqual(['announcements', 'overview', 'link:help', 'administration']);
-  await userEvent.click(screen.getByRole('button', { name: '保存菜单配置' }));
+  await submitEditor(screen, '保存菜单配置');
   await vi.waitFor(() => expect(saveMenuConfig).toHaveBeenCalledTimes(1));
   let payload = saveMenuConfig.mock.calls[0][0] as MenuSaveInput;
   const overview = payload.nodes.find(item => item.id === 'overview')!;
@@ -613,7 +642,7 @@ it('keeps same-parent drops a pure reorder and inserts beside nested rows when r
   dragOnto('link:help', rowOf('users')!, 'before');
   expect(rowOf('link:help')!.getAttribute('data-section')).toBe('system');
   expect(nodeOrder().slice(0, 2)).toEqual(['announcements', 'overview']);
-  await userEvent.click(screen.getByRole('button', { name: '保存菜单配置' }));
+  await submitEditor(screen, '保存菜单配置');
   await vi.waitFor(() => expect(saveMenuConfig).toHaveBeenCalledTimes(2));
   payload = saveMenuConfig.mock.calls[1][0] as MenuSaveInput;
   const help = payload.nodes.find(item => item.id === 'link:help')!;
@@ -640,7 +669,7 @@ it('edits region name and title switch inline, marking the draft dirty', async (
   await userEvent.type(within(business).getByRole('textbox', { name: '区域名称' }), '核心');
   expect(screen.getByText('有未保存的更改')).toBeVisible();
   await userEvent.click(within(business).getByRole('switch', { name: '标题' }));
-  await userEvent.click(screen.getByRole('button', { name: '保存菜单配置' }));
+  await submitEditor(screen, '保存菜单配置');
   await vi.waitFor(() => expect(screen.getByRole('button', { name: '保存菜单配置' })).toBeEnabled());
 });
 
@@ -661,7 +690,7 @@ it('never offers action entries: edit keeps the persisted type and create stops 
   expect(screen.queryByRole('option', { name: '按钮' })).toBeNull();
   await userEvent.keyboard('{Escape}');
   await userEvent.click(within(create).getByRole('button', { name: '取消' }));
-  await userEvent.click(screen.getByRole('button', { name: '保存菜单配置' }));
+  await submitEditor(screen, '保存菜单配置');
   await vi.waitFor(() => expect(saveMenuConfig).toHaveBeenCalledTimes(1));
   const payload = saveMenuConfig.mock.calls[0][0] as MenuSaveInput;
   // The fixture carries one pre-registered action; the editor adds none.
@@ -683,7 +712,7 @@ it('keeps layout-only operators from assigning roles or sending role_assignments
     apiOperations: vi.fn(async () => ({ items: operations })),
   }, meta(['menus:write'], ['ops']));
   await screen.findByRole('row', { name: '业务' });
-  await userEvent.click(screen.getByRole('button', { name: '保存菜单配置' }));
+  await submitEditor(screen, '保存菜单配置');
   await vi.waitFor(() => expect(saveMenuConfig).toHaveBeenCalledTimes(1));
   expect((saveMenuConfig.mock.calls[0][0] as MenuSaveInput).role_assignments).toBeUndefined();
   expect(screen.queryByRole('button', { name: /分配角色/ })).toBeNull();
@@ -711,7 +740,7 @@ it('keeps the editor open and shows the server conflict when the version CAS rej
   const { saveMenuConfig } = harness();
   await screen.findByRole('row', { name: '业务' });
   saveMenuConfig.mockRejectedValueOnce(Object.assign(new Error('配置已被他人修改，请刷新后重试'), { code: 'VERSION_CONFLICT' }));
-  await userEvent.click(screen.getByRole('button', { name: '保存菜单配置' }));
+  await submitEditor(screen, '保存菜单配置');
   expect(await screen.findByText('配置已被他人修改，请刷新后重试')).toBeVisible();
   // The draft stays editable for a retry after refreshing the table.
   expect(screen.getByRole('button', { name: '保存菜单配置' })).toBeEnabled();
@@ -805,7 +834,7 @@ it('uses reserved permission metadata from the page catalogue and allows only re
   expect(within(dialog).getByRole('checkbox', { name: '其他角色' })).toBeDisabled();
   await userEvent.click(stale);
   expect(stale).not.toBeChecked(); expect(stale).toBeDisabled();
-  await userEvent.click(within(dialog).getByRole('button', { name: '保存' }));
+  await submitEditor(dialog);
   await vi.waitFor(() => expect(assignMenuRoles).toHaveBeenCalledWith('overview', { version: 7, expected_role_ids: ['r1'], role_ids: [] }));
 });
 
@@ -816,7 +845,7 @@ it('patches one menu role membership using its observed role set and navigation 
   await userEvent.click(await screen.findByRole('button', { name: '分配角色：工作台概览' }));
   const dialog = screen.getByRole('dialog', { name: '分配角色：工作台概览' });
   await userEvent.click(within(dialog).getByRole('checkbox', { name: '运营' }));
-  await userEvent.click(within(dialog).getByRole('button', { name: '保存' }));
+  await submitEditor(dialog);
   await vi.waitFor(() => expect(assignMenuRoles).toHaveBeenCalledWith('overview', { version: 7, expected_role_ids: [], role_ids: ['r1'] }));
   expect(saveMenuConfig).not.toHaveBeenCalled();
 });

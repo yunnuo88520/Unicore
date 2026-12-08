@@ -1,7 +1,7 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: One shared navigation tree drives every workspace: ordered sections with surfaces, unprefixed globally unique node ids, op:* actions parented on pages, menu-grant filtering and the super-admin recovery path.
 import { expect, it } from 'vitest';
-import { buildMenuTree, buildNavigation, defaultNavigation, defaultPageOrder, flattenMenuTree, isLinkEntry, newNavigationNode, registeredPath, validNavigationUrl } from './navigation';
+import { buildMenuTree, buildNavigation, configuredPageSurfaces, defaultNavigation, defaultPageOrder, flattenMenuTree, isLinkEntry, newNavigationNode, registeredPath, validNavigationUrl } from './navigation';
 import { grantUI } from './test-authorization';
 import { canAccess, routes } from './routes';
 import type { Bootstrap, NavigationNode, NavigationSection } from '@unicore/sdk';
@@ -34,6 +34,22 @@ function render(metadata: Bootstrap) { return buildNavigation(grantUI(metadata))
 function baseNode(id: string, sectionId: string, type: NavigationNode['type']): NavigationNode {
   return newNavigationNode(id, sectionId, type, bothSurfaces);
 }
+
+it.each(['hidden', 'disabled', 'surface', 'missing', 'cross-section', 'cycle', 'unregistered'] as const)('does not count a page behind a %s ancestor as configured availability', reason => {
+  const section: NavigationSection = { id: 'business', name: '', sort: 10, surfaces: bothSurfaces, visible: true, show_title: true };
+  const parent = baseNode('parent', section.id, 'directory');
+  const page = { ...baseNode('overview', section.id, 'page'), route_id: 'overview', parent_id: parent.id };
+  const config = { sections: [section], nodes: [parent, page] };
+  expect(configuredPageSurfaces(config)).toEqual(bothSurfaces);
+  if (reason === 'hidden') parent.visible = false;
+  if (reason === 'disabled') parent.disabled = true;
+  if (reason === 'surface') parent.surfaces = adminOnly;
+  if (reason === 'missing') config.nodes = [page];
+  if (reason === 'cross-section') parent.section_id = 'other';
+  if (reason === 'cycle') parent.parent_id = page.id;
+  if (reason === 'unregistered') { parent.type = 'page'; parent.route_id = 'removed-page'; }
+  expect(configuredPageSurfaces(config)).toEqual(reason === 'surface' ? adminOnly : []);
+});
 
 it('seeds one shared default tree with ordered sections, registry-mirrored surfaces and op:* actions', () => {
   const config = defaultNavigation(['administrator']);

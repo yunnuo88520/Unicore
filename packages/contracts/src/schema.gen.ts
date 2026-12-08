@@ -39,6 +39,7 @@ export interface Bootstrap {
   site_name: string;
   home_enabled?: boolean;
   admin_path: string;
+  workspace_home?: string;
   current_user?: User;
   csrf_token?: string;
   site_description?: string;

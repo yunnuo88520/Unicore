@@ -149,17 +149,27 @@ async function submitLogin(page: Page, username: string, password: string, opera
 }
 
 // Administrator sessions start at /admin; members land on the workspace home.
-// Accounts whose landing page is not granted see the standalone 403 page instead.
+// The post-login surface is one of: the granted overview, a granted landing
+// page (workspace chrome with the account menu), the standalone 403 for a
+// denied deep link, or the no-access terminal state for an account without
+// any granted page.
+function workspaceArrived(page: Page) {
+  return page.getByRole('heading', { name: '工作台概览' })
+    .or(page.getByRole('heading', { name: '没有访问权限' }))
+    .or(page.getByRole('heading', { name: '暂无可访问的工作台' }))
+    .or(page.getByRole('button', { name: '账号菜单', exact: true }));
+}
+
 export async function adminLogin(page: Page, url: string, username: string, password: string) {
   await page.goto(`${url}/admin`);
   await submitLogin(page, username, password, 'adminLogin');
-  await expect(page.getByRole('heading', { name: '工作台概览' }).or(page.getByRole('heading', { name: '没有访问权限' }))).toBeVisible();
+  await expect(workspaceArrived(page)).toBeVisible();
 }
 
 export async function workspaceLogin(page: Page, url: string, username: string, password = memberPassword) {
   await page.goto(`${url}/login`);
   await submitLogin(page, username, password, 'login');
-  await expect(page.getByRole('heading', { name: '工作台概览' }).or(page.getByRole('heading', { name: '没有访问权限' }))).toBeVisible();
+  await expect(workspaceArrived(page)).toBeVisible();
 }
 
 // The SDK runs in Node without a cookie jar: capture the session cookie between
@@ -311,4 +321,16 @@ export async function chooseOption(page: Page, label: string, option: string | R
   if (await control.evaluate(element => element.tagName === 'INPUT')) await control.fill(typeof option === 'string' ? option : '');
   else await control.click();
   await page.getByRole('option', { name: option, exact: typeof option === 'string' }).click();
+}
+
+// Saving a role whose draft grants no page asks for confirmation: the parked
+// state is legitimate but strands its members on the no-access terminal state,
+// so the save goes through only after an explicit follow-up click. The probe
+// keeps saves that grant pages (no dialog) on the direct path.
+export async function saveRoleEditor(scope: Locator, page: Page) {
+  await scope.getByRole('button', { name: '保存', exact: true }).click();
+  const parked = page.getByRole('button', { name: '仍然保存' });
+  await parked.waitFor({ state: 'visible', timeout: 500 })
+    .then(() => parked.click())
+    .catch(() => { /* pages granted: the save went straight through */ });
 }

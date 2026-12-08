@@ -83,6 +83,14 @@ async function openEditor(action: string) {
   return screen.getByRole('dialog', { name: action === '编辑角色 记录员' ? '编辑角色' : '新建角色' });
 }
 
+// Saving a role without page grants asks for confirmation; the dialog renders
+// in a portal, so the follow-up click queries the whole document.
+async function submitEditor(dialog: HTMLElement) {
+  await userEvent.click(within(dialog).getByRole('button', { name: '保存' }));
+  const confirm = within(document.body).queryByRole('button', { name: '仍然保存' });
+  if (confirm) await userEvent.click(confirm);
+}
+
 // The advanced permission-point catalogue stays collapsed below the tree.
 async function openAdvanced(dialog: HTMLElement) {
   await userEvent.click(within(dialog).getByRole('button', { name: /高级/ }));
@@ -112,7 +120,7 @@ it('keeps menu and dictionary grants selectable while super-only points stay loc
   expect(within(points).queryByRole('checkbox', { name: '管理角色' })).toBeNull();
   expect(within(points).queryByRole('checkbox', { name: '修改基础设置' })).toBeNull();
   expect(within(points).getAllByText('仅超级管理员', { exact: true })).toHaveLength(3);
-  await userEvent.click(within(dialog).getByRole('button', { name: '保存' }));
+  await submitEditor(dialog);
   await vi.waitFor(() => expect(createRole).toHaveBeenCalledWith(expect.objectContaining({ name: '内容运营', permissions: ['menus:write'], realm: 'user' })));
 });
 
@@ -147,7 +155,7 @@ it('saves an untouched editor with empty authorization arrays instead of an all-
   await screen.findByText('记录员');
   const dialog = await openEditor('新建角色');
   await userEvent.type(within(dialog).getByLabelText('角色名称'), '空授权');
-  await userEvent.click(within(dialog).getByRole('button', { name: '保存' }));
+  await submitEditor(dialog);
   await vi.waitFor(() => expect(createRole).toHaveBeenCalledWith(expect.objectContaining({
     name: '空授权', permissions: [], realm: 'user', menu_ids: [], action_ids: [], operation_ids: [],
   })));
@@ -168,7 +176,7 @@ it('authorizes menu trees per realm surface where directories aggregate their de
   // Checking a directory selects the whole branch: the child page comes along.
   expect(within(dialog).getByRole('checkbox', { name: '子页面' })).toBeChecked();
   await userEvent.type(within(dialog).getByLabelText('角色名称'), '菜单角色');
-  await userEvent.click(within(dialog).getByRole('button', { name: '保存' }));
+  await submitEditor(dialog);
   await vi.waitFor(() => expect(createRole).toHaveBeenCalledWith(expect.objectContaining({ name: '菜单角色', menu_ids: ['n-dir', 'n-child'] })));
 });
 
@@ -188,7 +196,7 @@ it('completes the ancestor chain and shows the indeterminate state on partially 
   expect(directory).toBePartiallyChecked();
   await userEvent.click(within(dialog).getByRole('checkbox', { name: '子页面' }));
   await userEvent.type(within(dialog).getByLabelText('角色名称'), '子页角色');
-  await userEvent.click(within(dialog).getByRole('button', { name: '保存' }));
+  await submitEditor(dialog);
   await vi.waitFor(() => expect(createRole).toHaveBeenCalledWith(expect.objectContaining({ name: '子页角色', menu_ids: ['n-dir', 'n-child'] })));
 });
 
@@ -223,7 +231,7 @@ it('locates unnamed menu nodes through the navigation display fallback', async (
   await userEvent.click(unnamed);
   await userEvent.click(raw);
   await userEvent.type(within(dialog).getByLabelText('角色名称'), '回退角色');
-  await userEvent.click(within(dialog).getByRole('button', { name: '保存' }));
+  await submitEditor(dialog);
   await vi.waitFor(() => expect(createRole).toHaveBeenCalledWith(expect.objectContaining({ name: '回退角色', menu_ids: ['n-unnamed-files', 'n-raw'] })));
 });
 
@@ -248,7 +256,7 @@ it('copies a role into a prefilled create editor with its grants', async () => {
   expect(within(dialog).getByRole('checkbox', { name: '我的笔记' })).toBeChecked();
   await userEvent.click(within(dialog).getByRole('button', { name: '展开或收起 我的笔记' }));
   expect(within(dialog).getByRole('checkbox', { name: 'listNotes' })).toBeChecked();
-  await userEvent.click(within(dialog).getByRole('button', { name: '保存' }));
+  await submitEditor(dialog);
   // The saved union legitimizes the copied action grant: its notes:delete
   // requirement merges into the permission set instead of being dropped.
   await vi.waitFor(() => expect(createRole).toHaveBeenCalledWith(expect.objectContaining({
@@ -276,7 +284,7 @@ it('authorizes page actions grouped by label with their permission point and lin
   // The implied points of the selection render as badges next to the page.
   expect(within(dialog).getByTitle('notes:delete')).toBeVisible();
   await userEvent.type(within(dialog).getByLabelText('角色名称'), '动作角色');
-  await userEvent.click(within(dialog).getByRole('button', { name: '保存' }));
+  await submitEditor(dialog);
   await vi.waitFor(() => expect(createRole).toHaveBeenCalledWith(expect.objectContaining({
     name: '动作角色', action_ids: ['n-act-notes', 'n-act-notes-2'], operation_ids: ['listNotes'],
     permissions: expect.arrayContaining(['notes:access', 'notes:delete']),
@@ -297,7 +305,7 @@ it('grants APIs from the page surfaces regardless of role category', async () =>
   expect(listFiles).toBeEnabled();
   await userEvent.click(listFiles);
   await userEvent.type(within(dialog).getByLabelText('角色名称'), '接口角色');
-  await userEvent.click(within(dialog).getByRole('button', { name: '保存' }));
+  await submitEditor(dialog);
   // The operation's own permission point merges into the saved union.
   await vi.waitFor(() => expect(createRole).toHaveBeenCalledWith(expect.objectContaining({ name: '接口角色', operation_ids: ['listNotes'], permissions: ['notes:access'] })));
 });
@@ -315,7 +323,7 @@ it('selects read APIs for a page and preserves independent API grants when its m
   expect(within(dialog).getByRole('checkbox', { name: 'createNote' })).not.toBeChecked();
   await userEvent.click(within(dialog).getByRole('checkbox', { name: '我的笔记' }));
   await userEvent.type(within(dialog).getByLabelText('角色名称'), '页面角色');
-  await userEvent.click(within(dialog).getByRole('button', { name: '保存' }));
+  await submitEditor(dialog);
   await vi.waitFor(() => expect(createRole).toHaveBeenCalledWith(expect.objectContaining({ menu_ids: [], action_ids: [], operation_ids: ['listNotes', 'notesListFiles', 'notesFileUploadPolicy', 'notesMultipartUpload'] })));
 });
 
@@ -326,7 +334,7 @@ it('grants management read APIs when a user-category role selects the users page
   const dialog = await openEditor('新建角色');
   await userEvent.click(within(dialog).getByRole('checkbox', { name: '用户列表' }));
   await userEvent.type(within(dialog).getByLabelText('角色名称'), '管理角色');
-  await userEvent.click(within(dialog).getByRole('button', { name: '保存' }));
+  await submitEditor(dialog);
   await vi.waitFor(() => expect(createRole).toHaveBeenCalledWith(expect.objectContaining({ realm: 'user', permissions: expect.arrayContaining(['users:read']), operation_ids: expect.arrayContaining(['listUsers']) })));
 });
 
@@ -363,7 +371,7 @@ it('exposes the five user data scopes with a department tree for the custom scop
   await userEvent.click(within(tree).getByRole('checkbox', { name: '前端组' }));
   expect(within(tree).getByRole('checkbox', { name: '研发部' })).not.toBeChecked();
   await userEvent.type(within(dialog).getByLabelText('角色名称'), '区域角色');
-  await userEvent.click(within(dialog).getByRole('button', { name: '保存' }));
+  await submitEditor(dialog);
   await vi.waitFor(() => expect(createRole).toHaveBeenCalledWith(expect.objectContaining({ name: '区域角色', data_scope: 'custom', department_ids: ['d3'] })));
 });
 
@@ -377,7 +385,7 @@ it('allows management roles to configure their data scope', async () => {
   await userEvent.type(within(dialog).getByLabelText('角色名称'), '内容运营二');
   const points = await openAdvanced(dialog);
   await userEvent.click(within(points).getByRole('checkbox', { name: '查看用户' }));
-  await userEvent.click(within(dialog).getByRole('button', { name: '保存' }));
+  await submitEditor(dialog);
   await vi.waitFor(() => expect(createRole).toHaveBeenCalledWith(expect.objectContaining({ name: '内容运营二', permissions: ['users:read'], realm: 'user' })));
 });
 
@@ -396,7 +404,7 @@ it('echoes a saved custom scope with its department selection when editing', asy
   // Switching away from custom empties the department selection in the payload.
   await userEvent.click(within(dialog).getByLabelText('数据范围'));
   await userEvent.click(screen.getByRole('option', { name: '仅本人' }));
-  await userEvent.click(within(dialog).getByRole('button', { name: '保存' }));
+  await submitEditor(dialog);
   await vi.waitFor(() => expect(updateRole).toHaveBeenCalledWith('recorder', expect.objectContaining({ data_scope: 'self', department_ids: [] })));
 });
 
@@ -414,7 +422,7 @@ it('drops dependent buttons when an API operation is unchecked instead of failin
   await userEvent.click(within(dialog).getByRole('checkbox', { name: 'createNote' }));
   // The dependent button group unchecks itself in the tree with the operation.
   expect(within(dialog).getByRole('checkbox', { name: '创建笔记' })).not.toBeChecked();
-  await userEvent.click(within(dialog).getByRole('button', { name: '保存' }));
+  await submitEditor(dialog);
   await vi.waitFor(() => expect(createRole).toHaveBeenCalled());
   const input = createRole.mock.calls[0][0] as Record<string, string[]>;
   expect(input.operation_ids).not.toContain('createNote');
@@ -457,7 +465,7 @@ it('locks builtin user scope but leaves copies editable and omits create version
   await userEvent.click(screen.getByRole('button', { name: '复制角色 用户' }));
   const copy = screen.getByRole('dialog', { name: '新建角色' });
   expect(within(copy).getByLabelText('数据范围')).toBeEnabled();
-  await userEvent.click(within(copy).getByRole('button', { name: '保存' }));
+  await submitEditor(copy);
   await vi.waitFor(() => expect(createRole).toHaveBeenCalled());
   expect(createRole.mock.calls[0][0]).not.toHaveProperty('version');
 });
@@ -471,7 +479,7 @@ it('preserves a conflicting role draft until an explicit confirmed refresh and n
   const dialog = await openEditor('编辑角色 记录员');
   await userEvent.clear(within(dialog).getByLabelText('角色名称'));
   await userEvent.type(within(dialog).getByLabelText('角色名称'), '未保存草稿');
-  await userEvent.click(within(dialog).getByRole('button', { name: '保存' }));
+  await submitEditor(dialog);
   await vi.waitFor(() => expect(updateRole).toHaveBeenCalledWith('recorder', expect.objectContaining({ version: 4, name: '未保存草稿' })));
   expect(within(dialog).getByLabelText('角色名称')).toHaveValue('未保存草稿');
   expect(within(dialog).getByRole('button', { name: '保存' })).toBeDisabled();
@@ -485,7 +493,7 @@ it('preserves a conflicting role draft until an explicit confirmed refresh and n
   await userEvent.click(within(confirm).getByRole('button', { name: '确认刷新' }));
   await vi.waitFor(() => expect(within(dialog).getByLabelText('角色名称')).toHaveValue('最新记录员'));
   expect(updateRole).toHaveBeenCalledTimes(1);
-  await userEvent.click(within(dialog).getByRole('button', { name: '保存' }));
+  await submitEditor(dialog);
   await vi.waitFor(() => expect(updateRole).toHaveBeenLastCalledWith('recorder', expect.objectContaining({ version: 9, name: '最新记录员' })));
 });
 
@@ -506,6 +514,23 @@ it('revokes a derived permission and its API while preserving an unrelated API-o
   expect(within(dialog).getByRole('checkbox', { name: 'listUsers' })).not.toBeChecked();
   expect(within(dialog).getByRole('checkbox', { name: 'listFiles' })).toBeChecked();
   await userEvent.type(within(dialog).getByLabelText('角色名称'), 'API-only');
-  await userEvent.click(within(dialog).getByRole('button', { name: '保存' }));
+  await submitEditor(dialog);
   await vi.waitFor(() => expect(createRole).toHaveBeenCalledWith(expect.objectContaining({ permissions: ['files:access'], operation_ids: ['listFiles'], menu_ids: [], action_ids: [] })));
+});
+
+it('asks for confirmation before saving a role without page grants and keeps the draft on cancel', async () => {
+  const createRole = vi.fn().mockResolvedValue({});
+  mount(metadata(['roles:read', 'roles:write']), baseWeb({ createRole }));
+  const dialog = await openEditor('新建角色');
+  await userEvent.type(within(dialog).getByLabelText('角色名称'), '待停放');
+  await userEvent.click(within(dialog).getByRole('button', { name: '保存' }));
+  // The portal dialog names the consequence and the cancel path keeps the draft.
+  expect(await within(document.body).findByText('保存无页面授权的角色？')).toBeVisible();
+  await userEvent.click(within(document.body).getByRole('button', { name: '返回编辑' }));
+  expect(createRole).not.toHaveBeenCalled();
+  expect(within(dialog).getByLabelText('角色名称')).toHaveValue('待停放');
+  // Confirming the parked state goes through.
+  await userEvent.click(within(dialog).getByRole('button', { name: '保存' }));
+  await userEvent.click(within(document.body).getByRole('button', { name: '仍然保存' }));
+  await vi.waitFor(() => expect(createRole).toHaveBeenCalled());
 });

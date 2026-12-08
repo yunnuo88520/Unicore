@@ -1,6 +1,6 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Page-centric grants with safe read defaults, explicit buttons and a complete advanced API selector.
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { AppError, operations } from '@unicore/sdk';
@@ -102,6 +102,8 @@ export function RoleEditor({ web, realm, role, source, permissions, onClose, onS
   const [version, setVersion] = useState(role?.version);
   const [conflicted, setConflicted] = useState(false);
   const [confirmRefresh, setConfirmRefresh] = useState(false);
+  const [confirmNoPages, setConfirmNoPages] = useState(false);
+  const noPagesBypass = useRef(false);
   const [name, setName] = useState(role ? roleDisplayLabel(role) : (source ? t('{{name}} 副本', { name: roleDisplayLabel(source) }) : ''));
   const [nameError, setNameError] = useState('');
   const [grants, setGrants] = useState<string[]>(baseline?.permissions ?? []);
@@ -248,6 +250,14 @@ export function RoleEditor({ web, realm, role, source, permissions, onClose, onS
       input.data_scope = scopeLocked ? 'self' : dataScope;
       input.department_ids = !scopeLocked && dataScope === 'custom' ? departmentIds : [];
     }
+    // A role without a single granted page parks its members on the no-access
+    // terminal state right after sign-in; parking is legitimate, so it takes an
+    // explicit confirmation instead of a silent save.
+    if (!noPagesBypass.current && !menuIds.some(id => byId.get(id)?.type === 'page')) {
+      setConfirmNoPages(true);
+      return;
+    }
+    noPagesBypass.current = false;
     save.mutate(input);
   };
   const needle = search.trim().toLowerCase();
@@ -373,6 +383,7 @@ export function RoleEditor({ web, realm, role, source, permissions, onClose, onS
       {save.error && <Alert variant="danger">{t(save.error.message)}</Alert>}
       {conflicted && <Alert action={<Button variant="secondary" onClick={() => setConfirmRefresh(true)}>{t('刷新角色并重新确认')}</Button>}>{t('角色已被修改，草稿已保留。请刷新最新角色并重新确认后保存。')}</Alert>}
       {confirmRefresh && <ConfirmDialog title={t('刷新角色并重新确认')} description={t('刷新会丢弃当前草稿并载入最新角色，不会自动提交。')} confirmLabel={t('确认刷新')} cancelLabel={t('保留草稿')} pending={reload.isPending} onConfirm={() => reload.mutate()} onCancel={() => setConfirmRefresh(false)} />}
+      {confirmNoPages && <ConfirmDialog title={t('保存无页面授权的角色？')} description={t('该角色没有勾选任何页面，成员登录后将直接进入无可访问工作台的终态，只能退出登录或等待授权变更。')} confirmLabel={t('仍然保存')} cancelLabel={t('返回编辑')} pending={save.isPending} onConfirm={() => { noPagesBypass.current = true; setConfirmNoPages(false); submit(); }} onCancel={() => setConfirmNoPages(false)} />}
       {reload.error && <Alert variant="danger">{t(reload.error.message)}</Alert>}
       <AppFormBody className="gap-4 pe-5 sm:pe-6"><div className="flex flex-col gap-1.5">
         <div className="flex items-center gap-3">

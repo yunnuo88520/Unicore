@@ -45,10 +45,10 @@ const builtinPageOrder: string[] = [
 // Module pages append after the builtins in each module's declared order.
 export const defaultPageOrder: string[] = [...builtinPageOrder, ...uiModules().flatMap(item => item.order ?? [])];
 export function defaultRank(id: string): number { const index = defaultPageOrder.indexOf(id); return index < 0 ? defaultPageOrder.length : index; }
-const titles = defineMessages({ business: '业务', system: '系统管理', administration: '超级管理员', settings: '系统设置', monitor: '运行监控', ai: 'AI 管理' });
+const titles = defineMessages({ business: '业务', system: '系统管理', administration: '超级管理员', settings: '系统设置', monitor: '运行监控', ai: 'MCP 管理' });
 // Seeded directories persist empty labels (names are operator-overridable), so
 // the display fallback resolves their well-known ids to localized titles.
-const directoryNames = defineMessages({ administration: '超级管理员', settings: '系统设置', 'monitor-center': '运行监控', 'ai-management': 'AI 管理' });
+const directoryNames = defineMessages({ administration: '超级管理员', settings: '系统设置', 'monitor-center': '运行监控', 'ai-management': 'MCP 管理' });
 const directoryIcons: Record<string, string> = { administration: 'Users', settings: 'Settings2', 'ai-management': 'Bot' };
 // Seeded sections also persist empty names; the same fallback keeps 业务/系统管理
 // visible until an operator renames them.
@@ -180,6 +180,23 @@ export function subtreeContains(node: NavEntry, page: Page): boolean { return na
 
 function surfacesInclude(surfaces: NavigationSection['surfaces'] | undefined, surface: string): boolean {
   return !!surfaces?.includes(surface as 'user' | 'administrator');
+}
+
+/** Configured page availability before account grants and capabilities. The
+ * editor's recovery of malformed trees must not make broken ancestors reachable. */
+export function configuredPageSurfaces(config: Pick<NavigationConfig, 'sections' | 'nodes'>): NavigationSection['surfaces'] {
+  const tree = buildMenuTree(config);
+  return bothSurfaces.filter(surface => tree.some(({ section, children }) => {
+    if (!section.visible || !surfacesInclude(section.surfaces, surface)) return false;
+    const reachable = ({ node, children }: MenuTreeNode, parentId?: string): boolean => {
+      if ((node.parent_id || undefined) !== parentId || !node.visible || node.disabled ||
+          !surfacesInclude(node.surfaces, surface) || node.type === 'action') return false;
+      if (node.type === 'page' && (!isRegisteredPage(node.route_id) || !routeSurfaces(node.route_id).includes(surface))) return false;
+      if (node.type === 'link' && !validNavigationUrl(node.url ?? '')) return false;
+      return node.type === 'page' || children.some(child => reachable(child, node.id));
+    };
+    return children.some(child => reachable(child));
+  }));
 }
 
 // ---- Menu editor helpers ----

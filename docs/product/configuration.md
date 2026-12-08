@@ -265,7 +265,7 @@ https://app.example.com/api/v1/admin/auth/oidc/callback
 
 文件位置、默认存储策略、单文件/分片限制另见 [存储指南](storage.md)；更新渠道与可信签名见 [更新指南](updates.md)。它们不是将同名任意配置追加到启动配置。
 
-另有 `mcp.*` 设置组（MCP 接入开关、PAT、限流/并发/超时、保留天数、OAuth 与 DCR 等 14 个 key），由 AI 管理专用 API 托管（`ManagedGroup("mcp")`），不经通用设置 API 读写，服务默认关闭；启用和授权步骤见 [MCP 接入](mcp.md)。
+另有 `mcp.*` 设置组（MCP 接入开关、PAT、限流/并发/超时、保留天数、OAuth 与 DCR 等 14 个 key），由 MCP 管理专用 API 托管（`ManagedGroup("mcp")`），不经通用设置 API 读写，服务默认关闭；启用和授权步骤见 [MCP 接入](mcp.md)。
 
 ## 6. Compose 变量与应用环境的区别
 

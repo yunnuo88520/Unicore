@@ -41,6 +41,7 @@ type Bootstrap struct {
 	SiteName              string       `json:"site_name"`
 	HomeEnabled           *bool        `json:"home_enabled,omitempty"`
 	AdminPath             string       `json:"admin_path"`
+	WorkspaceHome         *string      `json:"workspace_home,omitempty"`
 	CurrentUser           *User        `json:"current_user,omitempty"`
 	CsrfToken             *string      `json:"csrf_token,omitempty"`
 	SiteDescription       *string      `json:"site_description,omitempty"`

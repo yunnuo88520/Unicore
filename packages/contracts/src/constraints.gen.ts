@@ -149,6 +149,9 @@ export const constraints = {
       "admin_path": {
         "type": "string"
       },
+      "workspace_home": {
+        "type": "string"
+      },
       "current_user": {
         "$ref": "#/components/schemas/User"
       },

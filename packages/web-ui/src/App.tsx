@@ -4,7 +4,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { AnnouncementCenter } from './announcement-center';
 import { ClientControls } from './client-controls';
-import { VersionBadge, workspaceLinks } from './shell-tools';
+import { VersionBadge, workspaceHomePath, workspaceLinks } from './shell-tools';
 import { useLocale, t } from './i18n';
 import { productName } from './product.gen';
 import { WorkspaceLayout } from './workspace-layout';
@@ -39,7 +39,7 @@ import { InstallPage } from './pages/install';
 import { HomePage } from './pages/home';
 import { LoginPage, VerifyEmailPage, ResetPasswordPage } from './pages/auth';
 import { NotFoundPage } from './pages/not-found';
-import { ForbiddenPage } from './pages/forbidden';
+import { ForbiddenPage, NoAccessPage } from './pages/forbidden';
 
 const PasswordDialog = lazy(() => import('./password-dialog').then(module => ({ default: module.PasswordDialog })));
 const AccountSettingsModal = lazy(() => import('./account-settings/modal').then(module => ({ default: module.AccountSettingsModal })));
@@ -110,7 +110,9 @@ function WorkspaceShell() {
   const { navCollapsed, layout } = usePreferences();
   const pathname = useRouterState({ select: state => state.location.pathname });
   const searchStr = useRouterState({ select: state => state.location.searchStr });
-  const authCallback = useRouterState({ select: state => new URLSearchParams(state.location.searchStr).has('oidc') });
+  const oidc = new URLSearchParams(searchStr).get('oidc');
+  const authCallback = oidc !== null;
+  const accountCallback = !!oidc && /^(bind_|totp_)/.test(oidc);
   // location.pathname is already basepath-stripped by the router.
   const page = pageFromPath(pathname);
   const data = metadata.data;
@@ -125,151 +127,178 @@ function WorkspaceShell() {
   // bind_/totp_ results and open the modal once. A plain login's oidc values
   // stay owned by the login page.
   useEffect(() => {
-    const oidc = new URLSearchParams(searchStr).get('oidc');
-    if (!oidc || !data?.current_user || !/^(bind_|totp_)/.test(oidc)) return;
+    if (!accountCallback || !data?.current_user) return;
     openAccount('security', oidc);
     void router.navigate({ to: '/', search: {}, replace: true });
-  }, [searchStr, data?.current_user, router]);
+  }, [oidc, accountCallback, data?.current_user, router]);
 
-  if (!data) {
-    // Boot failures share the status-page family; the code mirrors the real HTTP status whenever the transport captured one.
-    if (metadata.isError) {
-      const status = metadata.error instanceof AppError && metadata.error.code === 'HTTP_ERROR'
-        ? metadata.error.message.match(/\((\d{3})\)/)?.[1] ?? '503'
-        : '503';
-      return <ErrorPage standalone code={status} title={t('暂时无法连接核心')} detail={t(metadata.error.message)}>
-        <Button onClick={() => void metadata.refetch()}><RotateCcw size={15} aria-hidden="true" />{t('重新连接')}</Button>
-      </ErrorPage>;
-    }
-    return <div className="flex min-h-dvh items-center justify-center bg-background p-6">
-      <div className="flex items-center gap-2 text-sm text-muted" role="status">{t('正在连接 Go 核心')}</div>
-    </div>;
-  }
-
-  // A completed installation must not serve the wizard anymore: the server
-  // refuses reinstallation, and pageFromPath normalizes /install to overview,
-  // so without this redirect the shell would render the wizard in chrome.
-  if (data.installed && basename === 'install') {
-    return <Navigate to="/" replace />;
-  }
-
-  if (data.capabilities.installation && !data.installed && client.web) {
-    const props: PageProps = { page: 'overview', client, metadata: data, registry, theme, setTheme, refresh: () => void metadata.refetch() };
-    return <PagePropsProvider value={props}>
-      <div className="relative flex min-h-dvh flex-col bg-background">
-        <div className="absolute top-[15px] end-[20px] z-[45] rounded-lg border border-line bg-surface px-2 py-[5px] shadow-tint"><ClientControls /></div>
-        <InstallPage {...props} />
-        <SiteFooter metadata={data} compact />
-      </div>
-    </PagePropsProvider>;
-  }
-  if (data.maintenance_enabled && data.identity_realm !== 'administrator') {
-    return <main className="min-h-dvh bg-background">
-      <div className="fixed top-[15px] end-[20px] z-[45] rounded-lg border border-line bg-surface px-2 py-[5px] shadow-tint"><ClientControls /></div>
-      <ErrorPage standalone code="503" title={t('站点维护中')} detail={<>{t('站点暂时不可用，我们会尽快恢复。')}{data.maintenance_message ? <span className="block whitespace-pre-wrap break-words">{data.maintenance_message}</span> : null}</>}>
-        <Button variant="secondary" onClick={() => void metadata.refetch()}><RotateCcw size={15} aria-hidden="true" />{t('重新检查')}</Button>
-      </ErrorPage>
-    </main>;
-  }
-  // Unknown paths render as a standalone 404 for every visitor, before any auth gating.
-  // /home and the auth flows are not registered page keys either, so only truly unknown paths qualify.
-  const custom = data.profile === 'web-platform' && !isAdminRealm(data) ? consoleRoute(consoles ?? [], pathname) : null;
-  const knownPath = !!custom || !basename || basename === 'home' || Object.hasOwn(routes, basename)
-    || ['login', 'register', 'forgot-password', 'email-login', 'resend-verification', 'registration-success'].includes(basename);
-  if (page === 'not-found' && !knownPath) {
-    return <main className="min-h-dvh bg-background"><NotFoundPage /></main>;
-  }
-
-  // A local workspace exposes only its own pages, including direct URLs.
-  // Absent capabilities are unknown pages rather than platform permission prompts.
-  if (data.profile !== 'web-platform' && (
-    (Object.hasOwn(routes, basename) && !canAccess(page, data)) ||
-    ['home', 'login', 'register', 'forgot-password', 'email-login', 'resend-verification', 'registration-success', 'verify-email', 'reset-password'].includes(basename)
-  )) return <main className="min-h-dvh bg-background"><NotFoundPage /></main>;
-  // /home is public for guests and members; / remains the signed-in workspace.
-  const publicHome = data.identity_realm !== 'administrator';
-  const rootAuthFlow = !basename && (data.mfa_pending || authCallback || !!notice);
-  if (data.capabilities.authentication && publicHome && data.home_enabled && !rootAuthFlow && (basename === 'home' || (!basename && !data.current_user))) {
-    if (!basename) return <Navigate to="/home" replace />;
-    const props: PageProps = { page: 'overview', client, metadata: data, registry, theme, setTheme, refresh: () => void metadata.refetch() };
-    return <PagePropsProvider value={props}><HomePage {...props} /></PagePropsProvider>;
-  }
-  if (basename === 'home' && data.current_user) return <Navigate to="/" replace />;
-  if (data.capabilities.authentication && (!data.current_user || /^(verify-email|reset-password)$/.test(basename)) && client.web) {
-    const props: PageProps = { page: 'overview', client, metadata: data, registry, theme, setTheme, refresh: () => void metadata.refetch() };
-    // Guests get the real 404 page for unregistered paths instead of a misleading login form;
-    // registered pages (workspace and auth ones) keep the login wall. knownPath is shared with the standalone 404 gate above.
-    const Flow = basename === 'verify-email' ? VerifyEmailPage : basename === 'reset-password' ? ResetPasswordPage : !data.current_user && !knownPath ? NotFoundPage : LoginPage;
-    return <PagePropsProvider value={props}>
-      <div className="flex min-h-dvh flex-col bg-background">
-        <div className="flex flex-1 items-center justify-center px-4 py-8 sm:px-6 sm:py-6">
-          <div className="relative w-full max-w-[1200px] overflow-hidden rounded-3xl border border-line bg-background shadow-card">
-            <div className="absolute end-4 top-4 z-[45]"><ClientControls /></div>
-            <Flow {...props} />
-          </div>
-        </div>
-        <SiteFooter metadata={data} compact />
-      </div>
-    </PagePropsProvider>;
-  }
-
-  if (custom) {
-    if (data.mfa_enrollment_required) return <Navigate to="/" replace />;
-    const access = consoleAccess(custom, data);
-    return access ? <ConsoleView selection={custom} access={access} client={client} metadata={data} consoles={consoles ?? []} /> : <ForbiddenPage />;
-  }
-
-  // The OAuth consent page renders without workspace chrome for signed-in
-  // platform accounts; guests stay on the login wall above until they sign in.
-  if (page === 'authorize' && data.current_user) {
-    const props: PageProps = { page, client, metadata: data, registry, theme, setTheme, refresh: () => void metadata.refetch() };
-    return <PagePropsProvider value={props}>
-      <main className="min-h-dvh bg-background">
-        <Suspense fallback={<div className="flex min-h-dvh items-center justify-center p-6 text-sm text-muted" role="status">{t('页面加载中…')}</div>}>
-          <AuthorizePage {...props} />
-        </Suspense>
-      </main>
-    </PagePropsProvider>;
-  }
-
-  const administration = data.identity_realm === 'administrator';
-  const settingsLabel = t('基础设置');
-  const enrollment = !!data.mfa_enrollment_required;
-  const permitted = canAccess(page, data);
+  const enrollment = !!data?.mfa_enrollment_required;
   const refresh = () => { void metadata.refetch(); void router.invalidate(); };
-  // Permission denials render as a standalone status page without shell chrome, like the shared error routes.
-  if (!permitted) {
-    return <main className="min-h-dvh bg-background">{data.profile === 'web-platform' ? <ForbiddenPage /> : <NotFoundPage />}</main>;
-  }
-  const props: PageProps = { page, client, metadata: data, registry, theme, setTheme, refresh };
-  return <PagePropsProvider value={props}>
-    <WorkspaceLayout footer={<SiteFooter metadata={data} />}
-      canvas={page === 'overview' ? 'overview' : 'default'}
-      navigationOpen={mobileOpen}
-      onNavigationClose={() => setMobileOpen(false)}
-      contentClassName={page === 'site' ? 'settings-content' : ''}
-      navigationCollapsed={navCollapsed}
-      navigation={<SideNavigation page={page} data={data} client={client} onNavigate={() => setMobileOpen(false)} onAbout={() => { setMobileOpen(false); setAbout(true); }} administration={administration} onOpenAccount={() => openAccount('profile')} onOpenPassword={() => setPasswordOpen(true)} refresh={refresh} />}
-      header={<TopBar page={page} data={data} client={client} settingsLabel={settingsLabel} connection={metadata.isSuccess ? 'connected' : metadata.isPending ? 'pending' : 'error'} mobileOpen={mobileOpen} onOpenMobile={() => setMobileOpen(true)} onOpenAccount={() => openAccount('profile')} onOpenPassword={() => setPasswordOpen(true)} refresh={refresh} navToggleVisible={layout !== 'full'} />}
-      overlays={<>
-        {passwordOpen && client.web && <Suspense fallback={null}><PasswordDialog web={client.web} onClose={() => setPasswordOpen(false)} /></Suspense>}
-        {about && <About onClose={() => setAbout(false)} />}
-        {client.web && data.current_user && (accountLoaded || account.open || !!account.oidc) && <Suspense fallback={null}><AccountSettingsModal open={account.open} onClose={() => setAccount(state => ({ ...state, open: false }))} defaultPage={account.page} pinned={enrollment} client={client} metadata={data} refresh={refresh} oidc={account.oidc} /></Suspense>}
-      </>}
-    >
-      {enrollment && <p role="alert" className="mb-4 rounded-lg border border-line bg-primary-soft p-4 text-sm text-ink">{t('实例要求启用双重验证，请先完成安全设置。')}</p>}
-      {metadata.isPending
-        ? <StateCard tone="pending" icon={<Radio size={24} className="animate-pulse text-accent" />} title={t('正在连接 Go 核心')} detail={t('正在获取当前运行形态与能力信息…')} />
-        : metadata.isError
-          ? <StateCard tone="error" icon={<Radio size={26} className="text-danger" />} title={t('暂时无法连接核心')} detail={t(metadata.error.message)}
-              action={<Button onClick={() => void metadata.refetch()}><RotateCcw size={15} />{t('重新连接')}</Button>} />
-          : enrollment ? <StateCard tone="pending" icon={<ShieldCheck size={24}/>} title={t('正在打开安全设置')} detail={t('实例要求启用双重验证，请先完成安全设置。')}/>
-          : <div className="flex min-w-0 flex-col gap-3">
-              {!pageOwnsHeading(page) && <PageHeader title={t(routes[page].label)} />}
-              <Outlet />
-            </div>}
-    </WorkspaceLayout>
-  </PagePropsProvider>;
+  const content = (() => {
+    if (!data) {
+      // Boot failures share the status-page family; the code mirrors the real HTTP status whenever the transport captured one.
+      if (metadata.isError) {
+        const status = metadata.error instanceof AppError && metadata.error.code === 'HTTP_ERROR'
+          ? metadata.error.message.match(/\((\d{3})\)/)?.[1] ?? '503'
+          : '503';
+        return <ErrorPage standalone code={status} title={t('暂时无法连接核心')} detail={t(metadata.error.message)}>
+          <Button onClick={() => void metadata.refetch()}><RotateCcw size={15} aria-hidden="true" />{t('重新连接')}</Button>
+        </ErrorPage>;
+      }
+      return <div className="flex min-h-dvh items-center justify-center bg-background p-6">
+        <div className="flex items-center gap-2 text-sm text-muted" role="status">{t('正在连接 Go 核心')}</div>
+      </div>;
+    }
+
+    // A completed installation must not serve the wizard anymore: the server
+    // refuses reinstallation, and pageFromPath normalizes /install to overview,
+    // so without this redirect the shell would render the wizard in chrome.
+    if (data.installed && basename === 'install') {
+      return <Navigate to="/" replace />;
+    }
+
+    if (data.capabilities.installation && !data.installed && client.web) {
+      const props: PageProps = { page: 'overview', client, metadata: data, registry, theme, setTheme, refresh: () => void metadata.refetch() };
+      return <PagePropsProvider value={props}>
+        <div className="relative flex min-h-dvh flex-col bg-background">
+          <div className="absolute top-[15px] end-[20px] z-[45] rounded-lg border border-line bg-surface px-2 py-[5px] shadow-tint"><ClientControls /></div>
+          <InstallPage {...props} />
+          <SiteFooter metadata={data} compact />
+        </div>
+      </PagePropsProvider>;
+    }
+    if (data.maintenance_enabled && data.identity_realm !== 'administrator') {
+      return <main className="min-h-dvh bg-background">
+        <div className="fixed top-[15px] end-[20px] z-[45] rounded-lg border border-line bg-surface px-2 py-[5px] shadow-tint"><ClientControls /></div>
+        <ErrorPage standalone code="503" title={t('站点维护中')} detail={<>{t('站点暂时不可用，我们会尽快恢复。')}{data.maintenance_message ? <span className="block whitespace-pre-wrap break-words">{data.maintenance_message}</span> : null}</>}>
+          <Button variant="secondary" onClick={() => void metadata.refetch()}><RotateCcw size={15} aria-hidden="true" />{t('重新检查')}</Button>
+        </ErrorPage>
+      </main>;
+    }
+    // Unknown paths render as a standalone 404 for every visitor, before any auth gating.
+    // /home and the auth flows are not registered page keys either, so only truly unknown paths qualify.
+    const custom = data.profile === 'web-platform' && !isAdminRealm(data) ? consoleRoute(consoles ?? [], pathname) : null;
+    const knownPath = !!custom || !basename || basename === 'home' || Object.hasOwn(routes, basename)
+      || ['login', 'register', 'forgot-password', 'email-login', 'resend-verification', 'registration-success'].includes(basename);
+    if (page === 'not-found' && !knownPath) {
+      return <main className="min-h-dvh bg-background"><NotFoundPage /></main>;
+    }
+
+    // A local workspace exposes only its own pages, including direct URLs.
+    // Absent capabilities are unknown pages rather than platform permission prompts.
+    if (data.profile !== 'web-platform' && (
+      (Object.hasOwn(routes, basename) && !canAccess(page, data)) ||
+      ['home', 'login', 'register', 'forgot-password', 'email-login', 'resend-verification', 'registration-success', 'verify-email', 'reset-password'].includes(basename)
+    )) return <main className="min-h-dvh bg-background"><NotFoundPage /></main>;
+    // /home is public for guests and members; / remains the signed-in workspace.
+    const publicHome = data.identity_realm !== 'administrator';
+    const rootAuthFlow = !basename && (data.mfa_pending || authCallback || !!notice);
+    if (data.capabilities.authentication && publicHome && data.home_enabled && !rootAuthFlow && (basename === 'home' || (!basename && !data.current_user))) {
+      if (!basename) return <Navigate to="/home" replace />;
+      const props: PageProps = { page: 'overview', client, metadata: data, registry, theme, setTheme, refresh: () => void metadata.refetch() };
+      return <PagePropsProvider value={props}><HomePage {...props} /></PagePropsProvider>;
+    }
+    if (basename === 'home' && data.current_user) return <Navigate to="/" replace />;
+    if (data.capabilities.authentication && (!data.current_user || /^(verify-email|reset-password)$/.test(basename)) && client.web) {
+      const props: PageProps = { page: 'overview', client, metadata: data, registry, theme, setTheme, refresh: () => void metadata.refetch() };
+      // Guests get the real 404 page for unregistered paths instead of a misleading login form;
+      // registered pages (workspace and auth ones) keep the login wall. knownPath is shared with the standalone 404 gate above.
+      const Flow = basename === 'verify-email' ? VerifyEmailPage : basename === 'reset-password' ? ResetPasswordPage : !data.current_user && !knownPath ? NotFoundPage : LoginPage;
+      return <PagePropsProvider value={props}>
+        <div className="flex min-h-dvh flex-col bg-background">
+          <div className="flex flex-1 items-center justify-center px-4 py-8 sm:px-6 sm:py-6">
+            <div className="relative w-full max-w-[1200px] overflow-hidden rounded-3xl border border-line bg-background shadow-card">
+              <div className="absolute end-4 top-4 z-[45]"><ClientControls /></div>
+              <Flow {...props} />
+            </div>
+          </div>
+          <SiteFooter metadata={data} compact />
+        </div>
+      </PagePropsProvider>;
+    }
+
+    if (custom) {
+      if (data.mfa_enrollment_required) return <Navigate to="/" replace />;
+      const access = consoleAccess(custom, data);
+      return access ? <ConsoleView selection={custom} access={access} client={client} metadata={data} consoles={consoles ?? []} /> : <ForbiddenPage client={client} metadata={data} landing={workspaceHomePath(data)} />;
+    }
+
+    // The OAuth consent page renders without workspace chrome for signed-in
+    // platform accounts; guests stay on the login wall above until they sign in.
+    if (page === 'authorize' && data.current_user) {
+      const props: PageProps = { page, client, metadata: data, registry, theme, setTheme, refresh: () => void metadata.refetch() };
+      return <PagePropsProvider value={props}>
+        <main className="min-h-dvh bg-background">
+          <Suspense fallback={<div className="flex min-h-dvh items-center justify-center p-6 text-sm text-muted" role="status">{t('页面加载中…')}</div>}>
+            <AuthorizePage {...props} />
+          </Suspense>
+        </main>
+      </PagePropsProvider>;
+    }
+
+    const administration = data.identity_realm === 'administrator';
+    const settingsLabel = t('基础设置');
+    const permitted = canAccess(page, data);
+    // Permission denials render as standalone status pages without shell chrome,
+    // like the shared error routes. They resolve through the account's landing
+    // path (backend workspace_home, console fallback): the workspace root and the
+    // signed-in login path redirect there, deep links keep the page-level 403
+    // with exits, and an account without any granted page reaches the terminal
+    // no-access state instead of a dead-end loop. A deep link from an account
+    // that holds the management workspace keeps the page-level 403 even without
+    // a landing in this realm — the terminal copy would be false for it. The
+    // forced 2FA enrollment keeps its pinned security modal reachable from
+    // every denial state.
+    if (!permitted) {
+      if (data.profile !== 'web-platform') return <main className="min-h-dvh bg-background"><NotFoundPage /></main>;
+      const consoleMatch = (consoles ?? []).find(item => consoleAccess({ console: item, pageID: '', rest: [] }, data));
+      const landing = workspaceHomePath(data) || (consoleMatch ? consoleHref(consoleMatch.id) : '');
+      // Personal-center callbacks must open their modal before navigation;
+      // a completed login can immediately resolve its granted workspace.
+      if (page === 'overview' && !accountCallback && landing && landing !== pathname) return <Navigate to={landing} replace />;
+      if (page !== 'overview' && (landing || data.admin_path)) {
+        return <main className="min-h-dvh bg-background">
+          <ForbiddenPage client={client} metadata={data} landing={landing} adminHref={data.admin_path} />
+        </main>;
+      }
+      return <main className="min-h-dvh bg-background"><NoAccessPage client={client} metadata={data} /></main>;
+    }
+    const props: PageProps = { page, client, metadata: data, registry, theme, setTheme, refresh };
+    return <PagePropsProvider value={props}>
+      <WorkspaceLayout footer={<SiteFooter metadata={data} />}
+        canvas={page === 'overview' ? 'overview' : 'default'}
+        navigationOpen={mobileOpen}
+        onNavigationClose={() => setMobileOpen(false)}
+        contentClassName={page === 'site' ? 'settings-content' : ''}
+        navigationCollapsed={navCollapsed}
+        navigation={<SideNavigation page={page} data={data} client={client} onNavigate={() => setMobileOpen(false)} onAbout={() => { setMobileOpen(false); setAbout(true); }} administration={administration} onOpenAccount={() => openAccount('profile')} onOpenPassword={() => setPasswordOpen(true)} refresh={refresh} />}
+        header={<TopBar page={page} data={data} client={client} settingsLabel={settingsLabel} connection={metadata.isSuccess ? 'connected' : metadata.isPending ? 'pending' : 'error'} mobileOpen={mobileOpen} onOpenMobile={() => setMobileOpen(true)} onOpenAccount={() => openAccount('profile')} onOpenPassword={() => setPasswordOpen(true)} refresh={refresh} navToggleVisible={layout !== 'full'} />}
+        overlays={<>
+          {passwordOpen && client.web && <Suspense fallback={null}><PasswordDialog web={client.web} onClose={() => setPasswordOpen(false)} /></Suspense>}
+          {about && <About onClose={() => setAbout(false)} />}
+        </>}
+      >
+        {enrollment && <p role="alert" className="mb-4 rounded-lg border border-line bg-primary-soft p-4 text-sm text-ink">{t('实例要求启用双重验证，请先完成安全设置。')}</p>}
+        {metadata.isPending
+          ? <StateCard tone="pending" icon={<Radio size={24} className="animate-pulse text-accent" />} title={t('正在连接 Go 核心')} detail={t('正在获取当前运行形态与能力信息…')} />
+          : metadata.isError
+            ? <StateCard tone="error" icon={<Radio size={26} className="text-danger" />} title={t('暂时无法连接核心')} detail={t(metadata.error.message)}
+                action={<Button onClick={() => void metadata.refetch()}><RotateCcw size={15} />{t('重新连接')}</Button>} />
+            : enrollment ? <StateCard tone="pending" icon={<ShieldCheck size={24}/>} title={t('正在打开安全设置')} detail={t('实例要求启用双重验证，请先完成安全设置。')}/>
+            : <div className="flex min-w-0 flex-col gap-3">
+                {!pageOwnsHeading(page) && <PageHeader title={t(routes[page].label)} />}
+                <Outlet />
+              </div>}
+      </WorkspaceLayout>
+    </PagePropsProvider>;
+  })();
+  // Keep one modal at a stable position outside page gates. Enrollment pins it
+  // but does not own its lifetime: enabling TOTP refreshes policy while the
+  // security panel still holds the one-time recovery codes and OIDC result.
+  return <>{content}
+    {client.web && data?.current_user && (accountLoaded || account.open || !!account.oidc) && <Suspense fallback={null}><AccountSettingsModal key={data.current_user.id} open={account.open} onClose={() => setAccount(state => ({ ...state, open: false }))} defaultPage={account.page} pinned={enrollment} client={client} metadata={data} refresh={refresh} oidc={account.oidc} /></Suspense>}
+  </>;
+
 }
 
 function SideNavigation({ page, data, client, onNavigate, onAbout, administration, onOpenAccount, onOpenPassword, refresh }: {

@@ -5,7 +5,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { createColumnHelper, createPaginatedRowModel, rowPaginationFeature, tableFeatures, useTable, type PaginationState, type TableOptions } from '@tanstack/react-table';
 import { ScrollText } from 'lucide-react';
 import type { McpCall } from '@unicore/sdk';
-import { Badge, Button, Modal, SimpleSelect, selectOptions } from '@unicore/ui';
+import { Badge, Button, Input, Modal, SimpleSelect, selectOptions } from '@unicore/ui';
 import { currentLocale, t, useI18n, useLocale } from '../../../i18n';
 import { ListPageShell } from '../../../components/page-shells';
 import type { PageProps } from '../../../router';
@@ -93,8 +93,12 @@ export function AdminAiCallsPage({ client }: PageProps) {
         maxLength: 128,
         onChange: value => { setFilters(current => ({ ...current, name: value })); setPage(1); },
       },
-      filters: <SimpleSelect label={t('按状态筛选')} value={filters.status} onChange={value => { setFilters(current => ({ ...current, status: value })); setPage(1); }} aria-label={t('按状态筛选')}
-        options={selectOptions(<>{<option value="">{t('全部状态')}</option>}{statuses.map(status => <option key={status} value={status}>{status === 'succeeded' ? t('成功') : status === 'failed' ? t('失败') : status === 'denied' ? t('已拒绝') : status === 'rate_limited' ? t('限流') : status === 'cancelled' ? t('已取消') : status === 'timed_out' ? t('超时') : status === 'input_invalid' ? t('参数无效') : t('服务错误')}</option>)}</>)} />,
+      filters: <div className="flex flex-wrap items-center gap-2">
+        <SimpleSelect label={t('按状态筛选')} value={filters.status} onChange={value => { setFilters(current => ({ ...current, status: value })); setPage(1); }} aria-label={t('按状态筛选')}
+          options={selectOptions(<>{<option value="">{t('全部状态')}</option>}{statuses.map(status => <option key={status} value={status}>{status === 'succeeded' ? t('成功') : status === 'failed' ? t('失败') : status === 'denied' ? t('已拒绝') : status === 'rate_limited' ? t('限流') : status === 'cancelled' ? t('已取消') : status === 'timed_out' ? t('超时') : status === 'input_invalid' ? t('参数无效') : t('服务错误')}</option>)}</>)} />
+        <Input className="w-56 font-mono text-xs" label={t('按操作者筛选')} placeholder={t('按操作者筛选')} maxLength={64} autoComplete="off"
+          aria-label={t('按操作者筛选')} value={filters.actor_id} onChange={event => { setFilters(current => ({ ...current, actor_id: event.target.value.trim() })); setPage(1); }} />
+      </div>,
     }}
     table={{
       table,

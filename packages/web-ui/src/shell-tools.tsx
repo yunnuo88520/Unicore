@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowUp, CheckCircle2, ExternalLink, History, RefreshCw } from 'lucide-react';
 import type { AppClient, Bootstrap } from '@unicore/sdk';
-import { canAccess } from './routes';
+import { canAccess, routes, type Page } from './routes';
 import { t, useLocale } from './i18n';
 import { Button, Tooltip } from '@unicore/ui';
 
@@ -13,6 +13,18 @@ export const workspaceLinks = {
   documentation: 'https://github.com/yunnuo88520/Unicore/tree/main/docs',
   quickStart: 'https://github.com/yunnuo88520/Unicore#readme',
 };
+
+/** Landing path of the signed-in account: the backend-resolved workspace_home,
+ * accepted only while the local route registry still grants access, so registry
+ * drift degrades to the no-access terminal state instead of a redirect loop.
+ * Empty means the account can open no registered page at all. */
+export function workspaceHomePath(metadata?: Bootstrap): string {
+  const home = metadata?.workspace_home;
+  if (!home) return '';
+  if (home === '/') return canAccess('overview', metadata) ? '/' : '';
+  const id = home.replace(/^\//, '').split('?')[0] as Page;
+  return Object.hasOwn(routes, id) && canAccess(id, metadata) ? home : '';
+}
 
 export function VersionBadge({ client, metadata, onOpen }: { client: AppClient; metadata?: Bootstrap; onOpen: () => void }) {
   useLocale();

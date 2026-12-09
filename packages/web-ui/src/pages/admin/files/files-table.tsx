@@ -1,34 +1,28 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Catalog table with thumbnails, purpose tags and per-row governance actions.
 import { useMemo } from 'react';
-import { createColumnHelper, tableFeatures, useTable } from '@tanstack/react-table';
+import { createColumnHelper, type ColumnDef, tableFeatures, useTable } from '@tanstack/react-table';
 import { Download, Eye, File as FilePlaceholderIcon, Info, Trash2 } from 'lucide-react';
 import type { FileCatalogEntry, FileCatalogClient, StorageLocation } from '@unicore/sdk';
-import { Badge, Button, Checkbox } from '@unicore/ui';
+import { Badge, Button } from '@unicore/ui';
 import { t, useLocale } from '../../../i18n';
-import { DataTable } from '../../../components/data-table';
+import { DataTable, type DataTableSelection } from '../../../components/data-table';
 import { FileThumb } from './file-thumb';
 import { creatorLabel, formatDate, formatSize, locationName, purposeLabel, stateLabel } from './shared';
 
-const features = tableFeatures({});
-const column = createColumnHelper<typeof features, FileCatalogEntry>();
+export const fileTableFeatures = tableFeatures({});
+const column = createColumnHelper<typeof fileTableFeatures, FileCatalogEntry>();
 
-export function FilesTable({ entries, locations, catalog, pending, busy, error, onRetry, selected, onToggle, onToggleAll, onPreview, onDetail, onDelete, onDownload }: {
+export function FilesTable({ entries, locations, catalog, pending, busy, error, onRetry, selectionColumn, selection, onPreview, onDetail, onDelete, onDownload }: {
   entries: FileCatalogEntry[]; locations: StorageLocation[] | undefined; catalog: FileCatalogClient;
   pending: boolean; busy: boolean; error: { message: string } | null; onRetry: () => void;
-  selected: string[]; onToggle: (id: string, checked: boolean) => void; onToggleAll: (checked: boolean) => void;
+  selectionColumn?: ColumnDef<typeof fileTableFeatures, FileCatalogEntry, unknown>;
+  selection?: DataTableSelection<FileCatalogEntry>;
   onPreview: (entry: FileCatalogEntry) => void; onDetail: (entry: FileCatalogEntry) => void; onDelete: (entry: FileCatalogEntry) => void; onDownload: (entry: FileCatalogEntry) => void;
 }) {
   const locale = useLocale();
   const columns = useMemo(() => column.columns([
-    column.display({ id: 'select', header: () => {
-      const selectable = entries.filter(item => item.file.capabilities.delete);
-      const checked = selectable.length > 0 && selectable.every(item => selected.includes(item.file.file_id));
-      return <Checkbox aria-label={t('选择本页可删除文件')} checked={checked} disabled={!selectable.length} onChange={onToggleAll} />;
-    }, cell: context => {
-      const file = context.row.original.file;
-      return <Checkbox aria-label={t('选择文件 {{name}}', { name: file.original_name })} checked={selected.includes(file.file_id)} disabled={!file.capabilities.delete} onChange={checked => onToggle(file.file_id, checked)} />;
-    } }),
+    ...(selectionColumn ? [selectionColumn] : []),
     column.display({ id: 'name', header: t('文件名'), cell: context => {
       const entry = context.row.original;
       const expired = entry.file.state === 'ready' && entry.file.expires_at > 0 && entry.file.expires_at <= Math.floor(Date.now() / 1000);
@@ -56,9 +50,9 @@ export function FilesTable({ entries, locations, catalog, pending, busy, error, 
         {entry.file.capabilities.delete && <Button variant="ghost" size="icon" className="text-muted hover:bg-danger/10 hover:text-danger" title={t('删除文件')} aria-label={t('删除文件 {{name}}', { name: entry.file.original_name })} onClick={() => onDelete(entry)}><Trash2 size={14} /></Button>}
       </div>;
     } }),
-  ]), [catalog, entries, locale, locations, onDelete, onDetail, onDownload, onPreview, onToggle, onToggleAll, selected]);
-  const table = useTable({ features, columns, data: entries });
-  return <DataTable table={table} pending={pending} busy={busy} error={error} onRetry={onRetry}
+  ]), [catalog, entries, locale, locations, onDelete, onDetail, onDownload, onPreview, selectionColumn]);
+  const table = useTable({ features: fileTableFeatures, columns, data: entries });
+  return <DataTable table={table} pending={pending} busy={busy} error={error} onRetry={onRetry} selection={selection}
     className="[&_th]:whitespace-nowrap [&_th]:px-3 [&_td]:px-3" compactHiddenColumns={['purpose', 'size', 'creator', 'created']} wrapperClassName="max-w-full"
     empty={{ icon: FilePlaceholderIcon, title: t('没有匹配的文件'), hint: t('更改搜索或筛选条件后重试。') }} />;
 }

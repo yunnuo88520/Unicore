@@ -26,7 +26,7 @@ export type DataTableToolbarProps = {
   filters?: ReactNode;
   /** Filter controls rendered alongside search. */
   children?: ReactNode;
-  /** Primary or batch actions pinned to the trailing edge, before the column menu. */
+  /** Primary toolbar actions pinned to the trailing edge, before the column menu; selected-row bulk actions belong to the shared floating bar. */
   actions?: ReactNode;
   columnMenu?: { entries: readonly ColumnMenuEntry[]; onToggle: (id: string, visible: boolean) => void };
   className?: string;

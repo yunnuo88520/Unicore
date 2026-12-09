@@ -13,7 +13,7 @@
 | 主题与布局控件 | AppearanceDrawer / AppearanceControls | 选项来自 preferenceOptions，标签满足完整类型映射；控件固定 LTR，工作区统一 LTR |
 | 表单与校验 | `@unicore/form` / useAppForm、AppForm、AppField | 契约约束经 constraintsToZod 生成 Zod schema 驱动 RHF；label/hint 收已翻译 ReactNode；服务端 AppError.fields 用 applyServerError 合并（聚焦限本表单）、pending 防重；新建/编辑实体默认 FormDrawer + AppForm `layout="panel"`，AppFormBody 独立滚动，AppFormFooter 固定操作 |
 | 反馈与控件 | `@unicore/ui`（useMessage / FormDrawer / Modal / ConfirmDialog / Tabs / Switch / Tooltip / Table 等） | 使用统一消息、焦点/关闭和键盘行为，避免自写重复弹层；Modal 用于确认、查看与短临时任务 |
-| 列表与页面骨架 | `@unicore/web-ui/shells`（`ListPageShell` / `FormPageShell`）与 `components/data-table` | 列表页优先组合 `ListPageShell`（统一工具栏对齐、骨架加载、错误重试、空态、分页），配置/页面表单优先组合 `FormPageShell` + `FormSection` + `FormGrid`（限制宽度 `max-w-5xl`、上置标签），禁止逐页手写 TanStack Table 装配循环或超宽屏裸拉表单；页面仍负责取数、权限与列定义 |
+| 列表与页面骨架 | `@unicore/web-ui/shells`（`ListPageShell` / `FormPageShell`）与 `@unicore/web-ui/data-table` | 列表页优先组合 `ListPageShell`（统一工具栏对齐、骨架加载、错误重试、空态、分页），配置/页面表单优先组合 `FormPageShell` + `FormSection` + `FormGrid`（限制宽度 `max-w-5xl`、上置标签），禁止逐页手写 TanStack Table 装配循环或超宽屏裸拉表单；页面仍负责取数、权限与列定义。行选择统一用 `useDataTableSelection` + `DataTable` 的 `selection`，批量操作进入固定浮动条，不在列表流中插入已选块 |
 | 路由加载占位 | `packages/web-ui/src/components/page-loader.tsx` | 按 page key 登记 dashboard/list/cards/feed/form/monitor/editor/content；笔记卡片、事件流与表格分别匹配各自结构，路由 pending 与 lazy fallback 共用类型，特殊路由通过 skeleton 覆盖；未知页面使用中性内容占位。页面请求加载仍由自身数据组件呈现 |
 | 站点页脚 | `SiteFooter` + `WorkspaceLayout` | 版权独立一行居中，备案与自定义内容可换行；短页由 flex + mt-auto 推到底部，末行距底部 12px（compact 为 16px），main 不叠加底部留白；长页随内容延伸，不使用覆盖正文的 fixed 定位 |
 | 富文本 | `@unicore/ui/editor` / RichTextEditor | Tiptap 受限标签、选择范围、变量插入、源码净化、纯文本粘贴；服务端再次校验，场景页复用组件 |
@@ -37,7 +37,7 @@ return <button aria-label={t('保存')}>{t('保存')}</button>;
 
 静态检查不能证明动态数据与任意新流程的全部状态。新增界面仍必须实际切换中英文，验证 loading/empty/error/success、表单错误、消息、弹窗与英文长标签；在 preferences.spec.ts 的英文巡检加入新的管理页/标签。布局改动运行 layout.spec.ts，覆盖 375/767/768/850/900/1280px、三种布局/侧栏、两种内容宽度，含旧 RTL 数据恢复 LTR，并断言正文未被导航覆盖，而非只检查 scrollWidth。桌面共享改动还需真实 Wails 窗口，不能用 HTTP 替代。
 
-列表页优先使用 `ListPageShell`（或组合 `PageHeader` + `DataTableToolbar` + `DataTable` + `DataTablePagination`），不再外包多层 `Card`/`CardContent`；独立业务分区使用 `PageSection`、`DescriptionList` 或 `FormSection`，不重复页面标题；加载/空态/错误态不移除页面标题。边框与语义表面构成默认层次，不按页面硬编码颜色、主题或阴影。功能性加载、进度和展开动效沿用共享原语并尊重减少动态偏好；具体限制见 [UI 组件约定](../product/ui-conventions.md)。
+列表页优先使用 `ListPageShell`（或组合 `PageHeader` + `DataTableToolbar` + `DataTable` + `DataTablePagination`），不再外包多层 `Card`/`CardContent`；独立业务分区使用 `PageSection`、`DescriptionList` 或 `FormSection`，不重复页面标题；加载/空态/错误态不移除页面标题。边框与语义表面构成默认层次，不按页面硬编码颜色、主题或阴影。行选择后的批量操作使用共享浮动选择条（`DataTable` 的 `selection` / `SelectionActionBar`），不插入已选块、不改变表格顶部位置；页面继续持有权限、确认、mutation 与选择载荷。功能性加载、进度和展开动效沿用共享原语并尊重减少动态偏好；具体限制见 [UI 组件约定](../product/ui-conventions.md)。
 
 管理端操作日志与邮件模板复用这些入口，详见 [管理工具](admin-tools.md)。模板正文/主题属于业务内容，语言巡检仅排除输入及 `.rich-content`/`.tiptap` 排版层，不跳过整个页面。
 
@@ -55,4 +55,4 @@ return <button aria-label={t('保存')}>{t('保存')}</button>;
 
 ### 桌面长页面与页脚
 
-`WorkspaceLayout` 的 `footer` 插槽独立于 `main-content`，由组合入口传入 `SiteFooter`。macOS Wails 的共享 shell 扣除 28px 标题条与 inset/floating 外框后固定窗口高度，正文在 `main-content` 内纵向滚动，顶栏与页脚不随长页面移出窗口；Web 继续使用文档滚动。业务页面不设置窗口高度、页脚定位或侧栏偏移。布局验收同时覆盖长概览、720px 窗口、三种侧栏与原生标题条几何。
+`WorkspaceLayout` 的 `footer` 插槽独立于 `main-content`，由组合入口传入 `SiteFooter`。macOS Wails 的共享 shell 扣除 28px 标题条与 inset/floating 外框后固定窗口高度，正文在 `main-content` 内纵向滚动，顶栏与页脚不随长页面移出窗口；Web 继续使用文档滚动。业务页面不设置窗口高度、页脚定位或侧栏偏移。批量选择浮条是选择期间的瞬态 fixed 浮层，上移避开页脚版权行，不改变表格、分页或页脚几何，选择清空即移除；不得把它做成常驻底部 dock。布局验收同时覆盖长概览、720px 窗口、三种侧栏与原生标题条几何。

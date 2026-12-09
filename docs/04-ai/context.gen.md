@@ -31,6 +31,7 @@
 | uiCalendar | [packages/ui/src/calendar/index.ts](../../packages/ui/src/calendar/index.ts) |
 | uiComposites | [packages/ui/src/composites/index.ts](../../packages/ui/src/composites/index.ts) |
 | uiDataGrid | [packages/ui/src/data-grid/index.ts](../../packages/ui/src/data-grid/index.ts) |
+| uiDataTable | [packages/web-ui/src/components/data-table/index.ts](../../packages/web-ui/src/components/data-table/index.ts) |
 | formLayer | [packages/form/src/form.tsx](../../packages/form/src/form.tsx) |
 | session | [packages/web-ui/src/session.tsx](../../packages/web-ui/src/session.tsx) |
 | migrations | [migrations](../../migrations) |

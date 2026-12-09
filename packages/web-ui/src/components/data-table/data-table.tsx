@@ -7,6 +7,7 @@ import { flexRender, type Cell, type Row, type RowData, type Table as TableInsta
 import { Button, Skeleton, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@unicore/ui';
 import { cn } from '@unicore/ui/cn';
 import { t } from '../../i18n';
+import { DataTableSelectionBar, type DataTableSelection } from './data-table-selection';
 
 export type DataTableEmptyProps = { icon?: LucideIcon; title: string; hint?: string; action?: ReactNode };
 
@@ -61,10 +62,12 @@ export type DataTableProps<TFeatures extends TableFeatures, TData extends RowDat
   wrapperClassName?: string;
   /** Columns omitted below sm when their content is included in a compact cell. */
   compactHiddenColumns?: readonly string[];
+  /** Row selection presentation; the floating bar stays outside the table flow and disappears at zero count. */
+  selection?: DataTableSelection<TData>;
 };
 
 export function DataTable<TFeatures extends TableFeatures, TData extends RowData>({
-  table, pending = false, busy = false, error, onRetry, empty, afterRow, pendingRows = 5, className, wrapperClassName, compactHiddenColumns,
+  table, pending = false, busy = false, error, onRetry, empty, afterRow, pendingRows = 5, className, wrapperClassName, compactHiddenColumns, selection,
 }: DataTableProps<TFeatures, TData>) {
   const columnClass = (id: string) => compactHiddenColumns?.includes(id) ? 'max-sm:hidden' : undefined;
   const leafHeaders = table.getHeaderGroups().at(-1)?.headers ?? [];
@@ -81,25 +84,32 @@ export function DataTable<TFeatures extends TableFeatures, TData extends RowData
     : emptyState
       ? <div className="flex min-h-40 justify-center px-4 py-8"><DataTableEmpty icon={empty?.icon} title={empty?.title ?? t('暂无数据')} hint={empty?.hint} action={empty?.action} /></div>
       : null;
-  return <div className={cn('min-w-0 overflow-hidden rounded-lg border border-line bg-surface', wrapperClassName)} aria-busy={pending || busy || undefined}>
-    {emptyBlock ?? <Table className={className}>
-      <TableHeader>
-        {table.getHeaderGroups().map(group => <TableRow key={group.id} className="hover:bg-transparent">
-          {group.headers.map(header => <TableHead key={header.id} className={columnClass(header.column.id)} aria-sort={ariaSortOf(header.column)}>{header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}</TableHead>)}
-        </TableRow>)}
-      </TableHeader>
-      <TableBody>
-        {pending
-          ? Array.from({ length: pendingRows }, (_, index) => <TableRow key={index}>
-              <TableCell colSpan={columnCount}><Skeleton className={cn('h-5', SKELETON_WIDTHS[index % SKELETON_WIDTHS.length])} /></TableCell>
-            </TableRow>)
-          : rows.map(row => <Fragment key={row.id}>
-                  <TableRow>
-                    {cellsOf(row).map(cell => <TableCell key={cell.id} className={columnClass(cell.column.id)}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>)}
-                  </TableRow>
-                  {afterRow?.(row)}
-                </Fragment>)}
-      </TableBody>
-    </Table>}
-  </div>;
+  const rowSelected = (row: Row<TFeatures, TData>) => {
+    if (!selection?.selectedKeys || !selection.getRowKey) return false;
+    return selection.selectedKeys.has(selection.getRowKey(row.original));
+  };
+  return <>
+    <div className={cn('min-w-0 overflow-hidden rounded-lg border border-line bg-surface', wrapperClassName)} aria-busy={pending || busy || undefined}>
+      {emptyBlock ?? <Table className={className}>
+        <TableHeader>
+          {table.getHeaderGroups().map(group => <TableRow key={group.id} className="hover:bg-transparent">
+            {group.headers.map(header => <TableHead key={header.id} className={columnClass(header.column.id)} aria-sort={ariaSortOf(header.column)}>{header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}</TableHead>)}
+          </TableRow>)}
+        </TableHeader>
+        <TableBody>
+          {pending
+            ? Array.from({ length: pendingRows }, (_, index) => <TableRow key={index}>
+                <TableCell colSpan={columnCount}><Skeleton className={cn('h-5', SKELETON_WIDTHS[index % SKELETON_WIDTHS.length])} /></TableCell>
+              </TableRow>)
+            : rows.map(row => <Fragment key={row.id}>
+                    <TableRow data-state={rowSelected(row) ? 'selected' : undefined}>
+                      {cellsOf(row).map(cell => <TableCell key={cell.id} className={columnClass(cell.column.id)}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>)}
+                    </TableRow>
+                    {afterRow?.(row)}
+                  </Fragment>)}
+        </TableBody>
+      </Table>}
+    </div>
+    {selection && <DataTableSelectionBar selection={selection} />}
+  </>;
 }

@@ -7,7 +7,7 @@ Unicore 共享 UI 层：基于 Radix UI、原生控件与 Tailwind v4 设计令�
 
 | 模块 | 导入路径 | 说明 |
 | --- | --- | --- |
-| 组件 barrel | `@unicore/ui` | Alert/Breadcrumb/Button/Card/Drawer/EmptyState/Kbd/PageHeader/Popover/RadioGroup/StatCard/Input/Checkbox/Switch/Select/Tabs/Dialog/Modal/ConfirmDialog/DropdownMenu/Table/Tooltip/Message 等 |
+| 组件 barrel | `@unicore/ui` | Alert/Breadcrumb/Button/Card/Drawer/EmptyState/Kbd/PageHeader/Popover/RadioGroup/StatCard/Input/Checkbox/Switch/Select/Tabs/Dialog/Modal/ConfirmDialog/DropdownMenu/Table/Tooltip/Message/SelectionActionBar 等 |
 | `cn` | `@unicore/ui/cn` | clsx + tailwind-merge |
 | i18n 桩 | `@unicore/ui/i18n` | `t`/`useLocale`/`useI18n`/`defineMessages`/`setTranslator` |
 | 消息 | `@unicore/ui/message` | MessageProvider/useMessage（五态、自动消失） |
@@ -86,3 +86,4 @@ message.success(t('已保存')); // success/info/warning/error/loading
 - 日历不提供重复事件引擎或预约服务；Agent/Composer/Search 等组合件不提供模型调用、检索、认证、配额或上传服务。
 - 工作区固定 LTR，只由 WorkspaceLayout 负责壳层占位；Sidebar 组合件不能成为第二套工作区布局。正文页首使用 PageHeader（默认 h1），顶栏标题/面包屑不能替代正文标题。
 - 组件不负责权限与数据获取，页面层（`@unicore/web-ui`）负责；Platform 与 Standalone 两载体共享 UI，不向 CLI 引入图形依赖。
+- `SelectionActionBar` 只呈现计数、清空和动作描述符，不持有选择状态、不提交业务变更；固定层不进入列表文档流。行选择列、选中记录与 DataTable 接线在 `@unicore/web-ui/data-table`，页面仍需提供权限、确认与 mutation。

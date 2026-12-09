@@ -38,6 +38,8 @@ setTranslator(t);
 | FormSection / FormGrid / FormActionsBar | `@unicore/ui` | 配置/表单分段（左标题说明 + 右 `outlined` 卡片，自动注入上置标签）、响应式双列字段网格与底部操作栏 |
 | DescriptionList | `@unicore/ui` | 结构化只读键值展示卡片（支持 1–3 列与跨列） |
 | ListPageShell / FormPageShell | `@unicore/web-ui/shells` | 列表页与配置/表单页标准骨架；内置加载骨架、错误重试、宽度约束与组件节奏 |
+| DataTable 套件（含行选择） | `@unicore/web-ui/data-table` | 标准表、工具栏、分页、行操作、选择列与浮动选择条；页面持有数据、权限、确认与 mutation |
+| SelectionActionBar | `@unicore/ui` | 行选择浮动操作条：计数、清空与功能操作描述符；固定层不进入文档流，不承载业务权限或提交 |
 | StatCard | `@unicore/ui` | 仪表盘指标卡；支持 Card 的 `variant="soft"`；图标默认降噪，`tone="success"` 只用于承载语义的状态 |
 | EmptyState | `@unicore/ui` | 空/加载/错误三态；`icon/title/description/action`，原生 role 透传，外壳由调用方决定 |
 | Input / Textarea / NativeSelect | `@unicore/ui` | 共享控制面样式，`aria-invalid` 自动切换警示色 |
@@ -112,6 +114,7 @@ function PartnerShell({ workspaces }: ConsoleShellProps) {
 | `@unicore/ui/charts` | 独立图表卡片与数据工具 | 受控业务数据 + 语义配色 + 数据表替代视图，见下文 |
 | `@unicore/ui/composites` | Agent、Composer、认证/设置表面、通知、任务、问卷与检索活动 | 独立可组合 UI，无对应业务服务，见下文 |
 | `@unicore/ui/data-grid` | DataGrid 与纯变换/历史工具 | 本地可编辑数据矩阵；不同于下文业务列表 DataTable |
+| `@unicore/web-ui/data-table` | DataTable / DataTableToolbar / DataTablePagination / DataTableSelectionBar / useDataTableSelection | 业务列表套件；选择记录由页面持有，浮条只呈现计数与操作描述符 |
 
 控件 API 按各自 Props 接线，不把所有控件统一当作 `value/onChange`。静态文案登记双语 key，渲染时翻译；业务标签与用户内容按组件的数据契约传入，不把样本当作真实业务。
 
@@ -186,6 +189,30 @@ const table = useTable({ features, columns, data: list.data?.items ?? [], meta, 
 - 骨架加载、错误重试（role=alert）、图标空态由 `DataTable` 内建；`empty` 的图标/标题/提示由调用方提供中英文。
 - 业务数据（名称、备注、时间）不过翻译；套件自带的按钮与提示文案已含中英文词条。
 - 特殊表格（树形编辑、行内编辑矩阵、选择器）可继续直接组合 `@unicore/ui` Table 原语，不必强行套用套件。
+
+行选择与批量操作：
+
+```tsx
+import { selectionDeleteAction, useDataTableSelection } from '@unicore/web-ui/data-table';
+
+const rowSelection = useDataTableSelection(features, {
+  rows: items,
+  getKey: item => item.id,
+  isSelectable: item => item.capabilities.delete,
+  labels: { selectAll: t('选择本页可删除项'), selectRow: item => t('选择 {{name}}', { name: item.name }) },
+});
+
+<DataTable table={table} selection={{
+  ...rowSelection.selection,
+  actions: [selectionDeleteAction({ label: t('批量删除'), onSelect: () => setConfirm(rowSelection.selected) })],
+}} />
+```
+
+- 选择列由套件生成：表头全选只覆盖当前页可选中行并支持半选，不可选行禁用；选中行复用 `data-state="selected"` 的 `primary-soft` 表面。是否跨页保留由页面决定，筛选/刷新/翻页可调用 `rowSelection.clear()`；选择记录保留完整行对象，因此版本号等并发字段不会丢。
+- 选中后自动渲染 `DataTableSelectionBar`：固定底部但上移到页脚版权行之上、`z-20`、不占文档流，表格顶部和分页位置不因选中变化；桌面用宿主 `--shell-navigation-space` 对齐内容列，缺失时回退视口居中。它是选择期间的瞬态覆盖层，不应变成常驻底部 dock，也不替代 `SiteFooter`。
+- `actions` 是功能操作描述符（label/icon/variant/onSelect/disabled/pending/showLabel），复杂控件放 `extra`；删除项可用 `selectionDeleteAction` 统一图标与危险样式。权限过滤、`ConfirmDialog`、SDK mutation、部分失败反馈和清空/保留选择仍由页面负责；共享套件不取数、不授权、不提交。
+- 没有真实批量后端的列表不要仅用客户端循环伪装批量能力；接入选择前先确认服务端操作、权限点和失败语义。
+- 非 DataTable 的特殊列表可直接用 `@unicore/ui` 的 `SelectionActionBar`，但同样不得在列表流中插入已选块。
 
 ### 可编辑 DataGrid
 

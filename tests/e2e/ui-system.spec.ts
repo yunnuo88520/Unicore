@@ -70,6 +70,19 @@ for (const locale of ['en', 'zh-CN'] as const) {
       }
     }
 
+    await category(page, 'composite');
+    const selectionSample = page.locator('[data-catalog-id="selection-bar"]');
+    await selectionSample.scrollIntoViewIfNeeded();
+    await selectionSample.getByRole('button', { name: locale === 'en' ? 'Simulate selection' : '模拟选择', exact: true }).click();
+    const selectionBar = page.getByRole('region', { name: locale === 'en' ? 'Bulk actions' : '批量操作', exact: true });
+    await expect(selectionBar).toBeVisible();
+    await expect(selectionBar.getByRole('status')).toContainText('3');
+    await expect(selectionBar.getByRole('button', { name: locale === 'en' ? 'Delete selected' : '删除选中项', exact: true })).toBeVisible();
+    await noPageOverflow(page);
+    await evidence(page, info, locale, 'dark', 'selection-bar');
+    await selectionBar.getByRole('button', { name: locale === 'en' ? 'Clear selection' : '取消选择', exact: true }).click();
+    await expect(selectionBar).toHaveCount(0);
+
     await category(page, 'base');
     const input = page.locator('[data-catalog-id="input"]').getByRole('textbox', { name: locale === 'en' ? 'Account' : '账号', exact: true });
     await input.fill('sample-local-input');

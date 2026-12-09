@@ -567,10 +567,6 @@ export function applyCleanTemplate(root) {
     .replace("  'notes.created': '新增笔记', 'notes.updated': '更新笔记', 'notes.deleted': '删除笔记',\n", ''));
   edit(root, 'packages/web-ui/src/navigation.ts', text => text
     .replace("    if (!platform && (id === 'note-management' || group === 'administration' || (group === 'monitor' && id !== 'monitor') || (group === 'system' && id !== 'edition'))) continue;", "    if (!platform && (group === 'administration' || (group === 'monitor' && id !== 'monitor') || (group === 'system' && id !== 'edition'))) continue;"));
-  edit(root, 'packages/web-ui/src/pages/home.tsx', text => text
-    .replace("'笔记、业务附件与通知'", "'业务数据、附件与通知'")
-    .replace("'本地笔记与业务附件'", "'本地业务数据与附件'")
-    .replace("'用笔记整理信息，为业务内容添加附件；平台与单机都保留各自的工作空间。'", "'用业务记录整理信息，为业务内容添加附件；平台与单机都保留各自的工作空间。'"));
   edit(root, 'packages/web-ui/src/pages/admin/role-editor.tsx', text => text
     .replace("'数据范围决定角色成员在笔记、文件等业务列表中能看到的数据。'", "'数据范围决定角色成员在业务数据、文件等列表中能看到的数据。'"));
   edit(root, 'packages/web-ui/src/pages/admin/departments.tsx', text => text
@@ -578,9 +574,6 @@ export function applyCleanTemplate(root) {
 
   editJSON(root, 'packages/web-ui/src/locales/en.json', catalog => {
     const replacements = {
-      '业务数据、附件与通知': 'Business data, attachments and notifications',
-      '本地业务数据与附件': 'Local business data and attachments',
-      '用业务记录整理信息，为业务内容添加附件；平台与单机都保留各自的工作空间。': 'Organize business records and attach files to them in platform or local workspaces.',
       '数据范围决定角色成员在业务数据、文件等列表中能看到的数据。': 'The data scope controls what role members see in business lists such as records and files.',
       '新建第一个部门，让业务数据与文件按组织范围可见。': 'Create the first department so business data and files follow the org scope.',
     };

@@ -13,10 +13,12 @@ import type { PageProps } from '../../router';
 
 const departments = () => ({
   items: [
-    { id: 'd1', name: '研发部', sort: 0, created_at: 1, updated_at: 1 },
-    { id: 'd2', name: '前端组', parent_id: 'd1', sort: 0, created_at: 2, updated_at: 2 },
+    { id: 'd1', code: 'RD', name: '研发部', sort: 0, enabled: true, description: '', leader_name: '', member_count: 2, created_at: 1, updated_at: 1 },
+    { id: 'd2', code: 'RD-FE', name: '前端组', parent_id: 'd1', sort: 0, enabled: true, description: '', leader_name: '', member_count: 1, created_at: 2, updated_at: 2 },
+    { id: 'd3', code: 'ARCH', name: '归档组', parent_id: 'd1', sort: 1, enabled: false, description: '', leader_name: '', member_count: 0, created_at: 3, updated_at: 3 },
+    { id: 'd4', code: 'OLD', name: '旧部门', sort: 1, enabled: false, description: '', leader_name: '', member_count: 0, created_at: 4, updated_at: 4 },
   ],
-  total: 2,
+  total: 4,
 });
 
 const users = (departmentId?: string) => ({
@@ -166,6 +168,25 @@ it('echoes the persisted department when editing and clears it via the unassigne
   // The empty string keeps the clear semantics of the update contract; the
   // full editor always submits the echoed email and the trimmed nickname.
   await vi.waitFor(() => expect(updateUser).toHaveBeenCalledWith('u1', { status: 'active', role_ids: ['user'], display_name: '', department_id: '' }));
+});
+
+it('keeps an assigned stopped department visible for clearing while hiding other stopped options', async () => {
+  const updateUser = vi.fn().mockResolvedValue({ id: 'u1', username: 'member', email: 'member@example.test', status: 'active', roles: ['user'], permissions: [], created_at: 1, last_login_at: 0, totp_enabled: false });
+  mount(metadata(['users:read', 'users:update']), { users: vi.fn().mockResolvedValue(users('d3')), roleOptions, listDepartments: vi.fn().mockResolvedValue(departments()), updateUser });
+  const row = await screen.findByRole('row', { name: /member/ });
+  await selectRowAction(row, '编辑');
+  const dialog = screen.getByRole('dialog', { name: '编辑member' });
+  const department = within(dialog).getByRole('combobox', { name: '部门' });
+  expect(department).toHaveTextContent(/归档组（已停用）/);
+  await userEvent.click(department);
+  const options = screen.getAllByRole('option');
+  expect(options.map(option => option.textContent)).toEqual(['未分配', '研发部', '\u3000前端组', '\u3000归档组（已停用）']);
+  // The current stopped membership is visible to clear, but cannot be re-picked.
+  expect(options.find(option => option.textContent?.includes('归档组'))).toHaveAttribute('data-disabled', '');
+  expect(options.some(option => option.textContent?.includes('旧部门'))).toBe(false);
+  await userEvent.click(screen.getByRole('option', { name: '未分配' }));
+  await userEvent.click(within(dialog).getByRole('button', { name: '保存' }));
+  await vi.waitFor(() => expect(updateUser).toHaveBeenCalledWith('u1', expect.objectContaining({ department_id: '' })));
 });
 
 it('edits the nickname and email of an existing account and prefers the nickname in the list', async () => {

@@ -6,14 +6,14 @@ import { columnVisibilityFeature, createColumnHelper, createPaginatedRowModel, r
 import { UserPlus } from 'lucide-react';
 import { operations, type Bootstrap, type User, type UserCreate, type WebClient } from '@unicore/sdk';
 import { defineMessages, t, useLocale } from '../../i18n';
-import { buildDepartmentTree, flattenDepartmentTree, invalidateAfter, useDepartmentsQuery, usePostsQuery } from '../../queries';
+import { buildDepartmentTree, departmentEffectiveEnabled, flattenDepartmentTree, invalidateAfter, useDepartmentsQuery, usePostsQuery } from '../../queries';
 import { usePermissions } from '../../permissions';
 import { roleDisplayLabels, roleDisplayLabel } from '../../role-display';
 import { routeSurfaces } from '../../navigation';
 import { UserAvatar, displayLabel } from '../../user-avatar';
 import { useColumnVisibility } from '../../column-visibility';
 import { AppControllerField, AppField, AppForm, AppFormBody, AppFormFooter, useAppForm } from '@unicore/form';
-import { Badge, Button, Checkbox, FormDrawer, Input, Modal, RadioGroup, RadioGroupItem, SimpleSelect, useMessage, selectOptions } from '@unicore/ui';
+import { Badge, Button, Checkbox, FormDrawer, Input, Modal, RadioGroup, RadioGroupItem, SimpleSelect, useMessage } from '@unicore/ui';
 import { DataTableRowActions } from '../../components/data-table';
 import { ListPageShell } from '../../components/page-shells';
 import type { PageProps } from '../../router';
@@ -318,10 +318,10 @@ function UserCreateDialog({ web, kind, role, administrators, postsEnabled, onClo
         <RoleChipGroup options={options.data?.items ?? []} selected={roleIds}
           onToggle={(id, checked) => setRoleIds(ids => checked ? [...ids, id] : ids.filter(value => value !== id))} />
       </div>
-      {!administrators && <AppControllerField name="department_id" label={t('部门')}>{field => <SimpleSelect {...field} aria-label={t('部门')} disabled={departmentOptions.isLoading} value={String(field.value ?? '')} onChange={field.onChange} options={selectOptions(<>
-          <option value="">{t('未分配')}</option>
-          {departmentOptions.items.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
-        </>)} />}</AppControllerField>}
+      {!administrators && <AppControllerField name="department_id" label={t('部门')}>{field => <SimpleSelect {...field} aria-label={t('部门')} disabled={departmentOptions.isLoading} value={String(field.value ?? '')} onChange={field.onChange} options={[
+          { value: '', label: t('未分配') },
+          ...departmentOptions.items,
+        ]} />}</AppControllerField>}
       {!administrators && postsEnabled && (posts.isLoading || assignablePosts.length > 0) && <fieldset className="flex min-w-0 flex-col gap-2">
         <legend className="text-sm font-medium text-ink">{t('岗位')}</legend>
         <div className="flex max-h-40 flex-col gap-1 overflow-y-auto">
@@ -354,7 +354,7 @@ function UserRoleDialog({ web, administrators, user, credentialsEnabled, postsEn
   const adminOptions = useQuery({ queryKey: ['admin-role-options'], queryFn: () => web.adminRoleOptions(), enabled: administrators });
   const userOptions = useQuery({ queryKey: ['role-options'], queryFn: () => web.roleOptions(), enabled: !administrators });
   const options = administrators ? adminOptions : userOptions;
-  const departmentOptions = useDepartmentOptions(web, !administrators);
+  const departmentOptions = useDepartmentOptions(web, !administrators, currentDepartment);
   const posts = usePostsQuery(web, { enabled: postsEnabled });
   const currentPostIds = user.post_ids ?? [];
   const availablePosts = posts.data?.items ?? [];
@@ -402,10 +402,10 @@ function UserRoleDialog({ web, administrators, user, credentialsEnabled, postsEn
       </div>
       {!administrators && <label className="flex flex-col gap-1 text-sm">
         <span className="font-medium text-ink">{t('部门')}</span>
-        <SimpleSelect aria-label={t('部门')} value={departmentId} onChange={event => { setTouched(true); setDepartmentId(event); }} disabled={departmentOptions.isLoading} options={selectOptions(<>
-          <option value="">{t('未分配')}</option>
-          {departmentOptions.items.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
-        </>)} />
+        <SimpleSelect aria-label={t('部门')} value={departmentId} onChange={event => { setTouched(true); setDepartmentId(event); }} disabled={departmentOptions.isLoading} options={[
+          { value: '', label: t('未分配') },
+          ...departmentOptions.items,
+        ]} />
       </label>}
       {!administrators && postsEnabled && (posts.isLoading || availablePosts.length > 0) && <fieldset className="flex min-w-0 flex-col gap-1.5">
         <legend className="text-sm font-medium text-ink">{t('岗位')}</legend>
@@ -487,10 +487,25 @@ function PasswordResetDialog({ web, user, onClose, onSaved }: { web: WebClient; 
 
 // Indented department options for the user forms; roots keep their plain name
 // and children indent one full-width step per level so the hierarchy reads.
-function useDepartmentOptions(web: WebClient, enabled: boolean) {
+// Effective disabled departments stay hidden from new assignments. The one
+// already assigned to the edited account stays visible for clearing but cannot
+// be picked again.
+function useDepartmentOptions(web: WebClient, enabled: boolean, currentDepartment = '') {
+  const locale = useLocale();
   const departments = useDepartmentsQuery(web, { enabled });
-  const items = useMemo(() => flattenDepartmentTree(buildDepartmentTree(departments.data?.items ?? []))
-    .map(({ department, depth }) => ({ id: department.id, label: `${'\u3000'.repeat(depth)}${department.name}` })), [departments.data]);
+  const items = useMemo(() => {
+    const tree = buildDepartmentTree(departments.data?.items ?? []);
+    const effective = departmentEffectiveEnabled(tree);
+    return flattenDepartmentTree(tree).flatMap(({ department, depth }) => {
+      const departmentEnabled = effective.get(department.id) ?? department.enabled;
+      if (!departmentEnabled && department.id !== currentDepartment) return [];
+      return [{
+        value: department.id,
+        label: `${'\u3000'.repeat(depth)}${department.name}${departmentEnabled ? '' : `（${t('已停用')}）`}`,
+        disabled: !departmentEnabled,
+      }];
+    });
+  }, [departments.data, currentDepartment, locale]);
   return { items, isLoading: departments.isLoading };
 }
 

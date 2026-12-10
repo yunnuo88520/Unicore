@@ -7,7 +7,7 @@
 
 ## A. 身份与访问治理（Platform 专属）
 
-装配省略点：`internal/install/manager.go` attach 仅在 web-platform 创建 identity/Accounts/OIDC/mailer；策略层对非平台形态的会话请求一律 404（`internal/adapter/http/policy.go`）。这里的“不装配”指治理服务和入口，不指物理表不存在：当前 Catalog 的三个 UI profile 均包含 platform，platform 包含 ADR-0042 整合后的 @1 终态基线（含收件箱 actions、角色版本列与 MCP 治理/OAuth 存储），并追加 @2 统一 MySQL 个人安全关联键排序规则；Standalone 同步迁移但不装配身份治理，CLI 无数据库。数据库隔离另行决策，见 [ADR-0046](../adr/ADR-0046-credential-delegation-role-concurrency.md)。
+装配省略点：`internal/install/manager.go` attach 仅在 web-platform 创建 identity/Accounts/OIDC/mailer；策略层对非平台形态的会话请求一律 404（`internal/adapter/http/policy.go`）。这里的“不装配”指治理服务和入口，不指物理表不存在：当前 Catalog 的三个 UI profile 均包含 platform，platform 包含 ADR-0042 整合后的 @1 终态基线（含收件箱 actions、角色版本列与 MCP 治理/OAuth 存储），并追加 @2 统一 MySQL 个人安全关联键排序规则、@3 收件箱去重键编码与 @4 部门档案/状态列；Standalone 同步迁移但不装配身份治理，CLI 无数据库。数据库隔离另行决策，见 [ADR-0046](../adr/ADR-0046-credential-delegation-role-concurrency.md)。
 
 | 功能单元 | Platform | Standalone | CLI | 持久化 | 证据 |
 | --- | --- | --- | --- | --- | --- |
@@ -19,7 +19,7 @@
 | 管理端凭据委派 | 已实现：users:credentials:write 独立范围，邮箱另需 users:update 范围；完整管理目标仅超管，PAT 禁止，旧角色不自动授予 | 不装配 | 不装配 | 复用 unicore_users 与安全状态表 | `internal/adapter/storage/platformsql/repository.go`、[ADR-0046](../adr/ADR-0046-credential-delegation-role-concurrency.md) |
 | 角色与操作级授权（RBAC） | 已实现：服务端保留元数据 + 完整高级 API 选择器 + 显式撤销；更新强制 version CAS，内置 user 固定 self，复制后可调 | 不装配 | 不装配 | unicore_roles 等（platform 基线含 version） | `internal/platform/roles.go`、`internal/platform/operations.go`、[角色需求](feature-roles.md)、[权限契约](../api/permissions.md) |
 | 菜单与导航授权 | 已实现：共享导航树 CAS + 菜单节点角色补丁（导航 version/expected_role_ids，实际改变角色也递增其版本）；停用模块后保留既有菜单绑定及授权，其他菜单仍可保存；允许显示是配置意图，提示当前账号实际侧栏及多个失败条件；超管默认访问不绕过 surface/隐藏禁用祖先 | 不装配（导航由客户端默认树生成） | 不适用 | unicore_navigation_state | `internal/platform/navigation.go`、`internal/adapter/storage/platformsql/navigation.go`、`packages/web-ui/src/navigation.ts` |
-| 部门与数据范围 | 已实现，权限特定五值范围；显式部门 ID（含空部门）、事务读写交集及源/目标转移校验，PAT 单角色 | 不装配 | 不装配 | unicore_departments | `internal/platform/datascope.go` |
+| 部门治理与数据范围 | 已实现：组织树 + 编码、负责人、备注、状态与子树成员计数；停用部门级联隐藏于选择器并撤销子树会话/API 凭据；权限特定五值范围、显式部门 ID（含空部门）、事务读写交集及源/目标转移校验，PAT 单角色 | 不装配部门治理 | 不装配 | unicore_departments（platform@4 增补档案列） | `internal/adapter/storage/platformsql/departments.go`、`internal/platform/datascope.go`、[ADR-0058](../adr/ADR-0058-department-profile-status.md) |
 | 岗位管理 | 已实现（组织人事岗位，非内容帖子） | 不装配 | 不装配 | unicore_posts | `internal/adapter/http/posts.go` |
 | 数据字典 | 已实现（管理端 CRUD + 用户端只读） | 不装配 | 不装配 | unicore_dict_types | `internal/adapter/http/dictionaries.go` |
 | 个人中心（资料/换邮箱/TOTP/会话设备，账号菜单弹窗承载） | 已实现，双域各自 19 operation | 不装配 | 不装配 | unicore_personal_accounts | `internal/platform/personal.go`、[个人中心](../03-runbooks/personal-center.md) |

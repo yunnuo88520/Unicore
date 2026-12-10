@@ -416,14 +416,16 @@ test('department moves refuse cycles and revoke stale scope sessions', async ({ 
   await page.goto(`${instance.url}/admin/departments`);
   await expect(page.getByRole('heading', { name: '部门管理', level: 1, exact: true })).toBeVisible();
   // The empty state repeats the toolbar button; the toolbar instance is the canonical target.
-  await page.getByRole('button', { name: '新建根部门', exact: true }).first().click();
-  const rootDialog = page.getByRole('dialog', { name: '新建根部门', exact: true });
+  await page.getByRole('button', { name: '新增根部门', exact: true }).first().click();
+  const rootDialog = page.getByRole('dialog', { name: '新增根部门', exact: true });
   await rootDialog.getByLabel('部门名称', { exact: true }).fill('研发部');
+  await rootDialog.getByLabel('部门编码', { exact: true }).fill('RD');
   await rootDialog.getByRole('button', { name: '创建', exact: true }).click();
   await expect(rootDialog).toHaveCount(0);
-  await page.getByRole('button', { name: '在 研发部 下新建子部门' }).click();
-  const childDialog = page.getByRole('dialog', { name: '新建子部门', exact: true });
+  await page.getByRole('button', { name: '在 研发部 下新增下级部门' }).click();
+  const childDialog = page.getByRole('dialog', { name: '新增下级部门', exact: true });
   await childDialog.getByLabel('部门名称', { exact: true }).fill('前端组');
+  await childDialog.getByLabel('部门编码', { exact: true }).fill('FE');
   await childDialog.getByRole('button', { name: '创建', exact: true }).click();
   await expect(childDialog).toHaveCount(0);
   const admin = sdkClient(instance.url, 'administrator');
@@ -433,25 +435,26 @@ test('department moves refuse cycles and revoke stale scope sessions', async ({ 
   const child = departments.items.find(item => item.name === '前端组');
   expect(child?.parent_id).toBe(parent!.id);
   // Moving a department under its own child is refused server-side, and the
-  // rename dialog never even offers self or descendants as the parent.
+  // edit dialog never even offers self or descendants as the parent.
   await expect(admin.web!.updateDepartment(parent!.id, { name: '研发部', parent_id: child!.id })).rejects.toMatchObject({ code: 'INVALID_INPUT' });
-  await page.getByRole('button', { name: '重命名 研发部', exact: true }).click();
-  const renameDialog = page.getByRole('dialog', { name: '重命名部门', exact: true });
-  await renameDialog.getByRole('combobox', { name: '上级部门', exact: true }).click();
+  await page.getByRole('button', { name: '编辑 研发部', exact: true }).click();
+  const editDialog = page.getByRole('dialog', { name: '编辑部门', exact: true });
+  await editDialog.getByRole('combobox', { name: '上级部门', exact: true }).click();
   const parentOptions = await page.getByRole('option').allTextContents();
   expect(parentOptions).not.toContain('研发部');
   expect(parentOptions).not.toContain('前端组');
   await page.keyboard.press('Escape');
-  await renameDialog.getByRole('button', { name: '取消', exact: true }).click();
-  await expect(renameDialog).toHaveCount(0);
+  await editDialog.getByRole('button', { name: '取消', exact: true }).click();
+  await expect(editDialog).toHaveCount(0);
   // A legitimate move: a fresh root department moves under 前端组 and back.
-  await page.getByRole('button', { name: '新建根部门', exact: true }).first().click();
-  const secondDialog = page.getByRole('dialog', { name: '新建根部门', exact: true });
+  await page.getByRole('button', { name: '新增根部门', exact: true }).first().click();
+  const secondDialog = page.getByRole('dialog', { name: '新增根部门', exact: true });
   await secondDialog.getByLabel('部门名称', { exact: true }).fill('研发二部');
+  await secondDialog.getByLabel('部门编码', { exact: true }).fill('RD2');
   await secondDialog.getByRole('button', { name: '创建', exact: true }).click();
   await expect(secondDialog).toHaveCount(0);
-  await page.getByRole('button', { name: '重命名 研发二部', exact: true }).click();
-  const moveDialog = page.getByRole('dialog', { name: '重命名部门', exact: true });
+  await page.getByRole('button', { name: '编辑 研发二部', exact: true }).click();
+  const moveDialog = page.getByRole('dialog', { name: '编辑部门', exact: true });
   await chooseOption(page, '上级部门', /前端组/, moveDialog);
   await moveDialog.getByRole('button', { name: '保存', exact: true }).click();
   await expect(moveDialog).toHaveCount(0);
@@ -461,15 +464,16 @@ test('department moves refuse cycles and revoke stale scope sessions', async ({ 
   await loginClient(admin, 'admin', adminPassword);
   const moved = (await admin.web!.listDepartments()).items.find(item => item.name === '研发二部')!;
   expect(moved.parent_id).toBe(child!.id);
-  await page.getByRole('button', { name: '重命名 研发二部', exact: true }).click();
-  const restoreDialog = page.getByRole('dialog', { name: '重命名部门', exact: true });
+  await page.getByRole('button', { name: '编辑 研发二部', exact: true }).click();
+  const restoreDialog = page.getByRole('dialog', { name: '编辑部门', exact: true });
   await chooseOption(page, '上级部门', '作为根部门', restoreDialog);
   await restoreDialog.getByRole('button', { name: '保存', exact: true }).click();
   await expect(restoreDialog).toHaveCount(0);
   await adminLogin(page, instance.url, 'admin', adminPassword);
   await page.goto(`${instance.url}/admin/departments`);
-  // The unused helper department deletes cleanly.
-  await page.getByRole('button', { name: '删除 研发二部', exact: true }).click();
+  // The unused helper department deletes cleanly; the tree and its parent's
+  // direct-child row both expose the same action, so any instance works.
+  await page.getByRole('button', { name: '删除 研发二部', exact: true }).first().click();
   const unusedDialog = page.getByRole('alertdialog', { name: '删除部门', exact: true });
   await unusedDialog.getByRole('button', { name: '确认删除', exact: true }).click();
   await expect(unusedDialog).toHaveCount(0);
@@ -530,16 +534,15 @@ test('custom department scopes echo in the role editor and guard attached depart
   await loginClient(admin, 'admin', adminPassword);
   const users = await admin.web!.users('', 1);
   expect(users.items.find(item => item.username === 'deptmember')?.department_id).toBe(child!.id);
-  // Deleting the user-attached child reports the 409 constraint and keeps the tree intact.
+  // The user-attached child cannot be deleted: the server reports the 409
+  // constraint and the console disables both tree and row actions up front.
+  await expect(admin.web!.deleteDepartment(child!.id)).rejects.toMatchObject({ code: 'DEPARTMENT_IN_USE' });
   await page.goto(`${instance.url}/admin/departments`);
-  await page.getByRole('button', { name: '删除 前端组' }).click();
-  const confirm = page.getByRole('alertdialog', { name: '删除部门', exact: true });
-  await confirm.getByRole('button', { name: '确认删除', exact: true }).click();
-  await expect(page.getByText('部门下仍有子部门或挂靠用户', { exact: true })).toBeVisible();
-  // The guarded-deletion dialog stays open for a retry; cancel keeps the tree intact.
-  await confirm.getByRole('button', { name: '取消', exact: true }).click();
-  await expect(confirm).toHaveCount(0);
-  await expect(page.getByRole('button', { name: '删除 前端组' })).toBeVisible();
+  const guardedRow = page.getByRole('row').filter({ hasText: '前端组' });
+  const blockedDelete = guardedRow.getByRole('button', { name: '删除 前端组', exact: true });
+  await expect(blockedDelete).toBeDisabled();
+  await expect(blockedDelete).toHaveAttribute('title', '存在下级部门或成员，不可删除');
+  await expect(guardedRow.getByText('前端组', { exact: true })).toBeVisible();
   await loginClient(admin, 'admin', adminPassword);
   expect((await admin.web!.listDepartments()).total).toBe(2);
 });

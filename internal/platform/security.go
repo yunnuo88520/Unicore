@@ -30,6 +30,12 @@ var (
 	// ErrDepartmentInUse refuses deleting a department that still has child
 	// departments or attached users.
 	ErrDepartmentInUse = errors.New("department still has children or members")
+	// ErrDepartmentConflict marks a duplicate sibling department code distinct
+	// from account conflicts.
+	ErrDepartmentConflict = errors.New("department code already exists")
+	// ErrDepartmentDisabled refuses creating or moving a child under a disabled
+	// department and attaching a user to an effective disabled department.
+	ErrDepartmentDisabled = errors.New("department is disabled")
 	// ErrPostInUse refuses deleting a post that still has user memberships.
 	ErrPostInUse = errors.New("post still has members")
 	// ErrPostConflict marks a duplicate post code distinct from account conflicts.

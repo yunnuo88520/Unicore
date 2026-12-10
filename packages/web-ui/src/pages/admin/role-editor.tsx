@@ -10,7 +10,7 @@ import type { NavigationNode, PermissionDefinition, Role, RoleSaveInput, WebClie
 import { defineMessages, t, useLocale } from '../../i18n';
 import { buildMenuTree, directoryTitle, isRegisteredPage, sectionTitle, type MenuTreeNode } from '../../navigation';
 import { routes } from '../../routes';
-import { buildDepartmentTree, flattenDepartmentTree, useDepartmentsQuery } from '../../queries';
+import { buildDepartmentTree, departmentEffectiveEnabled, flattenDepartmentTree, useDepartmentsQuery } from '../../queries';
 import { operationPermissionsAllow } from '../../permissions';
 import { Alert, Badge, Button, Checkbox, ConfirmDialog, FormDrawer, Input, SimpleSelect, useMessage, selectOptions } from '@unicore/ui';
 import { AppFormBody, AppFormFooter } from '@unicore/form';
@@ -179,7 +179,12 @@ export function RoleEditor({ web, realm, role, source, permissions, onClose, onS
     setActionIds(selection.actions);
   };
   const departments = useDepartmentsQuery(web, { enabled: dataScope === 'custom' });
-  const departmentItems = flattenDepartmentTree(buildDepartmentTree(departments.data?.items ?? []));
+  const departmentTree = useMemo(() => buildDepartmentTree(departments.data?.items ?? []), [departments.data]);
+  const departmentStatus = useMemo(() => departmentEffectiveEnabled(departmentTree), [departmentTree]);
+  const departmentItems = useMemo(() => flattenDepartmentTree(departmentTree).filter(({ department }) => {
+    const enabled = departmentStatus.get(department.id) ?? department.enabled;
+    return enabled || departmentIds.includes(department.id);
+  }), [departmentTree, departmentStatus, departmentIds]);
   const groups = useMemo(() => {
     const result: { group: string; items: PermissionDefinition[] }[] = [];
     for (const permission of permissions) {
@@ -412,12 +417,16 @@ export function RoleEditor({ web, realm, role, source, permissions, onClose, onS
           <small className="text-xs text-muted">{t('勾选自定义范围包含的部门：')}</small>
           <div role="group" aria-label={t('自定义部门范围')} className="flex max-h-48 flex-col gap-1 overflow-y-auto rounded-lg border border-line p-3">
             {departmentItems.length
-              ? departmentItems.map(({ department, depth }) => <label key={department.id} className="flex items-center gap-2 text-sm" style={{ paddingInlineStart: `${depth * 16}px` }}>
-                  <Checkbox aria-label={department.name} checked={departmentIds.includes(department.id)}
-                    onChange={checked => toggleDepartment(department.id, checked)} />
-                  <span className="text-ink">{department.name}</span>
-                </label>)
-              : <p className="py-2 text-center text-xs text-muted">{t('部门目录加载中…')}</p>}
+              ? departmentItems.map(({ department, depth }) => {
+                  const assigned = departmentIds.includes(department.id);
+                  const enabled = departmentStatus.get(department.id) ?? department.enabled;
+                  return <label key={department.id} className="flex items-center gap-2 text-sm" style={{ paddingInlineStart: `${depth * 16}px` }}>
+                    <Checkbox aria-label={department.name} checked={assigned} disabled={!enabled && !assigned}
+                      onChange={checked => toggleDepartment(department.id, checked)} />
+                    <span className={enabled ? 'text-ink' : 'text-muted'}>{department.name}{!enabled && <small className="ms-1 text-2xs text-subtle">{t('已停用')}</small>}</span>
+                  </label>;
+                })
+              : <p className="py-2 text-center text-xs text-muted">{departments.isPending ? t('部门目录加载中…') : t('暂无可选部门')}</p>}
           </div>
         </div>}
       </fieldset>

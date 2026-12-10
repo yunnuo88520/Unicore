@@ -5827,8 +5827,13 @@ export const constraints = {
     "additionalProperties": false,
     "required": [
       "id",
+      "code",
       "name",
       "sort",
+      "enabled",
+      "description",
+      "leader_name",
+      "member_count",
       "created_at",
       "updated_at"
     ],
@@ -5836,6 +5841,12 @@ export const constraints = {
       "id": {
         "type": "string",
         "maxLength": 64
+      },
+      "code": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "pattern": "^[A-Z0-9][A-Z0-9_-]*$"
       },
       "name": {
         "type": "string",
@@ -5846,6 +5857,20 @@ export const constraints = {
         "maxLength": 64
       },
       "sort": {
+        "type": "integer"
+      },
+      "enabled": {
+        "type": "boolean"
+      },
+      "description": {
+        "type": "string",
+        "maxLength": 500
+      },
+      "leader_name": {
+        "type": "string",
+        "maxLength": 64
+      },
+      "member_count": {
         "type": "integer"
       },
       "created_at": {
@@ -5882,6 +5907,12 @@ export const constraints = {
       "name"
     ],
     "properties": {
+      "code": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+      },
       "name": {
         "type": "string",
         "minLength": 1,
@@ -5892,7 +5923,20 @@ export const constraints = {
         "maxLength": 64
       },
       "sort": {
-        "type": "integer"
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 2147483647
+      },
+      "enabled": {
+        "type": "boolean"
+      },
+      "description": {
+        "type": "string",
+        "maxLength": 500
+      },
+      "leader_name": {
+        "type": "string",
+        "maxLength": 64
       }
     }
   },

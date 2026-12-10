@@ -349,10 +349,12 @@ it('hides write actions from operators without roles:write while the editor stay
 
 const departmentsPayload = () => ({
   items: [
-    { id: 'd1', name: '研发部', sort: 0, created_at: 1, updated_at: 1 },
-    { id: 'd3', name: '前端组', parent_id: 'd1', sort: 0, created_at: 3, updated_at: 3 },
+    { id: 'd1', code: 'RD', name: '研发部', sort: 0, enabled: true, description: '', leader_name: '', member_count: 1, created_at: 1, updated_at: 1 },
+    { id: 'd3', code: 'RD-FE', name: '前端组', parent_id: 'd1', sort: 0, enabled: true, description: '', leader_name: '', member_count: 1, created_at: 3, updated_at: 3 },
+    { id: 'd4', code: 'ARCH', name: '归档组', parent_id: 'd1', sort: 1, enabled: false, description: '', leader_name: '', member_count: 0, created_at: 4, updated_at: 4 },
+    { id: 'd5', code: 'OLD', name: '旧部门', sort: 1, enabled: false, description: '', leader_name: '', member_count: 0, created_at: 5, updated_at: 5 },
   ],
-  total: 2,
+  total: 4,
 });
 
 it('exposes the five user data scopes with a department tree for the custom scope', async () => {
@@ -406,6 +408,29 @@ it('echoes a saved custom scope with its department selection when editing', asy
   await userEvent.click(screen.getByRole('option', { name: '仅本人' }));
   await submitEditor(dialog);
   await vi.waitFor(() => expect(updateRole).toHaveBeenCalledWith('recorder', expect.objectContaining({ data_scope: 'self', department_ids: [] })));
+});
+
+it('hides stopped unassigned departments while keeping an assigned stopped scope removable', async () => {
+  const payload = rolesPayload();
+  const recorder = payload.items.find(item => item.id === 'recorder')!;
+  (recorder as Record<string, unknown>).data_scope = 'custom';
+  (recorder as Record<string, unknown>).department_ids = ['d4'];
+  const roles = vi.fn().mockResolvedValue(payload);
+  const updateRole = vi.fn().mockResolvedValue({ ...recorder, department_ids: [] });
+  mount(metadata(['roles:read', 'roles:write']), { roles, updateRole, listDepartments: vi.fn().mockResolvedValue(departmentsPayload()), menuConfig: vi.fn().mockImplementation(menuConfig) });
+  await screen.findByText('记录员');
+  const dialog = await openEditor('编辑角色 记录员');
+  const tree = within(dialog).getByRole('group', { name: '自定义部门范围' });
+  const stopped = within(tree).getByRole('checkbox', { name: '归档组' });
+  expect(stopped).toBeChecked();
+  expect(stopped).not.toBeDisabled();
+  expect(within(tree).queryByRole('checkbox', { name: '旧部门' })).toBeNull();
+  expect(within(tree).getByRole('checkbox', { name: '前端组' })).not.toBeChecked();
+  // Unchecking the stopped scope removes the option so it cannot be re-added.
+  await userEvent.click(stopped);
+  expect(within(tree).queryByRole('checkbox', { name: '归档组' })).toBeNull();
+  await submitEditor(dialog);
+  await vi.waitFor(() => expect(updateRole).toHaveBeenCalledWith('recorder', expect.objectContaining({ data_scope: 'custom', department_ids: [] })));
 });
 
 it('drops dependent buttons when an API operation is unchecked instead of failing silently at save', async () => {

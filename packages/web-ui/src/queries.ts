@@ -55,6 +55,34 @@ export function flattenDepartmentTree(nodes: readonly DepartmentNode[], depth = 
   return nodes.flatMap(node => [{ department: node, depth }, ...flattenDepartmentTree(node.children, depth + 1)]);
 }
 
+/**
+ * Resolve effective status through the ancestor chain. A disabled department
+ * makes its whole subtree inactive for access and selectors even though the
+ * descendants keep their own stored switch.
+ */
+export function departmentEffectiveEnabled(nodes: readonly DepartmentNode[]): Map<string, boolean> {
+  const result = new Map<string, boolean>();
+  const visit = (list: readonly DepartmentNode[], ancestorDisabled: boolean) => {
+    for (const node of list) {
+      const enabled = !ancestorDisabled && node.enabled;
+      result.set(node.id, enabled);
+      visit(node.children, !enabled);
+    }
+  };
+  visit(nodes, false);
+  return result;
+}
+
+/** Locate one node anywhere in the ordered department tree. */
+export function findDepartmentNode(nodes: readonly DepartmentNode[], id: string): DepartmentNode | undefined {
+  for (const node of nodes) {
+    if (node.id === id) return node;
+    const found = findDepartmentNode(node.children, id);
+    if (found) return found;
+  }
+  return undefined;
+}
+
 /** The sibling array containing `id` (roots included), for move up/down. */
 export function departmentSiblings(nodes: readonly DepartmentNode[], id: string): readonly DepartmentNode[] {
   if (nodes.some(node => node.id === id)) return nodes;

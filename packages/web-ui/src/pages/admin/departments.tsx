@@ -1,56 +1,134 @@
 // Author: yunnuo <ymz@ebox.vip>
-// Description: Department tree console: create, rename, reorder and delete nodes with hierarchy guides and guarded deletion.
-import { useState } from 'react';
+// Description: Department console: hierarchy tree, selected department profile, direct-child table and guarded profile/status editing.
+import { useMemo, useState, type ReactNode } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Network, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Building, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Folder, Network, Pencil, Plus, Search, Trash2, Users } from 'lucide-react';
 import { AppError } from '@unicore/sdk';
 import type { Bootstrap, Department, DepartmentSaveInput, WebClient } from '@unicore/sdk';
-import { t, useLocale } from '../../i18n';
-import { buildDepartmentTree, departmentSiblings, flattenDepartmentTree, invalidateAfter, useDepartmentsQuery, type DepartmentNode } from '../../queries';
+import { AppControllerField, AppField, AppForm, AppFormBody, AppFormFooter, useAppForm } from '@unicore/form';
+import { Alert, Badge, Button, ConfirmDialog, EmptyState, FormDrawer, FormGrid, Input, PageHeader, SimpleSelect, Switch, Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow, Textarea, useMessage } from '@unicore/ui';
+import { cn } from '@unicore/ui/cn';
+import { currentLocale, t, useLocale } from '../../i18n';
+import { buildDepartmentTree, departmentEffectiveEnabled, findDepartmentNode, flattenDepartmentTree, invalidateAfter, useDepartmentsQuery, type DepartmentNode } from '../../queries';
 import { usePermissions } from '../../permissions';
-import { Alert, Button, ConfirmDialog, FormDrawer, Input, Modal, SimpleSelect, PageHeader, useMessage, selectOptions } from '@unicore/ui';
-import { AppFormBody, AppFormFooter } from '@unicore/form';
 import type { PageProps } from '../../router';
 
 export function AdminDepartmentsPage({ client, metadata }: PageProps) {
   if (!client.web) return null;
-  return <DepartmentPanel web={client.web} metadata={metadata} />;
+  return <DepartmentConsole web={client.web} metadata={metadata} />;
 }
 
-type MoveInput = { id: string; input: DepartmentSaveInput };
+type DepartmentFormValues = {
+  code: string;
+  name: string;
+  parent_id: string;
+  leader_name: string;
+  description: string;
+  sort: number;
+  enabled: boolean;
+};
 
-function DepartmentPanel({ web, metadata }: { web: WebClient; metadata: Bootstrap }) {
+const profilePattern = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
+
+const memberText = (count: number) => t('{{count}} 人', { count: count.toLocaleString(currentLocale()) });
+const timeText = (value: number) => new Date(value * 1000).toLocaleString(currentLocale(), {
+  year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false,
+});
+
+function descendantIds(node: DepartmentNode | undefined): Set<string> {
+  const blocked = new Set<string>();
+  if (!node) return blocked;
+  const walk = (current: DepartmentNode) => {
+    blocked.add(current.id);
+    for (const child of current.children) walk(child);
+  };
+  walk(node);
+  return blocked;
+}
+
+function nextSort(items: readonly Department[], parentId: string) {
+  return items
+    .filter(item => (item.parent_id ?? '') === parentId)
+    .reduce((maximum, item) => Math.max(maximum, item.sort), -1) + 1;
+}
+
+// The search keeps matching departments and their ancestors so the path stays
+// readable, while branch collapses are ignored until the query is cleared.
+function filterDepartmentTree(nodes: readonly DepartmentNode[], query: string): DepartmentNode[] {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return [...nodes];
+  return nodes.flatMap(node => {
+    const children = filterDepartmentTree(node.children, needle);
+    const matches = node.name.toLowerCase().includes(needle) || node.code.toLowerCase().includes(needle);
+    return matches || children.length ? [{ ...node, children }] : [];
+  });
+}
+
+function visibleRows(nodes: readonly DepartmentNode[], forceOpen: boolean, collapsed: ReadonlySet<string>) {
+  const rows: { node: DepartmentNode; depth: number }[] = [];
+  const walk = (list: readonly DepartmentNode[], depth: number) => {
+    for (const node of list) {
+      rows.push({ node, depth });
+      if (forceOpen || !collapsed.has(node.id)) walk(node.children, depth + 1);
+    }
+  };
+  walk(nodes, 0);
+  return rows;
+}
+
+function DepartmentConsole({ web, metadata }: { web: WebClient; metadata: Bootstrap }) {
   useLocale();
   const message = useMessage();
   const cache = useQueryClient();
   const { can } = usePermissions(metadata);
-  const canWrite = can('createDepartment') || can('updateDepartment') || can('deleteDepartment');
+  const canCreate = can('createDepartment');
+  const canUpdate = can('updateDepartment');
+  const canDelete = can('deleteDepartment');
   const list = useDepartmentsQuery(web);
-  const tree = buildDepartmentTree(list.data?.items ?? []);
-  // Nodes expand by default; the set only tracks manually collapsed branches.
-  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
+  const items = list.data?.items ?? [];
+  const tree = useMemo(() => buildDepartmentTree(items), [items]);
+  const effective = useMemo(() => departmentEffectiveEnabled(tree), [tree]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [creating, setCreating] = useState<Department | 'root' | null>(null);
-  const [renaming, setRenaming] = useState<Department | null>(null);
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
+  const [treeQuery, setTreeQuery] = useState('');
+  const [childQuery, setChildQuery] = useState('');
+  const [creating, setCreating] = useState<{ parent: Department | null } | null>(null);
+  const [editing, setEditing] = useState<Department | null>(null);
   const [removing, setRemoving] = useState<Department | null>(null);
+  const [disabling, setDisabling] = useState<Department | null>(null);
+  const selected = useMemo(() => (selectedId ? findDepartmentNode(tree, selectedId) : undefined) ?? tree[0], [selectedId, tree]);
+  const selectedEffective = selected ? effective.get(selected.id) ?? selected.enabled : false;
+  const visibleTree = useMemo(() => filterDepartmentTree(tree, treeQuery), [tree, treeQuery]);
+  const searching = !!treeQuery.trim();
+  const rows = useMemo(() => visibleRows(visibleTree, searching, collapsed), [visibleTree, searching, collapsed]);
+  const visibleChildren = useMemo(() => {
+    if (!selected) return [];
+    const needle = childQuery.trim().toLowerCase();
+    return selected.children.filter(child => !needle || child.name.toLowerCase().includes(needle) || child.code.toLowerCase().includes(needle));
+  }, [selected, childQuery]);
+
   const refresh = () => void invalidateAfter(cache, 'departments');
-  const report = (error: unknown) => message.error(t(error instanceof Error ? error.message : String(error)));
   const create = useMutation({
-    mutationFn: ({ name, parent }: { name: string; parent?: Department }) =>
-      web.createDepartment({ name, ...(parent ? { parent_id: parent.id } : {}) }),
-    onSuccess: () => { message.success(t('部门已创建')); setCreating(null); refresh(); },
-    onError: report,
+    mutationFn: (input: DepartmentSaveInput) => web.createDepartment(input),
+    onSuccess: created => {
+      message.success(t('部门已创建'));
+      setSelectedId(creating?.parent?.id ?? created.id);
+      setCreating(null);
+      refresh();
+    },
   });
-  const rename = useMutation({
-    // Updates re-send the chosen parent and current sort so partial inputs never reset them.
-    mutationFn: ({ department, name, parentId }: { department: Department; name: string; parentId?: string }) =>
-      web.updateDepartment(department.id, { name, parent_id: parentId, sort: department.sort }),
-    onSuccess: () => { message.success(t('部门已重命名')); setRenaming(null); refresh(); },
-    onError: report,
+  const save = useMutation({
+    mutationFn: ({ id, input }: { id: string; input: DepartmentSaveInput }) => web.updateDepartment(id, input),
+    onSuccess: (_department, variables) => {
+      message.success(t('部门已保存'));
+      setEditing(null);
+      setSelectedId(variables.id);
+      refresh();
+    },
   });
   const remove = useMutation({
     mutationFn: (department: Department) => web.deleteDepartment(department.id),
-    onSuccess: (_data, department) => {
+    onSuccess: (_department, department) => {
       message.success(t('部门已删除'));
       setRemoving(null);
       setSelectedId(current => (current === department.id ? null : current));
@@ -58,185 +136,363 @@ function DepartmentPanel({ web, metadata }: { web: WebClient; metadata: Bootstra
     },
     onError: error => {
       if (error instanceof AppError && error.code === 'DEPARTMENT_IN_USE') message.error(t('部门下仍有子部门或挂靠用户'));
-      else report(error);
+      else message.error(t(error instanceof Error ? error.message : String(error)));
     },
   });
-  // Reordering renumbers the whole sibling row so arbitrary stored sorts converge
-  // on the displayed order regardless of the values the backend kept before.
-  const move = useMutation({
-    mutationFn: (updates: MoveInput[]) => Promise.all(updates.map(({ id, input }) => web.updateDepartment(id, input))),
-    onSuccess: () => { message.success(t('排序已更新')); refresh(); },
-    onError: report,
-  });
-  const moveNode = (node: DepartmentNode, direction: -1 | 1) => {
-    const siblings = [...departmentSiblings(tree, node.id)];
-    const index = siblings.findIndex(item => item.id === node.id);
-    const target = index + direction;
-    if (index < 0 || target < 0 || target >= siblings.length) return;
-    [siblings[index], siblings[target]] = [siblings[target], siblings[index]];
-    move.mutate(siblings.map((item, sort) => ({ id: item.id, input: { name: item.name, parent_id: item.parent_id, sort } })));
-  };
-  const toggle = (id: string, expanded: boolean) => setCollapsed(current => {
-    // `expanded` mirrors the row's current state: collapsing adds the id to the
-    // set, expanding removes it; the set stays empty while everything is open.
-    const next = new Set(current);
-    if (expanded) next.add(id); else next.delete(id);
-    return next;
+  const toggle = useMutation({
+    // The switch writes the persisted profile back with only the status changed:
+    // an omitted parent would be read as a root move, and omitted text fields
+    // would keep the stored values.
+    mutationFn: ({ department, enabled }: { department: Department; enabled: boolean }) => web.updateDepartment(department.id, {
+      code: department.code,
+      name: department.name,
+      parent_id: department.parent_id,
+      sort: department.sort,
+      enabled,
+      leader_name: department.leader_name,
+      description: department.description,
+    }),
+    onSuccess: () => {
+      message.success(t('部门状态已更新'));
+      setDisabling(null);
+      refresh();
+    },
+    onError: error => {
+      setDisabling(null);
+      message.error(t(error instanceof Error ? error.message : String(error)));
+    },
   });
 
-  const renderNodes = (nodes: readonly DepartmentNode[]) => <ul className="flex min-w-0 flex-col">
-    {nodes.map(node => {
-      const expanded = !collapsed.has(node.id);
-      const selected = selectedId === node.id;
-      const siblings = departmentSiblings(tree, node.id);
-      const index = siblings.findIndex(item => item.id === node.id);
-      return <li key={node.id} className="min-w-0">
-        <div className={`flex items-center gap-1 rounded-md px-1.5 py-1 ${selected ? 'bg-primary-soft' : 'hover:bg-surface-hover'}`}>
-          {node.children.length
-            ? <Button variant="ghost" size="icon" className="size-5 shrink-0" aria-label={expanded ? t('收起 {{name}}', { name: node.name }) : t('展开 {{name}}', { name: node.name })}
-                aria-expanded={expanded} onClick={() => toggle(node.id, expanded)}>
-                {expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-              </Button>
-            : <span aria-hidden="true" className="size-5 shrink-0" />}
-          <button type="button" className="min-w-0 flex-1 truncate text-start text-sm text-ink" aria-current={selected || undefined}
-            onClick={() => setSelectedId(node.id)}>{node.name}</button>
-          {canWrite && <span className="flex shrink-0 items-center gap-0.5">
-            <Button variant="ghost" size="icon" className="size-7" aria-label={t('在 {{name}} 下新建子部门', { name: node.name })}
-              disabled={!can('createDepartment') || move.isPending || create.isPending} onClick={() => setCreating(node)}><Plus size={13} /></Button>
-            <Button variant="ghost" size="icon" className="size-7" aria-label={t('重命名 {{name}}', { name: node.name })}
-              disabled={!can('updateDepartment') || move.isPending || rename.isPending} onClick={() => setRenaming(node)}><Pencil size={13} /></Button>
-            <Button variant="ghost" size="icon" className="size-7" aria-label={t('上移 {{name}}', { name: node.name })}
-              disabled={!can('updateDepartment') || move.isPending || index <= 0} onClick={() => moveNode(node, -1)}><ArrowUp size={13} /></Button>
-            <Button variant="ghost" size="icon" className="size-7" aria-label={t('下移 {{name}}', { name: node.name })}
-              disabled={!can('updateDepartment') || move.isPending || index < 0 || index >= siblings.length - 1} onClick={() => moveNode(node, 1)}><ArrowDown size={13} /></Button>
-            <Button variant="ghost" size="icon" className="size-7 text-danger" aria-label={t('删除 {{name}}', { name: node.name })}
-              disabled={!can('deleteDepartment') || remove.isPending} onClick={() => setRemoving(node)}><Trash2 size={13} /></Button>
-          </span>}
-        </div>
-        {expanded && !!node.children.length && <div className="ms-4 border-s border-line ps-1">{renderNodes(node.children)}</div>}
-      </li>;
-    })}
-  </ul>;
+  const collapseAll = () => setCollapsed(new Set(flattenDepartmentTree(tree).map(({ department }) => department.id)));
+  const editNode = (node: DepartmentNode) => setEditing(node);
+  const removeNode = (node: DepartmentNode) => {
+    if (node.children.length || node.member_count > 0) return;
+    setRemoving(node);
+  };
+  const blockedFromDelete = (node: DepartmentNode) => node.children.length > 0 || node.member_count > 0;
+  const selectedPath = useMemo(() => {
+    const names: string[] = [];
+    const seen = new Set<string>();
+    let current: DepartmentNode | undefined = selected;
+    while (current && !seen.has(current.id)) {
+      seen.add(current.id);
+      names.unshift(current.name);
+      current = current.parent_id ? findDepartmentNode(tree, current.parent_id) : undefined;
+    }
+    return names;
+  }, [selected, tree]);
+  const parentName = selected?.parent_id ? findDepartmentNode(tree, selected.parent_id)?.name : undefined;
 
   return <div className="flex min-w-0 flex-col gap-6">
-      <PageHeader title={t('部门管理')} description={t('维护部门层级，为角色的数据范围提供组织依据。')}
-        actions={can('createDepartment') && <Button onClick={() => setCreating('root')}><Plus size={15} />{t('新建根部门')}</Button>} />
-    <div className="flex min-w-0 flex-col gap-4">
-      {list.isError && <Alert action={<Button variant="secondary" size="sm" onClick={() => void list.refetch()}>{t('重试')}</Button>}>{t(list.error.message)}</Alert>}
-      <div className="rounded-lg border border-line p-2" aria-busy={list.isFetching}>
-        {list.isPending
-          ? <p className="py-8 text-center text-sm text-muted" role="status">{t('正在加载部门…')}</p>
-          : tree.length
-            ? renderNodes(tree)
-            : <span className="flex flex-col items-center gap-1.5 py-8">
-                <Network size={24} className="text-subtle" aria-hidden="true" />
-                <strong className="text-sm text-ink">{t('还没有部门')}</strong>
-                <span className="text-xs text-muted">{t('新建第一个部门，让笔记与文件按组织范围可见。')}</span>
-                {can('createDepartment') && <Button size="sm" variant="secondary" className="mt-1" onClick={() => setCreating('root')}><Plus size={14} />{t('新建根部门')}</Button>}
-              </span>}
-      </div>
-      <p className="text-xs leading-relaxed text-muted">{t('部门挂靠用户或包含子部门时不可删除；删除前请先迁移子部门并调整用户归属。')}</p>
-    {creating && <DepartmentNameDialog
-      title={creating === 'root' ? t('新建根部门') : t('新建子部门')}
-      description={creating === 'root' ? t('顶级部门，不挂在任何部门之下。') : t('上级部门：{{name}}', { name: creating.name })}
-      pending={create.isPending} submitLabel={t('创建')}
-      onSubmit={name => create.mutate({ name, parent: creating === 'root' ? undefined : creating })}
-      onClose={() => setCreating(null)} />}
-    {renaming && <RenameDialog
-      department={renaming} items={list.data?.items ?? []} pending={rename.isPending}
-      onSubmit={({ name, parentId }) => rename.mutate({ department: renaming, name, parentId })}
-      onClose={() => setRenaming(null)} />}
+    <PageHeader title={t('部门管理')} description={t('维护部门层级、编码与成员归属，为角色的数据范围提供组织依据。')} />
+    {list.isError && <Alert action={<Button variant="secondary" size="sm" onClick={() => void list.refetch()}>{t('重试')}</Button>}>{t(list.error.message)}</Alert>}
+    {list.isPending
+      ? <div className="rounded-lg border border-line bg-surface px-6 py-16 text-center text-sm text-muted" role="status">{t('正在加载部门…')}</div>
+      : !tree.length
+        ? <div className="rounded-lg border border-line bg-surface"><EmptyState icon={Network} title={t('还没有部门')}
+            description={t('创建第一个部门，开始维护组织层级与成员归属。')}
+            action={canCreate && <Button onClick={() => setCreating({ parent: null })}><Plus size={15} />{t('新增根部门')}</Button>} /></div>
+        : <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(16rem,20rem)_minmax(0,1fr)] lg:items-start">
+            <section className="flex min-w-0 flex-col overflow-hidden rounded-lg border border-line bg-surface" aria-busy={list.isFetching}>
+              <div className="flex items-center justify-between gap-2 border-b border-line px-3.5 py-3">
+                <h2 className="text-sm font-semibold text-ink">{t('组织部门')}</h2>
+                <div className="flex items-center gap-0.5">
+                  <Button variant="ghost" size="icon" className="size-7" title={t('全部展开')} aria-label={t('全部展开')} onClick={() => setCollapsed(new Set())}><ChevronsUpDown size={14} /></Button>
+                  <Button variant="ghost" size="icon" className="size-7" title={t('全部折叠')} aria-label={t('全部折叠')} onClick={collapseAll}><ChevronsDownUp size={14} /></Button>
+                  {canCreate && <Button variant="ghost" size="icon" className="size-7" title={t('新增根部门')} aria-label={t('新增根部门')} onClick={() => setCreating({ parent: null })}><Plus size={15} /></Button>}
+                </div>
+              </div>
+              <div className="px-3 pb-2 pt-3">
+                <Input appearance="search" leadingIcon={<Search size={14} />} aria-label={t('搜索部门名称 / 编码')} placeholder={t('搜索部门名称 / 编码')}
+                  value={treeQuery} onChange={event => setTreeQuery(event.target.value)} />
+              </div>
+              <div className="min-h-0 overflow-y-auto px-2 pb-2 lg:max-h-[60vh]" aria-live="polite">
+                {!rows.length
+                  ? <EmptyState icon={Search} title={t('未找到匹配的部门')} description={t('尝试其他部门名称或编码。')} className="py-10" />
+                  : <ul className="flex min-w-0 flex-col">
+                      {rows.map(({ node, depth }) => {
+                        const nodeEffective = effective.get(node.id) ?? node.enabled;
+                        const isSelected = selected?.id === node.id;
+                        const expanded = searching || !collapsed.has(node.id);
+                        const hasChildren = node.children.length > 0;
+                        const blockedDelete = hasChildren || node.member_count > 0;
+                        return <li key={node.id} className="min-w-0">
+                          <div className={cn('group flex items-center gap-1.5 rounded-md py-1 pe-1.5', isSelected ? 'bg-primary-soft' : 'hover:bg-surface-hover')}
+                            style={{ paddingInlineStart: `${8 + depth * 16}px` }}>
+                            {hasChildren
+                              ? <Button variant="ghost" size="icon" className="size-5 shrink-0" aria-expanded={expanded}
+                                  aria-label={expanded ? t('收起 {{name}}', { name: node.name }) : t('展开 {{name}}', { name: node.name })}
+                                  onClick={() => setCollapsed(current => {
+                                    const next = new Set(current);
+                                    if (expanded) next.add(node.id); else next.delete(node.id);
+                                    return next;
+                                  })}>{expanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}</Button>
+                              : <span aria-hidden="true" className="size-5 shrink-0" />}
+                            <Folder size={14} className={nodeEffective ? 'shrink-0 text-muted' : 'shrink-0 text-subtle'} aria-hidden="true" />
+                            <button type="button" aria-current={isSelected || undefined}
+                              className="flex min-w-0 flex-1 items-center gap-1.5 text-start"
+                              onClick={() => setSelectedId(node.id)}>
+                              <span className={cn('truncate text-sm', nodeEffective ? 'text-ink' : 'text-muted')}>{node.name}</span>
+                              {!nodeEffective && <Badge variant="subtle" className="shrink-0">{node.enabled ? t('上级已停用') : t('已停用')}</Badge>}
+                            </button>
+                            <span className={cn('shrink-0 text-2xs tabular-nums', isSelected ? 'text-accent' : 'text-muted')}>{memberText(node.member_count)}</span>
+                            <span className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 max-md:opacity-100">
+                              {canCreate && <Button variant="ghost" size="icon" className="size-6" title={nodeEffective ? t('新增下级部门') : t('部门已停用')}
+                                aria-label={t('在 {{name}} 下新增下级部门', { name: node.name })} disabled={!nodeEffective || create.isPending}
+                                onClick={event => { event.stopPropagation(); setCreating({ parent: node }); }}><Plus size={12} /></Button>}
+                              {canUpdate && <Button variant="ghost" size="icon" className="size-6" title={t('编辑部门')}
+                                aria-label={t('编辑 {{name}}', { name: node.name })} disabled={save.isPending}
+                                onClick={event => { event.stopPropagation(); editNode(node); }}><Pencil size={12} /></Button>}
+                              {canDelete && <Button variant="ghost" size="icon" className="size-6 text-danger" title={blockedDelete ? t('存在下级部门或成员，不可删除') : t('删除部门')}
+                                aria-label={t('删除 {{name}}', { name: node.name })} disabled={blockedDelete || remove.isPending}
+                                onClick={event => { event.stopPropagation(); removeNode(node); }}><Trash2 size={12} /></Button>}
+                            </span>
+                          </div>
+                        </li>;
+                      })}
+                    </ul>}
+              </div>
+              <div className="flex items-center justify-between gap-2 border-t border-line px-3.5 py-2.5 text-xs text-muted">
+                <span>{t('部门总数')}</span><strong className="text-ink">{t('{{count}} 个', { count: (list.data?.total ?? items.length).toLocaleString(currentLocale()) })}</strong>
+              </div>
+            </section>
+            <div className="flex min-w-0 flex-col gap-4">
+              {selected && <>
+                <section className="overflow-hidden rounded-lg border border-line bg-surface">
+                  <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-4 py-3.5 sm:px-5">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h2 className="break-words text-lg font-medium leading-7 text-ink">{selected.name}</h2>
+                        <Badge dot variant={selectedEffective ? 'success' : 'danger'}>{selectedEffective ? t('启用中') : t('已停用')}</Badge>
+                      </div>
+                      <p className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-muted">
+                        <Building size={12} aria-hidden="true" /><span className="truncate">{selectedPath.join(' / ')}</span>
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {canUpdate && <Button variant="secondary" size="sm" onClick={() => editNode(selected)}><Pencil size={13} />{t('编辑部门')}</Button>}
+                      {canCreate && <Button size="sm" disabled={!selectedEffective || create.isPending}
+                        title={selectedEffective ? undefined : t('部门已停用')} onClick={() => setCreating({ parent: selected })}>
+                        <Plus size={14} />{t('新增下级')}</Button>}
+                    </div>
+                  </div>
+                  <dl className="grid min-w-0 grid-cols-1 gap-x-5 gap-y-4 px-4 py-4 sm:grid-cols-2 sm:px-5 xl:grid-cols-4">
+                    <ProfileItem label={t('部门编码')}><span className="font-mono">{selected.code || '—'}</span></ProfileItem>
+                    <ProfileItem label={t('负责人')}>{selected.leader_name || '—'}</ProfileItem>
+                    <ProfileItem label={t('成员人数')}><span className="inline-flex items-center gap-1"><Users size={13} className="text-muted" aria-hidden="true" />{memberText(selected.member_count)}</span></ProfileItem>
+                    <ProfileItem label={t('显示排序')}>{selected.sort.toLocaleString(currentLocale())}</ProfileItem>
+                    <ProfileItem label={t('上级部门')}>{parentName ?? t('顶级部门')}</ProfileItem>
+                    <ProfileItem label={t('创建时间')}><time dateTime={new Date(selected.created_at * 1000).toISOString()} className="whitespace-nowrap">{timeText(selected.created_at)}</time></ProfileItem>
+                    <ProfileItem label={t('部门备注')} className="sm:col-span-2 xl:col-span-4">{selected.description || '—'}</ProfileItem>
+                  </dl>
+                </section>
+                <section className="overflow-hidden rounded-lg border border-line bg-surface">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3.5 sm:px-5">
+                    <div className="flex min-w-0 flex-wrap items-baseline gap-2">
+                      <h2 className="text-sm font-semibold text-ink">{t('下级部门')}</h2>
+                      <span className="text-xs text-muted">{t('{{count}} 个直属下级', { count: selected.children.length.toLocaleString(currentLocale()) })}</span>
+                    </div>
+                    <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
+                      <Input appearance="search" leadingIcon={<Search size={14} />} aria-label={t('筛选部门名称 / 编码')} placeholder={t('筛选部门名称 / 编码')}
+                        value={childQuery} onChange={event => setChildQuery(event.target.value)} className="min-w-0 flex-1 sm:w-52 sm:flex-none" />
+                      {canCreate && <Button size="sm" className="shrink-0" disabled={!selectedEffective || create.isPending}
+                        title={selectedEffective ? undefined : t('部门已停用')} onClick={() => setCreating({ parent: selected })}><Plus size={14} />{t('新增下级部门')}</Button>}
+                    </div>
+                  </div>
+                  <Table className="min-w-[36rem] [&_td]:px-2 [&_th]:px-2">
+                    <TableHeader><TableRow>
+                      <TableHead>{t('部门名称')}</TableHead><TableHead>{t('部门编码')}</TableHead><TableHead>{t('负责人')}</TableHead>
+                      <TableHead>{t('成员数')}</TableHead><TableHead>{t('排序')}</TableHead><TableHead>{t('状态')}</TableHead>
+                      <TableHead>{t('创建时间')}</TableHead><TableHead>{t('操作')}</TableHead>
+                    </TableRow></TableHeader>
+                    <TableBody>
+                      {visibleChildren.map(child => {
+                        const childEffective = effective.get(child.id) ?? child.enabled;
+                        const blocked = blockedFromDelete(child);
+                        return <TableRow key={child.id}>
+                          <TableCell><button type="button" className="flex min-w-0 items-center gap-1.5 text-start hover:text-accent" onClick={() => setSelectedId(child.id)}>
+                            <Folder size={13} className="shrink-0 text-muted" aria-hidden="true" /><span className="truncate font-medium">{child.name}</span>
+                          </button></TableCell>
+                          <TableCell><span className="font-mono text-xs">{child.code}</span></TableCell>
+                          <TableCell className="text-muted">{child.leader_name || '—'}</TableCell>
+                          <TableCell><span className="inline-flex items-center gap-1 whitespace-nowrap"><Users size={12} className="text-muted" aria-hidden="true" />{memberText(child.member_count)}</span></TableCell>
+                          <TableCell className="tabular-nums">{child.sort}</TableCell>
+                          <TableCell><div className="flex min-w-0 flex-col gap-1">
+                            <Switch checked={child.enabled} disabled={!canUpdate || toggle.isPending}
+                              aria-label={child.enabled ? t('点击停用 {{name}}', { name: child.name }) : t('点击启用 {{name}}', { name: child.name })}
+                              onChange={next => {
+                                if (!canUpdate) return;
+                                if (next) toggle.mutate({ department: child, enabled: true });
+                                else setDisabling(child);
+                              }} />
+                            {!childEffective && <span className="text-2xs text-muted">{child.enabled ? t('上级已停用') : t('已停用')}</span>}
+                          </div></TableCell>
+                          <TableCell><time dateTime={new Date(child.created_at * 1000).toISOString()} className="whitespace-nowrap text-muted">{timeText(child.created_at)}</time></TableCell>
+                          <TableCell><div className="flex items-center gap-0.5">
+                            <Button variant="ghost" size="icon" className="size-7" aria-label={t('查看 {{name}} 的下级部门', { name: child.name })}
+                              title={t('查看下级部门')} onClick={() => setSelectedId(child.id)}><ChevronRight size={13} /></Button>
+                            {canUpdate && <Button variant="ghost" size="icon" className="size-7" aria-label={t('编辑 {{name}}', { name: child.name })}
+                              title={t('编辑部门')} onClick={() => editNode(child)}><Pencil size={13} /></Button>}
+                            {canDelete && <Button variant="ghost" size="icon" className="size-7 text-danger" aria-label={t('删除 {{name}}', { name: child.name })}
+                              title={blocked ? t('存在下级部门或成员，不可删除') : t('删除部门')} disabled={blocked || remove.isPending}
+                              onClick={() => removeNode(child)}><Trash2 size={13} /></Button>}
+                          </div></TableCell>
+                        </TableRow>;
+                      })}
+                      {!visibleChildren.length && <TableEmpty colSpan={8}>
+                        {childQuery.trim()
+                          ? <span>{t('未找到匹配的下级部门')}</span>
+                          : <div className="flex flex-col items-center gap-2 py-4">
+                              <span>{t('暂无下级部门')}</span>
+                              {canCreate && <Button variant="secondary" size="sm" disabled={!selectedEffective} onClick={() => setCreating({ parent: selected })}><Plus size={13} />{t('新增部门')}</Button>}
+                            </div>}
+                      </TableEmpty>}
+                    </TableBody>
+                  </Table>
+                </section>
+              </>}
+            </div>
+          </div>}
+    {creating && <DepartmentEditor items={items} tree={tree} parent={creating.parent}
+      onClose={() => setCreating(null)} onSubmit={async input => { await create.mutateAsync(input); }} />}
+    {editing && <DepartmentEditor items={items} tree={tree} department={editing}
+      onClose={() => setEditing(null)} onSubmit={async input => { await save.mutateAsync({ id: editing.id, input }); }} />}
     {removing && <ConfirmDialog danger title={t('删除部门')}
-      description={t('确定删除部门「{{name}}」？删除后不可恢复。', { name: removing.name })}
+      description={t('确定删除部门「{{name}}」？删除后不可恢复，请确认该部门下已无在职成员。', { name: removing.name })}
       confirmLabel={t('确认删除')} cancelLabel={t('取消')} pending={remove.isPending}
       onConfirm={() => remove.mutate(removing)} onCancel={() => setRemoving(null)} />}
-    </div>
+    {disabling && <ConfirmDialog danger title={t('停用部门')}
+      description={t('停用后该部门及其下级部门的成员将无法登录，现有会话会失效；停用部门也不在选择器中展示。')}
+      confirmLabel={t('确认停用')} cancelLabel={t('取消')} pending={toggle.isPending}
+      onConfirm={() => toggle.mutate({ department: disabling, enabled: false })} onCancel={() => setDisabling(null)} />}
   </div>;
 }
 
-/** Rename plus parent move in one dialog; self and descendants are excluded so
- *  a cycle can never be produced from this UI, and the server re-checks anyway. */
-function RenameDialog({ department, items, pending, onSubmit, onClose }: {
-  department: Department; items: readonly Department[]; pending: boolean;
-  onSubmit: (input: { name: string; parentId?: string }) => void; onClose: () => void;
-}) {
-  useLocale();
-  const [name, setName] = useState(department.name);
-  const [parentId, setParentId] = useState(department.parent_id ?? '');
-  const [error, setError] = useState('');
-  const blocked = new Set<string>([department.id]);
-  const stack = [department.id];
-  while (stack.length) {
-    const current = stack.pop()!;
-    for (const item of items) if (item.parent_id === current && !blocked.has(item.id)) { blocked.add(item.id); stack.push(item.id); }
-  }
-  const options = flattenDepartmentTree(buildDepartmentTree([...items]))
-    .filter(({ department: item }) => !blocked.has(item.id))
-    .map(({ department: item, depth }) => ({ id: item.id, label: `${'\u3000'.repeat(depth)}${item.name}` }));
-  const submit = () => {
-    const trimmed = name.trim();
-    if (!trimmed) { setError(t('请输入部门名称')); return; }
-    if (trimmed.length > 64) { setError(t('最多 {{count}} 个字符', { count: 64 })); return; }
-    setError('');
-    // An empty select means root; the empty string maps to no parent at all.
-    onSubmit({ name: trimmed, parentId: parentId || undefined });
-  };
-  return <FormDrawer title={t('重命名部门')} onClose={onClose} pending={pending}>
-    <form className="flex min-h-0 flex-1 flex-col" onSubmit={event => { event.preventDefault(); submit(); }}>
-      <AppFormBody>
-      <p className="text-xs text-muted">{t('调整「{{name}}」的名称与上级部门；同层排序保持不变。', { name: department.name })}</p>
-      <div className="flex flex-col gap-1.5">
-
-        <Input label={t('部门名称')} required maxLength={64} autoComplete="off" value={name} aria-invalid={!!error}
-          placeholder={t('例如 研发部')} autoFocus
-          onChange={event => { setName(event.target.value); setError(''); }} />
-        {error && <p role="alert" className="text-xs text-danger">{error}</p>}
-      </div>
-      <label className="flex flex-col gap-1.5">
-        <span className="text-sm font-medium text-ink">{t('上级部门')}</span>
-        <SimpleSelect aria-label={t('上级部门')} value={parentId} onChange={event => setParentId(event)} options={selectOptions(<>
-          <option value="">{t('作为根部门')}</option>
-          {options.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
-        </>)} />
-        <small className="text-xs text-muted">{t('不能选择本部门或其下级部门作为上级；调整后沿用原排序。')}</small>
-      </label>
-      </AppFormBody><AppFormFooter>
-        <Button variant="secondary" disabled={pending} onClick={onClose}>{t('取消')}</Button>
-        <Button type="submit" pending={pending}>{t('保存')}</Button>
-      </AppFormFooter>
-    </form>
-  </FormDrawer>;
+function ProfileItem({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
+  return <div className={cn('min-w-0', className)}>
+    <dt className="text-xs font-medium text-muted">{label}</dt>
+    <dd className="mt-1 min-w-0 break-words text-sm text-ink">{children}</dd>
+  </div>;
 }
 
-function DepartmentNameDialog({ title, description, initialName = '', submitLabel, pending, onSubmit, onClose }: {
-  title: string; description: string; initialName?: string; submitLabel: string; pending: boolean;
-  onSubmit: (name: string) => void; onClose: () => void;
+function DepartmentEditor({ items, tree, parent, department, onClose, onSubmit }: {
+  items: readonly Department[];
+  tree: readonly DepartmentNode[];
+  parent?: Department | null;
+  department?: Department;
+  onClose: () => void;
+  onSubmit: (input: DepartmentSaveInput) => Promise<void>;
 }) {
-  useLocale();
-  const [name, setName] = useState(initialName);
-  const [error, setError] = useState('');
-  const submit = () => {
-    const trimmed = name.trim();
-    if (!trimmed) { setError(t('请输入部门名称')); return; }
-    if (trimmed.length > 64) { setError(t('最多 {{count}} 个字符', { count: 64 })); return; }
-    setError('');
-    onSubmit(trimmed);
-  };
-  return <FormDrawer title={title} onClose={onClose} pending={pending}>
-    <form className="flex min-h-0 flex-1 flex-col" onSubmit={event => { event.preventDefault(); submit(); }}>
+  const locale = useLocale();
+  const editing = !!department;
+  const parentId = department?.parent_id ?? parent?.id ?? '';
+  const nextSortValue = nextSort(items, parentId);
+  const blockedParents = useMemo(() => descendantIds(department ? findDepartmentNode(tree, department.id) : undefined), [department, tree]);
+  const currentParent = department?.parent_id ?? '';
+  const effective = useMemo(() => departmentEffectiveEnabled(tree), [tree]);
+  const parentOptions = useMemo(() => flattenDepartmentTree(tree)
+    .filter(({ department: item }) => !blockedParents.has(item.id))
+    .map(({ department: item, depth }) => {
+      const disabled = !(effective.get(item.id) ?? item.enabled) && item.id !== currentParent;
+      return { value: item.id, label: `${'\u3000'.repeat(depth)}${item.name}${disabled ? `（${t('已停用')}）` : ''}`, disabled };
+    }), [tree, blockedParents, currentParent, effective, locale]);
+  const form = useAppForm<DepartmentFormValues>({
+    schema: 'DepartmentSaveInput',
+    defaultValues: {
+      code: department?.code ?? '',
+      name: department?.name ?? '',
+      parent_id: parentId,
+      leader_name: department?.leader_name ?? '',
+      description: department?.description ?? '',
+      sort: department?.sort ?? nextSortValue,
+      enabled: department?.enabled ?? true,
+    },
+    onSubmit: async values => {
+      const name = values.name.trim();
+      const code = values.code.trim().toUpperCase();
+      const destination = values.parent_id || '';
+      if (!name) {
+        form.setError('name', { type: 'manual', message: t('请输入部门名称') });
+        form.setFocus('name');
+        return;
+      }
+      if (!code) {
+        form.setError('code', { type: 'manual', message: t('请输入部门编码') });
+        form.setFocus('code');
+        return;
+      }
+      if (!profilePattern.test(code)) {
+        form.setError('code', { type: 'manual', message: t('部门编码仅支持字母、数字、中划线与下划线。') });
+        form.setFocus('code');
+        return;
+      }
+      const siblings = items.filter(item => (item.parent_id ?? '') === destination && item.id !== department?.id);
+      if (siblings.some(item => item.name.trim() === name)) {
+        form.setError('name', { type: 'manual', message: t('同级部门名称已存在') });
+        form.setFocus('name');
+        return;
+      }
+      if (siblings.some(item => item.code.toUpperCase() === code)) {
+        form.setError('code', { type: 'manual', message: t('同级部门编码已存在，请更换后重试') });
+        form.setFocus('code');
+        return;
+      }
+      try {
+        await onSubmit({
+          code,
+          name,
+          parent_id: destination || undefined,
+          sort: Number(values.sort),
+          enabled: values.enabled,
+          leader_name: values.leader_name.trim(),
+          description: values.description.trim(),
+        });
+      } catch (error) {
+        if (error instanceof AppError && error.code === 'DEPARTMENT_CODE_CONFLICT') {
+          form.setError('code', { type: 'server', message: t('同级部门编码已存在，请更换后重试') });
+          form.setFocus('code');
+          return;
+        }
+        form.applyServerError(error);
+      }
+    },
+  });
+  const title = editing ? t('编辑部门') : parent ? t('新增下级部门') : t('新增根部门');
+  const description = editing
+    ? t('调整部门的编码、负责人、备注与状态；上级部门变更会同步校验层级循环。')
+    : parent ? t('在「{{name}}」下创建下级部门。', { name: parent.name }) : t('创建一个顶级部门。');
+  return <FormDrawer title={title} description={description} pending={form.formState.isSubmitting} onClose={onClose}>
+    <AppForm form={form} layout="panel">
       <AppFormBody>
-      <p className="text-xs text-muted">{description}</p>
-      <div className="flex flex-col gap-1.5">
-
-        <Input label={t('部门名称')} required maxLength={64} autoComplete="off" value={name} aria-invalid={!!error}
-          placeholder={t('例如 研发部')} autoFocus
-          onChange={event => { setName(event.target.value); setError(''); }} />
-        {error && <p role="alert" className="text-xs text-danger">{error}</p>}
-      </div>
-      </AppFormBody><AppFormFooter>
-        <Button variant="secondary" disabled={pending} onClick={onClose}>{t('取消')}</Button>
-        <Button type="submit" pending={pending}>{submitLabel}</Button>
+        {editing
+          ? <AppControllerField name="parent_id" label={t('上级部门')} hint={t('不能选择本部门或其下级部门作为上级；停用部门不可作为上级。')}>{field =>
+              <SimpleSelect {...field} aria-label={t('上级部门')} value={String(field.value ?? '')} onChange={field.onChange}
+                options={[{ value: '', label: t('作为根部门') }, ...parentOptions]} />}
+            </AppControllerField>
+          : <div className="flex min-w-0 flex-col gap-1.5">
+              <span className="text-sm font-medium text-ink">{t('上级部门')}</span>
+              <Input readOnly disabled value={parent?.name ?? t('（顶级部门）')} aria-label={t('上级部门')} />
+            </div>}
+        <FormGrid columns={2}>
+          <AppField name="name" label={t('部门名称')}><Input maxLength={64} autoComplete="off" placeholder={t('例如：BMC 开发部')} /></AppField>
+          <AppField name="code" label={t('部门编码')} hint={t('仅支持字母、数字、中划线与下划线，且不可与同级部门重复。')}
+            onFieldChange={event => form.setValue('code', event.target.value.toUpperCase(), { shouldDirty: true })}>
+            <Input maxLength={64} autoComplete="off" className="font-mono" placeholder={t('例如：RD-BMC')} />
+          </AppField>
+          <AppField name="leader_name" label={t('负责人')}><Input maxLength={64} autoComplete="off" placeholder={t('负责人姓名')} /></AppField>
+          <AppField name="sort" label={t('显示排序')} hint={t('数值越小越靠前。')} rules={{ valueAsNumber: true }}>
+            <Input type="number" min={0} max={2147483647} step={1} />
+          </AppField>
+        </FormGrid>
+        <AppField name="description" label={t('备注描述')}><Textarea maxLength={500} rows={3} placeholder={t('部门职责、分工范围等补充说明（可选）')} /></AppField>
+        <AppControllerField name="enabled" label={t('部门状态')} hint={t('停用后该部门及其下级部门的成员将无法登录系统，部门不在选择器中展示。')}>
+          {field => <Switch aria-label={t('部门状态')} checked={!!field.value} onChange={field.onChange} />}
+        </AppControllerField>
+      </AppFormBody>
+      <AppFormFooter>
+        <Button variant="secondary" disabled={form.formState.isSubmitting} onClick={onClose}>{t('取消')}</Button>
+        <Button type="submit" pending={form.formState.isSubmitting}>{editing ? t('保存') : t('创建')}</Button>
       </AppFormFooter>
-    </form>
+    </AppForm>
   </FormDrawer>;
 }

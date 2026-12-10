@@ -24570,8 +24570,13 @@
         "additionalProperties": false,
         "required": [
           "id",
+          "code",
           "name",
           "sort",
+          "enabled",
+          "description",
+          "leader_name",
+          "member_count",
           "created_at",
           "updated_at"
         ],
@@ -24579,6 +24584,13 @@
           "id": {
             "type": "string",
             "maxLength": 64
+          },
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[A-Z0-9][A-Z0-9_-]*$",
+            "description": "Department code, normalized to uppercase; unique among siblings."
           },
           "name": {
             "type": "string",
@@ -24593,6 +24605,24 @@
           "sort": {
             "type": "integer",
             "description": "Stable display order within the sibling group."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Stored status. A disabled department and every descendant are inactive for access and selectors."
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Department responsibilities or scope; empty when omitted."
+          },
+          "leader_name": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "Informational leader name; empty when omitted."
+          },
+          "member_count": {
+            "type": "integer",
+            "description": "Users belonging to this department or any descendant department."
           },
           "created_at": {
             "type": "integer"
@@ -24628,6 +24658,13 @@
           "name"
         ],
         "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+            "description": "Department code; the server normalizes it to uppercase and requires it to stay unique among siblings. Omit on create to generate one from the id; omit on update to keep the stored code."
+          },
           "name": {
             "type": "string",
             "minLength": 1,
@@ -24637,11 +24674,27 @@
           "parent_id": {
             "type": "string",
             "maxLength": 64,
-            "description": "Parent department id; omit or send empty for a root department. Updates reject moving a department under itself or one of its descendants."
+            "description": "Parent department id; omit or send empty for a root department. Updates reject moving a department under itself, one of its descendants, or a disabled department."
           },
           "sort": {
             "type": "integer",
-            "description": "Display order within the sibling group; defaults to 0."
+            "minimum": 0,
+            "maximum": 2147483647,
+            "description": "Display order within the sibling group; defaults to 0 on create and keeps the stored value on update when omitted."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Department status; defaults to enabled on create and keeps the stored value on update when omitted. Disabling revokes member sessions and API credentials."
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Department responsibilities or scope; omit on update to keep the stored remark."
+          },
+          "leader_name": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "Informational leader name; omit on update to keep the stored name."
           }
         }
       },
@@ -29146,6 +29199,14 @@
     "DEPARTMENT_IN_USE": {
       "status": 409,
       "message": "部门下仍有子部门或挂靠用户，请先迁移后再删除"
+    },
+    "DEPARTMENT_CODE_CONFLICT": {
+      "status": 409,
+      "message": "同级部门编码已存在，请更换后重试"
+    },
+    "DEPARTMENT_DISABLED": {
+      "status": 400,
+      "message": "部门已停用，不能作为上级或成员归属"
     },
     "INSTALL_COMMITTED": {
       "status": 500,

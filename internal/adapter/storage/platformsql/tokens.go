@@ -130,6 +130,11 @@ func (r *Repository) ResolveCredential(ctx context.Context, kind, key string) (p
 	if user.Status != "active" {
 		return c, user, platform.ErrCredentials
 	}
+	// Disabling a department revokes stored anchors; this recheck keeps a
+	// credential issued concurrently with the status change closed.
+	if err = r.authDepartmentAllowed(ctx, r.Store.DB, user); err != nil {
+		return c, user, err
+	}
 	// Do not inherit the browser's idle timeout for a named PAT. Its opaque
 	// anchor has no device row and cannot be used as a browser session. The
 	// credential deadline is checked separately so expired PATs can be renewed.

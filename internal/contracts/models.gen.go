@@ -1425,12 +1425,17 @@ type DictionaryItemsInput struct {
 }
 
 type Department struct {
-	ID        string  `json:"id"`
-	Name      string  `json:"name"`
-	ParentID  *string `json:"parent_id,omitempty"`
-	Sort      int     `json:"sort"`
-	CreatedAt int     `json:"created_at"`
-	UpdatedAt int     `json:"updated_at"`
+	ID          string  `json:"id"`
+	Code        string  `json:"code"`
+	Name        string  `json:"name"`
+	ParentID    *string `json:"parent_id,omitempty"`
+	Sort        int     `json:"sort"`
+	Enabled     bool    `json:"enabled"`
+	Description string  `json:"description"`
+	LeaderName  string  `json:"leader_name"`
+	MemberCount int     `json:"member_count"`
+	CreatedAt   int     `json:"created_at"`
+	UpdatedAt   int     `json:"updated_at"`
 }
 
 type DepartmentList struct {
@@ -1439,9 +1444,13 @@ type DepartmentList struct {
 }
 
 type DepartmentSaveInput struct {
-	Name     string  `json:"name"`
-	ParentID *string `json:"parent_id,omitempty"`
-	Sort     *int    `json:"sort,omitempty"`
+	Code        *string `json:"code,omitempty"`
+	Name        string  `json:"name"`
+	ParentID    *string `json:"parent_id,omitempty"`
+	Sort        *int    `json:"sort,omitempty"`
+	Enabled     *bool   `json:"enabled,omitempty"`
+	Description *string `json:"description,omitempty"`
+	LeaderName  *string `json:"leader_name,omitempty"`
 }
 
 type DepartmentResponse struct {

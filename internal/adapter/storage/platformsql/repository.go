@@ -182,7 +182,13 @@ func (r *Repository) FindAccount(ctx context.Context, login string) (platform.Ac
 		return platform.Account{}, err
 	}
 	user, err := r.user(ctx, r.Store.DB, id)
-	return platform.Account{User: user, PasswordHash: hash}, err
+	if err != nil {
+		return platform.Account{}, err
+	}
+	if err = r.authDepartmentAllowed(ctx, r.Store.DB, user); err != nil {
+		return platform.Account{}, err
+	}
+	return platform.Account{User: user, PasswordHash: hash}, nil
 }
 
 // Seed only runs inside the install transaction, before the unique installation marker is committed.
@@ -314,9 +320,10 @@ func (r *Repository) CreateUser(ctx context.Context, input contracts.UserCreate,
 	}
 	input.Role = ""
 	input.RoleIds = &roles
-	// Departments exist only for user accounts; a bad id is rejected here.
+	// Departments exist only for user accounts; a bad or effective disabled id
+	// is rejected before any user row is written.
 	if input.DepartmentID != nil && *input.DepartmentID != "" {
-		if _, err = r.department(ctx, tx, *input.DepartmentID); err != nil {
+		if _, err = r.requireEnabledDepartment(ctx, tx, *input.DepartmentID); err != nil {
 			return contracts.User{}, err
 		}
 	}
@@ -386,6 +393,13 @@ func (r *Repository) UpdateUser(ctx context.Context, id string, input contracts.
 	if input.DepartmentID != nil && *input.DepartmentID != text(before.DepartmentID) {
 		if actor == id && !platform.IsSuper(current) {
 			return contracts.User{}, platform.ErrForbidden
+		}
+		// A changed destination must exist and stay effectively enabled; the
+		// unchanged stored department can still be edited and cleared.
+		if *input.DepartmentID != "" {
+			if _, err = r.requireEnabledDepartment(ctx, tx, *input.DepartmentID); err != nil {
+				return contracts.User{}, err
+			}
 		}
 		if err = r.checkDestination(ctx, tx, current, permission, input.DepartmentID); err != nil {
 			return contracts.User{}, err
@@ -665,11 +679,18 @@ func (r *Repository) CreateSession(ctx context.Context, hash, userID string, exp
 		return err
 	}
 	var status, passwordHash string
-	if err = r.row(ctx, tx, "SELECT status,password_hash FROM unicore_users WHERE id=?", userID).Scan(&status, &passwordHash); err != nil {
+	var department sql.NullString
+	if err = r.row(ctx, tx, "SELECT status,password_hash,department_id FROM unicore_users WHERE id=?", userID).Scan(&status, &passwordHash, &department); err != nil {
 		return err
 	}
 	if status != "active" || (credentialHash != "" && credentialHash != passwordHash) {
 		return platform.ErrCredentials
+	}
+	if department.Valid {
+		member := contracts.User{ID: userID, DepartmentID: &department.String}
+		if err = r.authDepartmentAllowed(ctx, tx, member); err != nil {
+			return err
+		}
 	}
 	if administrator {
 		user, err := r.user(ctx, tx, userID)

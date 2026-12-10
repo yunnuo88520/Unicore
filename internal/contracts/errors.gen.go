@@ -21,6 +21,8 @@ var ErrorCatalog = map[string]ErrorDefinition{
 	"DATABASE_UNAVAILABLE":                 {Status: 400, Message: "无法连接或初始化数据库，请检查配置与权限后重试"},
 	"MENU_ROLE_PERMISSION_MISSING":         {Status: 400, Message: "角色尚未持有该页面的权限点：请先在角色编辑中授予，菜单分配只配置可见性"},
 	"DEPARTMENT_IN_USE":                    {Status: 409, Message: "部门下仍有子部门或挂靠用户，请先迁移后再删除"},
+	"DEPARTMENT_CODE_CONFLICT":             {Status: 409, Message: "同级部门编码已存在，请更换后重试"},
+	"DEPARTMENT_DISABLED":                  {Status: 400, Message: "部门已停用，不能作为上级或成员归属"},
 	"INSTALL_COMMITTED":                    {Status: 500, Message: "安装已完成，请前往登录页面"},
 	"INSTALL_REQUIRED":                     {Status: 409, Message: "请先完成安装"},
 	"INTERNAL_ERROR":                       {Status: 500, Message: "操作未完成，请重试"},

@@ -141,6 +141,14 @@
             "postgres": "platform/postgres/0003_inbox_dedup_key_encoding.sql",
             "mysql": "platform/mysql/0003_inbox_dedup_key_encoding.sql"
           }
+        },
+        {
+          "version": 4,
+          "files": {
+            "sqlite": "platform/sqlite/0004_department_profile.sql",
+            "postgres": "platform/postgres/0004_department_profile.sql",
+            "mysql": "platform/mysql/0004_department_profile.sql"
+          }
         }
       ]
     },

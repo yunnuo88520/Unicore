@@ -1424,9 +1424,14 @@ export interface DictionaryItemsInput {
 
 export interface Department {
   id: string;
+  code: string;
   name: string;
   parent_id?: string;
   sort: number;
+  enabled: boolean;
+  description: string;
+  leader_name: string;
+  member_count: number;
   created_at: number;
   updated_at: number;
 }
@@ -1437,9 +1442,13 @@ export interface DepartmentList {
 }
 
 export interface DepartmentSaveInput {
+  code?: string;
   name: string;
   parent_id?: string;
   sort?: number;
+  enabled?: boolean;
+  description?: string;
+  leader_name?: string;
 }
 
 export interface DepartmentResponse {

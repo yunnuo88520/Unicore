@@ -118,6 +118,7 @@ func TestDialectMigrationsAndIdentity(t *testing.T) {
 			exerciseUserRoles(t, ctx, store, repository, admin)
 			exerciseAdministratorRoles(t, ctx, store, repository, admin)
 			exerciseDepartments(t, ctx, store, repository, admin)
+			exerciseDepartmentProfile(t, ctx, store, repository, admin)
 			exercisePosts(t, ctx, store, repository, admin)
 			exerciseUserDepartments(t, ctx, repository, admin)
 			exerciseDepartmentScopeValidation(t, ctx, repository, admin)

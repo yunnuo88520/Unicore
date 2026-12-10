@@ -200,6 +200,26 @@
               "checksum": "2cccb646267d5ab9df5f768d9c2e15448b822d9b3a5e583d73b978d354fa0c48"
             }
           }
+        },
+        {
+          "version": 4,
+          "files": {
+            "mysql": {
+              "path": "platform/mysql/0004_department_profile.sql",
+              "bytes": 1131,
+              "checksum": "7920ea7cde9affe0de2c79a701280c98ce90eee1ccca2053e4a2335a575cecad"
+            },
+            "postgres": {
+              "path": "platform/postgres/0004_department_profile.sql",
+              "bytes": 1100,
+              "checksum": "ba0bfb09d0641eeeb6b83df6eeedca6432722281d309aa44e766a80cbcdb7605"
+            },
+            "sqlite": {
+              "path": "platform/sqlite/0004_department_profile.sql",
+              "bytes": 1046,
+              "checksum": "c4c4d9f78a0650b6e3ec616c6081c3c91b14c3a09c9bfb542a21bb77993ffea1"
+            }
+          }
         }
       ]
     }
@@ -229,9 +249,9 @@
       "levels": {
         "core": 2,
         "module.notes": 1,
-        "platform": 3
+        "platform": 4
       },
-      "schema_fingerprint": "6487e002aefc55d283b54865bfe9c8d7a3f5798ee1aea26fe1b74f738d5c3fc4"
+      "schema_fingerprint": "adfa5da094f541d7383a6cab1e75e88aefdc7a4dae325911b2220d15cdd07625"
     },
     "web-platform": {
       "dialects": [
@@ -252,9 +272,9 @@
       "levels": {
         "core": 2,
         "module.notes": 1,
-        "platform": 3
+        "platform": 4
       },
-      "schema_fingerprint": "b3354c87b64b1518c5bbe5d453dd614087f1334a4f997bdd5832ca2d73b33bdd"
+      "schema_fingerprint": "12d876ffd05e69d10054a8a6ecfb3a2da57d00609cbfb9f1bd2419234c7724af"
     },
     "web-standalone": {
       "dialects": [
@@ -275,9 +295,9 @@
       "levels": {
         "core": 2,
         "module.notes": 1,
-        "platform": 3
+        "platform": 4
       },
-      "schema_fingerprint": "b3354c87b64b1518c5bbe5d453dd614087f1334a4f997bdd5832ca2d73b33bdd"
+      "schema_fingerprint": "12d876ffd05e69d10054a8a6ecfb3a2da57d00609cbfb9f1bd2419234c7724af"
     }
   }
 }

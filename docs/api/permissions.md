@@ -9,7 +9,7 @@
 | menus:write | GET/PUT /admin/menus（单棵共享导航树 navigation.{sections,nodes,version}，PUT 版本号 CAS 冲突返回 409，空数组持久化为空树；`reset` 恢复共享默认树，仅 super_admin） |
 | posts:read/write | GET /admin/posts；POST /admin/posts；PUT/DELETE /admin/posts/{id}（岗位目录，assignable；删除仍有用户关联的岗位返回冲突。用户创建/更新携带 post_ids 多岗位，用户列表支持 post_id 过滤） |
 | dictionaries:read/write | GET/POST /admin/dictionaries；GET/PUT/DELETE /admin/dictionaries/{id}；PUT /admin/dictionaries/{id}/items（可授权给管理员域角色）；用户域 GET /dictionaries/{code} 读取 active 条目 |
-| departments:read/write | GET/POST /admin/departments；PUT/DELETE /admin/departments/{id}（部门组织树，assignable 双域可授；删除被子部门或用户挂靠返回 409 DEPARTMENT_IN_USE） |
+| departments:read/write | GET/POST /admin/departments；PUT/DELETE /admin/departments/{id}（部门组织树与编码/负责人/备注/状态档案；department 点为 governance 管理点，双域角色可显式持有但不自动授予内置 user；编码在同一上级下唯一，删除被子部门或直属成员挂靠返回 409 DEPARTMENT_IN_USE；停用部门在用户/角色选择器中隐藏，其子树成员登录与既有会话按 ADR-0058 失效） |
 | files:access / notes:access | 业务读取门槛。notes:access 为默认用户业务权限；files:* 仅显式授权文件 API，不再默认授予 user，无文件管理页面。files:access 覆盖 GET /files；POST /files/{id}/access 要求 files:access 或 notes:access 任一（跨用户下载须提交可读笔记的 note_id）；GET /files/policy 仅要求登录，不设权限点；notes:access 覆盖 GET /notes；撤销后仅保留登录与数据归属校验 |
 | notes:create/update/delete<br>files:upload/delete | 业务写操作权限点（notes:* 默认用户业务权限；files:* 仅显式 API 授权）：POST /notes、PUT/DELETE /notes/{id}；POST /files/uploads 与 multipart 全流程、DELETE /files/{id}。前端按钮联合校验权限点、动作授权及 API 授权，API 按契约权限点和 operation grant 校验（见 [ADR-0035](../adr/ADR-0035-action-permissions-departments.md)） |
 

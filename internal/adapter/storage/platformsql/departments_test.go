@@ -4,22 +4,144 @@ package platformsql
 
 import (
 	"context"
+	"database/sql"
 	"errors"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/yunnuo/unicore/internal/adapter/storage/filesql"
 	"github.com/yunnuo/unicore/internal/adapter/storage/sqlstore"
+	"github.com/yunnuo/unicore/internal/adapter/storage/webdb"
 	"github.com/yunnuo/unicore/internal/contracts"
 	"github.com/yunnuo/unicore/internal/files"
 	"github.com/yunnuo/unicore/internal/modules/notes/storage/notessql"
 	notesusecase "github.com/yunnuo/unicore/internal/modules/notes/usecase"
 	"github.com/yunnuo/unicore/internal/platform"
+	"github.com/yunnuo/unicore/migrations/catalogdata"
+	"github.com/yunnuo/unicore/migrations/runner"
 )
 
 func ptrString(v string) *string   { return &v }
 func ptrInt(v int) *int            { return &v }
+func ptrBool(v bool) *bool         { return &v }
 func scopeString(v string) *string { return &v }
+
+// TestDepartmentProfileBackfillsLegacyRows upgrades a platform@3 schema with
+// existing departments: every row gets a stable generated code and enabled=1,
+// the hierarchy survives and the sibling-code constraint starts enforcing.
+func TestDepartmentProfileBackfillsLegacyRows(t *testing.T) {
+	for _, dialect := range []string{"sqlite", "postgres", "mysql"} {
+		t.Run(dialect, func(t *testing.T) {
+			dsn := os.Getenv("UNICORE_TEST_" + map[string]string{"postgres": "POSTGRES_DSN", "mysql": "MYSQL_DSN"}[dialect])
+			if dialect != "sqlite" && dsn == "" {
+				t.Skip("isolated DB DSN not provided")
+			}
+			ctx := context.Background()
+			store, err := webdb.Open(ctx, dialect, dsn, filepath.Join(t.TempDir(), "test.db"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer store.Close()
+			if count, err := store.TableCount(ctx); err != nil || count != 0 {
+				t.Fatalf("test database must be empty: %d %v", count, err)
+			}
+			// Apply the previous catalog generation to create the legacy table,
+			// then write departments with only the pre-profile columns.
+			legacy := catalogdata.Catalog
+			legacy.Namespaces = append([]catalogdata.Namespace(nil), legacy.Namespaces...)
+			for i := range legacy.Namespaces {
+				if legacy.Namespaces[i].Id != "platform" {
+					continue
+				}
+				namespace := legacy.Namespaces[i]
+				migrations := make([]catalogdata.Migration, 0, len(namespace.Migrations))
+				for _, migration := range namespace.Migrations {
+					if migration.Version <= 3 {
+						migrations = append(migrations, migration)
+					}
+				}
+				namespace.Migrations = migrations
+				legacy.Namespaces[i] = namespace
+			}
+			if err = runner.ApplyDescriptor(ctx, store.DB, legacy, runner.Options{Dialect: store.Dialect, Profile: "web-platform"}); err != nil {
+				t.Fatal("legacy schema", err)
+			}
+			tx, err := store.DB.BeginTx(ctx, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			now := time.Now().Unix()
+			for _, input := range []struct {
+				id, name string
+				parent   any
+				sort     int
+			}{
+				{"legacy-root-id", "研发部", nil, 1},
+				{"legacy-child-id", "后端组", "legacy-root-id", 2},
+			} {
+				if _, err = store.Exec(ctx, tx, "INSERT INTO unicore_departments(id,name,parent_id,sort,created_at,updated_at) VALUES(?,?,?,?,?,?)", input.id, input.name, input.parent, input.sort, now, now); err != nil {
+					t.Fatal("legacy department", input.id, err)
+				}
+			}
+			if err = tx.Commit(); err != nil {
+				t.Fatal(err)
+			}
+			if err = runner.Apply(ctx, store.DB, runner.Options{Dialect: store.Dialect, Profile: "web-platform"}); err != nil {
+				t.Fatal("profile upgrade", err)
+			}
+			rows, err := store.DB.QueryContext(ctx, "SELECT id,code,enabled,parent_id FROM unicore_departments ORDER BY id")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer rows.Close()
+			parents := map[string]*string{}
+			codes := map[string]string{}
+			enabled := map[string]int{}
+			for rows.Next() {
+				var id, value string
+				var flag int
+				var parent sql.NullString
+				if err = rows.Scan(&id, &value, &flag, &parent); err != nil {
+					t.Fatal(err)
+				}
+				codes[id] = value
+				enabled[id] = flag
+				parents[id] = nil
+				if parent.Valid {
+					parents[id] = ptrString(parent.String)
+				}
+			}
+			if err = rows.Err(); err != nil {
+				t.Fatal(err)
+			}
+			if codes["legacy-root-id"] != "DEPT-LEGACY-ROOT-ID" || codes["legacy-child-id"] != "DEPT-LEGACY-CHILD-ID" {
+				t.Fatal("legacy codes", codes)
+			}
+			if enabled["legacy-root-id"] != 1 || enabled["legacy-child-id"] != 1 {
+				t.Fatal("legacy enabled state", enabled)
+			}
+			if parents["legacy-child-id"] == nil || *parents["legacy-child-id"] != "legacy-root-id" {
+				t.Fatal("legacy hierarchy", parents["legacy-child-id"])
+			}
+			// The upgraded sibling-code index refuses a duplicate at root.
+			_, duplicateErr := store.Exec(ctx, store.DB, "INSERT INTO unicore_departments(id,name,code,parent_id,sort,created_at,updated_at) VALUES(?,?,?,?,?,?,?)", "legacy-duplicate", "重复编码", codes["legacy-root-id"], nil, 3, now, now)
+			if duplicateErr == nil {
+				t.Fatal("duplicate sibling code accepted after upgrade")
+			}
+			message := strings.ToLower(duplicateErr.Error())
+			if !strings.Contains(message, "unique") && !strings.Contains(message, "duplicate") {
+				t.Fatal("unexpected duplicate-code error", duplicateErr)
+			}
+			list, err := (&Repository{Store: store}).ListDepartments(ctx)
+			if err != nil || list.Total != 2 || len(list.Items) != 2 || list.Items[0].Code == "" || !list.Items[0].Enabled || list.Items[0].MemberCount != 0 {
+				t.Fatal("upgraded list projection", list, err)
+			}
+		})
+	}
+}
 
 // mustUser re-reads one identity row; same-package tests reach the lowercase reader.
 func mustUser(t *testing.T, ctx context.Context, repository *Repository, id string) contracts.User {
@@ -100,6 +222,149 @@ func exerciseDepartments(t *testing.T, ctx context.Context, store *sqlstore.Stor
 	if _, err = repository.DeleteDepartment(ctx, child.ID, admin.ID); err != nil {
 		t.Fatal("delete emptied parent", err)
 	}
+}
+
+// exerciseDepartmentProfile covers the code/leader/remark/status profile,
+// subtree member counts, sibling-code guards and disabled-subtree auth.
+func exerciseDepartmentProfile(t *testing.T, ctx context.Context, store *sqlstore.Store, repository *Repository, admin contracts.User) {
+	t.Helper()
+	root, err := repository.CreateDepartment(ctx, contracts.DepartmentSaveInput{
+		Name: "总部", Code: ptrString("hq"), LeaderName: ptrString(" 张明 "), Description: ptrString("集团总部"), Sort: ptrInt(1),
+	}, admin.ID)
+	if err != nil {
+		t.Fatal("profile root", err)
+	}
+	if root.Code != "HQ" || root.LeaderName != "张明" || root.Description != "集团总部" || !root.Enabled || root.Sort != 1 {
+		t.Fatal("profile echo", root)
+	}
+	child, err := repository.CreateDepartment(ctx, contracts.DepartmentSaveInput{Name: "研发中心", Code: ptrString("rd"), ParentID: &root.ID}, admin.ID)
+	if err != nil || child.Code != "RD" || child.ParentID == nil || *child.ParentID != root.ID {
+		t.Fatal("profile child", child, err)
+	}
+	grandchild, err := repository.CreateDepartment(ctx, contracts.DepartmentSaveInput{Name: "BMC 组", Code: ptrString("rd-bmc"), ParentID: &child.ID}, admin.ID)
+	if err != nil || grandchild.Code != "RD-BMC" {
+		t.Fatal("profile grandchild", grandchild, err)
+	}
+	// Generated codes keep the contract pattern and uniqueness for API-only rows.
+	generated, err := repository.CreateDepartment(ctx, contracts.DepartmentSaveInput{Name: "自动编码组"}, admin.ID)
+	if err != nil || generated.Code == "" || !departmentCodePattern.MatchString(generated.Code) {
+		t.Fatal("generated code", generated, err)
+	}
+	// Sibling codes are unique; the same code is valid under another parent.
+	if _, err = repository.CreateDepartment(ctx, contracts.DepartmentSaveInput{Name: "重复编码组", Code: ptrString("rd"), ParentID: &root.ID}, admin.ID); !errors.Is(err, platform.ErrDepartmentConflict) {
+		t.Fatal("duplicate sibling code accepted", err)
+	}
+	otherRoot, err := repository.CreateDepartment(ctx, contracts.DepartmentSaveInput{Name: "分部", Code: ptrString("rd")}, admin.ID)
+	if err != nil {
+		t.Fatal("same code under another root", err)
+	}
+	if _, err = repository.CreateDepartment(ctx, contracts.DepartmentSaveInput{Name: "非法编码组", Code: ptrString("rd bmc"), ParentID: &root.ID}, admin.ID); !errors.Is(err, platform.ErrInput) {
+		t.Fatal("invalid code accepted", err)
+	}
+	// Member counts aggregate each department's subtree.
+	hash, err := platform.HashPassword("test-password-strong")
+	if err != nil {
+		t.Fatal(err)
+	}
+	newUser := func(name string, department string) contracts.User {
+		user, err := repository.CreateUser(ctx, contracts.UserCreate{Username: name, Email: name + "@example.test", Password: "test-password-strong", Role: "user", DepartmentID: &department}, hash, admin.ID)
+		if err != nil {
+			t.Fatal("user", name, err)
+		}
+		return user
+	}
+	newUser("profilechild", child.ID)
+	grandMember := newUser("profilegrandchild", grandchild.ID)
+	list, err := repository.ListDepartments(ctx)
+	if err != nil {
+		t.Fatal("profile list", err)
+	}
+	counts := map[string]int{}
+	statuses := map[string]bool{}
+	for _, item := range list.Items {
+		counts[item.ID] = item.MemberCount
+		statuses[item.ID] = item.Enabled
+	}
+	if counts[root.ID] != 2 || counts[child.ID] != 2 || counts[grandchild.ID] != 1 {
+		t.Fatal("subtree member counts", counts)
+	}
+	if !statuses[root.ID] || !statuses[child.ID] {
+		t.Fatal("new departments must start enabled", statuses)
+	}
+	// A member session and login are valid while the department is enabled.
+	service := platform.New(repository)
+	if grandMember.ID == "" {
+		t.Fatal("missing member")
+	}
+	session, token, err := service.Login(ctx, contracts.LoginInput{Username: "profilegrandchild", Password: "test-password-strong"}, "local", false, false, 1)
+	if err != nil || session.User.ID == "" {
+		t.Fatal("profile login", err)
+	}
+	if _, err = service.Session(ctx, token); err != nil {
+		t.Fatal("profile session", err)
+	}
+	// A named PAT anchored to that session works before the status change.
+	patRaw := "ucp_" + platform.Token()
+	if _, err = repository.CreatePersonalToken(ctx, platform.Hash(token), platform.APICredential{ID: platform.Token(), UserID: grandMember.ID, Kind: "pat", Name: "profile-pat", RoleID: "user", SessionHash: platform.Hash(patRaw), CreatedAt: int(time.Now().Unix())}); err != nil {
+		t.Fatal("profile pat", err)
+	}
+	if _, _, err = repository.ResolveCredential(ctx, "pat", platform.Hash(patRaw)); err != nil {
+		t.Fatal("profile pat before disable", err)
+	}
+	if actor, err := repository.GrantActor(ctx, grandMember.ID, "user"); err != nil || actor.User.ID != grandMember.ID {
+		t.Fatal("profile mcp actor before disable", actor, err)
+	}
+	// Disabling the root cascades to the subtree: member sessions die, login and
+	// new assignments/child creation are refused, while the row stays editable.
+	disabled, err := repository.UpdateDepartment(ctx, root.ID, contracts.DepartmentSaveInput{Name: "总部", Enabled: ptrBool(false)}, admin.ID)
+	if err != nil || disabled.Enabled {
+		t.Fatal("disable root", disabled, err)
+	}
+	if _, err = service.Session(ctx, token); err == nil {
+		t.Fatal("disabled subtree session survived")
+	}
+	if _, _, err = repository.ResolveCredential(ctx, "pat", platform.Hash(patRaw)); !errors.Is(err, platform.ErrCredentials) {
+		t.Fatal("disabled subtree pat", err)
+	}
+	if _, err = repository.GrantActor(ctx, grandMember.ID, "user"); !errors.Is(err, platform.ErrCredentials) {
+		t.Fatal("disabled subtree mcp actor", err)
+	}
+	if _, _, err = service.Login(ctx, contracts.LoginInput{Username: "profilegrandchild", Password: "test-password-strong"}, "local", false, false, 1); !errors.Is(err, platform.ErrCredentials) {
+		t.Fatal("disabled subtree login", err)
+	}
+	if _, err = repository.CreateUser(ctx, contracts.UserCreate{Username: "profiledisabled", Email: "profiledisabled@example.test", Password: "test-password-strong", Role: "user", DepartmentID: &grandchild.ID}, hash, admin.ID); !errors.Is(err, platform.ErrDepartmentDisabled) {
+		t.Fatal("disabled assignment accepted", err)
+	}
+	if _, err = repository.CreateDepartment(ctx, contracts.DepartmentSaveInput{Name: "停用下级", ParentID: &child.ID}, admin.ID); !errors.Is(err, platform.ErrDepartmentDisabled) {
+		t.Fatal("disabled parent accepted", err)
+	}
+	if _, err = repository.UpdateDepartment(ctx, otherRoot.ID, contracts.DepartmentSaveInput{Name: "分部", ParentID: &root.ID}, admin.ID); !errors.Is(err, platform.ErrDepartmentDisabled) {
+		t.Fatal("move into disabled parent accepted", err)
+	}
+	if _, err = repository.UpdateDepartment(ctx, child.ID, contracts.DepartmentSaveInput{Name: "研发中心改名", Code: ptrString("rd"), ParentID: &root.ID, Enabled: ptrBool(true)}, admin.ID); err != nil {
+		t.Fatal("edit inside disabled subtree", err)
+	}
+	// Re-enabling restores assignment and login; revoked sessions stay revoked.
+	if _, err = repository.UpdateDepartment(ctx, root.ID, contracts.DepartmentSaveInput{Name: "总部", Enabled: ptrBool(true)}, admin.ID); err != nil {
+		t.Fatal("re-enable root", err)
+	}
+	if _, err = repository.CreateDepartment(ctx, contracts.DepartmentSaveInput{Name: "恢复下级", ParentID: &child.ID}, admin.ID); err != nil {
+		t.Fatal("re-enabled parent rejected", err)
+	}
+	if _, _, err = service.Login(ctx, contracts.LoginInput{Username: "profilegrandchild", Password: "test-password-strong"}, "local", false, false, 1); err != nil {
+		t.Fatal("re-enabled login", err)
+	}
+	if _, _, err = repository.ResolveCredential(ctx, "pat", platform.Hash(patRaw)); !errors.Is(err, platform.ErrCredentials) {
+		t.Fatal("revoked pat revived", err)
+	}
+	if actor, err := repository.GrantActor(ctx, grandMember.ID, "user"); err != nil || actor.User.ID != grandMember.ID {
+		t.Fatal("mcp actor after re-enable", actor, err)
+	}
+	// Member rows still block deletion; empty leaves remain deletable.
+	if _, err = repository.DeleteDepartment(ctx, grandchild.ID, admin.ID); !errors.Is(err, platform.ErrDepartmentInUse) {
+		t.Fatal("member department deleted", err)
+	}
+	_ = store
 }
 
 // exerciseDataScopes runs the five-scope visibility matrix over notes and files:

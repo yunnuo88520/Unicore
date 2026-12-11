@@ -230,9 +230,11 @@ function UserListPanel({ web, metadata, administrators, routeSearch, setRouteSea
   // remove it from the current filter without discarding its draft or password.
   const { columnVisibility, menu, toggle } = useColumnVisibility(administrators ? 'administrators' : 'users',
     COLUMN_KEYS.map(id => ({ id, label: t(columnLabels[id]) })), ['phone', 'login_methods', 'totp_enabled']);
-  // Optional columns add scrollable width rather than squeezing the assignment columns.
+  // Optional columns add scrollable width rather than squeezing the assignment
+  // columns. The default view auto-fits the shell so inline actions stay
+  // visible without horizontal scrolling at any width.
   const optionalColumnCount = ['phone', 'login_methods', 'totp_enabled'].filter(id => columnVisibility[id]).length;
-  const tableMinWidth = ['sm:min-w-[1280px]', 'sm:min-w-[1440px]', 'sm:min-w-[1600px]', 'sm:min-w-[1760px]'][optionalColumnCount];
+  const tableMinWidth = ['', 'sm:min-w-[1440px]', 'sm:min-w-[1600px]', 'sm:min-w-[1760px]'][optionalColumnCount];
   const refresh = () => {
     void cache.invalidateQueries({ queryKey: [administrators ? 'administrators' : 'users'] });
     void invalidateAfter(cache, 'users');

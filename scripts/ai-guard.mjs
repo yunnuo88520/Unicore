@@ -19,6 +19,10 @@ const rules = [
     pattern: /(?:^|\/)internal\/platform\/roles\.go$/,
     reminder: '受保护：权限目录。新增/变更权限点须同步 docs/api/permissions.md 与 add-platform-permission skill，并验证匿名/普通用户/越权边界。',
   },
+  {
+    pattern: /(?:^|\/)packages\/web-ui\/src\/(?:pages|modules)\/.+\.tsx?$/,
+    reminder: '页面装配：先读 docs/product/frontend-foundations.md 与 docs/product/ui-components.md（框架源码页面另见 docs/03-runbooks/frontend-foundations.md）；列表页用 ListPageShell + DataTable 套件，表单走契约 AppForm/FormDrawer，文案 t() 并登记 en.json（pnpm check:i18n），路由只在模块 UiRoute 登记后于 routes.ts 汇入。',
+  },
 ];
 
 let raw = '';

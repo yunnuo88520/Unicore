@@ -114,6 +114,7 @@
     "name": "fixed ordinary role",
     "schema": "UserUpdate",
     "value": {
+      "version": 1,
       "role": "user",
       "status": "active"
     },
@@ -123,6 +124,7 @@
     "name": "fixed administrator role",
     "schema": "UserUpdate",
     "value": {
+      "version": 1,
       "role": "super_admin",
       "status": "active"
     },
@@ -132,6 +134,7 @@
     "name": "custom role accepted as string",
     "schema": "UserUpdate",
     "value": {
+      "version": 1,
       "role": "custom",
       "status": "active"
     },
@@ -225,6 +228,38 @@
     },
     "fields": [
       "expires_in_days"
+    ]
+  },
+  {
+    "name": "account update requires a revision",
+    "schema": "UserUpdate",
+    "value": {
+      "status": "active"
+    },
+    "fields": [
+      "version"
+    ]
+  },
+  {
+    "name": "account revision must be positive",
+    "schema": "UserUpdate",
+    "value": {
+      "version": 0,
+      "status": "active"
+    },
+    "fields": [
+      "version"
+    ]
+  },
+  {
+    "name": "account revision must be an integer",
+    "schema": "UserUpdate",
+    "value": {
+      "version": 1.5,
+      "status": "active"
+    },
+    "fields": [
+      "version"
     ]
   }
 ]

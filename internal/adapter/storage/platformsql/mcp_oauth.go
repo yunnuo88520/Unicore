@@ -436,6 +436,9 @@ func (r *Repository) GrantActor(ctx context.Context, userID, roleID string) (mcp
 	if err != nil {
 		return mcpoauth.GrantActor{}, err
 	}
+	if err = r.authDepartmentAllowed(ctx, r.Store.DB, user); err != nil {
+		return mcpoauth.GrantActor{}, err
+	}
 	return mcpoauth.GrantActor{User: user}, nil
 }
 

@@ -26,13 +26,14 @@
 | migrationMetadata | [migrations/metadata.gen.json](../../migrations/metadata.gen.json) |
 | guide | [docs/product/index.md](../product/index.md) |
 | development | [docs/product/development.md](../product/development.md) |
+| frontendFoundations | [docs/product/frontend-foundations.md](../product/frontend-foundations.md) |
 | updates | [docs/product/updates.md](../product/updates.md) |
 | backup | [docs/product/backup.md](../product/backup.md) |
 | notifications | [docs/03-runbooks/notifications.md](../03-runbooks/notifications.md) |
 | notificationIntegration | [docs/product/notifications.md](../product/notifications.md) |
 | frameworkUpgrade | [docs/product/framework-upgrade.md](../product/framework-upgrade.md) |
 
-OpenAPI 当前包含 269 个 operation、312 个 schema。Go/TS 模型、调用描述与离线文档从同一源生成。不要手改生成文件。
+OpenAPI 当前包含 271 个 operation、318 个 schema。Go/TS 模型、调用描述与离线文档从同一源生成。不要手改生成文件。
 
 | 任务 Skill | 用途 |
 | --- | --- |

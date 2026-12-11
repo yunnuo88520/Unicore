@@ -57,7 +57,7 @@ func postError(err error) error {
 func (r *Repository) post(ctx context.Context, q sqlstore.Runner, id string) (contracts.Post, error) {
 	var p contracts.Post
 	var enabled int
-	err := r.Store.Row(ctx, q, "SELECT id,code,name,sort,enabled,description,created_at,updated_at,(SELECT COUNT(*) FROM unicore_user_posts up WHERE up.post_id=unicore_posts.id) FROM unicore_posts WHERE id=?", id).Scan(&p.ID, &p.Code, &p.Name, &p.Sort, &enabled, &p.Description, &p.CreatedAt, &p.UpdatedAt, &p.MemberCount)
+	err := r.Store.Row(ctx, q, "SELECT id,version,code,name,sort,enabled,description,created_at,updated_at,(SELECT COUNT(*) FROM unicore_user_posts up WHERE up.post_id=unicore_posts.id) FROM unicore_posts WHERE id=?", id).Scan(&p.ID, &p.Version, &p.Code, &p.Name, &p.Sort, &enabled, &p.Description, &p.CreatedAt, &p.UpdatedAt, &p.MemberCount)
 	if errors.Is(err, sql.ErrNoRows) {
 		return contracts.Post{}, platform.ErrInput
 	}
@@ -67,7 +67,7 @@ func (r *Repository) post(ctx context.Context, q sqlstore.Runner, id string) (co
 
 func (r *Repository) ListPosts(ctx context.Context) (contracts.PostList, error) {
 	result := contracts.PostList{Items: []contracts.Post{}}
-	rows, err := r.Store.Rows(ctx, r.Store.DB, "SELECT id,code,name,sort,enabled,description,created_at,updated_at,(SELECT COUNT(*) FROM unicore_user_posts up WHERE up.post_id=unicore_posts.id) FROM unicore_posts ORDER BY sort,code,id")
+	rows, err := r.Store.Rows(ctx, r.Store.DB, "SELECT id,version,code,name,sort,enabled,description,created_at,updated_at,(SELECT COUNT(*) FROM unicore_user_posts up WHERE up.post_id=unicore_posts.id) FROM unicore_posts ORDER BY sort,code,id")
 	if err != nil {
 		return result, err
 	}
@@ -75,7 +75,7 @@ func (r *Repository) ListPosts(ctx context.Context) (contracts.PostList, error) 
 	for rows.Next() {
 		var p contracts.Post
 		var enabled int
-		if err = rows.Scan(&p.ID, &p.Code, &p.Name, &p.Sort, &enabled, &p.Description, &p.CreatedAt, &p.UpdatedAt, &p.MemberCount); err != nil {
+		if err = rows.Scan(&p.ID, &p.Version, &p.Code, &p.Name, &p.Sort, &enabled, &p.Description, &p.CreatedAt, &p.UpdatedAt, &p.MemberCount); err != nil {
 			return result, err
 		}
 		p.Enabled = enabled != 0
@@ -115,10 +115,25 @@ func (r *Repository) savePost(ctx context.Context, id string, input contracts.Po
 		action = "posts.created"
 		_, err = r.Store.Exec(ctx, tx, "INSERT INTO unicore_posts(id,code,name,sort,enabled,description,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)", id, p.Code, p.Name, p.Sort, postEnabledInt(p.Enabled), p.Description, now, now)
 	} else {
-		if _, err = r.post(ctx, tx, id); err != nil {
-			return contracts.Post{}, err
+		before, readErr := r.post(ctx, tx, id)
+		if readErr != nil {
+			return contracts.Post{}, readErr
 		}
-		_, err = r.Store.Exec(ctx, tx, "UPDATE unicore_posts SET code=?,name=?,sort=?,enabled=?,description=?,updated_at=? WHERE id=?", p.Code, p.Name, p.Sort, postEnabledInt(p.Enabled), p.Description, now, id)
+		if input.Version == nil || *input.Version <= 0 {
+			return contracts.Post{}, platform.ErrInput
+		}
+		if *input.Version != before.Version {
+			return contracts.Post{}, platform.ErrConflict
+		}
+		result, updateErr := r.Store.Exec(ctx, tx, "UPDATE unicore_posts SET code=?,name=?,sort=?,enabled=?,description=?,updated_at=?,version=version+1 WHERE id=? AND version=?", p.Code, p.Name, p.Sort, postEnabledInt(p.Enabled), p.Description, now, id, *input.Version)
+		if updateErr != nil {
+			return contracts.Post{}, postError(updateErr)
+		}
+		if count, countErr := result.RowsAffected(); countErr != nil {
+			return contracts.Post{}, countErr
+		} else if count != 1 {
+			return contracts.Post{}, platform.ErrConflict
+		}
 	}
 	if err != nil {
 		return contracts.Post{}, postError(err)

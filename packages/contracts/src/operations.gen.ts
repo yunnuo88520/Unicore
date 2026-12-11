@@ -3489,7 +3489,8 @@ export const operations = {
     "superAdmin": false,
     "csrf": true,
     "identityRealm": "administrator",
-    "uiPage": "dictionaries"
+    "uiPage": "dictionaries",
+    "maxBodyBytes": 1048576
   },
   "dictionary": {
     "method": "GET",
@@ -5189,6 +5190,49 @@ export const operations = {
     "superAdmin": true,
     "csrf": true,
     "identityRealm": "administrator"
+  },
+  "userAccess": {
+    "method": "GET",
+    "path": "/api/v1/admin/users/{id}/access",
+    "requestSchema": null,
+    "responseSchema": "UserAccessResponse",
+    "binaryRequest": false,
+    "binaryResponse": false,
+    "multipartRequest": false,
+    "profiles": [
+      "web-platform"
+    ],
+    "access": "session",
+    "permissions": [
+      "users:read",
+      "roles:read"
+    ],
+    "permissionMode": "all",
+    "superAdmin": false,
+    "csrf": false,
+    "identityRealm": "administrator",
+    "uiPage": "users"
+  },
+  "departmentLeaderOptions": {
+    "method": "GET",
+    "path": "/api/v1/admin/departments/leader-options",
+    "requestSchema": null,
+    "responseSchema": "DepartmentLeaderOptionsResponse",
+    "binaryRequest": false,
+    "binaryResponse": false,
+    "multipartRequest": false,
+    "profiles": [
+      "web-platform"
+    ],
+    "access": "session",
+    "permissions": [
+      "departments:write"
+    ],
+    "permissionMode": "all",
+    "superAdmin": false,
+    "csrf": false,
+    "identityRealm": "administrator",
+    "uiPage": "departments"
   }
 } as const;
 export type OperationId = keyof typeof operations;
@@ -5462,6 +5506,8 @@ export interface OperationInputs {
   resumeStorageMigration: undefined;
   cancelStorageMigration: undefined;
   retryFailedStorageMigration: undefined;
+  userAccess: undefined;
+  departmentLeaderOptions: undefined;
 }
 export interface OperationData {
   bootstrap: Models.BootstrapResponse['data'];
@@ -5733,4 +5779,6 @@ export interface OperationData {
   resumeStorageMigration: Models.ActionResultResponse['data'];
   cancelStorageMigration: Models.ActionResultResponse['data'];
   retryFailedStorageMigration: Models.ActionResultResponse['data'];
+  userAccess: Models.UserAccessResponse['data'];
+  departmentLeaderOptions: Models.DepartmentLeaderOptionsResponse['data'];
 }

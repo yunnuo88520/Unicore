@@ -1,7 +1,7 @@
 // Author: yunnuo <ymz@ebox.vip>
 module github.com/yunnuo/unicore
 
-go 1.26.11
+go 1.26.12
 
 require (
 	filippo.io/age v1.3.2
@@ -29,9 +29,9 @@ require (
 	github.com/wailsapp/wails/v2 v2.17.1
 	github.com/xuri/excelize/v2 v2.11.1
 	github.com/yuin/goldmark v1.8.7
-	golang.org/x/crypto v0.59.0
+	golang.org/x/crypto v0.60.0
 	golang.org/x/image v0.48.0
-	golang.org/x/net v0.63.0
+	golang.org/x/net v0.64.0
 	golang.org/x/oauth2 v0.38.0
 	golang.org/x/sys v0.50.0
 	modernc.org/sqlite v1.63.0

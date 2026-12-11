@@ -1,6 +1,6 @@
 {
   "name": "@unicore/web-ui",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "private": true,
   "author": "yunnuo <ymz@ebox.vip>",
   "type": "module",
@@ -11,6 +11,7 @@
     "./i18n": "./src/i18n.ts",
     "./layout": "./src/workspace-layout.tsx",
     "./shells": "./src/components/page-shells.tsx",
+    "./data-table": "./src/components/data-table/index.ts",
     "./upload": "./src/file-upload-dialog.tsx",
     "./router": "./src/router.tsx",
     "./widgets/activity": "./src/widgets/activity.tsx",

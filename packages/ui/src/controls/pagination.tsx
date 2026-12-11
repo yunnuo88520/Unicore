@@ -19,8 +19,8 @@ export const Pagination = forwardRef<HTMLElement, PaginationProps>(function Pagi
   const pages = [...new Set([1, page - 1, page, page + 1, count])].filter(value => value >= 1 && value <= count).sort((a, b) => a - b);
   const change = (next: number) => { if (!disabled && count && next !== page) onPageChange(clamp(next, 1, count)); };
   return <nav ref={ref} aria-label={t(label)} className={cn('flex flex-wrap items-center gap-1', className)} {...props}>
-    <IconButton label="Previous page" variant="secondary" disabled={disabled || !count || page === 1} onClick={() => change(page - 1)}><ChevronLeft size={16} /></IconButton>
-    {pages.map((value, index) => <span key={value} className="inline-flex items-center gap-1">{index > 0 && value - pages[index - 1] > 1 && <span aria-hidden="true" className="px-2 text-muted">…</span>}<Button size="sm" variant={value === page ? 'primary' : 'ghost'} aria-label={t('Page {{page}}', { page: value })} aria-current={value === page ? 'page' : undefined} disabled={disabled} onClick={() => change(value)}>{new Intl.NumberFormat(locale).format(value)}</Button></span>)}
-    <IconButton label="Next page" variant="secondary" disabled={disabled || !count || page === count} onClick={() => change(page + 1)}><ChevronRight size={16} /></IconButton>
+    <IconButton label="Previous page" variant="ghost" disabled={disabled || !count || page === 1} onClick={() => change(page - 1)}><ChevronLeft size={16} /></IconButton>
+    {pages.map((value, index) => <span key={value} className="inline-flex items-center gap-1">{index > 0 && value - pages[index - 1] > 1 && <span aria-hidden="true" className="px-1 text-muted">…</span>}<Button size="icon" variant={value === page ? 'soft' : 'ghost'} aria-label={t('Page {{page}}', { page: value })} aria-current={value === page ? 'page' : undefined} disabled={disabled} onClick={() => change(value)}>{new Intl.NumberFormat(locale).format(value)}</Button></span>)}
+    <IconButton label="Next page" variant="ghost" disabled={disabled || !count || page === count} onClick={() => change(page + 1)}><ChevronRight size={16} /></IconButton>
   </nav>;
 });

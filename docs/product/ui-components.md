@@ -38,6 +38,8 @@ setTranslator(t);
 | FormSection / FormGrid / FormActionsBar | `@unicore/ui` | 配置/表单分段（左标题说明 + 右 `outlined` 卡片，自动注入上置标签）、响应式双列字段网格与底部操作栏 |
 | DescriptionList | `@unicore/ui` | 结构化只读键值展示卡片（支持 1–3 列与跨列） |
 | ListPageShell / FormPageShell | `@unicore/web-ui/shells` | 列表页与配置/表单页标准骨架；内置加载骨架、错误重试、宽度约束与组件节奏 |
+| DataTable 套件（含行选择） | `@unicore/web-ui/data-table` | 标准表、工具栏、分页、行操作、选择列与浮动选择条；页面持有数据、权限、确认与 mutation |
+| SelectionActionBar | `@unicore/ui` | 行选择浮动操作条：计数、清空与功能操作描述符；固定层不进入文档流，不承载业务权限或提交 |
 | StatCard | `@unicore/ui` | 仪表盘指标卡；支持 Card 的 `variant="soft"`；图标默认降噪，`tone="success"` 只用于承载语义的状态 |
 | EmptyState | `@unicore/ui` | 空/加载/错误三态；`icon/title/description/action`，原生 role 透传，外壳由调用方决定 |
 | Input / Textarea / NativeSelect | `@unicore/ui` | 共享控制面样式，`aria-invalid` 自动切换警示色 |
@@ -46,7 +48,8 @@ setTranslator(t);
 | Tabs | `@unicore/ui` | 统一边框分段标签栏；长标签单行滚动，支持键盘；面板由页面持有 |
 | Modal / ConfirmDialog | `@unicore/ui` | 模态与确认框；`pending` 抑制 Esc 与遮罩关闭 |
 | DropdownMenu / Tooltip / Table | `@unicore/ui` | 弹出菜单、悬停提示、表格 |
-| MessageProvider / useMessage | `@unicore/ui` | 全局消息（五态、自动消失、树外静态代理） |
+| MessageProvider / useMessage | `@unicore/ui` | 全局消息（五态、语义色底、独立叠加、可选 `max` 栈深、自动消失、树外静态代理） |
+| NotificationViewport / Notification | `@unicore/ui/controls` | 浮动富通知（六向定位、堆叠、倒计时自动关闭、头像 presence、图标与操作数组）；队列和持久化由调用方持有 |
 | AppField / AppForm | `@unicore/form` | 契约驱动表单层，见 [表单交互](form-interaction.md) |
 | AppFormBody / AppFormFooter | `@unicore/form` | FormDrawer 表单的独立滚动正文与固定操作区 |
 | FormDrawer | `@unicore/ui` | 新建/编辑实体的抽屉表单外壳；固定头部，`size="md"`（560）或 `size="lg"`（800） |
@@ -104,14 +107,15 @@ function PartnerShell({ workspaces }: ConsoleShellProps) {
 | 子入口 | 独立组件与用途 | API 与限制 |
 | --- | --- | --- |
 | `@unicore/ui/controls` | Accordion、Carousel、ContextMenu、CommandPalette | 各自持有展开/轮播/菜单交互；命令面板以 `open/onOpenChange/items` 接入，不自动注册全局快捷键或执行应用路由 |
-| `@unicore/ui/controls` | Combobox、SegmentedControl、TagGroup、TreeView | Combobox 为单值搜索选择；TreeView 分别以 `selectedIds/onSelectionChange`、`expandedIds/onExpandedChange` 控制选择与展开；标签移除只调用 `onRemove` |
+| `@unicore/ui/controls` | Combobox、MultiSelect、SegmentedControl、TagGroup、TreeView | Combobox 为单值搜索选择；MultiSelect 为既有目录的可搜索多值选择，受控 value/onValueChange、options（label/description/disabled）、清空和加载/错误/重试，Portal 不挤动后续字段，业务名称保留原文；TreeView 分别以 `selectedIds/onSelectionChange`、`expandedIds/onExpandedChange` 控制选择与展开；标签移除只调用 `onRemove` |
 | `@unicore/ui/controls` | SearchField、NumberField、TimeField、Slider、ColorPicker、InputOTP | 字符串/数值控件使用 `onValueChange`，不是原生 change event；NumberField 空值为 `''`，TimeField 为原生 `HH:mm[:ss]`，ColorPicker 为宿主受控六位不透明 hex；InputOTP 的 `onComplete` 不负责验证码校验 |
-| `@unicore/ui/controls` | ButtonGroup、IconButton、CloseButton、LinkButton、SocialButton、Counter、Spinner、Meter、Announcement、Notification | 操作、布局及反馈表面；图标按钮必须提供可访问 label，SocialButton 不实现第三方登录 |
+| `@unicore/ui/controls` | ButtonGroup、IconButton、CloseButton、LinkButton、SocialButton、Counter、Spinner、Meter、Announcement、Notification、NotificationViewport | 操作、布局及反馈表面；图标按钮必须提供可访问 label，SocialButton 不实现第三方登录；富通知不取数、不持久化，队列由宿主维护 |
 | `@unicore/ui/controls` | Pagination、FileUploadDropzone | Pagination 的 `current` 从 1 起，`total` 是页数；Dropzone 通过 `onFiles/onReject` 返回本次选择结果，按 accept/maxSize/maxFiles 本地筛选，不含上传、累积附件限额或服务端安全校验 |
 | `@unicore/ui/calendar` | DateCalendar、DatePicker、EventCalendar、MeetingScheduler | 日期选择、事务式日期弹层、事件月历与可用时段展示，见下文 |
 | `@unicore/ui/charts` | 独立图表卡片与数据工具 | 受控业务数据 + 语义配色 + 数据表替代视图，见下文 |
 | `@unicore/ui/composites` | Agent、Composer、认证/设置表面、通知、任务、问卷与检索活动 | 独立可组合 UI，无对应业务服务，见下文 |
 | `@unicore/ui/data-grid` | DataGrid 与纯变换/历史工具 | 本地可编辑数据矩阵；不同于下文业务列表 DataTable |
+| `@unicore/web-ui/data-table` | DataTable / DataTableToolbar / DataTablePagination / DataTableSelectionBar / useDataTableSelection | 业务列表套件；选择记录由页面持有，浮条只呈现计数与操作描述符 |
 
 控件 API 按各自 Props 接线，不把所有控件统一当作 `value/onChange`。静态文案登记双语 key，渲染时翻译；业务标签与用户内容按组件的数据契约传入，不把样本当作真实业务。
 
@@ -148,6 +152,8 @@ MeetingScheduler 的 date、timeZone、hourCycle 和 selectedSlotId 均由宿主
 
 通知中心沿用 EboxUI Notification Center 的 430px 面板、24px 外圆角、18px 标题、14px 正文、32px 按钮与浅色列表底；时间使用本地化短格式，悬停可查看完整时间。分页和加载更多通过 footer 插槽与面板保持同一外框，列表独立滚动并适应可用窗口高度。已读、分页和按钮回调由调用方控制，不在组件中模拟持久化。
 
+浮动富通知使用 `NotificationViewport` 承载一个或多个 `Notification`：支持 top-left、top-center、top-right、bottom-left、bottom-center、bottom-right 六个位置，标题/描述/status、自定义图标或头像 presence、时间戳、操作数组，以及 `autoDismissDuration` 倒计时和 `introDelay` 入场延迟。`message` 继续只负责短、轻、顶部居中的瞬时提示；需要标题、头像、操作或停留阅读的浮层使用富通知。标题、描述、时间戳和操作文案按调用方传入内容渲染，组件不二次翻译业务文本；关闭按钮和 presence 等内置文案仍走目录。自动关闭在悬停或键盘焦点进入时暂停，离开后按剩余时间恢复；通知栈超过视口可用高度时在视口内滚动。富通知层使用 z-[65]，低于消息提示的 z-[70]、高于 Radix 弹层，避免同时出现时互相遮挡。`tone` 只保留旧 `Notification` API 的迁移兼容，新代码使用 `status`。富通知不取数、不持久化、不自动注册全局队列：通知数组、`onDismiss` 移除和去重上限都由调用方维护；站内信与历史事件仍使用 `NotificationCenter`。错误和警告状态使用 alert 语义，其余使用 status，操作按钮位于 live region 之外；操作按钮的权限、确认和业务副作用仍由宿主负责。
+
 AgentCreator 默认紧凑宽度并在字段上方显示资料预览；仅 `layout="split"` 显式选择较宽分栏。头像提供八种造型与六种表情，`localeSlot/voiceSlot/preferencesSlot` 只承载宿主控件，不提供对应服务。AgentProgress 可传真实 `steps/revealedIds/onRevealChange`，不会从步骤伪造百分比；非有限进度为未知态。TaskList 与 SearchActivity 支持受控详情展开，禁用状态不调用动作；来源链接拒绝可执行协议。AuthCard 无媒体时限制表单宽度，SettingsDialog 不呈现禁用分区的内容。
 
 缺少动作回调的组合件按自身契约禁用对应操作；呈现状态必须来自宿主的真实结果。问卷拒绝答案中的失效或禁用选项，实际步骤变化后才移动标题焦点；可选快捷键在编辑输入内不拦截数字选择。Platform 的认证、通知、设置仍复用原业务层；Standalone 不因可导入这些表面而获得平台身份或治理能力。
@@ -181,11 +187,37 @@ const table = useTable({ features, columns, data: list.data?.items ?? [], meta, 
 
 约定：
 
-- 服务端分页传 `page/pageSize/total/onPageChange`，客户端分页直接传 `table` 实例；两种模式共享同一分页外观。
+- `Table` 正文使用 `type-body`（默认 14px），表头使用 13px/600 与主文字色；细线、悬停、选中及字号/密度偏好统一继承主题。名称、邮箱、角色和组织信息使用主文字，说明、时间与空值使用次要文字。表内状态徽标用 `Badge size="md"`（12px）；默认小徽标仍可用于紧凑辅助场景。
+- `DataTable.columnClassNames` 以稳定列 ID 同时控制表头与单元格的宽度、对齐等布局；选择列默认 48px、窄屏 40px，操作列按内容收敛。直接操作按钮及表头默认左对齐；使用三个点菜单的页面显式传入 `actionLayout="menu"`，将按钮及表头一起右对齐。窄屏摘要与 `compactHiddenColumns` 配合，避免把全尺寸表格压成小字。
+- 分页栏始终位于表格下方并靠右，依次展示真实总数、每页条数与数字页码；空列表和单页也保留，当前页用中性底色，前后箭头在边界禁用。工具栏只放搜索、筛选与操作，不放总数。服务端模式传 `page/pageSize/total/onPageChange`；TanStack 模式传 `table`，手动分页还须传服务端 `total`，不能用页数或当前页长度冒充总数。`onPageSizeChange` 接真实查询并回到第一页，默认 10/20/50/100 条，接口限制更小时显式传候选值；固定条数接口显示禁用的条数选择，不能提供无效果的切换。角色和岗位在完整目录上做客户端分页，筛选或改条数回到第一页。
 - 列设置菜单接 `useColumnVisibility(tableKey, columns)`（见上文），列隐藏只影响呈现。
 - 骨架加载、错误重试（role=alert）、图标空态由 `DataTable` 内建；`empty` 的图标/标题/提示由调用方提供中英文。
 - 业务数据（名称、备注、时间）不过翻译；套件自带的按钮与提示文案已含中英文词条。
 - 特殊表格（树形编辑、行内编辑矩阵、选择器）可继续直接组合 `@unicore/ui` Table 原语，不必强行套用套件。
+
+行选择与批量操作：
+
+```tsx
+import { selectionDeleteAction, useDataTableSelection } from '@unicore/web-ui/data-table';
+
+const rowSelection = useDataTableSelection(features, {
+  rows: items,
+  getKey: item => item.id,
+  isSelectable: item => item.capabilities.delete,
+  labels: { selectAll: t('选择本页可删除项'), selectRow: item => t('选择 {{name}}', { name: item.name }) },
+});
+
+<DataTable table={table} selection={{
+  ...rowSelection.selection,
+  actions: [selectionDeleteAction({ label: t('批量删除'), onSelect: () => setConfirm(rowSelection.selected) })],
+}} />
+```
+
+- 选择列由套件生成：表头全选只覆盖当前页可选中行并支持半选，不可选行禁用；选中行复用 `data-state="selected"` 的 `primary-soft` 表面。是否跨页保留由页面决定，筛选/刷新/翻页可调用 `rowSelection.clear()`；选择记录保留完整行对象，因此版本号等并发字段不会丢。
+- 选中后自动渲染 `DataTableSelectionBar`：固定底部但上移到页脚版权行之上、`z-20`、不占文档流，表格顶部和分页位置不因选中变化；桌面用宿主 `--shell-navigation-space` 对齐内容列，缺失时回退视口居中。它是选择期间的瞬态覆盖层，不应变成常驻底部 dock，也不替代 `SiteFooter`。
+- `actions` 是功能操作描述符（label/icon/variant/onSelect/disabled/pending/showLabel），复杂控件放 `extra`；删除项可用 `selectionDeleteAction` 统一图标与危险样式。权限过滤、`ConfirmDialog`、SDK mutation、部分失败反馈和清空/保留选择仍由页面负责；共享套件不取数、不授权、不提交。
+- 没有真实批量后端的列表不要仅用客户端循环伪装批量能力；接入选择前先确认服务端操作、权限点和失败语义。
+- 非 DataTable 的特殊列表可直接用 `@unicore/ui` 的 `SelectionActionBar`，但同样不得在列表流中插入已选块。
 
 ### 可编辑 DataGrid
 
@@ -209,6 +241,8 @@ const table = useTable({ features, columns, data: list.data?.items ?? [], meta, 
 
 共享表单按[表单交互规范](form-interaction.md)组合。新建/编辑实体默认使用 `FormDrawer` + `AppForm layout="panel"`；`AppFormBody` 独立滚动，`AppFormFooter` 固定取消/提交操作。业务页面不自行拼滚动区域、sticky footer 或抽屉宽度。默认单列；只将语义相关的短字段放入 `grid-cols-1 sm:grid-cols-2`，375px 单列；复杂表单可选 `size="lg"`。确认、查看和短临时任务使用 Modal，危险动作使用 ConfirmDialog。FormDrawer 通过 ControlLabelProvider 统一使 Input/Textarea 的 `label` 上置，不预留浮动标签空白；独立流程仍支持浮动标签。输入采用 surface 底色与细边框、字段间距 16px。普通列表不重复套 Card/CardContent。密码 Input 在 new-password 场景默认显示强度条并提供显隐；秘密配置传 `strength={false}`。SimpleSelect 默认少于 5 项平铺单选、5–20 项下拉、超过 20 项可搜索，`presentation` 可指定搜索或紧凑下拉；ref 指向当前真实可聚焦控件。
 
-`@unicore/ui/controls` 新增 RangeSlider（双端+数值同步）、TagInput（回车/IME/删除）和 Cascader（相邻层级列）。Combobox 支持 `query/onQueryChange` 交由宿主异步检索，`loading/error/onRetry/footer` 保持在锚定浮层；`translateOptions={false}` 保留业务姓名，匹配内容高亮。FileUploadDropzone 的受控 `files/onRemove` 展示真实进度；未接上传服务时仅显示等待状态，不制造进度。
+`@unicore/ui/controls` 新增 RangeSlider（双端+数值同步）、TagInput（回车/IME/删除）和 Cascader（相邻层级列）。Combobox 支持 `query/onQueryChange` 交由宿主异步检索，`loading/error/onRetry/footer` 保持在锚定浮层；`translateOptions={false}` 保留业务姓名，匹配内容高亮。`selectedOption` 保留不在当前远程结果页的选中身份；`clearOnSearch={false}` 让替换搜索在明确选中或清除前保留原值，`options[].icon` 提供候选及已选标识。FileUploadDropzone 的受控 `files/onRemove` 展示真实进度；未接上传服务时仅显示等待状态，不制造进度。
 
 `@unicore/ui/calendar` 的 BirthDatePicker 提供年/月/日三列滚动选择、闰日校正与日期范围限制，仍不附带业务资料存储。DatePicker 手输和快捷日期同步日历月份。以上组件可在开发目录的 slider、tag-group、tree-view、date-picker family 中交互检查。
+
+表格排序复用 `useTableRowDrag` 与 `TableDragHandle`：主页面提供 `canDrop`、`onDrop` 与 `onKeyboardMove`，行接 `rowProps(target)`，手柄接 `handleProps(id)`。支持鼠标原生拖拽、触屏/笔指针和方向键，只有手柄可发起移动，普通输入/点击不触发拖动。`DataTable.rowProps` 可连接同一能力；层级、循环、持久化与权限由业务页验证，拖动本身不请求 API。

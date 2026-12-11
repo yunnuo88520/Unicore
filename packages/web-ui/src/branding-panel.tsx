@@ -161,14 +161,14 @@ function BrandSlot({ id, label, help, branding, client, canWrite, onSaved, siteN
     const icon = id === 'favicon' && (['image/x-icon', 'image/vnd.microsoft.icon'].includes(file.type) || /\.ico$/i.test(file.name));
     const contentType = icon ? 'image/x-icon' : file.type;
     if (file.size > 500 * 1024 || (!icon && !['image/png', 'image/jpeg'].includes(file.type))) {
-      message.error(id === 'favicon' ? t('请选择不超过 500 KB 的 PNG、JPEG 或 ICO 图片') : t('请选择不超过 500 KB 的 PNG 或 JPEG 图片'));
+      message.open({ id: 'message-error', type: 'error', content: id === 'favicon' ? t('请选择不超过 500 KB 的 PNG、JPEG 或 ICO 图片') : t('请选择不超过 500 KB 的 PNG 或 JPEG 图片') });
       return;
     }
     try {
       const content = await new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onerror = reject; reader.onload = () => resolve(String(reader.result).split(',')[1]); reader.readAsDataURL(file); });
       const image = new Image(); image.src = `data:${contentType};base64,${content}`; await image.decode();
       if (revision === selection.current) { setMime(contentType); setDraft(content); }
-    } catch { if (revision === selection.current) message.error(t('图片无法读取，请选择有效的 PNG 或 JPEG 文件')); }
+    } catch { if (revision === selection.current) message.open({ id: 'message-error', type: 'error', content: t('图片无法读取，请选择有效的 PNG 或 JPEG 文件') }); }
   }
   const preview = draft ? `data:${mime};base64,${draft}` : branding[id];
   const logo = id !== 'favicon';

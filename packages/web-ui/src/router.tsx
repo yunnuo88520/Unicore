@@ -1,8 +1,8 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Code-based TanStack Router tree shared by the user and administrator entries.
 // Access gating stays in the shell (bootstrap-driven); the router owns URL semantics and history.
-import { Suspense, Component, createContext, lazy, useContext, useMemo, type ReactNode } from 'react';
-import { createRootRoute, createRoute, createRouter, redirect, useRouterState, useSearch, Outlet, createBrowserHistory, createHashHistory, type AnyRoute, type RouterHistory } from '@tanstack/react-router';
+import { Suspense, Component, createContext, lazy, useContext, useMemo, useCallback, type ReactNode } from 'react';
+import { createRootRoute, createRoute, createRouter, redirect, useRouterState, useNavigate, useSearch, Outlet, createBrowserHistory, createHashHistory, type AnyRoute, type RouterHistory } from '@tanstack/react-router';
 import type { AppClient, Bootstrap } from '@unicore/sdk';
 import { pageOwnsHeading, routes, type Page } from './routes';
 import type { DashboardWidgetRegistry } from './registry';
@@ -11,7 +11,7 @@ import { NotFoundPage } from './pages/not-found';
 import { ServerErrorPage } from './pages/error';
 import { NavigationProgressBar, PageLoader, navigationFinish, navigationStart, pageSkeletonForPath, type PageSkeletonVariant } from './components/page-loader';
 
-export type PageProps = { page: Page; client: AppClient; metadata: Bootstrap; registry: DashboardWidgetRegistry; theme: Theme; setTheme: (theme: Theme) => void; refresh: () => void; routeSearch?: Record<string, string> };
+export type PageProps = { page: Page; client: AppClient; metadata: Bootstrap; registry: DashboardWidgetRegistry; theme: Theme; setTheme: (theme: Theme) => void; refresh: () => void; routeSearch?: Record<string, string>; setRouteSearch?: (search: Record<string,string>) => void };
 export type PageComponent = (props: PageProps) => ReactNode;
 
 type ShellOptions = { client: AppClient; registry: DashboardWidgetRegistry; administratorPage?: PageComponent; consoles?: readonly import('./console-registry').ConsoleDefinition[] };
@@ -73,7 +73,9 @@ function frame(userLoader: () => Promise<{ default: PageComponent }>, adminEligi
   function Frame() {
     const base = usePageProps();
     const routeSearch = useSearch({ strict: false }) as Record<string, string>;
-    const props = { ...base, routeSearch };
+    const navigate = useNavigate();
+    const setRouteSearch = useCallback((search: Record<string,string>) => { void navigate({ search: search as never, replace: true }); }, [navigate]);
+    const props = { ...base, routeSearch, setRouteSearch };
     const { administratorPage } = useShellOptions();
     const administration = props.metadata.identity_realm === 'administrator';
     if (administration && adminEligible && administratorPage) return <PageErrorBoundary>{administratorPage(props)}</PageErrorBoundary>;
@@ -125,7 +127,7 @@ export function createWorkspaceRouter(options: { history: () => RouterHistory; b
     pageRoute('/site', () => import('./pages/appearance').then(module => ({ default: module.AdminMailSettingsPage })), { adminEligible: true, search: { tab: '' } }),
     pageRoute('/account-policy', () => import('./pages/appearance').then(module => ({ default: module.AdminMailSettingsPage })), { adminEligible: true }),
     pageRoute('/mail', () => import('./pages/appearance').then(module => ({ default: module.AdminMailSettingsPage })), { adminEligible: true }),
-    pageRoute('/users', () => import('./pages/admin/users').then(module => ({ default: module.AdminUsersPage })), { adminEligible: true }),
+    pageRoute('/users', () => import('./pages/admin/users').then(module => ({ default: module.AdminUsersPage })), { adminEligible: true, search: { search: '', role_id: '', post_id: '', department_id: '', include_descendants: '', status: '', login_method: '', page: '1', page_size: '20' } }),
     pageRoute('/administrators', () => import('./pages/admin/users').then(module => ({ default: module.AdminAdministratorsPage })), { adminEligible: true }),
     pageRoute('/roles', () => import('./pages/admin/roles').then(module => ({ default: module.AdminRolesPage })), { adminEligible: true }),
     pageRoute('/posts', () => import('./pages/admin/posts').then(module => ({ default: module.AdminPostsPage })), { adminEligible: true }),

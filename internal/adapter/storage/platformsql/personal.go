@@ -142,6 +142,9 @@ func (r *Repository) SaveAccountProfile(ctx context.Context, hash, name string, 
 			}
 		}
 	}
+	if _, err = r.exec(ctx, tx, "UPDATE unicore_users SET version=version+1 WHERE id=?", s.User.ID); err != nil {
+		return err
+	}
 	if err = r.audit(ctx, tx, s.User.ID, "account.profile.updated"); err != nil {
 		return err
 	}

@@ -41,6 +41,7 @@ type TokenStore interface {
 	PersonalTokenRoles(context.Context, string, string, bool) (contracts.RoleOptions, error)
 	PersonalTokenUsers(context.Context, string, string, int, int) (contracts.UserList, error)
 	RevokePersonalToken(context.Context, string, string, bool) error
+	DeletePersonalToken(context.Context, string, string, bool) error
 	RenewPersonalToken(context.Context, string, string, int, bool) error
 	TokenKey(context.Context, string, TokenSigningKey, bool) (TokenSigningKey, error)
 }

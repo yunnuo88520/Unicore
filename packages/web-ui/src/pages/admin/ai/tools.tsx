@@ -108,7 +108,7 @@ export function AdminAiToolsPage({ client }: PageProps) {
   return <div className="flex min-w-0 flex-col gap-6">
     <PageHeader title={t('工具目录')} description={t('能力由代码注册、指纹固定；开放前必须审查输入输出与权限绑定，新版本会要求重新审查。')} />
     <div className="flex min-w-0 flex-col gap-4">
-      <DataTableToolbar summary={{ label: t('能力'), value: total }} search={{ label: t('按名称筛选'), placeholder: t('按名称筛选'), value: filters.search, maxLength: 96, onChange: value => { setFilters(current => ({ ...current, search: value })); setPage(1); } }}>
+      <DataTableToolbar search={{ label: t('按名称筛选'), placeholder: t('按名称筛选'), value: filters.search, maxLength: 96, onChange: value => { setFilters(current => ({ ...current, search: value })); setPage(1); } }}>
           <SimpleSelect label={t('按状态筛选')} value={filters.state} onChange={value => { setFilters(current => ({ ...current, state: value })); setPage(1); }} className="h-9 w-44" aria-label={t('按状态筛选')}
             options={selectOptions(<>{<option value="">{t('全部状态')}</option>}{states.map(state => <option key={state} value={state}>{state === 'open' ? t('已开放') : state === 'disabled' ? t('未开放') : state === 'unreviewed' ? t('未审查') : state === 'needs_review' ? t('需要重新审查') : t('模块未装配')}</option>)}</>)} />
       </DataTableToolbar>

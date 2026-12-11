@@ -19,13 +19,31 @@ type Account struct {
 	User         contracts.User
 	PasswordHash string
 }
+
+// UserListQuery is the shared account-list filter. Empty fields mean no
+// restriction; login_method filters currently usable credential paths rather
+// than the account provisioning origin.
+type UserListQuery struct {
+	Search             string
+	Page               int
+	Size               int
+	RoleID             string
+	IncludeDescendants bool
+	DepartmentIDs      []string // Internal expansion; never decoded from the transport.
+	PostID             string
+	DepartmentID       string
+	Status             string
+	LoginMethod        string
+}
+
 type Store interface {
 	FindAccount(context.Context, string) (Account, error)
 	CreateUser(context.Context, contracts.UserCreate, string, string) (contracts.User, error)
 	UpdateUser(context.Context, string, contracts.UserUpdate, string) (contracts.User, error)
 	ResetUserPassword(context.Context, string, string, string) (contracts.User, error)
-	ListUsers(context.Context, string, int, int, ...string) (contracts.UserList, error)
-	ListUsersScoped(context.Context, contracts.User, string, int, int, ...string) (contracts.UserList, error)
+	ListUsers(context.Context, UserListQuery) (contracts.UserList, error)
+	ListUsersScoped(context.Context, contracts.User, UserListQuery) (contracts.UserList, error)
+	UserAccess(context.Context, string, string) (contracts.UserAccess, error)
 	CreateSession(context.Context, string, string, int, string, bool) error
 	Session(context.Context, string) (contracts.User, int, error)
 	DeleteSession(context.Context, string) error
@@ -36,6 +54,7 @@ type Store interface {
 	CreateRole(context.Context, contracts.RoleSaveInput, string) (contracts.Role, error)
 	UpdateRole(context.Context, string, contracts.RoleSaveInput, string) (contracts.Role, error)
 	DeleteRole(context.Context, string, string) (contracts.Role, error)
+	DepartmentLeaderOptions(context.Context, string, string, int) (contracts.DepartmentLeaderOptions, error)
 	ListDepartments(context.Context) (contracts.DepartmentList, error)
 	CreateDepartment(context.Context, contracts.DepartmentSaveInput, string) (contracts.Department, error)
 	UpdateDepartment(context.Context, string, contracts.DepartmentSaveInput, string) (contracts.Department, error)
@@ -55,7 +74,7 @@ type Store interface {
 	CreateDictionary(context.Context, contracts.DictionaryCreateInput, string) (contracts.DictionarySummary, error)
 	UpdateDictionary(context.Context, string, contracts.DictionaryUpdateInput, string) (contracts.DictionaryDetail, error)
 	DeleteDictionary(context.Context, string, string) (contracts.DictionaryDetail, error)
-	ReplaceDictionaryItems(context.Context, string, []contracts.DictionaryItemEntry, string) (contracts.DictionaryDetail, error)
+	ReplaceDictionaryItems(context.Context, string, contracts.DictionaryItemsInput, string) (contracts.DictionaryDetail, error)
 	InboxFeed(context.Context, string, int, int) (contracts.InboxList, error)
 	InboxRead(context.Context, string, string) (contracts.InboxList, error)
 	InboxReadAll(context.Context, string) (contracts.InboxList, error)

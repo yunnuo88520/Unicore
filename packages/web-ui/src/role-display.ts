@@ -1,14 +1,15 @@
 // Author: yunnuo <ymz@ebox.vip>
-// Description: Role display resolution shared by user listings and the account menus: builtin labels localize, custom roles show the catalogue name, unknown ids fall back to themselves.
+// Description: Role display resolution shared by user listings and account menus: default builtin labels localize, renamed roles show the catalogue name, unknown ids fall back to themselves.
 import { defineMessages, t } from './i18n';
 
 const builtinRoleLabels = defineMessages({ user: '用户', superAdmin: '超级管理员' });
 
-// Builtin ids map to localized labels; custom roles keep catalogue names.
+// Localize the seeded user name only; an explicitly renamed user role keeps
+// its catalogue name across locales, just like a custom role.
 export function roleDisplayName(roleId: string, roleNames?: readonly string[] | null, index?: number): string {
   if (roleId === 'super_admin') return t(builtinRoleLabels.superAdmin);
-  if (roleId === 'user') return t(builtinRoleLabels.user);
   const fromCatalogue = index !== undefined ? roleNames?.[index] : undefined;
+  if (roleId === 'user' && (!fromCatalogue || fromCatalogue === 'user' || fromCatalogue === builtinRoleLabels.user)) return t(builtinRoleLabels.user);
   return fromCatalogue && fromCatalogue !== roleId ? fromCatalogue : roleId;
 }
 

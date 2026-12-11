@@ -102,7 +102,7 @@ func (r *Repository) Dashboard(ctx context.Context, queries ...contracts.Dashboa
 	if err != nil {
 		return result, err
 	}
-	where := "created_at>=? AND created_at<?"
+	where := "a.created_at>=? AND a.created_at<?"
 	args := []any{start, end}
 	if q.Status == "attention" {
 		where += " AND " + attentionSQL
@@ -110,21 +110,21 @@ func (r *Repository) Dashboard(ctx context.Context, queries ...contracts.Dashboa
 		where += " AND NOT " + attentionSQL
 	}
 	if q.Search != "" {
-		where += " AND (LOWER(action) LIKE LOWER(?) ESCAPE '!' OR LOWER(actor_id) LIKE LOWER(?) ESCAPE '!')"
+		where += " AND (LOWER(a.action) LIKE LOWER(?) ESCAPE '!' OR LOWER(a.actor_id) LIKE LOWER(?) ESCAPE '!' OR LOWER(" + auditActorNameSQL + ") LIKE LOWER(?) ESCAPE '!')"
 		pattern := "%" + strings.NewReplacer("!", "!!", "%", "!%", "_", "!_").Replace(q.Search) + "%"
-		args = append(args, pattern, pattern)
+		args = append(args, pattern, pattern, pattern)
 	}
-	if err = r.row(ctx, tx, "SELECT COUNT(*) FROM unicore_audit_logs WHERE "+where, args...).Scan(&result.AuditTotal); err != nil {
+	if err = r.row(ctx, tx, "SELECT COUNT(*)"+auditActorsSQL+" WHERE "+where, args...).Scan(&result.AuditTotal); err != nil {
 		return result, err
 	}
 	args = append(args, result.PageSize, domain.PageOffset(q.Page, result.PageSize))
-	rows, err = r.rows(ctx, tx, "SELECT id,actor_id,action,created_at FROM unicore_audit_logs WHERE "+where+" ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?", args...)
+	rows, err = r.rows(ctx, tx, "SELECT a.id,a.actor_id,a.action,a.created_at,"+auditActorNameSQL+auditActorsSQL+" WHERE "+where+" ORDER BY a.created_at DESC,a.id DESC LIMIT ? OFFSET ?", args...)
 	if err != nil {
 		return result, err
 	}
 	for rows.Next() {
 		var item contracts.AuditEntry
-		if err = rows.Scan(&item.ID, &item.ActorID, &item.Action, &item.CreatedAt); err != nil {
+		if err = rows.Scan(&item.ID, &item.ActorID, &item.Action, &item.CreatedAt, &item.ActorName); err != nil {
 			rows.Close()
 			return result, err
 		}

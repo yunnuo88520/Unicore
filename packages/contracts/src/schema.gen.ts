@@ -146,11 +146,16 @@ export interface User {
   created_at: number;
   last_login_at: number;
   totp_enabled: boolean;
+  credentials_protected?: boolean;
   department_id?: string;
   menu_ids?: Array<string>;
   action_ids?: Array<string>;
   operation_ids?: Array<string>;
+  login_methods?: Array<"local_password" | "enterprise_sso">;
   post_ids?: Array<string>;
+  version: number;
+  department_name?: string;
+  post_names?: Array<string>;
 }
 
 export interface UserList {
@@ -180,6 +185,7 @@ export interface UserUpdate {
   department_id?: string;
   post_ids?: Array<string>;
   role_ids?: Array<string>;
+  version: number;
 }
 
 export interface AdminPasswordResetInput {
@@ -477,8 +483,12 @@ export interface PermissionDefinition {
 
 export interface Role {
   id: string;
+  code: string;
   name: string;
   builtin: boolean;
+  description: string;
+  sort: number;
+  enabled: boolean;
   permissions: Array<string>;
   user_count: number;
   realm: "user" | "administrator";
@@ -488,6 +498,8 @@ export interface Role {
   action_ids: Array<string>;
   operation_ids: Array<string>;
   version: number;
+  created_at: number;
+  updated_at: number;
 }
 
 export interface RoleList {
@@ -1230,6 +1242,10 @@ export interface NotifyPreviewResponse {
 
 export interface RoleSaveInput {
   name: string;
+  code?: string;
+  description?: string;
+  sort?: number;
+  enabled?: boolean;
   permissions: Array<string>;
   realm?: "user" | "administrator";
   version?: number;
@@ -1282,7 +1298,7 @@ export interface DictionaryItemEntry {
   label: string;
   remark: string;
   sort: number;
-  status: string;
+  status: "active" | "disabled";
 }
 
 export interface DictionaryDetail {
@@ -1291,6 +1307,7 @@ export interface DictionaryDetail {
   name: string;
   description: string;
   items: Array<DictionaryItemEntry>;
+  revision: string;
 }
 
 export interface DictionaryCreateInput {
@@ -1306,15 +1323,24 @@ export interface DictionaryUpdateInput {
 
 export interface DictionaryItemsInput {
   items: Array<DictionaryItemEntry>;
+  expected_revision?: string;
 }
 
 export interface Department {
   id: string;
+  code: string;
   name: string;
   parent_id?: string;
   sort: number;
+  enabled: boolean;
+  description: string;
+  leader_name: string;
+  member_count: number;
   created_at: number;
   updated_at: number;
+  version: number;
+  leader_user_id?: string;
+  leader?: DepartmentLeader;
 }
 
 export interface DepartmentList {
@@ -1323,9 +1349,15 @@ export interface DepartmentList {
 }
 
 export interface DepartmentSaveInput {
+  code?: string;
   name: string;
   parent_id?: string;
   sort?: number;
+  enabled?: boolean;
+  description?: string;
+  leader_name?: string;
+  version?: number;
+  leader_user_id?: string;
 }
 
 export interface DepartmentResponse {
@@ -1580,6 +1612,7 @@ export interface Post {
   created_at: number;
   updated_at: number;
   member_count: number;
+  version: number;
 }
 
 export interface PostList {
@@ -1593,6 +1626,7 @@ export interface PostSaveInput {
   sort?: number;
   enabled?: boolean;
   description?: string;
+  version?: number;
 }
 
 export interface PostResponse {
@@ -2400,4 +2434,47 @@ export interface DashboardActivity {
 export interface DashboardAction {
   action: string;
   count: number;
+}
+
+export interface UserAccessScope {
+  permission: string;
+  all: boolean;
+  department_ids: Array<string>;
+}
+
+export interface UserAccess {
+  user: User;
+  roles: Array<Role>;
+  scopes: Array<UserAccessScope>;
+  login_allowed: boolean;
+  user_navigation: Navigation;
+  administrator_navigation: Navigation;
+}
+
+export interface UserAccessResponse {
+  code: string;
+  message: string;
+  data: UserAccess;
+  request_id: string;
+}
+
+export interface DepartmentLeader {
+  id: string;
+  username: string;
+  display_name: string;
+  status: string;
+}
+
+export interface DepartmentLeaderOptions {
+  items: Array<DepartmentLeader>;
+  total: number;
+  page: number;
+  page_size: number;
+}
+
+export interface DepartmentLeaderOptionsResponse {
+  code: string;
+  message: string;
+  data: DepartmentLeaderOptions;
+  request_id: string;
 }

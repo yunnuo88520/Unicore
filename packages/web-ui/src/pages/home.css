@@ -1,5 +1,5 @@
 /* Author: yunnuo <ymz@ebox.vip>
- * Description: Bounded entrance and typing motion for the public homepage.
+ * Description: Bounded entrance motion, hero glow and terminal styling for the public homepage.
  */
 @keyframes home-enter {
   from { opacity: 0; transform: translateY(12px); }
@@ -20,7 +20,36 @@
   background: currentColor;
   animation: home-caret 600ms ease-in-out 4 forwards;
 }
+/* Soft accent glow behind the hero: pure decoration, clipped by the section. */
+.public-home .home-hero { position: relative; overflow: hidden; }
+.public-home .home-hero::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 50%;
+  top: -18rem;
+  width: 46rem;
+  height: 46rem;
+  transform: translateX(-50%);
+  background: radial-gradient(circle, color-mix(in srgb, var(--color-accent) 16%, transparent) 0%, transparent 62%);
+  pointer-events: none;
+}
+.public-home .home-hero > * { position: relative; }
+.public-home .home-gradient {
+  background: linear-gradient(100deg, var(--color-accent) 10%, color-mix(in srgb, var(--color-accent) 55%, var(--color-info)) 90%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.public-home .home-terminal {
+  font-family: var(--font-mono);
+  font-size: var(--font-13);
+  line-height: 1.7;
+}
+.public-home .home-terminal code { white-space: pre; }
+.public-home .home-card { transition: border-color 160ms ease, transform 160ms ease; }
+.public-home .home-card:hover { border-color: color-mix(in srgb, var(--color-accent) 45%, var(--color-line)); transform: translateY(-2px); }
 @media (prefers-reduced-motion: reduce) {
   .public-home .home-enter, .public-home .home-panel { animation: none; }
   .public-home .home-typed::after { display: none; }
+  .public-home .home-card, .public-home .home-card:hover { transition: none; transform: none; }
 }

@@ -1,9 +1,9 @@
 // Author: yunnuo <ymz@ebox.vip>
-// Description: Public, session-aware product homepage with factual form comparisons and optional motion.
+// Description: Public, session-aware product homepage with a quick-start terminal, form comparison and capability cards.
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, BookOpen, Check, ChevronRight, FileText, Laptop, Menu, Network, ShieldCheck, Terminal, Users, X } from 'lucide-react';
-import { buttonVariants, TabsPrimitive } from '@unicore/ui';
+import { ArrowRight, Bot, BookOpen, Check, ChevronRight, Copy, Database, FileCheck, FileText, Laptop, Menu, Network, ShieldCheck, Terminal, TestTubes, Users, X } from 'lucide-react';
+import { buttonVariants, TabsPrimitive, useMessage } from '@unicore/ui';
 import { cn } from '@unicore/ui/cn';
 import { t, useLocale, defineMessages } from '../i18n';
 import { productCommand, productName } from '../product.gen';
@@ -20,11 +20,29 @@ const forms = defineMessages([
   { id: 'cli', name: '命令行', icon: Terminal, title: '让工具融入现有流程', description: '从终端直接调用共享核心，处理标准输入与结构化输出，不启动图形界面。', points: ['直接调用共享核心', '支持脚本与管道', '无界面、无自身持久化'], carrier: 'CLI' },
 ]);
 const features = defineMessages([
-  { icon: FileText, title: '从日常业务开始', description: '用业务记录整理信息，为业务内容添加附件；平台与单机都保留各自的工作空间。', scope: 'Platform / Standalone' },
-  { icon: ShieldCheck, title: '把协作边界说清楚', description: '平台通过统一账号、多角色和细粒度权限管理访问，支持双重验证与操作审计。', scope: 'Platform' },
-  { icon: Network, title: '让消息找到合适的人', description: '平台将业务事件交给通知渠道，支持站内信、邮件、企业微信与 Webhook。', scope: 'Platform' },
-  { icon: Terminal, title: '为自己的业务留出空间', description: '从共享核心扩展业务，通过 Web、桌面或命令行承载适用的能力。', scope: 'Core' },
+  { icon: FileText, title: '一套契约，两端生成', description: '从 OpenAPI 契约生成 Go 与 TypeScript 的 DTO 和 SDK；服务端权限逐接口声明，表单、表格与图表开箱可复用。', scope: 'Core / Web' },
+  { icon: ShieldCheck, title: '把协作边界说清楚', description: '平台通过统一账号、多角色和细粒度权限管理访问，支持双重验证、会话保护与操作审计。', scope: 'Platform' },
+  { icon: Network, title: '让消息与文件各就各位', description: '业务事件走站内信、邮件、企业微信与 Webhook；统一上传组件支持分片、断点续传与本地或云端存储。', scope: 'Platform / Standalone' },
+  { icon: Bot, title: '接入 AI 生态', description: '可选启用的 MCP 服务让外部 AI 客户端在授权与数据范围内调用业务能力，治理、审计与调用记录齐备。', scope: 'Platform' },
 ]);
+const quickStart = defineMessages([
+  { title: '选择适合的形态', description: '团队选平台，个人选单机，脚本选命令行；单机可使用 Web 或桌面载体。', command: '' },
+  { title: '跑起来看真实效果', description: '安装向导配置数据库，创建管理员后进入工作空间；全部能力都是真实实现，没有模拟数据。', command: 'make install\nmake dev' },
+  { title: '长成你的业务', description: '用创建器生成干净的业务项目，裁掉示例模块，换成你自己的领域与页面。', command: 'pnpm create:project \\\n  --directory ../my-app \\\n  --name "My App"' },
+]);
+const traits = defineMessages({ source: '一份源码', forms: '三种产品形态', bilingual: '中英双语', mit: 'MIT 开源' });
+const adminTools = defineMessages([
+  '统一账号 · 部门 · 岗位', '多角色与细粒度权限点', '可视化菜单编辑器', '数据范围：全量或自定义部门',
+  '操作审计与登录设备', '双重验证与恢复码', '公告与站内通知', '数据字典与定时任务',
+]);
+const adminCopy = defineMessages({ title: '开箱即用的管理后台', description: '装完就有完整的管理面：账号、组织、角色、菜单与审计都是真实实现，不必从零拼装，也不必先写一行业务代码。' });
+const engineering = defineMessages([
+  { icon: Database, title: '三方言迁移', description: '同一套业务结构在 SQLite、PostgreSQL 与 MySQL 上以冻结字节升级，兼容与回滚有据可依。' },
+  { icon: FileCheck, title: '契约双向校验', description: '路由与 OpenAPI 契约互相遍历核对，缺声明或缺实现直接构建失败，接口永不悄悄漂移。' },
+  { icon: TestTubes, title: '全矩阵测试', description: '每次提交运行 Go 单测、前端 Vitest、双视口 E2E 与三平台桌面构建，回归由流水线兜住。' },
+  { icon: BookOpen, title: '文档与 AI 上下文', description: 'make docs 同步生成文档站、使用文档与 AI 上下文，规范沉淀在仓库里而非口口相传。' },
+]);
+const engineeringCopy = defineMessages({ title: '为长期维护而生', description: '工程化不是口号：契约、迁移、测试与文档在每次提交里都被真实执行，升级与审计随时可回放。' });
 
 export function HomePage({ metadata, client }: PageProps) {
   useLocale();
@@ -73,13 +91,13 @@ export function HomePage({ metadata, client }: PageProps) {
       </div>}
     </header>
     <main id="home-main" className="flex-1">
-      <section className="px-4 py-16 md:px-8 md:py-24">
+      <section className="home-hero px-4 py-16 md:px-8 md:py-24">
         <div className="mx-auto grid max-w-6xl items-center gap-12 lg:grid-cols-2 lg:gap-16">
           <div className="home-enter min-w-0">
             <p className="mb-6 flex items-center gap-3 text-sm text-muted"><span className="h-px w-8 bg-accent" aria-hidden="true" />{t('由你掌握的工作空间')}</p>
             <h1 className="text-[clamp(2.25rem,4.5vw,4rem)] font-medium leading-[1.15] tracking-tight">
               <span className="sr-only">{t('一份核心，多种工作方式')}</span>
-              <span aria-hidden="true">{t('一份核心，')}<br /><Typewriter text={t('多种工作方式')} /></span>
+              <span aria-hidden="true">{t('一份核心，')}<br /><span className="home-gradient">{t('多种工作方式')}</span></span>
             </h1>
             <p className="mt-6 max-w-lg text-base leading-relaxed text-muted">{metadata.site_description || t('面向团队协作、个人本地工作与命令行工具的可扩展应用框架。选择合适的形态，构建自己的业务。')}</p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
@@ -87,7 +105,13 @@ export function HomePage({ metadata, client }: PageProps) {
               <a href={workspaceLinks.quickStart} target="_blank" rel="noopener noreferrer" className={cn(buttonVariants({ variant: 'secondary', size: 'lg' }), 'h-11')}><BookOpen size={16} aria-hidden="true" />{t('部署文档')}</a>
             </div>
             {canRegister && <p className="mt-4 text-sm text-muted">{t('还没有账号？')} <a href="/register" className="text-accent underline-offset-4 hover:underline">{t('创建账号')}</a></p>}
-            <p className="mt-8 text-xs leading-relaxed text-muted">{t('Platform · Standalone · CLI，三种形态，共享核心')}</p>
+            <QuickStartTerminal />
+            <p className="mt-6 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+              <span>{t(traits.source)}</span><span aria-hidden="true" className="text-subtle">·</span>
+              <span>{t(traits.forms)}</span><span aria-hidden="true" className="text-subtle">·</span>
+              <span>{t(traits.bilingual)}</span><span aria-hidden="true" className="text-subtle">·</span>
+              <span>{t(traits.mit)}</span>
+            </p>
           </div>
           <FormExplorer />
         </div>
@@ -95,20 +119,50 @@ export function HomePage({ metadata, client }: PageProps) {
       <section id="home-features" aria-labelledby="home-features-title" className="scroll-mt-24 border-y border-line bg-surface px-4 py-16 md:px-8 md:py-20">
         <div className="mx-auto max-w-6xl">
           <div className="mb-10 max-w-2xl"><p className="mb-3 text-sm text-muted">{t('产品特性')}</p><h2 id="home-features-title" className="text-3xl font-medium leading-tight">{t('把基础做好，让业务向前')}</h2><p className="mt-4 text-sm leading-relaxed text-muted">{t('不同形态承担不同的工作，功能边界清晰，按实际需要选择。')}</p></div>
-          <div className="grid gap-x-16 gap-y-8 md:grid-cols-2">
-            {features.map(feature => <article key={feature.title} className="flex gap-4 border-t border-line pt-6"><feature.icon size={20} strokeWidth={1.5} className="mt-1 shrink-0 text-muted" aria-hidden="true" /><div><h3 className="text-base font-medium">{t(feature.title)}</h3><p className="mt-2 max-w-md text-sm leading-relaxed text-muted">{t(feature.description)}</p><p className="mt-3 font-mono text-xs text-muted">{feature.scope}</p></div></article>)}
+          <div className="grid gap-4 sm:grid-cols-2">
+            {features.map(feature => <article key={feature.title} className="home-card flex flex-col gap-3 rounded-2xl border border-line bg-background p-6">
+              <span className="flex size-10 items-center justify-center rounded-xl bg-primary-soft text-accent"><feature.icon size={20} strokeWidth={1.5} aria-hidden="true" /></span>
+              <div><h3 className="text-base font-medium">{t(feature.title)}</h3><p className="mt-2 text-sm leading-relaxed text-muted">{t(feature.description)}</p></div>
+              <p className="mt-auto pt-1 font-mono text-xs text-muted">{feature.scope}</p>
+            </article>)}
           </div>
+        </div>
+      </section>
+      <section aria-labelledby="home-admin-title" className="scroll-mt-24 border-y border-line bg-surface px-4 py-16 md:px-8 md:py-20">
+        <div className="mx-auto grid max-w-6xl gap-10 lg:grid-cols-[1fr_1.2fr] lg:gap-16">
+          <div>
+            <p className="mb-3 text-sm text-muted">{t('平台治理')}</p>
+            <h2 id="home-admin-title" className="text-3xl font-medium leading-tight">{t(adminCopy.title)}</h2>
+            <p className="mt-4 text-sm leading-relaxed text-muted">{t(adminCopy.description)}</p>
+          </div>
+          <ul className="grid content-start gap-x-8 gap-y-3 sm:grid-cols-2">
+            {adminTools.map(item => <li key={item} className="flex items-center gap-2.5 border-b border-line pb-3 text-sm">
+              <Check size={15} className="shrink-0 text-accent" aria-hidden="true" />{t(item)}
+            </li>)}
+          </ul>
         </div>
       </section>
       <section id="home-how" aria-labelledby="home-how-title" className="scroll-mt-24 px-4 py-16 md:px-8 md:py-20">
         <div className="mx-auto max-w-6xl">
           <h2 id="home-how-title" className="text-3xl font-medium">{t('从选择到开始，路径清楚')}</h2>
-          <div className="mt-10 grid gap-8 md:grid-cols-3">
-            {defineMessages([
-              { title: '选择适合的形态', description: '团队选平台，个人选单机，脚本选命令行；单机可使用 Web 或桌面载体。' },
-              { title: '准备运行环境', description: 'Web 通过安装向导配置数据库；桌面自动初始化本地数据；CLI 直接运行。' },
-              { title: '进入自己的工作', description: '平台使用账号登录，单机直接进入工作空间，开发者可继续扩展业务模块。' },
-            ]).map((step, index) => <article key={step.title} className="border-t border-line pt-5"><span className="font-mono text-sm tabular-nums text-accent">0{index + 1}</span><h3 className="mt-4 text-base font-medium">{t(step.title)}</h3><p className="mt-2 text-sm leading-relaxed text-muted">{t(step.description)}</p></article>)}
+          <div className="mt-10 grid gap-4 md:grid-cols-3">
+            {quickStart.map((step, index) => <article key={step.title} className="home-card flex flex-col rounded-2xl border border-line bg-surface p-6">
+              <span className="font-mono text-sm tabular-nums text-accent">0{index + 1}</span>
+              <h3 className="mt-3 text-base font-medium">{t(step.title)}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-muted">{t(step.description)}</p>
+              {step.command && <CopyableCommand command={step.command} className="mt-auto pt-4" />}
+            </article>)}
+          </div>
+        </div>
+      </section>
+      <section aria-labelledby="home-eng-title" className="scroll-mt-24 border-t border-line bg-surface px-4 py-16 md:px-8 md:py-20">
+        <div className="mx-auto max-w-6xl">
+          <div className="mb-10 max-w-2xl"><p className="mb-3 text-sm text-muted">{t('工程化')}</p><h2 id="home-eng-title" className="text-3xl font-medium leading-tight">{t(engineeringCopy.title)}</h2><p className="mt-4 text-sm leading-relaxed text-muted">{t(engineeringCopy.description)}</p></div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {engineering.map(item => <article key={item.title} className="home-card flex flex-col gap-3 rounded-2xl border border-line bg-background p-5">
+              <span className="flex size-9 items-center justify-center rounded-lg bg-primary-soft text-accent"><item.icon size={18} strokeWidth={1.5} aria-hidden="true" /></span>
+              <div><h3 className="text-sm font-medium">{t(item.title)}</h3><p className="mt-2 text-xs leading-relaxed text-muted">{t(item.description)}</p></div>
+            </article>)}
           </div>
         </div>
       </section>
@@ -120,25 +174,32 @@ export function HomePage({ metadata, client }: PageProps) {
   </div>;
 }
 
-/** The accessible heading stays whole while the visual copy types once, with a stable line box. */
-function Typewriter({ text }: { text: string }) {
-  const [visible, setVisible] = useState(text);
-  useEffect(() => {
-    const media = window.matchMedia('(prefers-reduced-motion: reduce)');
-    let timer: ReturnType<typeof setInterval> | undefined;
-    const stop = () => { clearInterval(timer); setVisible(text); };
-    if (media.matches) { stop(); return; }
-    const letters = Array.from(text);
-    let index = 0;
-    setVisible('');
-    timer = setInterval(() => { index += 1; setVisible(letters.slice(0, index).join('')); if (index >= letters.length) clearInterval(timer); }, 95);
-    media.addEventListener('change', stop);
-    return () => { clearInterval(timer); media.removeEventListener('change', stop); };
-  }, [text]);
-  return <span className="relative inline-grid max-w-full text-accent"><span className="invisible col-start-1 row-start-1">{text}</span><span className="home-typed col-start-1 row-start-1">{visible}</span></span>;
+/** The one command a developer copies first: clone, install and run the demo. */
+function QuickStartTerminal() {
+  const message = useMessage();
+  const command = 'git clone https://github.com/yunnuo88520/Unicore.git\ncd Unicore\nmake install && make dev';
+  return <div className="home-terminal mt-8 max-w-lg rounded-xl border border-line bg-surface" aria-label={t('快速开始命令')}>
+    <div className="flex items-center justify-between border-b border-line px-4 py-2">
+      <span className="flex items-center gap-1.5" aria-hidden="true"><i className="size-2.5 rounded-full bg-danger/70" /><i className="size-2.5 rounded-full bg-warning/70" /><i className="size-2.5 rounded-full bg-success/70" /></span>
+      <button type="button" className="flex items-center gap-1 text-xs text-muted hover:text-ink" onClick={() => { void navigator.clipboard.writeText(command); message.success(t('已复制')); }}>
+        <Copy size={12} aria-hidden="true" />{t('复制')}
+      </button>
+    </div>
+    <code className="block overflow-x-auto px-4 py-3 text-muted">{'$ git clone https://github.com/yunnuo88520/Unicore.git\n$ cd Unicore\n$ make install && make dev'}</code>
+  </div>;
 }
 
-/** An interactive capability comparison, not a simulated runtime dashboard. */
+/** A single command line with copy affordance, used inside step cards. */
+function CopyableCommand({ command, className }: { command: string; className?: string }) {
+  const message = useMessage();
+  const copy = () => { void navigator.clipboard.writeText(command); message.success(t('已复制')); };
+  return <div className={cn('flex items-center justify-between gap-2 rounded-lg border border-line bg-background px-3 py-2', className)}>
+    <code className="home-terminal block min-w-0 flex-1 overflow-x-auto whitespace-pre text-xs text-muted">{command}</code>
+    <button type="button" className="shrink-0 text-muted hover:text-ink" aria-label={t('复制命令')} onClick={copy}><Copy size={13} aria-hidden="true" /></button>
+  </div>;
+}
+
+/** The accessible heading stays whole while the visual copy carries the accent gradient. */
 function FormExplorer() {
   const [active, setActive] = useState('platform');
   return <TabsPrimitive.Root value={active} onValueChange={setActive} className="home-enter min-w-0 rounded-2xl border border-line bg-surface shadow-card">

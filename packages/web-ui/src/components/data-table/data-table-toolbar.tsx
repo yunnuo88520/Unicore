@@ -20,13 +20,11 @@ export type DataTableSearch = {
 
 export type DataTableToolbarProps = {
   search?: DataTableSearch;
-  /** Result summary shown on the leading edge: a muted label beside the current count. */
-  summary?: { label: ReactNode; value: ReactNode };
   /** Inline filter controls placed alongside search; also accepts `children` for compatibility. */
   filters?: ReactNode;
   /** Filter controls rendered alongside search. */
   children?: ReactNode;
-  /** Primary or batch actions pinned to the trailing edge, before the column menu. */
+  /** Primary toolbar actions pinned to the trailing edge, before the column menu; selected-row bulk actions belong to the shared floating bar. */
   actions?: ReactNode;
   columnMenu?: { entries: readonly ColumnMenuEntry[]; onToggle: (id: string, visible: boolean) => void };
   className?: string;
@@ -47,7 +45,7 @@ export function DataTableColumnMenu({ entries, onToggle }: { entries: readonly C
   </DropdownMenu>;
 }
 
-export function DataTableToolbar({ search, summary, filters, children, actions, columnMenu, className }: DataTableToolbarProps) {
+export function DataTableToolbar({ search, filters, children, actions, columnMenu, className }: DataTableToolbarProps) {
   const field = search && <div className="flex w-full min-w-0 items-center sm:w-64 sm:max-w-xs">
     <SearchField label={search.label} maxLength={search.maxLength ?? 128} autoComplete="off" value={search.value} onValueChange={search.onChange} className="min-w-0 flex-1 [&_input]:h-9" />
   </div>;
@@ -59,10 +57,6 @@ export function DataTableToolbar({ search, summary, filters, children, actions, 
   const hasTrailing = actions != null || columnMenu != null;
   return <div className={cn('flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2.5', className)} data-slot="data-table-toolbar">
     <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5">
-      {summary && <div className="flex shrink-0 items-center gap-2 border-e border-line pe-3 max-sm:w-full max-sm:border-e-0 max-sm:pe-0">
-        <span className="whitespace-nowrap text-xs text-muted">{summary.label}</span>
-        <span className="whitespace-nowrap text-sm font-semibold tabular-nums text-ink">{summary.value}</span>
-      </div>}
       {searchNode}
       {hasFilters && <div className="flex min-w-0 flex-wrap items-center gap-2 max-sm:w-full [&_[data-slot=select-trigger]]:h-9 [&_[data-slot=select-trigger]]:max-sm:w-full [&_[data-slot=select-trigger]]:sm:w-auto [&_[data-slot=select-trigger]]:sm:min-w-36 [&_[data-slot=select-trigger]]:sm:max-w-56">
         {filterContent}

@@ -136,23 +136,28 @@ type InstallResult struct {
 }
 
 type User struct {
-	ID           string    `json:"id"`
-	Username     string    `json:"username"`
-	Email        string    `json:"email"`
-	Phone        *string   `json:"phone,omitempty"`
-	DisplayName  *string   `json:"display_name,omitempty"`
-	RoleNames    *[]string `json:"role_names,omitempty"`
-	Status       string    `json:"status"`
-	Roles        []string  `json:"roles"`
-	Permissions  []string  `json:"permissions"`
-	CreatedAt    int       `json:"created_at"`
-	LastLoginAt  int       `json:"last_login_at"`
-	TotpEnabled  bool      `json:"totp_enabled"`
-	DepartmentID *string   `json:"department_id,omitempty"`
-	MenuIds      *[]string `json:"menu_ids,omitempty"`
-	ActionIds    *[]string `json:"action_ids,omitempty"`
-	OperationIds *[]string `json:"operation_ids,omitempty"`
-	PostIds      *[]string `json:"post_ids,omitempty"`
+	ID                   string    `json:"id"`
+	Username             string    `json:"username"`
+	Email                string    `json:"email"`
+	Phone                *string   `json:"phone,omitempty"`
+	DisplayName          *string   `json:"display_name,omitempty"`
+	RoleNames            *[]string `json:"role_names,omitempty"`
+	Status               string    `json:"status"`
+	Roles                []string  `json:"roles"`
+	Permissions          []string  `json:"permissions"`
+	CreatedAt            int       `json:"created_at"`
+	LastLoginAt          int       `json:"last_login_at"`
+	TotpEnabled          bool      `json:"totp_enabled"`
+	CredentialsProtected *bool     `json:"credentials_protected,omitempty"`
+	DepartmentID         *string   `json:"department_id,omitempty"`
+	MenuIds              *[]string `json:"menu_ids,omitempty"`
+	ActionIds            *[]string `json:"action_ids,omitempty"`
+	OperationIds         *[]string `json:"operation_ids,omitempty"`
+	LoginMethods         *[]string `json:"login_methods,omitempty"`
+	PostIds              *[]string `json:"post_ids,omitempty"`
+	Version              int       `json:"version"`
+	DepartmentName       *string   `json:"department_name,omitempty"`
+	PostNames            *[]string `json:"post_names,omitempty"`
 }
 
 type UserList struct {
@@ -182,6 +187,7 @@ type UserUpdate struct {
 	DepartmentID *string   `json:"department_id,omitempty"`
 	PostIds      *[]string `json:"post_ids,omitempty"`
 	RoleIds      *[]string `json:"role_ids,omitempty"`
+	Version      int       `json:"version"`
 }
 
 type AdminPasswordResetInput struct {
@@ -479,8 +485,12 @@ type PermissionDefinition struct {
 
 type Role struct {
 	ID            string   `json:"id"`
+	Code          string   `json:"code"`
 	Name          string   `json:"name"`
 	Builtin       bool     `json:"builtin"`
+	Description   string   `json:"description"`
+	Sort          int      `json:"sort"`
+	Enabled       bool     `json:"enabled"`
 	Permissions   []string `json:"permissions"`
 	UserCount     int      `json:"user_count"`
 	Realm         string   `json:"realm"`
@@ -490,6 +500,8 @@ type Role struct {
 	ActionIds     []string `json:"action_ids"`
 	OperationIds  []string `json:"operation_ids"`
 	Version       int      `json:"version"`
+	CreatedAt     int      `json:"created_at"`
+	UpdatedAt     int      `json:"updated_at"`
 }
 
 type RoleList struct {
@@ -1232,6 +1244,10 @@ type NotifyPreviewResponse struct {
 
 type RoleSaveInput struct {
 	Name          string    `json:"name"`
+	Code          *string   `json:"code,omitempty"`
+	Description   *string   `json:"description,omitempty"`
+	Sort          *int      `json:"sort,omitempty"`
+	Enabled       *bool     `json:"enabled,omitempty"`
 	Permissions   []string  `json:"permissions"`
 	Realm         *string   `json:"realm,omitempty"`
 	Version       *int      `json:"version,omitempty"`
@@ -1293,6 +1309,7 @@ type DictionaryDetail struct {
 	Name        string                `json:"name"`
 	Description string                `json:"description"`
 	Items       []DictionaryItemEntry `json:"items"`
+	Revision    string                `json:"revision"`
 }
 
 type DictionaryCreateInput struct {
@@ -1307,16 +1324,25 @@ type DictionaryUpdateInput struct {
 }
 
 type DictionaryItemsInput struct {
-	Items []DictionaryItemEntry `json:"items"`
+	Items            []DictionaryItemEntry `json:"items"`
+	ExpectedRevision *string               `json:"expected_revision,omitempty"`
 }
 
 type Department struct {
-	ID        string  `json:"id"`
-	Name      string  `json:"name"`
-	ParentID  *string `json:"parent_id,omitempty"`
-	Sort      int     `json:"sort"`
-	CreatedAt int     `json:"created_at"`
-	UpdatedAt int     `json:"updated_at"`
+	ID           string            `json:"id"`
+	Code         string            `json:"code"`
+	Name         string            `json:"name"`
+	ParentID     *string           `json:"parent_id,omitempty"`
+	Sort         int               `json:"sort"`
+	Enabled      bool              `json:"enabled"`
+	Description  string            `json:"description"`
+	LeaderName   string            `json:"leader_name"`
+	MemberCount  int               `json:"member_count"`
+	CreatedAt    int               `json:"created_at"`
+	UpdatedAt    int               `json:"updated_at"`
+	Version      int               `json:"version"`
+	LeaderUserID *string           `json:"leader_user_id,omitempty"`
+	Leader       *DepartmentLeader `json:"leader,omitempty"`
 }
 
 type DepartmentList struct {
@@ -1325,9 +1351,15 @@ type DepartmentList struct {
 }
 
 type DepartmentSaveInput struct {
-	Name     string  `json:"name"`
-	ParentID *string `json:"parent_id,omitempty"`
-	Sort     *int    `json:"sort,omitempty"`
+	Code         *string `json:"code,omitempty"`
+	Name         string  `json:"name"`
+	ParentID     *string `json:"parent_id,omitempty"`
+	Sort         *int    `json:"sort,omitempty"`
+	Enabled      *bool   `json:"enabled,omitempty"`
+	Description  *string `json:"description,omitempty"`
+	LeaderName   *string `json:"leader_name,omitempty"`
+	Version      *int    `json:"version,omitempty"`
+	LeaderUserID *string `json:"leader_user_id,omitempty"`
 }
 
 type DepartmentResponse struct {
@@ -1582,6 +1614,7 @@ type Post struct {
 	CreatedAt   int    `json:"created_at"`
 	UpdatedAt   int    `json:"updated_at"`
 	MemberCount int    `json:"member_count"`
+	Version     int    `json:"version"`
 }
 
 type PostList struct {
@@ -1595,6 +1628,7 @@ type PostSaveInput struct {
 	Sort        *int    `json:"sort,omitempty"`
 	Enabled     *bool   `json:"enabled,omitempty"`
 	Description *string `json:"description,omitempty"`
+	Version     *int    `json:"version,omitempty"`
 }
 
 type PostResponse struct {
@@ -2402,4 +2436,47 @@ type DashboardActivity struct {
 type DashboardAction struct {
 	Action string `json:"action"`
 	Count  int    `json:"count"`
+}
+
+type UserAccessScope struct {
+	Permission    string   `json:"permission"`
+	All           bool     `json:"all"`
+	DepartmentIds []string `json:"department_ids"`
+}
+
+type UserAccess struct {
+	User                    User              `json:"user"`
+	Roles                   []Role            `json:"roles"`
+	Scopes                  []UserAccessScope `json:"scopes"`
+	LoginAllowed            bool              `json:"login_allowed"`
+	UserNavigation          Navigation        `json:"user_navigation"`
+	AdministratorNavigation Navigation        `json:"administrator_navigation"`
+}
+
+type UserAccessResponse struct {
+	Code      string     `json:"code"`
+	Message   string     `json:"message"`
+	Data      UserAccess `json:"data"`
+	RequestID string     `json:"request_id"`
+}
+
+type DepartmentLeader struct {
+	ID          string `json:"id"`
+	Username    string `json:"username"`
+	DisplayName string `json:"display_name"`
+	Status      string `json:"status"`
+}
+
+type DepartmentLeaderOptions struct {
+	Items    []DepartmentLeader `json:"items"`
+	Total    int                `json:"total"`
+	Page     int                `json:"page"`
+	PageSize int                `json:"page_size"`
+}
+
+type DepartmentLeaderOptionsResponse struct {
+	Code      string                  `json:"code"`
+	Message   string                  `json:"message"`
+	Data      DepartmentLeaderOptions `json:"data"`
+	RequestID string                  `json:"request_id"`
 }

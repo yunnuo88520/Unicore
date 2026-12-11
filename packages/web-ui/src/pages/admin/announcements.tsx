@@ -74,7 +74,7 @@ const columns = helper.columns([
     cell: info => {
       const meta = info.table.options.meta as AnnouncementTableMeta;
       const item = info.row.original;
-      return <div className="flex items-center justify-end gap-1.5">
+      return <div className="flex items-center gap-1.5">
         {meta.can('announcementReadStatus') && <Button variant="secondary" size="icon" aria-label={t('阅读情况')} onClick={() => meta.onReaders(item)}><Eye size={14} /></Button>}
         {meta.can('updateAnnouncement') && <Button variant="secondary" size="icon" aria-label={t('编辑公告')} onClick={() => meta.onEdit(item)}><Pencil size={14} /></Button>}
         {meta.can('deleteAnnouncements') && <Button variant="secondary" size="icon" aria-label={t('删除公告')} onClick={() => meta.onRemove(item)}><Trash2 size={14} /></Button>}

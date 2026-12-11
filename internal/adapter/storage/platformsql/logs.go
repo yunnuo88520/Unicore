@@ -35,13 +35,13 @@ func (r *Repository) SystemLogs(ctx context.Context, queries ...contracts.AuditL
 		args = append(args, q.End)
 	}
 	if q.Search != "" {
-		where += " AND (LOWER(a.actor_id) LIKE LOWER(?) ESCAPE '!' OR LOWER(m.actor_name) LIKE LOWER(?) ESCAPE '!' OR LOWER(m.target) LIKE LOWER(?) ESCAPE '!' OR LOWER(m.detail) LIKE LOWER(?) ESCAPE '!' OR LOWER(m.ip_address) LIKE LOWER(?) ESCAPE '!')"
+		where += " AND (LOWER(a.actor_id) LIKE LOWER(?) ESCAPE '!' OR LOWER(" + auditActorNameSQL + ") LIKE LOWER(?) ESCAPE '!' OR LOWER(m.target) LIKE LOWER(?) ESCAPE '!' OR LOWER(m.detail) LIKE LOWER(?) ESCAPE '!' OR LOWER(m.ip_address) LIKE LOWER(?) ESCAPE '!')"
 		v := "%" + strings.NewReplacer("!", "!!", "%", "!%", "_", "!_").Replace(q.Search) + "%"
 		for range 5 {
 			args = append(args, v)
 		}
 	}
-	from := " FROM unicore_audit_logs a LEFT JOIN unicore_audit_metadata m ON m.audit_id=a.id"
+	from := auditActorsSQL
 	if e := r.Store.Row(ctx, r.Store.DB, "SELECT COUNT(*)"+from+" WHERE "+where, args...).Scan(&result.Total); e != nil {
 		return result, e
 	}
@@ -53,7 +53,7 @@ func (r *Repository) SystemLogs(ctx context.Context, queries ...contracts.AuditL
 	if q.Direction == "asc" {
 		direction = " ASC"
 	}
-	rows, e := r.Store.Rows(ctx, r.Store.DB, "SELECT a.id,a.actor_id,a.action,a.created_at,COALESCE(m.actor_name,''),COALESCE(m.realm,''),COALESCE(m.target,''),COALESCE(m.detail,''),COALESCE(m.ip_address,'')"+from+" WHERE "+where+" ORDER BY "+sort+direction+",a.id"+direction+" LIMIT ? OFFSET ?", append(args, q.PageSize, (q.Page-1)*q.PageSize)...)
+	rows, e := r.Store.Rows(ctx, r.Store.DB, "SELECT a.id,a.actor_id,a.action,a.created_at,"+auditActorNameSQL+",COALESCE(m.realm,''),COALESCE(m.target,''),COALESCE(m.detail,''),COALESCE(m.ip_address,'')"+from+" WHERE "+where+" ORDER BY "+sort+direction+",a.id"+direction+" LIMIT ? OFFSET ?", append(args, q.PageSize, (q.Page-1)*q.PageSize)...)
 	if e != nil {
 		return result, e
 	}

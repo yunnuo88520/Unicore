@@ -154,11 +154,23 @@ it('keeps continuation cards mounted while a new reporting range loads', async (
 });
 it('renders super-admin attention events and a real operation ranking', async () => {
   const meta = metadata('web-platform', 'administrator'); meta.current_user!.roles = ['super_admin'];
-  const admin = vi.fn().mockResolvedValue({ days: 7, total_users: 23, new_users: 2, previous_new_users: 0, events: 10, previous_events: 5, attention: 1, previous_attention: 0, generated_at: 1796000000, activity: [], top_actions: [{ action: 'notes.created', count: 9 }, { action: 'auth.login.failed', count: 1 }], audit: [{ id: 'a1', actor_id: 'u1', action: 'auth.login.failed', created_at: 1796000000 }], audit_total: 1, page_size: 10 });
+  const admin = vi.fn().mockResolvedValue({ days: 7, total_users: 23, new_users: 2, previous_new_users: 0, events: 10, previous_events: 5, attention: 1, previous_attention: 0, generated_at: 1796000000, activity: [], top_actions: [{ action: 'notes.created', count: 9 }, { action: 'auth.login.failed', count: 1 }], audit: [
+    { id: 'a1', actor_id: 'u1', actor_name: 'account-operator', action: 'auth.login.failed', created_at: 1796000000 },
+    { id: 'a2', actor_id: 'orphaned-account-id', actor_name: '', action: 'notes.created', created_at: 1796000000 },
+    { id: 'a3', actor_id: 'bootstrap', actor_name: '', action: 'install.completed', created_at: 1796000000 },
+    { id: 'a4', actor_id: 'system', actor_name: '', action: 'menus.updated', created_at: 1796000000 },
+    { id: 'a5', actor_id: '', actor_name: '', action: 'auth.login.failed', created_at: 1796000000 },
+  ], audit_total: 5, page_size: 10 });
   const api = mount(meta, undefined, admin);
   expect(await screen.findByRole('heading', { name: '高频操作 Top 5' })).toBeVisible();
   expect(screen.getByRole('region', { name: '平台统计' })).toHaveTextContent('23');
   expect(screen.getByRole('table')).toHaveTextContent('auth.login.failed');
+  const audit = screen.getByRole('table');
+  expect(within(audit).getByRole('columnheader', { name: '操作人' })).toBeVisible();
+  for (const label of ['account-operator', '未知操作人', '首次安装', '系统操作', '未登录访客']) expect(audit).toHaveTextContent(label);
+  expect(audit).not.toHaveTextContent('orphaned-account-id');
+  expect(within(audit).queryByTitle('u1')).toBeNull();
+  expect(screen.getByRole('searchbox', { name: '搜索操作或操作人' })).toBeVisible();
   expect(screen.queryByRole('heading', { name: '继续工作' })).toBeNull();
   expect(api.summary).not.toHaveBeenCalled();
 });

@@ -188,7 +188,7 @@ const table = useTable({ features, columns, data: list.data?.items ?? [], meta, 
 约定：
 
 - `Table` 正文使用 `type-body`（默认 14px），表头使用 13px/600 与主文字色；细线、悬停、选中及字号/密度偏好统一继承主题。名称、邮箱、角色和组织信息使用主文字，说明、时间与空值使用次要文字。表内状态徽标用 `Badge size="md"`（12px）；默认小徽标仍可用于紧凑辅助场景。
-- `DataTable.columnClassNames` 以稳定列 ID 同时控制表头与单元格的宽度、对齐等布局；选择列默认 48px、窄屏 40px，操作列按内容收敛并右对齐。窄屏摘要与 `compactHiddenColumns` 配合，避免把全尺寸表格压成小字。
+- `DataTable.columnClassNames` 以稳定列 ID 同时控制表头与单元格的宽度、对齐等布局；选择列默认 48px、窄屏 40px，操作列按内容收敛。直接操作按钮及表头默认左对齐；使用三个点菜单的页面显式传入 `actionLayout="menu"`，将按钮及表头一起右对齐。窄屏摘要与 `compactHiddenColumns` 配合，避免把全尺寸表格压成小字。
 - 分页栏始终位于表格下方并靠右，依次展示真实总数、每页条数与数字页码；空列表和单页也保留，当前页用中性底色，前后箭头在边界禁用。工具栏只放搜索、筛选与操作，不放总数。服务端模式传 `page/pageSize/total/onPageChange`；TanStack 模式传 `table`，手动分页还须传服务端 `total`，不能用页数或当前页长度冒充总数。`onPageSizeChange` 接真实查询并回到第一页，默认 10/20/50/100 条，接口限制更小时显式传候选值；固定条数接口显示禁用的条数选择，不能提供无效果的切换。角色和岗位在完整目录上做客户端分页，筛选或改条数回到第一页。
 - 列设置菜单接 `useColumnVisibility(tableKey, columns)`（见上文），列隐藏只影响呈现。
 - 骨架加载、错误重试（role=alert）、图标空态由 `DataTable` 内建；`empty` 的图标/标题/提示由调用方提供中英文。

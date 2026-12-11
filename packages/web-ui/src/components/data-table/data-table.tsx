@@ -66,16 +66,18 @@ export type DataTableProps<TFeatures extends TableFeatures, TData extends RowDat
   compactHiddenColumns?: readonly string[];
   /** Shared header/cell layout by stable column ID, including responsive widths and alignment. */
   columnClassNames?: Readonly<Record<string, string>>;
+  /** Inline actions align with data columns; a compact trailing menu aligns to the end. */
+  actionLayout?: 'inline' | 'menu';
   /** Row selection presentation; the floating bar stays outside the table flow and disappears at zero count. */
   selection?: DataTableSelection<TData>;
 };
 
 export function DataTable<TFeatures extends TableFeatures, TData extends RowData>({
-  table, pending = false, busy = false, error, onRetry, empty, afterRow, rowProps, pendingRows = 5, className, wrapperClassName, compactHiddenColumns, columnClassNames, selection,
+  table, pending = false, busy = false, error, onRetry, empty, afterRow, rowProps, pendingRows = 5, className, wrapperClassName, compactHiddenColumns, columnClassNames, actionLayout = 'inline', selection,
 }: DataTableProps<TFeatures, TData>) {
   const columnClass = (id: string) => cn(
     id === 'selection' && 'w-12 max-sm:w-10',
-    id === 'actions' && 'w-px whitespace-nowrap text-end',
+    id === 'actions' && ['w-px whitespace-nowrap', actionLayout === 'menu' ? 'text-end' : 'text-start'],
     columnClassNames?.[id],
     compactHiddenColumns?.includes(id) && 'max-sm:hidden',
   );

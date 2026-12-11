@@ -90,7 +90,9 @@ export function AdminAiAccessPage({ client }: PageProps) {
   const enabled = data ? (values.enabled !== undefined ? values.enabled === 'true' : data.enabled) : false;
   return <FormPageShell
     title={t('接入配置')}
-    description={t('启用 MCP 服务并约束外部调用的频率与体积；编辑时保留原始版本，冲突后请重新加载，丢弃草稿并核对最新配置。')}
+    description={t('启用 MCP 服务、设置调用限制与浏览器来源白名单。')}
+    width="full"
+    className="max-w-7xl"
     pending={config.isPending}
     error={config.error}
     onRetry={() => void config.refetch()}
@@ -100,8 +102,8 @@ export function AdminAiAccessPage({ client }: PageProps) {
         <Bot size={20} className="shrink-0 text-accent" aria-hidden="true" />
         <span className="text-muted">{t('服务状态')}</span>
         {current.enabled ? <Badge variant="success">{t('已启用')}</Badge> : <Badge variant="subtle">{t('未启用')}</Badge>}
-        <span className="flex min-w-0 items-center gap-2 sm:ms-auto">
-          <code className="min-w-0 truncate font-mono text-xs text-muted" title={current.endpoint}>{current.endpoint}</code>
+        <span className="flex w-full min-w-0 items-center gap-2 sm:ms-auto sm:w-auto">
+          <code className="min-w-0 break-all font-mono text-xs text-muted">{current.endpoint}</code>
           <Button type="button" variant="ghost" size="icon" className="size-7 shrink-0" aria-label={t('复制接入地址')}
             onClick={() => { void navigator.clipboard.writeText(current.endpoint); message.success(t('接入地址已复制')); }}>
             <Copy size={13} aria-hidden="true" />
@@ -113,33 +115,33 @@ export function AdminAiAccessPage({ client }: PageProps) {
       event.preventDefault();
       if (draft && !busy) save.mutate(draft);
     } : undefined}
-    footer={data && <FormActionsBar hint={<span className="flex items-center gap-2"><Info size={14} aria-hidden="true" />{t('协议版本 {{protocols}}，当前实现能力：工具发现与调用', { protocols: data.supported_protocols.join(' / ') })}</span>}>
+    footer={data && <FormActionsBar hint={<span className="flex items-start gap-2"><Info size={14} className="shrink-0" aria-hidden="true" /><span className="break-words">{t('协议版本 {{protocols}}，当前实现能力：工具发现与调用', { protocols: data.supported_protocols.join(' / ') })}</span></span>}>
       {dirty && <Button type="button" variant="ghost" pending={reloading} disabled={save.isPending} onClick={() => void reload()}>{t('重新加载')}</Button>}
       <Button type="submit" pending={save.isPending} disabled={!dirty || reloading}>{t('保存接入配置')}</Button>
     </FormActionsBar>}
   >
-    {data && <>
-      <FormSection title={t('接入与认证')} description={t('控制外部客户端如何接入以及是否允许写入操作。')}>
+    {data && <div className="grid min-w-0 items-start gap-6 xl:grid-cols-2">
+      <FormSection layout="card" aria-label={t('接入与认证')} title={t('接入与认证')} description={t('控制外部客户端如何接入以及是否允许写入操作。')}>
         <div className="flex flex-col divide-y divide-line">
           <label className="flex items-center justify-between gap-4 pb-3.5 text-sm font-medium">
             <span className="min-w-0">{t('启用 MCP 服务')}<span className="mt-0.5 block text-xs font-normal text-muted">{t('关闭后 /mcp 返回 503，在途读取会被取消')}</span></span>
-            <Switch checked={enabled} disabled={busy} aria-label={t('启用 MCP 服务')} onChange={value => change('enabled', String(value))} />
+            <Switch showStateText={false} checked={enabled} disabled={busy} aria-label={t('启用 MCP 服务')} onChange={value => change('enabled', String(value))} />
           </label>
           <label className="flex items-center justify-between gap-4 py-3.5 text-sm font-medium">
             <span className="min-w-0">{t('允许个人令牌接入')}<span className="mt-0.5 block text-xs font-normal text-muted">{t('仅在服务启用时生效')}</span></span>
-            <Switch checked={values.pat_enabled !== undefined ? values.pat_enabled === 'true' : data.pat_enabled} disabled={busy} aria-label={t('允许个人令牌接入')} onChange={value => change('pat_enabled', String(value))} />
+            <Switch showStateText={false} checked={values.pat_enabled !== undefined ? values.pat_enabled === 'true' : data.pat_enabled} disabled={busy} aria-label={t('允许个人令牌接入')} onChange={value => change('pat_enabled', String(value))} />
           </label>
           <label className="flex items-center justify-between gap-4 py-3.5 text-sm font-medium">
             <span className="min-w-0">{t('允许 OAuth 接入')}<span className="mt-0.5 block text-xs font-normal text-muted">{t('外部应用经授权码 + PKCE 获取令牌；需先在「OAuth 接入」页注册客户端')}</span></span>
-            <Switch checked={values.oauth_enabled !== undefined ? values.oauth_enabled === 'true' : data.oauth_enabled} disabled={busy} aria-label={t('允许 OAuth 接入')} onChange={value => change('oauth_enabled', String(value))} />
+            <Switch showStateText={false} checked={values.oauth_enabled !== undefined ? values.oauth_enabled === 'true' : data.oauth_enabled} disabled={busy} aria-label={t('允许 OAuth 接入')} onChange={value => change('oauth_enabled', String(value))} />
           </label>
           <label className="flex items-center justify-between gap-4 pt-3.5 text-sm font-medium">
             <span className="min-w-0">{t('允许写入调用')}<span className="mt-0.5 block text-xs font-normal text-muted">{t('写阶段：开放 write 效果工具，OAuth 令牌还需携带 mcp.write 授权；破坏性操作始终关闭')}</span></span>
-            <Switch checked={values.write_enabled !== undefined ? values.write_enabled === 'true' : data.write_enabled} disabled={busy} aria-label={t('允许写入调用')} onChange={value => change('write_enabled', String(value))} />
+            <Switch showStateText={false} checked={values.write_enabled !== undefined ? values.write_enabled === 'true' : data.write_enabled} disabled={busy} aria-label={t('允许写入调用')} onChange={value => change('write_enabled', String(value))} />
           </label>
         </div>
       </FormSection>
-      <FormSection title={t('并发与限流')} description={t('约束单次调用超时、载荷大小、并发数与保留周期。')}>
+      <FormSection layout="card" aria-label={t('并发与限流')} className="xl:col-start-2 xl:row-span-2 xl:row-start-1" title={t('并发与限流')} description={t('约束单次调用超时、载荷大小、并发数与保留周期。')}>
         <FormGrid>
           {limitFields.map(field => <div key={field.id} className="flex min-w-0 flex-col gap-1.5 text-sm font-medium">
             <Input label={t(field.label)} type="number" required min={field.min} max={field.max} value={value(limitKey[field.id])} disabled={busy}
@@ -148,7 +150,7 @@ export function AdminAiAccessPage({ client }: PageProps) {
           </div>)}
         </FormGrid>
       </FormSection>
-      <FormSection title={t('跨域访问')} description={t('限制允许直接连接服务端的浏览器来源。')}>
+      <FormSection layout="card" aria-label={t('跨域访问')} className="xl:col-start-1" title={t('跨域访问')} description={t('限制允许直接连接服务端的浏览器来源。')}>
         <div className="flex min-w-0 flex-col gap-2 text-sm font-medium">
           <Textarea label={t('允许的浏览器 Origin')} rows={3} maxLength={2048} disabled={busy}
             value={values.allowed_origins ?? data.allowed_origins} onChange={event => change('allowed_origins', event.target.value)}
@@ -159,6 +161,6 @@ export function AdminAiAccessPage({ client }: PageProps) {
           </span>
         </div>
       </FormSection>
-    </>}
+    </div>}
   </FormPageShell>;
 }

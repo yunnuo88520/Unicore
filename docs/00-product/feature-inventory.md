@@ -68,7 +68,7 @@
 | 定时任务管理 | 已实现（内置任务 + 白名单执行器） | 不装配（web 仅 localCron 日志保留¹；desktop 无²） | 不装配 | unicore_scheduled_jobs | `internal/scheduler/scheduler.go`、`cmd/server/main.go` |
 | 系统更新 | 条件支持：编译期 updater；管理端（updates:read/apply），后台每 6 小时检查；tar 可更新、Docker 仅检查 | 条件支持：同一编译开关与后台检查；web `/updates` 仅 loopback¹；desktop 原生更新²；关闭时两载体只保留版本号 | 不装配 | 更新缓存（含检查尝试时间）+ 任务状态 | `internal/updates/service.go`、`internal/adapter/http/updates.go`、[更新指南](../product/updates.md) |
 | 审计日志 | 已实现（写入 + 元数据 + 查询/导出/流式跟踪） | 受限：仅写 core 审计表，无查询面（D17 已裁决为设计现状） | 不装配 | unicore_audit_logs(+metadata) | `internal/adapter/storage/sqlstore/audit.go`、`internal/adapter/http/logs.go` |
-| 管理工作台概览 | 已实现：super_admin 全站账号/新增/事件/安全关注，7/30/90 日面积趋势、行背景条 Top 5、筛选分页明细；受限管理员仅已授权入口 | 不装配 | 不适用 | 现有账号与审计表只读聚合 | `internal/adapter/http/dashboard.go`、`internal/adapter/storage/platformsql/dashboard.go` |
+| 管理工作台概览 | 已实现：super_admin 全站账号/新增/事件/安全关注，7/30/90 日面积趋势、行背景条 Top 5、按操作/账号名搜索和筛选分页明细，操作人使用可读名称，时间左对齐；受限管理员仅已授权入口 | 不装配 | 不适用 | 现有账号与审计表只读聚合，无新增持久化 | `internal/adapter/http/dashboard.go`、`internal/adapter/storage/platformsql/dashboard.go` |
 | 角色高级 API 目录（无独立页面） | 已实现（roles:read；授权需超管） | 不装配 | 不适用 | 契约派生 | `internal/platform/operations.go` |
 | Prometheus 指标 | 条件支持（--monitor-listen） | 条件支持（web 载体 --monitor-listen，仅 loopback；GUI 无指标面）¹ | 不适用 | 内存 | `internal/observability/metrics.go`、`internal/config/config.go` |
 | 日志保留策略 | 已实现（logging.retention_days 设置） | 受限：启动时限值¹；desktop 固定保留² | 不适用 | 日志文件 | `internal/settings/logging.go`、`cmd/server/main.go` |
@@ -93,7 +93,7 @@
 | 健康检查 | 已实现 | 已实现¹ | 不适用 | 无 | `internal/adapter/http/policy.go` |
 | Notes 业务模块 | 「我的笔记」只列本人；「笔记管理」按标题、作者及状态即时筛选，列显隐使用设备偏好，列表不返回正文或附件；按权限和数据范围预览正文、编辑标题和正文、修改状态、软删除；写入留审计；管理入口仅在管理员工作台业务区；用户工作区只呈现「我的笔记」；FEATURE_NOTES 可裁剪；应用模板由 clean `framework-template` 导出，不含 Notes（框架源码保留 demo） | 已实现（local scope）；两载体同开关¹²，不提供管理页 | 不装配（模块特性关闭） | unicore_example_notes（复用，无迁移） | `internal/modules/notes/`、[业务样板](../03-runbooks/business-example.md)、[ADR-0055](../adr/ADR-0055-clean-application-template-baseline.md) |
 | Notes demo 概览（可裁剪示例） | Notes 能力与显式授权下只统计本人，含本期 KPI、继续工作卡片、快捷筛选、最近 5 篇更新及明细；不扩大部门范围 | 已实现，local scope；Web 与 Wails 等效，随 Notes 一并裁剪 | 不适用 | 现有笔记表只读聚合，无迁移 | `internal/modules/notes/storage/notessql/overview.go`、`packages/web-ui/src/modules/notes/overview.tsx` |
-| 工作台概览外壳与扩展 | 已实现：按管理/用户上下文装配，复用主题、权限入口与 DashboardWidgetRegistry | 已实现，两载体共享本地工作台；Notes 裁剪后仍保留外壳、可用入口及应用组件 | 不适用 | 无新增持久化 | `packages/web-ui/src/pages/overview.tsx`、`packages/web-ui/src/components/overview/shared.tsx`、`packages/web-ui/src/registry.tsx` |
+| 工作台概览外壳与扩展 | 已实现：按管理/用户上下文装配，与其他页面共享工作区底色，复用主题、权限入口与 DashboardWidgetRegistry | 已实现，两载体共享本地工作台与统一底色；Notes 裁剪后仍保留外壳、可用入口及应用组件 | 不适用 | 无新增持久化 | `packages/web-ui/src/pages/overview.tsx`、`packages/web-ui/src/components/overview/shared.tsx`、`packages/web-ui/src/registry.tsx` |
 | 可注册业务控制台 | Platform 派生应用可注册独立入口、布局、导航和页面准入；`ConsoleShellProps.workspaces` 与 `WorkspaceSwitcher` 提供会话权限过滤后的 user/admin/custom 工作台切换目标；复用统一会话与既有 API 权限 | 不装配 | 不装配 | 代码注册，无新持久化 | `packages/web-ui/src/console-registry.tsx`、`packages/web-ui/src/workspace-switcher.tsx` |
 
 ### 共享设计系统（UI 基础能力，非新增业务）
@@ -141,7 +141,7 @@ Platform 两工作台与 Standalone 两载体共用连续的顶栏/正文背景�
 | MCP 写阶段（P3，部分完成） | 已实现（默认关闭，`mcp.write_enabled`）：write 效果工具执行门、OAuth 令牌 mcp.write 传输预算、destructive 始终关闭、业务错误以 IsError 结果返回；样例写工具 notes.update 声明需本人确认——确认工作流未实现，该类工具当前一律拒绝执行且不进目录；持久幂等、执行状态与未知结果恢复未交付 | 不装配 | 不装配 | settings mcp.write_enabled | `internal/mcp/service.go`、`internal/adapter/mcp/notes.go`、[ADR-0047](../adr/ADR-0047-mcp-server.md) |
 | MCP OAuth 授权服务（P2） | 已实现（默认关闭，`mcp.oauth_enabled`）：发现端点（RFC 9728 + AS metadata）、授权码 + PKCE(S256)、单角色同意复用、不透明令牌（仅存摘要）、refresh 一次性轮换 + 同族重放撤销、RFC 7009 撤销、按小时清扫；`ucm_` 令牌与 PAT 同链鉴权，scope 仅 mcp.read/offline_access | 不装配 | 不装配 | unicore_mcp_oauth_clients / grants / codes / tokens（platform 基线）+ settings mcp.oauth_enabled | `internal/platform/mcpoauth/`、`internal/adapter/mcp/oauth.go`、`internal/adapter/storage/platformsql/mcp_oauth.go`、[ADR-0047](../adr/ADR-0047-mcp-server.md) |
 | OAuth 客户端管理与个人授权（P2） | 已实现：MCP 管理「OAuth 接入」页（注册/编辑 CAS/启停/密钥轮换/全局撤销，`mcp:clients:read|write`）；同意页 `/authorize`（登录墙原位继续、单角色选择）；个人中心「已授权应用」（本人授权与自撤销），中英双语 | 不呈现 | 不装配 | 同上 | `packages/web-ui/src/pages/admin/ai/oauth.tsx`、`packages/web-ui/src/pages/authorize.tsx`、`packages/web-ui/src/account-settings/apps.tsx`、`internal/adapter/http/mcp_oauth.go` |
-| MCP 管理三页（接入配置/工具目录/调用记录） | 已实现（super_admin；MCP 管理目录三页，中英双语；接入配置草稿固定编辑快照与 CAS 版本，冲突保留草稿，显式重新加载后复核） | 不呈现 | 不适用 | 无 | `packages/web-ui/src/pages/admin/ai/`、`internal/adapter/http/mcp.go` |
+| MCP 管理三页（接入配置/工具目录/调用记录） | 已实现（super_admin；MCP 管理目录三页，中英双语；接入配置为响应式分组表单，草稿固定编辑快照与 CAS 版本，冲突保留草稿，显式重新加载后复核） | 不呈现 | 不适用 | 无 | `packages/web-ui/src/pages/admin/ai/`、`internal/adapter/http/mcp.go` |
 | 能力注册（代码显式注册 + 指纹审查） | 已实现：notes.search/get 只读样例，`FEATURE_NOTES` 裁剪联动 | 不装配 | 不装配 | unicore_mcp_capability_policies | `internal/adapter/mcp/notes.go`、`internal/mcp/registry.go` |
 
 ## 已知差距与待决策
@@ -154,7 +154,7 @@ Platform 两工作台与 Standalone 两载体共用连续的顶栏/正文背景�
 - 更新兼容性使用 Catalog 世代与完整 SQL 指纹（D5 已解决）；包含迁移的版本需停服备份后人工升级。
 - 实例默认外观（appearance.theme）、bootstrap theme 和外观页面已移除（D13）：单机/桌面外观只走设备级偏好，右上角切换不受影响。
 
-共享表单交互在 Platform 与 Standalone 两载体统一提供上置/浮动标签、六格一次性代码（邮箱/短信/动态口令）、普通图形验证码输入与刷新图片、常驻帮助、失焦校验、按候选数量选控件、范围/出生日期、双端滑块、自动补全、级联、标签与真实文件进度；实体编辑默认使用固定头尾、正文独立滚动的 FormDrawer 表单模式，字段采用单列、固定上置标签、surface 底色与细边框。数据列表统一为工具栏、单层边框表格与分页，采用默认 14px 正文、13px 深色表头、收敛的选择/操作列与响应式常用动作；总数、每页条数与数字页码统一放在表格下方右侧，空列表和单页也保留。用户分页接真实 page_size 并保留 URL，角色与岗位在完整目录上分页，筛选/改条数回到第一页。认证与安装页使用可辨认的共享输入区域。仅为 UI 能力，无新增身份、短信服务或业务资料持久化；CLI 不适用。见 [表单交互规范](../product/form-interaction.md)。
+共享表单交互在 Platform 与 Standalone 两载体统一提供上置/浮动标签、六格一次性代码（邮箱/短信/动态口令）、普通图形验证码输入与刷新图片、常驻帮助、失焦校验、按候选数量选控件、范围/出生日期、双端滑块、自动补全、级联、标签与真实文件进度；实体编辑默认使用固定头尾、正文独立滚动的 FormDrawer 表单模式，字段采用单列、固定上置标签、surface 底色与细边框。数据列表统一为工具栏、单层边框表格与分页，采用默认 14px 正文、13px 深色表头、收敛的选择/操作列与响应式常用动作；直接操作按钮及表头左对齐，三个点菜单及表头右对齐；总数、每页条数与数字页码统一放在表格下方右侧，空列表和单页也保留。用户分页接真实 page_size 并保留 URL，角色与岗位在完整目录上分页，筛选/改条数回到第一页。认证与安装页使用可辨认的共享输入区域。仅为 UI 能力，无新增身份、短信服务或业务资料持久化；CLI 不适用。见 [表单交互规范](../product/form-interaction.md)。
 
 | 框架扩展单元 | Platform | Standalone | CLI | 持久化 | 证据 |
 | --- | --- | --- | --- | --- | --- |

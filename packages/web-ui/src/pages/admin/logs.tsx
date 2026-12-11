@@ -12,7 +12,7 @@ import { currentLocale, defineMessages, t, useI18n } from '../../i18n';
 import { Badge, Button, Input, SimpleSelect, Tabs, useMessage } from '@unicore/ui';
 import { DataTable, DataTablePagination, DataTableSortHeader, DataTableToolbar } from '../../components/data-table';
 import type { PageProps } from '../../router';
-import { auditActionLabel as actionLabel } from './audit-labels';
+import { auditActionLabel as actionLabel, auditActorLabel } from './audit-labels';
 
 const auditFeatures = tableFeatures({ rowSortingFeature, sortedRowModel: createSortedRowModel() });
 const mailFeatures = tableFeatures({});
@@ -40,8 +40,8 @@ const auditColumns = auditHelper.columns([
     header: () => t('操作人'),
     cell: info => {
       const item = info.row.original;
-      return <span className="flex flex-col" title={item.actor_id}>
-        <span className="max-w-40 truncate">{item.actor_name || (item.actor_id === 'bootstrap' ? t('首次安装') : item.actor_id.slice(0, 12))}</span>
+      return <span className="flex flex-col" title={auditActorLabel(item)}>
+        <span className="max-w-40 truncate">{auditActorLabel(item)}</span>
         {item.realm && <small className="text-2xs text-subtle">{item.realm === 'administrator' ? t('管理员') : t('普通用户')}</small>}
       </span>;
     },

@@ -156,10 +156,36 @@ for (const locale of ['zh-CN', 'en'] as const) {
     await expect(footer).toContainText(en ? '1 items' : '共 1 条');
     await expect(footer.getByRole('button', { name: en ? 'Previous page' : '上一页' })).toBeDisabled();
     await expect(footer.getByRole('button', { name: en ? 'Next page' : '下一页' })).toBeDisabled();
+    if (info.project.name === 'chromium') for (const width of [1280, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      const email = (await firstRow.locator('[data-column="email"]').boundingBox())!;
+      const role = (await firstRow.locator('[data-column="role"]').boundingBox())!;
+      expect(email.width).toBeLessThanOrEqual(224);
+      expect(role.x - email.x).toBeLessThanOrEqual(224);
+    }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    const actionOffsets = await table.evaluate(table => {
+      const header = table.querySelector('th[data-column="actions"]')!;
+      const button = table.querySelector('tbody td[data-column="actions"] button')!;
+      const range = document.createRange(); range.selectNodeContents(header);
+      return { heading: range.getBoundingClientRect().right, button: button.getBoundingClientRect().right };
+    });
+    expect(Math.abs(actionOffsets.heading - actionOffsets.button)).toBeLessThan(1);
     const directory = `build/acceptance/users-directory/${info.project.name}/${locale}`;
     await mkdir(directory, { recursive: true });
     await page.screenshot({ path: `${directory}/pagination.png`, fullPage: true });
+    if (info.project.name === 'chromium') {
+      await page.getByRole('button', { name: en ? 'Column settings' : '列设置', exact: true }).click();
+      for (const name of en ? ['Phone', 'Sign-in methods', 'Two-factor authentication'] : ['手机号', '登录方式', '双因素认证']) {
+        await page.getByRole('checkbox', { name, exact: true }).check();
+      }
+      await page.keyboard.press('Escape');
+      await page.setViewportSize({ width: 1280, height: 900 });
+      for (const column of ['role', 'department', 'post']) {
+        expect((await firstRow.locator(`[data-column="${column}"]`).boundingBox())!.width).toBeGreaterThanOrEqual(80);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    }
     await search.fill('no-such-account');
     await expect(footer).toContainText(en ? '0 items' : '共 0 条');
     await expect(footer.getByRole('button', { name: en ? 'Page 1' : '第 1 页', exact: true })).toHaveAttribute('aria-current', 'page');

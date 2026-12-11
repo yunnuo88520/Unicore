@@ -230,6 +230,9 @@ function UserListPanel({ web, metadata, administrators, routeSearch, setRouteSea
   // remove it from the current filter without discarding its draft or password.
   const { columnVisibility, menu, toggle } = useColumnVisibility(administrators ? 'administrators' : 'users',
     COLUMN_KEYS.map(id => ({ id, label: t(columnLabels[id]) })), ['phone', 'login_methods', 'totp_enabled']);
+  // Optional columns add scrollable width rather than squeezing the assignment columns.
+  const optionalColumnCount = ['phone', 'login_methods', 'totp_enabled'].filter(id => columnVisibility[id]).length;
+  const tableMinWidth = ['sm:min-w-[1280px]', 'sm:min-w-[1440px]', 'sm:min-w-[1600px]', 'sm:min-w-[1760px]'][optionalColumnCount];
   const refresh = () => {
     void cache.invalidateQueries({ queryKey: [administrators ? 'administrators' : 'users'] });
     void invalidateAfter(cache, 'users');
@@ -338,15 +341,18 @@ function UserListPanel({ web, metadata, administrators, routeSearch, setRouteSea
     table={{
       table,
       selection: tableSelection,
-      className: 'max-sm:table-fixed [&_th]:px-2 [&_td]:px-2',
+      actionLayout: 'menu',
+      className: `table-fixed ${tableMinWidth} [&_th]:px-2 [&_td]:px-2`,
       columnClassNames: {
         username: 'sm:w-48 sm:min-w-40',
-        email: 'sm:min-w-32',
-        role: 'sm:min-w-24',
+        email: 'sm:w-52',
+        phone: 'sm:w-36',
+        login_methods: 'sm:w-40',
+        totp_enabled: 'sm:w-32',
         status: 'w-20',
         created_at: 'w-44 min-w-44 whitespace-nowrap',
         last_login_at: 'w-44 min-w-44 whitespace-nowrap',
-        actions: 'max-sm:w-12',
+        actions: 'w-20',
       },
       compactHiddenColumns: ['email', 'phone', 'role', 'department', 'post', 'login_methods', 'totp_enabled', 'status', 'created_at', 'last_login_at'],
       pending: list.isPending,

@@ -776,8 +776,8 @@ test('role catalog metadata and status lifecycle drive filters and member revoca
     const auditRow = page.getByRole('row').filter({ hasText: '审计角色' });
     await expect(auditRow).toContainText('AUDIT_OPS');
     await expect(auditRow.getByRole('switch', { name: '点击停用角色 审计角色', exact: true })).toBeVisible();
-    // Builtin rows expose status without an operator off switch.
-    await expect(page.getByRole('row').filter({ hasText: '超级管理员' }).getByRole('switch')).toHaveCount(0);
+    // Builtin rows share the status presentation but cannot be toggled.
+    await expect(page.getByRole('row').filter({ hasText: '超级管理员' }).getByRole('switch')).toBeDisabled();
     const search = page.getByPlaceholder('搜索角色名称 / 编码');
     await search.fill('archive');
     await expect(auditRow).toHaveCount(0);
@@ -804,8 +804,7 @@ test('role catalog metadata and status lifecycle drive filters and member revoca
     await expect(disable).toContainText('1 位成员的登录会话将失效');
     await disable.getByRole('button', { name: '确认停用', exact: true }).click();
     await expect(page.getByText('角色已停用', { exact: true })).toBeVisible();
-    await expect(auditRow).toContainText('已停用');
-    await expect(auditRow.getByRole('switch', { name: '点击启用角色 审计角色', exact: true })).toBeVisible();
+    await expect(auditRow.getByRole('switch', { name: '点击启用角色 审计角色', exact: true })).not.toBeChecked();
     const disabled = await admin.web!.roles();
     const disabledRole = disabled.items.find(item => item.id === audit.id);
     expect(disabledRole).toMatchObject({ enabled: false, permissions: ['notes:access'], user_count: 1 });
@@ -813,7 +812,7 @@ test('role catalog metadata and status lifecycle drive filters and member revoca
 
     await auditRow.getByRole('switch', { name: '点击启用角色 审计角色', exact: true }).click();
     await expect(page.getByText('角色已启用', { exact: true })).toBeVisible();
-    await expect(auditRow).toContainText('已启用');
+    await expect(auditRow.getByRole('switch', { name: '点击停用角色 审计角色', exact: true })).toBeChecked();
     const enabled = await admin.web!.roles();
     expect(enabled.items.find(item => item.id === audit.id)?.enabled).toBe(true);
 

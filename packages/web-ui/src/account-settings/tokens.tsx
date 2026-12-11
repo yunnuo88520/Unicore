@@ -137,7 +137,7 @@ export function TokenManager({ web, userID, manage = false }: { web: WebClient; 
       <DataTableToolbar
         search={{ label: t('搜索访问令牌'), placeholder: t(manage ? '搜索名称、用户或备注' : '搜索名称或备注'), value: search, onChange: value => { setSearch(value); setPage(1); } }}
         columnMenu={{ entries: menu, onToggle: toggle }} />
-      <DataTable table={table} selection={{ ...selection.selection, align: manage ? 'content' : 'viewport', busy: !!bulk || query.isFetching, actions: [
+      <DataTable table={table} actionLayout="menu" selection={{ ...selection.selection, align: manage ? 'content' : 'viewport', busy: !!bulk || query.isFetching, actions: [
         { id: 'revoke', label: t('批量作废'), disabled: !selection.selected.some(token => !token.revoked), onSelect: () => setBulk({ action: 'revoke', tokens: [...selection.selected] }) },
         { id: 'delete', label: t('删除选中项'), variant: 'danger', onSelect: () => setBulk({ action: 'delete', tokens: [...selection.selected] }) },
       ] }} pending={query.isPending} error={query.error} onRetry={() => void query.refetch()}

@@ -21,9 +21,11 @@ async function capture(page: Page, info: TestInfo, context: string) {
         const card = getComputedStyle(document.querySelector('.overview-stat')!);
         const overview = getComputedStyle(document.querySelector('.overview-panel')!);
         const sidebar = getComputedStyle(document.querySelector('.sidebar')!);
-        return { canvas: canvas.backgroundColor, card: card.backgroundColor, primary: overview.getPropertyValue('--primary'), sidebarPrimary: sidebar.getPropertyValue('--primary') };
+        const workspace = getComputedStyle(document.querySelector('.app-shell')!);
+        return { canvas: canvas.backgroundColor, workspace: workspace.backgroundColor, cardBorder: card.borderTopWidth, primary: overview.getPropertyValue('--primary'), sidebarPrimary: sidebar.getPropertyValue('--primary') };
       });
-      expect(surfaces.canvas).not.toBe(surfaces.card);
+      expect(surfaces.canvas).toBe(surfaces.workspace);
+      expect(surfaces.cardBorder).toBe('1px');
       expect(surfaces.primary).toBe(surfaces.sidebarPrimary);
       // Capture the composed page from its top after the quick-filter scroll.
       // Fixed navigation otherwise appears midway down a full-page screenshot.
@@ -87,6 +89,11 @@ test('standalone overview grows from empty local data and continues into real no
     return rect.top >= header.bottom - 1 && rect.bottom <= innerHeight + 1;
   })).toBe(true);
   for (const note of latest) await expect(recent.getByRole('link', { name: note.title, exact: false })).toHaveCount(1);
+  if (info.project.name === 'chromium') {
+    const notes = page.getByRole('table');
+    expect(await notes.getByRole('columnheader', { name: '最近更新', exact: true }).evaluate(element => getComputedStyle(element).textAlign)).toMatch(/^(left|start)$/);
+    expect(await notes.locator('tbody tr').first().locator('td').last().locator('time').evaluate(element => getComputedStyle(element).textAlign)).toMatch(/^(left|start)$/);
+  }
   await capture(page, info, 'local');
   await page.getByRole('link', { name: /Local release checklist/ }).first().click();
   await expect(page.getByRole('heading', { name: 'Local release checklist', exact: true })).toBeVisible();
@@ -130,7 +137,7 @@ test('platform governance and personal overviews expose different real data', as
   await expect(page.getByRole('heading', { name: '继续工作', exact: true })).toHaveCount(0);
   await chooseOption(page, '事件状态', '需关注');
   await expect(page.getByRole('table')).toContainText('auth.login.failed');
-  const search = page.getByRole('searchbox', { name: '搜索操作或操作人 ID' });
+  const search = page.getByRole('searchbox', { name: '搜索操作或操作人' });
   await search.fill('missing-operation'); await search.press('Enter');
   await expect(page.getByText('没有匹配的操作记录', { exact: true })).toBeVisible();
   await search.fill(''); await search.press('Enter');
@@ -142,6 +149,20 @@ test('platform governance and personal overviews expose different real data', as
   await page.getByText('查看每日数据', { exact: true }).click();
   await chooseOption(page, '统计范围', '最近 7 天');
   await expect(page.getByRole('table')).toContainText('auth.login.failed');
+  await chooseOption(page, '事件状态', '全部状态');
+  await search.fill(member.username); await search.press('Enter');
+  const audit = page.getByRole('table');
+  await expect(audit).toContainText(member.username);
+  await expect(audit).not.toContainText(member.id);
+  await expect(audit).not.toContainText(other.username);
+  if (info.project.name === 'chromium') {
+    await expect(audit.getByRole('columnheader', { name: '操作人', exact: true })).toBeVisible();
+    const header = audit.getByRole('columnheader', { name: '时间', exact: true });
+    const time = audit.locator('tbody tr').first().locator('td').last().locator('time');
+    expect(await header.evaluate(element => getComputedStyle(element).textAlign)).toMatch(/^(left|start)$/);
+    expect(await time.evaluate(element => getComputedStyle(element).textAlign)).toMatch(/^(left|start)$/);
+    await expect(time).toHaveCSS('white-space', 'nowrap');
+  }
   await capture(page, info, 'management');
   await english(page); await expect(page.getByRole('heading', { name: 'Top 5 operations' })).toBeVisible();
   await capture(page, info, 'management-en');

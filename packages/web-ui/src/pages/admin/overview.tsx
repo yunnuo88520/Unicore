@@ -7,7 +7,7 @@ import type { Dashboard, DashboardQuery, WebClient } from '@unicore/sdk';
 import { Badge, EmptyState, SimpleSelect } from '@unicore/ui';
 import { Activity, ScrollText, ShieldAlert, UserPlus, Users } from 'lucide-react';
 import { useI18n } from '../../i18n';
-import { auditActionLabel } from './audit-labels';
+import { auditActionLabel, auditActorLabel } from './audit-labels';
 import { isAdministrator } from '../../routes';
 import type { PageProps } from '../../router';
 import { DataTable, DataTablePagination, DataTableToolbar } from '../../components/data-table';
@@ -35,10 +35,10 @@ function GovernanceOverview({ web }: { web: WebClient }) {
   const summary = useQuery({ queryKey: ['admin-dashboard', query], queryFn: () => web.adminDashboard(query), placeholderData: previous => previous?.days === query.days ? previous : undefined });
   const data = summary.data;
   const columns = helper.columns([
-    helper.display({ id: 'action', header: () => t('操作类型'), cell: info => <div><span className="block max-w-72 truncate text-sm font-medium text-ink max-sm:max-w-40">{auditActionLabel(info.row.original.action)}</span><code className="mt-1 block max-w-72 truncate text-xs text-muted max-sm:max-w-40" title={info.row.original.action}>{info.row.original.action}</code><span className="mt-1 block max-w-40 truncate text-xs text-muted sm:hidden">{info.row.original.actor_id || '—'}</span><time className="mt-1 block text-xs tabular-nums text-muted sm:hidden">{timeText(info.row.original.created_at)}</time></div> }),
-    helper.display({ id: 'actor', header: () => t('操作人 ID'), cell: info => <span className="block max-w-52 truncate font-mono text-xs text-muted" title={info.row.original.actor_id}>{info.row.original.actor_id || '—'}</span> }),
+    helper.display({ id: 'action', header: () => t('操作类型'), cell: info => <div><span className="block max-w-72 truncate text-sm font-medium text-ink max-sm:max-w-40">{auditActionLabel(info.row.original.action)}</span><code className="mt-1 block max-w-72 truncate text-xs text-muted max-sm:max-w-40" title={info.row.original.action}>{info.row.original.action}</code><span className="mt-1 block max-w-40 truncate text-xs text-muted sm:hidden">{auditActorLabel(info.row.original)}</span><time className="mt-1 block whitespace-nowrap text-xs tabular-nums text-muted sm:hidden">{timeText(info.row.original.created_at)}</time></div> }),
+    helper.display({ id: 'actor', header: () => t('操作人'), cell: info => <span className="block max-w-52 truncate font-medium text-ink" title={auditActorLabel(info.row.original)}>{auditActorLabel(info.row.original)}</span> }),
     helper.display({ id: 'status', header: () => t('状态'), cell: info => <Badge variant={needsAttention(info.row.original.action) ? 'warning' : 'subtle'}>{needsAttention(info.row.original.action) ? t('需关注') : t('常规')}</Badge> }),
-    helper.display({ id: 'created', header: () => t('时间'), cell: info => <time className="block whitespace-nowrap text-right tabular-nums text-muted">{timeText(info.row.original.created_at)}</time> }),
+    helper.display({ id: 'created', header: () => t('时间'), cell: info => <time className="block whitespace-nowrap tabular-nums text-muted">{timeText(info.row.original.created_at)}</time> }),
   ]);
   const table = useTable({ features, columns, data: data?.audit ?? emptyAudit, getRowId: row => row.id });
   return <>
@@ -62,10 +62,10 @@ function GovernanceOverview({ web }: { web: WebClient }) {
     </>}
     <Panel title={t('操作明细')} hint={t('仅含所选范围。失败、拒绝、无效及驳回事件标记为需关注，不代表实例健康状态。')}>
       <div className="flex min-w-0 flex-col gap-4 p-5">
-        <DataTableToolbar search={{ label: t('搜索操作或操作人 ID'), placeholder: t('搜索操作或操作人 ID'), maxLength: 128, value: search, onChange: setSearch, onSubmit: () => setQuery(current => ({ ...current, search, page: 1 })) }}>
+        <DataTableToolbar search={{ label: t('搜索操作或操作人'), placeholder: t('搜索操作或操作人'), maxLength: 128, value: search, onChange: setSearch, onSubmit: () => setQuery(current => ({ ...current, search, page: 1 })) }}>
           <SimpleSelect label={t('事件状态')} value={query.status} className="w-36" onChange={status => setQuery(current => ({ ...current, status: status as DashboardQuery['status'], page: 1 }))} options={[{ value: '', label: t('全部状态') }, { value: 'normal', label: t('常规') }, { value: 'attention', label: t('需关注') }]} />
         </DataTableToolbar>
-        <DataTable compactHiddenColumns={['actor', 'created']} table={table} pending={summary.isPending} busy={summary.isFetching} error={summary.error} onRetry={() => void summary.refetch()} wrapperClassName="rounded-xl border-overview-line/80" className="[&_th]:h-10 [&_td]:py-3 [&_th:last-child]:text-right" empty={{ icon: ScrollText, title: t('没有匹配的操作记录'), hint: t('试试其他关键词、状态或统计范围。') }} />
+        <DataTable compactHiddenColumns={['actor', 'created']} columnClassNames={{ created: 'whitespace-nowrap text-start' }} table={table} pending={summary.isPending} busy={summary.isFetching} error={summary.error} onRetry={() => void summary.refetch()} wrapperClassName="rounded-xl border-overview-line/80" className="[&_th]:h-10 [&_td]:py-3" empty={{ icon: ScrollText, title: t('没有匹配的操作记录'), hint: t('试试其他关键词、状态或统计范围。') }} />
         <DataTablePagination page={query.page} pageSize={data?.page_size ?? 10} total={data?.audit_total ?? 0} disabled={summary.isFetching} onPageChange={page => setQuery(current => ({ ...current, page }))} />
       </div>
     </Panel>

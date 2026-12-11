@@ -82,7 +82,7 @@ const columns = helper.columns([
     cell: info => {
       const post = info.row.original;
       const meta = info.table.options.meta as PostsTableMeta;
-      return <div className="flex items-center justify-end gap-1">
+      return <div className="flex items-center gap-1">
         {meta.canMembers && <Button variant="ghost" size="icon" aria-label={t('成员')} onClick={() => meta.onMembers(post)}><UsersRound size={14} /></Button>}
         {meta.canUpdate && <Button variant="ghost" size="icon" aria-label={t('编辑岗位 {{name}}', { name: post.name })} onClick={() => meta.onEdit(post)}><Pencil size={14} /></Button>}
         {meta.canDelete && <Button variant="ghost" size="icon" aria-label={t('删除岗位 {{name}}', { name: post.name })} onClick={() => meta.onRemove(post)}><Trash2 size={14} /></Button>}

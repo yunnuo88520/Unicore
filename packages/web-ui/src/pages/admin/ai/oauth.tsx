@@ -40,7 +40,7 @@ export function AdminAiOauthPage({ client }: PageProps) {
             <TableHead>{t('回调地址')}</TableHead>
             <TableHead>{t('状态')}</TableHead>
             <TableHead>{t('更新时间')}</TableHead>
-            <TableHead className="text-right">{t('操作')}</TableHead>
+            <TableHead>{t('操作')}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -52,8 +52,8 @@ export function AdminAiOauthPage({ client }: PageProps) {
             <TableCell><span className="block max-w-[320px] truncate font-mono text-xs text-muted" title={item.redirect_uris.join('\n')}>{item.redirect_uris.join('  ')}</span></TableCell>
             <TableCell>{item.enabled ? <Badge variant="success">{t('已启用')}</Badge> : <Badge variant="warning">{t('已停用')}</Badge>}</TableCell>
             <TableCell className="whitespace-nowrap text-muted">{date(item.updated_at)}</TableCell>
-            <TableCell className="text-right">
-              <div className="flex justify-end gap-2">
+            <TableCell>
+              <div className="flex gap-2">
                 <Button variant="secondary" size="sm" onClick={() => setGrantsOf(item)}>{t('授权记录')}</Button>
                 {item.client_type === 'confidential' && item.has_secret
                   && <Button variant="secondary" size="sm" onClick={() => setRotating(item)}><KeyRound size={13} aria-hidden="true" />{t('轮换密钥')}</Button>}

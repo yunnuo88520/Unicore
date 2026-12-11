@@ -109,7 +109,7 @@ const columns = helper.columns([
       const meta = info.table.options.meta as RolesTableMeta;
       // super_admin is immutable server-side; the builtin user role cannot be deleted but can be duplicated.
       if (role.id === 'super_admin' || !meta.canWrite) return null;
-      return <div className="flex items-center justify-end gap-1">
+      return <div className="flex items-center gap-1">
         <Button variant="ghost" size="icon" aria-label={t('编辑角色 {{name}}', { name: roleDisplayLabel(role) })} onClick={() => meta.onEdit(role)}><Pencil size={14} /></Button>
         <Button variant="ghost" size="icon" aria-label={t('分配权限 {{name}}', { name: roleDisplayLabel(role) })} title={t('分配权限')} onClick={() => meta.onAuthorize(role)}><ShieldCheck size={14} /></Button>
         <Button variant="ghost" size="icon" aria-label={t('复制角色 {{name}}', { name: roleDisplayLabel(role) })} onClick={() => meta.onCopy(role)}><Copy size={14} /></Button>

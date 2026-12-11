@@ -5702,22 +5702,30 @@
     },
     &quot;value&quot;: {
       &quot;type&quot;: &quot;string&quot;,
-      &quot;maxLength&quot;: 128
+      &quot;maxLength&quot;: 128,
+      &quot;minLength&quot;: 1
     },
     &quot;label&quot;: {
       &quot;type&quot;: &quot;string&quot;,
-      &quot;maxLength&quot;: 80
+      &quot;maxLength&quot;: 80,
+      &quot;minLength&quot;: 1
     },
     &quot;remark&quot;: {
       &quot;type&quot;: &quot;string&quot;,
       &quot;maxLength&quot;: 200
     },
     &quot;sort&quot;: {
-      &quot;type&quot;: &quot;integer&quot;
+      &quot;type&quot;: &quot;integer&quot;,
+      &quot;minimum&quot;: 0,
+      &quot;maximum&quot;: 2147483647
     },
     &quot;status&quot;: {
       &quot;type&quot;: &quot;string&quot;,
-      &quot;maxLength&quot;: 16
+      &quot;maxLength&quot;: 16,
+      &quot;enum&quot;: [
+        &quot;active&quot;,
+        &quot;disabled&quot;
+      ]
     }
   }
 }</pre></details><details id="schema-DictionaryDetail"><summary>DictionaryDetail</summary><pre>{
@@ -5728,7 +5736,8 @@
     &quot;code&quot;,
     &quot;name&quot;,
     &quot;description&quot;,
-    &quot;items&quot;
+    &quot;items&quot;,
+    &quot;revision&quot;
   ],
   &quot;properties&quot;: {
     &quot;id&quot;: {
@@ -5752,6 +5761,12 @@
       &quot;items&quot;: {
         &quot;$ref&quot;: &quot;#/components/schemas/DictionaryItemEntry&quot;
       }
+    },
+    &quot;revision&quot;: {
+      &quot;type&quot;: &quot;string&quot;,
+      &quot;minLength&quot;: 64,
+      &quot;maxLength&quot;: 64,
+      &quot;description&quot;: &quot;Opaque revision of this dictionary item set. Send as expected_revision when replacing items.&quot;
     }
   }
 }</pre></details><details id="schema-DictionaryCreateInput"><summary>DictionaryCreateInput</summary><pre>{
@@ -5771,7 +5786,8 @@
     },
     &quot;name&quot;: {
       &quot;type&quot;: &quot;string&quot;,
-      &quot;maxLength&quot;: 80
+      &quot;maxLength&quot;: 80,
+      &quot;minLength&quot;: 1
     },
     &quot;description&quot;: {
       &quot;type&quot;: &quot;string&quot;,
@@ -5788,7 +5804,8 @@
   &quot;properties&quot;: {
     &quot;name&quot;: {
       &quot;type&quot;: &quot;string&quot;,
-      &quot;maxLength&quot;: 80
+      &quot;maxLength&quot;: 80,
+      &quot;minLength&quot;: 1
     },
     &quot;description&quot;: {
       &quot;type&quot;: &quot;string&quot;,
@@ -5808,6 +5825,13 @@
         &quot;$ref&quot;: &quot;#/components/schemas/DictionaryItemEntry&quot;
       },
       &quot;maxItems&quot;: 512
+    },
+    &quot;expected_revision&quot;: {
+      &quot;type&quot;: &quot;string&quot;,
+      &quot;minLength&quot;: 64,
+      &quot;maxLength&quot;: 64,
+      &quot;pattern&quot;: &quot;^[a-f0-9]{64}$&quot;,
+      &quot;description&quot;: &quot;Optional item-set precondition. Stale revisions return 409 without changing any item. Omission preserves legacy unconditional replacement.&quot;
     }
   }
 }</pre></details><details id="schema-Department"><summary>Department</summary><pre>{

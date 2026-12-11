@@ -1423,6 +1423,7 @@ type DictionaryDetail struct {
 	Name        string                `json:"name"`
 	Description string                `json:"description"`
 	Items       []DictionaryItemEntry `json:"items"`
+	Revision    string                `json:"revision"`
 }
 
 type DictionaryCreateInput struct {
@@ -1437,7 +1438,8 @@ type DictionaryUpdateInput struct {
 }
 
 type DictionaryItemsInput struct {
-	Items []DictionaryItemEntry `json:"items"`
+	Items            []DictionaryItemEntry `json:"items"`
+	ExpectedRevision *string               `json:"expected_revision,omitempty"`
 }
 
 type Department struct {

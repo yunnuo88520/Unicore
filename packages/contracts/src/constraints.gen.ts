@@ -5787,22 +5787,30 @@ export const constraints = {
       },
       "value": {
         "type": "string",
-        "maxLength": 128
+        "maxLength": 128,
+        "minLength": 1
       },
       "label": {
         "type": "string",
-        "maxLength": 80
+        "maxLength": 80,
+        "minLength": 1
       },
       "remark": {
         "type": "string",
         "maxLength": 200
       },
       "sort": {
-        "type": "integer"
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 2147483647
       },
       "status": {
         "type": "string",
-        "maxLength": 16
+        "maxLength": 16,
+        "enum": [
+          "active",
+          "disabled"
+        ]
       }
     }
   },
@@ -5814,7 +5822,8 @@ export const constraints = {
       "code",
       "name",
       "description",
-      "items"
+      "items",
+      "revision"
     ],
     "properties": {
       "id": {
@@ -5838,6 +5847,11 @@ export const constraints = {
         "items": {
           "$ref": "#/components/schemas/DictionaryItemEntry"
         }
+      },
+      "revision": {
+        "type": "string",
+        "minLength": 64,
+        "maxLength": 64
       }
     }
   },
@@ -5858,7 +5872,8 @@ export const constraints = {
       },
       "name": {
         "type": "string",
-        "maxLength": 80
+        "maxLength": 80,
+        "minLength": 1
       },
       "description": {
         "type": "string",
@@ -5876,7 +5891,8 @@ export const constraints = {
     "properties": {
       "name": {
         "type": "string",
-        "maxLength": 80
+        "maxLength": 80,
+        "minLength": 1
       },
       "description": {
         "type": "string",
@@ -5897,6 +5913,12 @@ export const constraints = {
           "$ref": "#/components/schemas/DictionaryItemEntry"
         },
         "maxItems": 512
+      },
+      "expected_revision": {
+        "type": "string",
+        "minLength": 64,
+        "maxLength": 64,
+        "pattern": "^[a-f0-9]{64}$"
       }
     }
   },

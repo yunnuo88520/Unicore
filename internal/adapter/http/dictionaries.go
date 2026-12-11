@@ -143,7 +143,7 @@ func mountDictionaries(api chi.Router, config Config) {
 			return
 		}
 		_, _, identity, _ := manager.Services()
-		data, err := identity.Store.ReplaceDictionaryItems(r.Context(), chi.URLParam(r, "id"), input.Items, actor.User.ID)
+		data, err := identity.Store.ReplaceDictionaryItems(r.Context(), chi.URLParam(r, "id"), input, actor.User.ID)
 		if err != nil {
 			webError(w, err)
 			return

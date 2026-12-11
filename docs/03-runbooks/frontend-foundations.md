@@ -31,13 +31,28 @@ return <button aria-label={t('保存')}>{t('保存')}</button>;
 
 界面默认中文、英文同步交付。用户输入、实例名称、文件名、第三方日志保留作者原文；不把业务内容传给 t。业务样本文本放 data，仅用于示例，禁止将界面文案搬过去绕过检查。
 
+## 数据字典消费
+
+枚举类字段先按语义选型，不默认接字典：
+
+| 枚举语义 | 做法 |
+| --- | --- |
+| 界面语义枚举（状态、优先级等，双语、随版本固定） | 常量 + `t()` 词条 |
+| Platform 业务字段的管理员运行时枚举（运营分类、自定义标签） | 数据字典（管理端见 [管理工具](admin-tools.md)） |
+| 跨形态业务的用户自定义枚举（Standalone 也要用） | 业务模块自带表（模块命名空间迁移 + 本地作用域，参考 Notes 模块） |
+| 实例级配置开关 | SettingDefinition |
+
+字典属于平台治理能力，读 operation 仅声明 `web-platform`。Platform 页面经 `packages/web-ui/src/dictionaries.tsx` 消费：`useDictionaryOptions(metadata, web, code)` 返回 `{ options, loading, error }`，`DictionarySelect` 提供受控单选（加载中与空选项禁用）；`supportsDictionaries` 供列表筛选等场景条件渲染。非平台 profile 不发请求（服务端策略本就 404），组件以空选项禁用兜底；跨形态页面不得挂载，也不为它们准备字典回退常量。2026-12 维护者裁决：字典保持 Platform 专属，跨形态动态枚举由业务模块自带数据承担，Standalone 不开放字典读端点。
+
+字典项的 label/value 是管理员维护的业务内容，不属于界面文案：不进 en.json、不参与语言巡检，`t()` 对未登记文本恒等。已保存值不再出现在启用项时如何提示由页面决定，组件不做隐式回退。
+
 ## 构建与验收
 
 `pnpm check:i18n` 递归扫描共享 UI 和 Web/GUI 入口的 TS/TSX（排除测试/生成代码），拒绝未包装的中文文本、属性和元数据；检查英文缺失/空值、功能资源重复 key、插值、设置/权限标签及契约错误。Web 与 GUI 的 build、make test 和 CI 均执行；新增嵌套目录同样受检。检查有反向用例证明中文直写、缺词条、动态 key 与插值丢失确实失败。
 
 静态检查不能证明动态数据与任意新流程的全部状态。新增界面仍必须实际切换中英文，验证 loading/empty/error/success、表单错误、消息、弹窗与英文长标签；在 preferences.spec.ts 的英文巡检加入新的管理页/标签。布局改动运行 layout.spec.ts，覆盖 375/767/768/850/900/1280px、三种布局/侧栏、两种内容宽度，含旧 RTL 数据恢复 LTR，并断言正文未被导航覆盖，而非只检查 scrollWidth。桌面共享改动还需真实 Wails 窗口，不能用 HTTP 替代。
 
-列表页优先使用 `ListPageShell`（或组合 `PageHeader` + `DataTableToolbar` + `DataTable` + `DataTablePagination`），不再外包多层 `Card`/`CardContent`；独立业务分区使用 `PageSection`、`DescriptionList` 或 `FormSection`，不重复页面标题；加载/空态/错误态不移除页面标题。边框与语义表面构成默认层次，不按页面硬编码颜色、主题或阴影。行选择后的批量操作使用共享浮动选择条（`DataTable` 的 `selection` / `SelectionActionBar`），不插入已选块、不改变表格顶部位置；页面继续持有权限、确认、mutation 与选择载荷。功能性加载、进度和展开动效沿用共享原语并尊重减少动态偏好；具体限制见 [UI 组件约定](../product/ui-conventions.md)。
+列表页优先使用 `ListPageShell`（或组合 `PageHeader` + `DataTableToolbar` + `DataTable` + `DataTablePagination`），不再外包多层 `Card`/`CardContent`；独立业务分区使用 `PageSection`、`DescriptionList` 或 `FormSection`，不重复页面标题；加载/空态/错误态不移除页面标题。边框与语义表面构成默认层次，不按页面硬编码颜色、主题或阴影。表格的直接操作按钮与操作列表头默认左对齐；只有三个点菜单使用 `DataTable actionLayout="menu"` 将按钮与表头一起右对齐。页面不得再单独右对齐直接操作组。行选择后的批量操作使用共享浮动选择条（`DataTable` 的 `selection` / `SelectionActionBar`），不插入已选块、不改变表格顶部位置；页面继续持有权限、确认、mutation 与选择载荷。功能性加载、进度和展开动效沿用共享原语并尊重减少动态偏好；具体限制见 [UI 组件约定](../product/ui-conventions.md)。
 
 管理端操作日志与邮件模板复用这些入口，详见 [管理工具](admin-tools.md)。模板正文/主题属于业务内容，语言巡检仅排除输入及 `.rich-content`/`.tiptap` 排版层，不跳过整个页面。
 

@@ -3777,7 +3777,8 @@ export const operations = {
     "superAdmin": false,
     "csrf": true,
     "identityRealm": "administrator",
-    "uiPage": "dictionaries"
+    "uiPage": "dictionaries",
+    "maxBodyBytes": 1048576
   },
   "dictionary": {
     "method": "GET",

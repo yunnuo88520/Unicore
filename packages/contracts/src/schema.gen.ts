@@ -1412,7 +1412,7 @@ export interface DictionaryItemEntry {
   label: string;
   remark: string;
   sort: number;
-  status: string;
+  status: "active" | "disabled";
 }
 
 export interface DictionaryDetail {
@@ -1421,6 +1421,7 @@ export interface DictionaryDetail {
   name: string;
   description: string;
   items: Array<DictionaryItemEntry>;
+  revision: string;
 }
 
 export interface DictionaryCreateInput {
@@ -1436,6 +1437,7 @@ export interface DictionaryUpdateInput {
 
 export interface DictionaryItemsInput {
   items: Array<DictionaryItemEntry>;
+  expected_revision?: string;
 }
 
 export interface Department {

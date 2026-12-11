@@ -74,7 +74,7 @@ type Store interface {
 	CreateDictionary(context.Context, contracts.DictionaryCreateInput, string) (contracts.DictionarySummary, error)
 	UpdateDictionary(context.Context, string, contracts.DictionaryUpdateInput, string) (contracts.DictionaryDetail, error)
 	DeleteDictionary(context.Context, string, string) (contracts.DictionaryDetail, error)
-	ReplaceDictionaryItems(context.Context, string, []contracts.DictionaryItemEntry, string) (contracts.DictionaryDetail, error)
+	ReplaceDictionaryItems(context.Context, string, contracts.DictionaryItemsInput, string) (contracts.DictionaryDetail, error)
 	InboxFeed(context.Context, string, int, int) (contracts.InboxList, error)
 	InboxRead(context.Context, string, string) (contracts.InboxList, error)
 	InboxReadAll(context.Context, string) (contracts.InboxList, error)

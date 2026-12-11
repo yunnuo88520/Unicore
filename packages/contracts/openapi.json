@@ -708,7 +708,7 @@
             "schema": {
               "type": "integer",
               "minimum": 1,
-              "maximum": 50
+              "maximum": 100
             }
           }
         ]
@@ -3033,7 +3033,36 @@
         },
         "summary": "listAdministrators",
         "x-permission": "users:read; administrator only",
-        "parameters": []
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            },
+            "description": "Search account or email."
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ]
       },
       "post": {
         "operationId": "createAdministrator",
@@ -15009,7 +15038,7 @@
     "/api/v1/account/tokens/{id}": {
       "delete": {
         "operationId": "revokePersonalToken",
-        "summary": "Revoke own personal API credential; Cookie only",
+        "summary": "Revoke or delete own personal API credential; Cookie only",
         "responses": {
           "200": {
             "description": "Success",
@@ -15058,6 +15087,15 @@
               "type": "string",
               "maxLength": 64,
               "minLength": 1
+            }
+          },
+          {
+            "name": "delete_record",
+            "in": "query",
+            "description": "When true, revoke the credential and remove its list record atomically. Audit and MCP call history remain. Defaults to false (revoke only).",
+            "schema": {
+              "type": "boolean",
+              "default": false
             }
           }
         ]
@@ -16576,7 +16614,7 @@
     "/api/v1/admin/access-tokens/{id}": {
       "delete": {
         "operationId": "adminRevokePersonalToken",
-        "summary": "adminRevokePersonalToken; browser session only",
+        "summary": "adminRevoke or deletePersonalToken; browser session only",
         "responses": {
           "200": {
             "description": "Success",
@@ -16627,6 +16665,15 @@
               "type": "string",
               "maxLength": 64,
               "minLength": 1
+            }
+          },
+          {
+            "name": "delete_record",
+            "in": "query",
+            "description": "When true, revoke the credential and remove its list record atomically. Audit and MCP call history remain. Defaults to false (revoke only).",
+            "schema": {
+              "type": "boolean",
+              "default": false
             }
           }
         ]

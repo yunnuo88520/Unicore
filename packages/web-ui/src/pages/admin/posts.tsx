@@ -2,7 +2,7 @@
 // Description: Independent post directory with searchable catalog metadata, inline status and membership separated from role authorization.
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { createColumnHelper, tableFeatures, useTable } from '@tanstack/react-table';
+import { createColumnHelper, createPaginatedRowModel, rowPaginationFeature, tableFeatures, useTable, type PaginationState } from '@tanstack/react-table';
 import { Briefcase, Pencil, Plus, Trash2, UsersRound } from 'lucide-react';
 import { AppError } from '@unicore/sdk';
 import type { Bootstrap, Post, PostSaveInput, WebClient } from '@unicore/sdk';
@@ -15,7 +15,7 @@ import { canAccess } from '../../routes';
 import { ListPageShell } from '../../components/page-shells';
 import type { PageProps } from '../../router';
 
-const features = tableFeatures({});
+const features = tableFeatures({ rowPaginationFeature, paginatedRowModel: createPaginatedRowModel() });
 const helper = createColumnHelper<typeof features, Post>();
 const EMPTY_POSTS: Post[] = [];
 const timeText = (seconds: number) => new Date(seconds * 1000).toLocaleString(currentLocale(), { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -40,7 +40,7 @@ function postSaveInput(post: Post, enabled: boolean): PostSaveInput {
 const columns = helper.columns([
   helper.accessor('code', {
     header: () => t('编码'),
-    cell: info => <code className="font-mono text-xs text-muted">{info.getValue()}</code>,
+    cell: info => <code className="font-mono">{info.getValue()}</code>,
   }),
   helper.accessor('name', {
     header: () => t('名称'),
@@ -50,11 +50,11 @@ const columns = helper.columns([
     header: () => t('在岗人数'),
     cell: info => (info.table.options.meta as PostsTableMeta).canMembers
       ? <a className="text-accent hover:underline" href={`${(info.table.options.meta as PostsTableMeta).usersPath}?post_id=${encodeURIComponent(info.row.original.id)}`}>{info.getValue() ?? 0}</a>
-      : <span className="text-muted">{info.getValue() ?? 0}</span>,
+      : <span className="tabular-nums">{info.getValue() ?? 0}</span>,
   }),
   helper.accessor('sort', {
     header: () => t('排序'),
-    cell: info => <span className="text-muted">{info.getValue()}</span>,
+    cell: info => <span className="tabular-nums">{info.getValue()}</span>,
   }),
   helper.accessor('enabled', {
     header: () => t('状态'),
@@ -82,7 +82,7 @@ const columns = helper.columns([
     cell: info => {
       const post = info.row.original;
       const meta = info.table.options.meta as PostsTableMeta;
-      return <div className="flex items-center gap-1">
+      return <div className="flex items-center justify-end gap-1">
         {meta.canMembers && <Button variant="ghost" size="icon" aria-label={t('成员')} onClick={() => meta.onMembers(post)}><UsersRound size={14} /></Button>}
         {meta.canUpdate && <Button variant="ghost" size="icon" aria-label={t('编辑岗位 {{name}}', { name: post.name })} onClick={() => meta.onEdit(post)}><Pencil size={14} /></Button>}
         {meta.canDelete && <Button variant="ghost" size="icon" aria-label={t('删除岗位 {{name}}', { name: post.name })} onClick={() => meta.onRemove(post)}><Trash2 size={14} /></Button>}
@@ -112,6 +112,8 @@ function PostPanel({ web, metadata }: { web: WebClient; metadata: Bootstrap }) {
   const [members, setMembers] = useState<Post | null>(null);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [pageState, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 20 });
+  const firstPage = () => setPagination(current => ({ ...current, pageIndex: 0 }));
   const remove = useMutation({
     mutationFn: (post: Post) => web.deletePost(post.id),
     onSuccess: () => { setRemoving(null); message.success(t('岗位已删除')); void invalidateAfter(cache, 'posts'); },
@@ -134,10 +136,14 @@ function PostPanel({ web, metadata }: { web: WebClient; metadata: Bootstrap }) {
     if (!needle) return true;
     return `${post.code} ${post.name} ${post.description}`.toLowerCase().includes(needle);
   }), [posts, statusFilter, needle]);
+  const pagination = { ...pageState, pageIndex: Math.min(pageState.pageIndex, Math.max(0, Math.ceil(filteredPosts.length / pageState.pageSize) - 1)) };
   const table = useTable({
     features,
     columns,
     data: filteredPosts,
+    state: { pagination },
+    onPaginationChange: setPagination,
+    autoResetPageIndex: false,
     meta: {
       usersPath: `${metadata.admin_path || '/admin'}/users`,
       canUpdate,
@@ -156,15 +162,14 @@ function PostPanel({ web, metadata }: { web: WebClient; metadata: Bootstrap }) {
     description={t('岗位用于组织成员，不会隐式授予角色或权限。')}
     actions={can('createPost') && <Button onClick={() => setEditor('new')}><Plus size={15} />{t('新建岗位')}</Button>}
     toolbar={{
-      summary: { label: t('岗位总数'), value: t('{{count}} 个', { count: filteredPosts.length }) },
       search: {
         label: t('搜索岗位名称 / 编码'),
         placeholder: t('搜索岗位名称 / 编码'),
         value: search,
-        onChange: setSearch,
+        onChange: value => { setSearch(value); firstPage(); },
       },
       filters: <SimpleSelect aria-label={t('筛选岗位状态')} className="w-36" value={statusFilter}
-        onChange={event => setStatusFilter(event as StatusFilter)}
+        onChange={event => { setStatusFilter(event as StatusFilter); firstPage(); }}
         options={[
           { value: 'all', label: t('全部状态') },
           { value: 'enabled', label: t('已启用') },
@@ -183,6 +188,7 @@ function PostPanel({ web, metadata }: { web: WebClient; metadata: Bootstrap }) {
         hint: search || statusFilter !== 'all' ? t('调整搜索或状态筛选后重试。') : t('岗位用于组织成员，不会隐式授予角色或权限。'),
       },
     }}
+    pagination={{ table, total: filteredPosts.length, disabled: list.isFetching, onPageSizeChange: pageSize => setPagination({ pageIndex: 0, pageSize }) }}
     overlays={<>
       {editor && <PostEditor key={editor === 'new' ? 'new' : `${editor.id}:${editor.version}`} onReload={async () => {
         if (editor === 'new') return;

@@ -28,6 +28,8 @@ it('shares catalogue display rules without translating custom names in English',
     expect(roleDisplayLabel({ id: 'user', name: '用户' })).toBe('User');
     expect(roleDisplayLabel({ id: 'super_admin', name: 'customized-name' })).toBe('Super administrator');
     expect(roleDisplayLabel({ id: 'custom', name: '用户' })).toBe('用户');
+    expect(roleDisplayLabel({ id: 'user', name: '普通成员' })).toBe('普通成员');
+    expect(roleDisplayLabels(['user'], ['Standard member'])).toEqual(['Standard member']);
   } finally { setLocale('zh-CN'); }
 });
 

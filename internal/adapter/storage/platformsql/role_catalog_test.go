@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -148,6 +149,59 @@ func TestRoleCatalogMetadataAndStatus(t *testing.T) {
 	}
 	if _, err = repo.UpdateRole(ctx, "user", contracts.RoleSaveInput{Name: "user", Version: &userRole.Version, Permissions: userRole.Permissions, Enabled: &disabled}, owner.ID); !errors.Is(err, platform.ErrForbidden) {
 		t.Fatalf("builtin role disabled: %v", err)
+	}
+}
+
+// Renaming the registration role changes its label without changing identity,
+// grants or the builtin restrictions. Startup must keep the chosen label.
+func TestBuiltinUserRoleRename(t *testing.T) {
+	ctx := t.Context()
+	store, repo, owner := navigationFixture(t, ctx)
+	if err := repo.EnsureNavigation(ctx); err != nil {
+		t.Fatal(err)
+	}
+	before, err := repo.role(ctx, store.DB, "user")
+	if err != nil {
+		t.Fatal(err)
+	}
+	after, err := repo.UpdateRole(ctx, "user", contracts.RoleSaveInput{Name: "普通成员", Version: &before.Version, Permissions: before.Permissions}, owner.ID)
+	if err != nil {
+		t.Fatal("rename user role", err)
+	}
+	if after.Name != "普通成员" || after.Code != before.Code || !after.Enabled || !after.Builtin || after.DataScope != platform.ScopeSelf || after.Version != before.Version+1 || !slices.Equal(after.Permissions, before.Permissions) || !slices.Equal(after.OperationIds, before.OperationIds) || !slices.Equal(after.MenuIds, before.MenuIds) || !slices.Equal(after.ActionIds, before.ActionIds) {
+		t.Fatalf("rename changed protected fields or lost grants: %+v", after)
+	}
+	for _, mutate := range []func(*contracts.RoleSaveInput){
+		func(input *contracts.RoleSaveInput) { code := "MEMBER"; input.Code = &code },
+		func(input *contracts.RoleSaveInput) { enabled := false; input.Enabled = &enabled },
+		func(input *contracts.RoleSaveInput) { scope := platform.ScopeAll; input.DataScope = &scope },
+		func(input *contracts.RoleSaveInput) { input.Permissions = []string{"users:read"} },
+	} {
+		input := contracts.RoleSaveInput{Name: after.Name, Version: &after.Version, Permissions: after.Permissions}
+		mutate(&input)
+		if _, err := repo.UpdateRole(ctx, "user", input, owner.ID); !errors.Is(err, platform.ErrForbidden) {
+			t.Fatalf("rename bypassed builtin restrictions: %v", err)
+		}
+	}
+	restarted := &Repository{Store: store}
+	if err := restarted.EnsurePermissions(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := restarted.EnsureNavigation(ctx); err != nil {
+		t.Fatal(err)
+	}
+	member, err := restarted.CreateUser(ctx, contracts.UserCreate{Username: "renamed-member", Email: "renamed-member@example.test", Role: "user"}, "hash", owner.ID)
+	if err != nil || !slices.Equal(member.Roles, []string{"user"}) || member.RoleNames == nil || !slices.Equal(*member.RoleNames, []string{"普通成员"}) {
+		t.Fatalf("default membership did not keep renamed label: %+v %v", member, err)
+	}
+	options, err := restarted.RoleOptions(ctx, owner.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, option := range options.Items {
+		if option.ID == "user" && option.Name != after.Name {
+			t.Fatalf("role option lost renamed label: %+v", option)
+		}
 	}
 }
 

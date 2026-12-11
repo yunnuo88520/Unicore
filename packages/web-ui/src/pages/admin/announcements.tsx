@@ -192,7 +192,6 @@ function AnnouncementPanel({ web, metadata }: { web: WebClient; metadata: Bootst
     </Card>
     <div className="flex min-w-0 flex-col gap-4">
         <DataTableToolbar
-          summary={{ label: t('公告总数'), value: t('共 {{count}} 条', { count: list.data?.total ?? 0 }) }}
           search={{ label: t('搜索公告'), placeholder: t('搜索公告标题、内容或备注…'), value: search, maxLength: 128,
             onChange: value => setSearch(value), onSubmit: () => setFilter({ search }) }}>
           <SimpleSelect aria-label={t('公告状态')} className="h-9 w-auto border-line bg-surface" value={query.status} disabled={list.isFetching}
@@ -203,8 +202,8 @@ function AnnouncementPanel({ web, metadata }: { web: WebClient; metadata: Bootst
         </DataTableToolbar>
         <DataTable table={table} pending={list.isPending} busy={list.isFetching} error={list.error} onRetry={() => void list.refetch()} selection={tableSelection}
           empty={{ icon: Megaphone, title: query.search || query.status ? t('没有匹配的公告') : t('暂无公告'), hint: t('新增公告，向用户传递平台消息。') }} />
-        <DataTablePagination page={query.page} pageSize={query.page_size} total={list.data?.total ?? 0}
-          onPageChange={page => { setQuery(current => ({ ...current, page })); rowSelection.clear(); }} disabled={list.isFetching} />
+        <DataTablePagination pageSizeOptions={[10, 20, 50]} page={query.page} pageSize={query.page_size} total={list.data?.total ?? 0}
+          onPageChange={page => { setQuery(current => ({ ...current, page })); rowSelection.clear(); }} onPageSizeChange={page_size => setFilter({ page_size })} disabled={list.isFetching} />
     </div>
     {readers && <AnnouncementReaders web={web} entry={readers} onClose={()=>setReaders(null)}/>}
     {editor && <AnnouncementEditor key={editor === 'new' ? 'new' : editor.id} web={web} entry={editor === 'new' ? undefined : editor}

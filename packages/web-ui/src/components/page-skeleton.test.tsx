@@ -13,7 +13,7 @@ it.each([
   ['/monitor-resources', 'monitor'],
   ['/monitor-services', 'cards'],
   ['/monitor-events', 'feed'],
-  ['/menus', 'editor'],
+  ['/menus', 'list'],
   ['/files', 'catalog'],
   ['/api-docs', 'content'],
 ] as const)('registers %s with the %s skeleton', (path, variant) => {

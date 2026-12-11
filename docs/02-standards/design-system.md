@@ -5,7 +5,7 @@
 
 只换主题色时修改 `brand.accent`，使用六位十六进制颜色；无需逐页修改。浅深模式的 primary/soft/border、按钮 hover/focus、banner、Logo、favicon、邮件配色均自动派生。状态色、文字、表面和边框可在 modes 中独立调整。主题提供三态 light/dark/system，系统模式实时响应设备变化；浏览器 theme-color 同步更新。
 
-字体入口是 typography.sans/mono；typography.scale 全局缩放字号。shape.scale 缩放组件圆角，spacing.scale 缩放间距，icons.strokeWidth 统一 Lucide 线宽，motion 管理速度并尊重 reduced-motion，layout 管理布局宽度。响应式断点和组件结构属于布局实现，新增交互仍需 375px 验证。邮件客户端有独立排版约束，其品牌/语义配色和字体共享源，邮件专用结构保持 table/内联样式。
+字体入口是 typography.sans/mono；typography.scale 全局缩放字号。数据表正文采用语义 `type-body`（默认 14px），表头 13px/600 与主文字色；辅助说明 12px，不把整行数据弱化为灰色。遗留 `text-sm`/`text-base` 的 12px/13px 映射继续保留，新表格不依赖该映射承载正文。shape.scale 缩放组件圆角，spacing.scale 缩放间距，icons.strokeWidth 统一 Lucide 线宽，motion 管理速度并尊重 reduced-motion，layout 管理布局宽度。响应式断点和组件结构属于布局实现，新增交互仍需 375px 验证。邮件客户端有独立排版约束，其品牌/语义配色和字体共享源，邮件专用结构保持 table/内联样式。
 
 运行 `pnpm design:generate` 生成全套资源；`pnpm build`、Web/Desktop 的 build/dev、`make build-desktop`/`make dev-desktop` 都自动执行。生成不依赖浏览器或网络，Resvg 随 pnpm 依赖安装。原生包须重建后才会更新 OS 图标。
 

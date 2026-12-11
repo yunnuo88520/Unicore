@@ -9,6 +9,7 @@ export * from './selection';
 export * from './input-otp';
 export * from './file-upload';
 export * from './combobox';
+export * from './multi-select';
 export * from './command-palette';
 export * from './context-menu';
 export * from './carousel';

@@ -4,10 +4,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowDown, ArrowUp, ChevronsDown, ChevronsUp, ChevronDown, ChevronRight, Copy, FolderTree, Link2, ListTree,
-  MoreHorizontal, MousePointerClick, Pencil, Plus, RotateCcw, Save, SquarePen, Trash2, type LucideIcon,
+  MoreHorizontal, MousePointerClick, Pencil, Plus, RotateCcw, Save, ShieldCheck, SquarePen, Trash2, type LucideIcon,
 } from 'lucide-react';
-import { Accordion, SearchField } from '@unicore/ui/controls';
-import { Alert, Badge, Button, Card, CardContent, Checkbox, ConfirmDialog, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, FormDrawer, Input, Modal, PageHeader, SimpleSelect, Switch, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, useMessage } from '@unicore/ui';
+import { Accordion } from '@unicore/ui/controls';
+import { Alert, Badge, Button, Checkbox, ConfirmDialog, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, FormDrawer, Input, Modal, SimpleSelect, Skeleton, Switch, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableDragHandle, useTableRowDrag, useMessage } from '@unicore/ui';
 import { AppFormBody, AppFormFooter } from '@unicore/form';
 import { AppError, type AppClient, type Bootstrap, type MenuList, type MenuSaveInput, type NavigationNode, type NavigationSection, type RoleList, type WebClient } from '@unicore/sdk';
 import {
@@ -21,6 +21,7 @@ import { navigationStatuses, navigationReasonLabels } from '../../navigation-sta
 import { roleDisplayLabel, roleDisplayName } from '../../role-display';
 import { invalidateAfter } from '../../queries';
 import { defineMessages, t, useLocale } from '../../i18n';
+import { ListPageShell } from '../../components/page-shells';
 import type { PageProps } from '../../router';
 
 const MAX_DEPTH = 5;
@@ -89,17 +90,14 @@ function renumber(draft: Draft): NavigationNode[] {
 }
 function shiftNode(draft: Draft, key: string, direction: -1 | 1): Draft {
   const tree = buildMenuTree(draft);
-  const flat = tree.flatMap(({ children }) => {
-    const walk = (list: MenuTreeNode[]): MenuTreeNode[] => list.flatMap(item => [item, ...walk(item.children)]);
-    return walk(children);
-  });
-  const position = flat.findIndex(item => item.node.id === key);
-  if (position < 0) return draft;
   const siblings = (list: MenuTreeNode[], id: string): MenuTreeNode[] => {
-    for (const item of list) { if (item.node.id === id) return list; const found = siblings(item.children, id); if (found.length) return found; }
+    if (list.some(item => item.node.id === id)) return list;
+    for (const item of list) { const found = siblings(item.children, id); if (found.length) return found; }
     return [];
   };
-  const list = siblings(flat, key);
+  // Search each actual sibling list, never a flattened tree spanning regions.
+  // Hidden authorization actions do not participate in layout reordering.
+  const list = tree.map(({ children }) => siblings(stripActionNodes(children), key)).find(items => items.length) ?? [];
   const index = list.findIndex(item => item.node.id === key);
   const target = index + direction;
   if (index < 0 || target < 0 || target >= list.length) return draft;
@@ -224,10 +222,7 @@ function loadDraft(data: MenuList, profile: Bootstrap['profile']): Draft {
 export function AdminMenusPage({ client, metadata }: PageProps) {
   useLocale();
   if (!client.web) return null;
-  return <div className="flex min-w-0 flex-col gap-6">
-    <PageHeader title={t('菜单配置')} description={t('调整共享导航树的分组、顺序、名称、图标与可见性；页面所属工作空间由路由注册决定，可在菜单行分配角色，或在角色权限中细化按钮与 API。')} />
-    <MenuPanel web={client.web} metadata={metadata} />
-  </div>;
+  return <MenuPanel web={client.web} metadata={metadata} />;
 }
 
 type NodeDialogState =
@@ -252,8 +247,6 @@ function MenuPanel({ web, metadata }: { web: WebClient; metadata: Bootstrap }) {
   const roleList = useQuery({ queryKey: ['roles'], queryFn: () => web.roles(), enabled: canAssign });
   // null keeps the defaults: regions open, directories with children collapsed.
   const [collapsed, setCollapsed] = useState<Set<string> | null>(null);
-  const [dragId, setDragId] = useState<string | null>(null);
-  const [dropHint, setDropHint] = useState<{ id: string; mode: DropMode } | null>(null);
 
   const config = useQuery<MenuList>({ queryKey: ['menu-config'], queryFn: () => web.menuConfig() });
   const baseline = useMemo(() => (config.data ? loadDraft(config.data, metadata.profile) : null), [config.data, metadata.profile]);
@@ -319,10 +312,25 @@ function MenuPanel({ web, metadata }: { web: WebClient; metadata: Bootstrap }) {
         section => sectionTitle(section).toLowerCase().includes(query))
     : layoutTree, [layoutTree, searching, query]);
 
-  if (!draft) return <Card><CardContent className="flex min-w-0 flex-col gap-4">
-    {config.isError && <LoadError onRetry={() => void config.refetch()} error={config.error} />}
-    {config.isPending && <p role="status" className="py-6 text-center text-sm text-muted">{t('正在读取菜单配置…')}</p>}
-  </CardContent></Card>;
+  const drag = useTableRowDrag<DropTarget>({
+    disabled: save.isPending,
+    canDrop: (id, target, mode) => !!draft && !!resolveDrop(draft, id, target, mode),
+    onDrop: (id, target, mode) => {
+      const plan = draft && resolveDrop(draft, id, target, mode);
+      if (!plan) return;
+      setDraft(current => current && moveSubtree(current, id, plan.sectionId, plan.parentId, plan.placement));
+      if (plan.parentId) setCollapsed(current => { const next = new Set(current ?? defaultCollapsed); next.delete(plan.parentId!); return next; });
+    },
+    onKeyboardMove: (id, direction) => setDraft(current => current && shiftNode(current, id, direction)),
+  });
+  if (!draft) return <ListPageShell title={t('菜单配置')} description={t('维护菜单层级、顺序与可见性。拖动手柄排序，编辑菜单设置名称、图标和目标。')}
+    actions={<><Button variant="secondary" disabled><RotateCcw size={14} />{t('恢复默认')}</Button><Button disabled><Save size={14} />{t('保存菜单配置')}</Button></>}
+    toolbar={{ search: { label: t('搜索名称、路由或链接'), placeholder: t('搜索名称、路由或链接'), value: search, onChange: setSearch },
+      filters: <SimpleSelect disabled aria-label={t('按工作台筛选')} value={surface} onChange={() => {}} options={(['all', 'user', 'administrator'] as const).map(id => ({ value: id, label: t(SURFACE_LABELS[id]) }))} />,
+      actions: <><Button variant="ghost" size="icon" aria-label={t('展开全部')} disabled><ChevronsDown size={15} /></Button><Button variant="ghost" size="icon" aria-label={t('收起全部')} disabled><ChevronsUp size={15} /></Button><Button variant="secondary" size="sm" disabled><Plus size={14} />{t('添加区域')}</Button><Button size="sm" disabled><Plus size={14} />{t('添加页面')}</Button></>,
+    }}>
+    {config.isError ? <LoadError onRetry={() => void config.refetch()} error={config.error} /> : <MenuTableSkeleton />}
+  </ListPageShell>;
 
   const counts = new Map(layoutTree.map(({ section, children }) => [section.id, countAll(children)]));
   const rows: TreeRow[] = [];
@@ -342,45 +350,6 @@ function MenuPanel({ web, metadata }: { web: WebClient; metadata: Bootstrap }) {
     setDraft(current => current && { ...current, sections: current.sections.map(section => section.id === id ? { ...section, ...patch } : section) });
   const patchNode = (id: string, patch: Partial<NavigationNode>) =>
     setDraft(current => current && { ...current, nodes: current.nodes.map(node => node.id === id ? { ...node, ...patch } : node) });
-  // Full tree drag & drop over the shared primitive: the row's upper/lower
-  // third inserts beside it (a pure reorder within one parent, a re-parent
-  // across lists otherwise), the middle nests it as that row's last child and
-  // a region root row takes the whole subtree to that region's top. Illegal
-  // landings keep the browser's forbidden cursor because dragover never
-  // preventDefaults, so the drop never fires.
-  const dropZone = (event: React.DragEvent<HTMLTableRowElement>): DropMode => {
-    const rect = event.currentTarget.getBoundingClientRect();
-    if (event.clientY < rect.top + rect.height / 3) return 'before';
-    if (event.clientY > rect.bottom - rect.height / 3) return 'after';
-    return 'inside';
-  };
-  const endDrag = () => { setDragId(null); setDropHint(null); };
-  const handleDragStart = (id: string) => setDragId(id);
-  const handleDragOver = (event: React.DragEvent<HTMLTableRowElement>, target: DropTarget) => {
-    if (!dragId || !draft) return;
-    const mode = target.kind === 'section' ? 'inside' as const : dropZone(event);
-    if (!resolveDrop(draft, dragId, target, mode)) return;
-    event.preventDefault();
-    setDropHint(current => current?.id === target.id && current.mode === mode ? current : { id: target.id, mode });
-  };
-  const handleDrop = (event: React.DragEvent<HTMLTableRowElement>, target: DropTarget) => {
-    // preventDefault also keeps the browser from pouring the dragged row's
-    // text into the region name or sort inputs under the pointer.
-    event.preventDefault();
-    if (dragId && draft && dropHint?.id === target.id) {
-      const plan = resolveDrop(draft, dragId, target, dropHint.mode);
-      if (plan) {
-        setDraft(current => current && moveSubtree(current, dragId, plan.sectionId, plan.parentId, plan.placement));
-        // A subtree dropped inside a collapsed directory must show up at once.
-        if (plan.parentId) setCollapsed(current => {
-          const base = current ?? defaultCollapsed;
-          if (!base.has(plan.parentId!)) return current;
-          const next = new Set(base); next.delete(plan.parentId!); return next;
-        });
-      }
-    }
-    endDrag();
-  };
   const addSection = () => setDraft(current => current && { ...current, sections: [...current.sections, {
     id: randomId([...current.sections.map(section => section.id), ...current.nodes.map(node => node.id)], 'section'),
     surfaces: ['user', 'administrator'], name: '', sort: (current.sections.length + 1) * 10, visible: true, show_title: true }] });
@@ -453,29 +422,21 @@ function MenuPanel({ web, metadata }: { web: WebClient; metadata: Bootstrap }) {
     onDeleteSection: id => setDeleteSection(id),
   };
 
-  return <Card><CardContent className="flex min-w-0 flex-col gap-4">
-    {config.isFetching && <p role="status" className="text-2xs text-subtle">{t('正在刷新菜单配置…')}</p>}
-    {canAssign && roleList.isError && <LoadError error={roleList.error} onRetry={() => void roleList.refetch()} />}
-    {canAssign && roleList.isSuccess && !roleList.data.items.some(role => !role.builtin) && <p className="text-sm text-muted">{t('还没有自定义角色')}{' '}<a href="roles" className="underline" onClick={event => { if (dirty) { event.preventDefault(); message.error(t('请先保存菜单配置再前往角色管理')); } }}>{t('前往角色管理')}</a></p>}
-    <div className="flex flex-wrap items-center gap-2">
-      <SearchField label={t('搜索名称、路由或链接')} value={search} onValueChange={setSearch} autoComplete="off" className="min-w-52 flex-1 sm:max-w-80" />
-      <SimpleSelect label={t('按工作台筛选')} value={surface} onChange={value => setSurface(value as SurfaceFilter)} options={(['all', 'user', 'administrator'] as const).map(id => ({ value: id, label: t(SURFACE_LABELS[id]) }))} />
-      <Button variant="secondary" size="sm" disabled={!pageSection} onClick={() => { if (pageSection) setNodeDialog({ mode: 'create', type: 'page', sectionId: pageSection.id }); }}><SquarePen size={14} />{t('添加页面')}</Button>
-      <Button variant="secondary" size="sm" disabled={pending} onClick={expandAll}><ChevronsDown size={14} />{t('展开全部')}</Button>
-      <Button variant="secondary" size="sm" disabled={pending} onClick={collapseAll}><ChevronsUp size={14} />{t('收起全部')}</Button>
-      <Button variant="secondary" size="sm" disabled={pending} onClick={addSection}><Plus size={14} />{t('添加区域')}</Button>
-    </div>
-    <p className="text-xs text-muted">{t('允许显示仅表示菜单配置。当前账号侧栏还取决于功能、工作台、父级状态和角色权限；以下状态以已保存配置为准。')}</p>
-    <MenuTreeTable rows={rows} searching={searching} handlers={handlers}
-      drag={{ dragId, dropHint, onDragStart: handleDragStart, onDragOver: handleDragOver, onDrop: handleDrop, onDragEnd: endDrag }} />
-    <p className="text-2xs text-subtle">{t('拖拽行到目标行的上三分之一或下三分之一插入为其前后兄弟，居中释放嵌套为其子菜单，拖到区域行移入该区域顶层。')}</p>
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      {dirty && <span role="status" className="text-2xs font-medium text-warning">{t('有未保存的更改')}</span>}
-      <div className="flex flex-wrap items-center gap-2 ms-auto">
-        <Button variant="secondary" pending={save.isPending} disabled={pending} onClick={() => setConfirmReset(true)}><RotateCcw size={14} />{t('恢复默认')}</Button>
-        <Button pending={save.isPending} disabled={pending} onClick={() => saveTree()}><Save size={14} />{t('保存菜单配置')}</Button>
-      </div>
-    </div>
+  return <ListPageShell title={t('菜单配置')} description={t('维护菜单层级、顺序与可见性。拖动手柄排序，编辑菜单设置名称、图标和目标。')}
+    actions={<><Button variant="secondary" disabled={pending || save.isPending} onClick={() => setConfirmReset(true)}><RotateCcw size={14} />{t('恢复默认')}</Button>
+      <Button pending={save.isPending} disabled={pending} onClick={() => saveTree()}><Save size={14} />{t('保存菜单配置')}</Button></>}
+    toolbar={{ search: { label: t('搜索名称、路由或链接'), placeholder: t('搜索名称、路由或链接'), value: search, onChange: setSearch },
+      filters: <SimpleSelect aria-label={t('按工作台筛选')} value={surface} onChange={value => setSurface(value as SurfaceFilter)} options={(['all', 'user', 'administrator'] as const).map(id => ({ value: id, label: t(SURFACE_LABELS[id]) }))} />,
+      actions: <><Button variant="ghost" size="icon" aria-label={t('展开全部')} disabled={pending} onClick={expandAll}><ChevronsDown size={15} /></Button>
+        <Button variant="ghost" size="icon" aria-label={t('收起全部')} disabled={pending} onClick={collapseAll}><ChevronsUp size={15} /></Button>
+        <Button variant="secondary" size="sm" disabled={pending} onClick={addSection}><Plus size={14} />{t('添加区域')}</Button>
+        <Button size="sm" disabled={!pageSection} onClick={() => { if (pageSection) setNodeDialog({ mode: 'create', type: 'page', sectionId: pageSection.id }); }}><Plus size={14} />{t('添加页面')}</Button></>,
+    }}
+    beforeTable={<>{config.isFetching && <p role="status" className="text-xs text-muted">{t('正在刷新菜单配置…')}</p>}
+      {canAssign && roleList.isError && <LoadError error={roleList.error} onRetry={() => void roleList.refetch()} />}
+      {canAssign && roleList.isSuccess && !roleList.data.items.some(role => !role.builtin) && <p className="text-xs text-muted">{t('还没有自定义角色')}{' '}<a href="roles" className="text-accent hover:underline" onClick={event => { if (dirty) { event.preventDefault(); message.error(t('请先保存菜单配置再前往角色管理')); } }}>{t('前往角色管理')}</a></p>}</>}
+    footer={dirty && <span role="status" className="text-xs text-warning">{t('有未保存的更改')}</span>}
+    overlays={<>
     {assigning && config.data && <MenuRolesDialog web={web} node={assigning.node}
       config={{ ...config.data, version: assigning.version }} roles={roleList.data} loading={roleList.isPending} error={roleList.error}
       onRetry={() => void roleList.refetch()} onClose={() => setAssigning(null)} onSaved={() => { message.success(t('角色已更新')); setAssigning(null); void invalidateAfter(cache, 'roles'); }} />}
@@ -497,19 +458,20 @@ function MenuPanel({ web, metadata }: { web: WebClient; metadata: Bootstrap }) {
       confirmLabel={t('仍然保存')} cancelLabel={t('返回编辑')}
       pending={save.isPending}
       onConfirm={() => saveTree(true)} onCancel={() => setConfirmIsolated(null)} />}
-  </CardContent></Card>;
+    </>}>
+    <MenuTreeTable rows={rows} searching={searching} handlers={handlers} drag={drag} />
+  </ListPageShell>;
 }
 
 function LoadError({ error, onRetry }: { error: { message: string }; onRetry: () => void }) {
   return <Alert action={<Button variant="secondary" size="sm" onClick={onRetry}>{t('重试')}</Button>}>{t(error.message)}</Alert>;
 }
 
-// The shared Switch renders no accessible name of its own; wrap it in a label
-// whose text (visible or screen-reader only) names the control.
+// Keep visible field labels in dialogs; row switches use their column heading and accessible name.
 function LabeledSwitch({ label, checked, onChange, disabled }: { label: string; checked: boolean; onChange: (value: boolean) => void; disabled?: boolean }) {
   return <label className="inline-flex items-center gap-1.5 text-xs text-muted">
     <span>{label}</span>
-    <Switch checked={checked} onChange={onChange} disabled={disabled} />
+    <Switch showStateText={false} aria-label={label} checked={checked} onChange={onChange} disabled={disabled} />
   </label>;
 }
 
@@ -535,14 +497,7 @@ type RowHandlers = {
   onDeleteNode: (key: string) => void; onDeleteSection: (id: string) => void;
 };
 
-type DragProps = {
-  dragId: string | null;
-  dropHint: { id: string; mode: DropMode } | null;
-  onDragStart: (id: string) => void;
-  onDragOver: (event: React.DragEvent<HTMLTableRowElement>, target: DropTarget) => void;
-  onDrop: (event: React.DragEvent<HTMLTableRowElement>, target: DropTarget) => void;
-  onDragEnd: () => void;
-};
+type DragProps = ReturnType<typeof useTableRowDrag<DropTarget>>;
 
 // The whole page is one tree table: region root rows expand into nested
 // directory/page/link/action rows, and every row carries one more-actions
@@ -551,16 +506,9 @@ type DragProps = {
 function MenuTreeTable({ rows, searching, handlers, drag }: { rows: TreeRow[]; searching: boolean; handlers: RowHandlers; drag: DragProps }) {
   // The ui Table owns the horizontal scroll; min-w-0 keeps this block shrinkable
   // inside the flex column so the table never widens the document itself.
-  return <div className="min-w-0">
-    <Table className="max-sm:[&_td]:px-2 max-sm:[&_th]:px-2">
-      <TableHeader><TableRow>
-        <TableHead>{t('名称')}</TableHead>
-        <TableHead className="max-sm:hidden">{t('类型')}</TableHead>
-        <TableHead className="max-sm:hidden">{t('目标')}</TableHead>
-        <TableHead>{t('排序')}</TableHead>
-        <TableHead>{t('允许显示')}</TableHead>
-        <TableHead className="text-end">{t('操作')}</TableHead>
-      </TableRow></TableHeader>
+  return <div className="min-w-0 overflow-hidden rounded-lg border border-line bg-surface">
+    <Table className="table-fixed max-sm:[&_td]:px-2 max-sm:[&_th]:px-2">
+      <MenuTableHeader />
       <TableBody>
         {rows.map(row => row.kind === 'section'
           ? <RegionRow key={row.section.id} row={row} handlers={handlers} drag={drag} />
@@ -572,36 +520,67 @@ function MenuTreeTable({ rows, searching, handlers, drag }: { rows: TreeRow[]; s
   </div>;
 }
 
+
+// Loading and loaded tables share the header so responsive columns stay aligned.
+function MenuTableHeader() {
+  return <TableHeader><TableRow>
+        <TableHead className="w-10 max-sm:w-9"><span className="sr-only">{t('拖拽排序')}</span></TableHead>
+        <TableHead>{t('名称')}</TableHead>
+        <TableHead className="w-28 max-md:hidden">{t('类型')}</TableHead>
+        <TableHead className="w-32 max-xl:hidden">{t('目标')}</TableHead>
+        <TableHead className="w-20 max-lg:hidden">{t('排序')}</TableHead>
+        <TableHead className="w-28 max-sm:w-16 max-sm:whitespace-normal">{t('允许显示')}</TableHead><TableHead className="w-18 max-xl:hidden">{t('标题')}</TableHead><TableHead className="w-48 max-2xl:hidden">{t('授权与可见性')}</TableHead>
+        <TableHead className="w-24 text-end max-sm:w-20">{t('操作')}</TableHead>
+      </TableRow></TableHeader>;
+}
+
+function MenuTableSkeleton() {
+  return <div className="min-w-0 overflow-hidden rounded-lg border border-line bg-surface" role="status" aria-label={t('正在读取菜单配置…')} aria-busy="true">
+    <Table className="table-fixed max-sm:[&_td]:px-2 max-sm:[&_th]:px-2">
+      <MenuTableHeader />
+      <TableBody>{Array.from({ length: 6 }, (_, index) => <TableRow key={index}>
+        <TableCell><Skeleton className="size-4" /></TableCell>
+        <TableCell><div className={index % 3 ? 'flex items-center gap-2 pl-5' : 'flex items-center gap-2'}><Skeleton className="size-4 shrink-0" /><Skeleton className="h-8 w-full max-w-44" /></div></TableCell>
+        <TableCell className="max-md:hidden"><Skeleton className="h-5 w-14" /></TableCell>
+        <TableCell className="max-xl:hidden"><Skeleton className="h-5 w-20" /></TableCell>
+        <TableCell className="max-lg:hidden"><Skeleton className="h-8 w-full" /></TableCell>
+        <TableCell><Skeleton className="h-5 w-9 rounded-full" /></TableCell>
+        <TableCell className="max-xl:hidden"><Skeleton className="h-5 w-9 rounded-full" /></TableCell>
+        <TableCell className="max-2xl:hidden"><Skeleton className="h-5 w-28" /></TableCell>
+        <TableCell><Skeleton className="ml-auto size-8" /></TableCell>
+      </TableRow>)}</TableBody>
+    </Table>
+  </div>;
+}
+
 function RegionRow({ row, handlers, drag }: { row: Extract<TreeRow, { kind: 'section' }>; handlers: RowHandlers; drag: DragProps }) {
   const { section, count, open } = row;
   // Region rows only receive: a subtree released anywhere on the row joins the
   // region's top level, so the whole row lights up instead of an edge line.
   const dropHint = drag.dragId && drag.dropHint?.id === section.id ? drag.dropHint.mode : null;
   return <TableRow data-region={section.id} aria-label={t(sectionTitle(section))}
-    onDragOver={event => drag.onDragOver(event, { kind: 'section', id: section.id })}
-    onDrop={event => drag.onDrop(event, { kind: 'section', id: section.id })}
-    onDragEnd={drag.onDragEnd}
+    {...drag.rowProps({ kind: 'section', id: section.id }, true)}
     className={dropHint ? 'bg-accent/10' : ''}>
+    <TableCell />
     <TableCell>
-      <div className="flex items-center gap-2">
+      <div className="flex min-w-0 items-center gap-2">
         <button type="button" aria-expanded={open} aria-label={t('展开或收起 {{name}}', { name: sectionTitle(section) })}
           onClick={() => handlers.onToggleCollapse(section.id)} className="rounded p-0.5 text-subtle hover:bg-surface-hover hover:text-ink">
           <ChevronRight size={15} className={open ? 'rotate-90' : ''} />
         </button>
-        <FolderTree size={15} aria-hidden="true" className="shrink-0 text-muted" />
-        <Input className="h-8 w-36" maxLength={40} aria-label={t('区域名称')} placeholder={t(sectionTitle(section))} value={section.name}
+        <FolderTree size={15} aria-hidden="true" className="shrink-0 text-muted max-sm:hidden" />
+        <Input className="h-8 min-w-0 w-full sm:max-w-44" maxLength={40} aria-label={t('区域名称')} placeholder={t(sectionTitle(section))} value={section.name}
           onChange={event => handlers.onPatchSection(section.id, { name: event.target.value })} />
-        <span className="rounded-full bg-surface-alt px-1.5 py-0.5 text-2xs tabular-nums text-muted" data-count={section.id}>{count}</span>
+        <span className="rounded-full bg-surface-alt px-1.5 py-0.5 text-2xs tabular-nums text-muted max-sm:hidden" data-count={section.id}>{count}</span>
       </div>
     </TableCell>
-    <TableCell className="max-sm:hidden"><Badge><FolderTree size={11} aria-hidden="true" />{t('区域')}</Badge></TableCell>
-    <TableCell className="max-sm:hidden"><span className="text-xs text-subtle">—</span></TableCell>
-    <TableCell><Input className="h-8 w-16" type="number" aria-label={t('区域排序')} value={section.sort}
+    <TableCell className="max-md:hidden"><Badge size="md" variant="subtle"><FolderTree size={11} aria-hidden="true" />{t('区域')}</Badge></TableCell>
+    <TableCell className="max-xl:hidden"><span className="text-xs text-subtle">—</span></TableCell>
+    <TableCell className="max-lg:hidden"><Input className="h-8 min-w-0 w-full" type="number" aria-label={t('区域排序')} value={section.sort}
       onChange={event => handlers.onPatchSection(section.id, { sort: Number(event.target.value) || 0 })} /></TableCell>
-    <TableCell><div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <LabeledSwitch label={t('允许显示')} checked={section.visible} onChange={value => handlers.onPatchSection(section.id, { visible: value })} />
-      <LabeledSwitch label={t('标题')} checked={section.show_title} onChange={value => handlers.onPatchSection(section.id, { show_title: value })} />
-    </div></TableCell>
+    <TableCell><Switch aria-label={t('允许显示')} showStateText={false} checked={section.visible} onChange={value => handlers.onPatchSection(section.id, { visible: value })} /></TableCell>
+    <TableCell className="max-xl:hidden"><Switch aria-label={t('标题')} showStateText={false} checked={section.show_title} onChange={value => handlers.onPatchSection(section.id, { show_title: value })} /></TableCell>
+    <TableCell className="max-2xl:hidden"><span className="text-muted">—</span></TableCell>
     <TableCell className="text-end">
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
@@ -612,6 +591,9 @@ function RegionRow({ row, handlers, drag }: { row: Extract<TreeRow, { kind: 'sec
         <DropdownMenuContent align="end" className="min-w-40">
           <DropdownMenuItem onSelect={() => handlers.onAddChild(section.id)}>
             <Plus size={13} aria-hidden="true" />{t('添加子菜单')}
+          </DropdownMenuItem>
+          <DropdownMenuItem className="xl:hidden" onSelect={event => event.preventDefault()}>
+            <LabeledSwitch label={t('标题')} checked={section.show_title} onChange={value => handlers.onPatchSection(section.id, { show_title: value })} />
           </DropdownMenuItem>
           <DropdownMenuItem disabled={count > 0} onSelect={() => handlers.onDeleteSection(section.id)}>
             <Trash2 size={13} aria-hidden="true" />{t('删除区域')}
@@ -638,11 +620,11 @@ function NodeRow({ row, handlers, drag }: { row: Extract<TreeRow, { kind: 'node'
     : handlers.rolesState === 'error' ? t('角色加载失败') : t('正在加载角色…');
   const dropHint = drag.dragId && drag.dragId !== node.id && drag.dropHint?.id === node.id ? drag.dropHint.mode : null;
   return <TableRow data-node={node.id} data-node-type={node.type} data-section={node.section_id}
-    draggable onDragStart={() => drag.onDragStart(node.id)} onDragOver={event => drag.onDragOver(event, { kind: 'node', id: node.id })}
-    onDrop={event => drag.onDrop(event, { kind: 'node', id: node.id })} onDragEnd={drag.onDragEnd}
+    {...drag.rowProps({ kind: 'node', id: node.id })}
     className={`${drag.dragId === node.id ? 'opacity-40' : ''} ${dropHint === 'before' ? 'border-t-2 border-t-accent' : dropHint === 'after' ? 'border-b-2 border-b-accent' : dropHint === 'inside' ? 'bg-accent/10' : ''}`}>
+    <TableCell><TableDragHandle label={t('拖动 {{name}}', { name: menuNodeLabel(node) })} hint={t('拖动以调整层级和顺序；方向键上移或下移')} {...drag.handleProps(node.id)} /></TableCell>
     <TableCell>
-      <div className="flex items-center gap-2" style={{ paddingInlineStart: depth * 16 }}>
+      <div className="flex min-w-0 items-center gap-2" style={{ paddingInlineStart: (depth - 1) * 16 }}>
         {hasChildren
           ? <button type="button" aria-expanded={open} aria-label={t('展开或收起 {{name}}', { name: menuNodeLabel(node) })}
               onClick={() => handlers.onToggleCollapse(node.id)} className="rounded p-0.5 text-subtle hover:text-ink">
@@ -651,32 +633,28 @@ function NodeRow({ row, handlers, drag }: { row: Extract<TreeRow, { kind: 'node'
           : <span aria-hidden="true" className="w-[18px] shrink-0" />}
         <Icon size={15} aria-hidden="true" className="shrink-0 text-muted" />
         <span className="min-w-0">
-          <span className="break-all font-medium">{menuNodeLabel(node)}</span>
-          <span className="block text-2xs text-muted">{t('适用工作台：{{surfaces}}', { surfaces: node.surfaces.map(surface => surface === 'user' ? t('用户工作台') : t('管理工作台')).join(' · ') })}</span>
-          {handlers.statuses?.get(node.id) && <span className="block max-w-md text-2xs text-muted">
-            <span>{handlers.statuses.get(node.id)!.visible ? t('当前账号侧栏：已显示') : t('当前账号侧栏：未显示')}</span>
-            {handlers.statuses.get(node.id)!.reasons.map(reason => <span className="block" key={reason}>{t(navigationReasonLabels[reason])}</span>)}
-          </span>}
-          {handlers.onAssign && <span className="block text-2xs text-muted">{roleSummary}</span>}
+          <span className="block max-w-64 truncate font-medium max-sm:max-w-full" title={menuNodeLabel(node)}>{menuNodeLabel(node)}</span>
+
         </span>
         {node.badge_dot && <span className="size-2 rounded-full bg-accent" aria-label={t('圆点标记')} />}
         {!node.badge_dot && node.badge_text && <span className="rounded-full bg-surface-alt px-1.5 text-2xs text-muted">{node.badge_text}</span>}
       </div>
     </TableCell>
-    <TableCell className="max-sm:hidden"><Badge><TypeIcon size={11} aria-hidden="true" />{t(TYPE_LABELS[node.type])}</Badge></TableCell>
-    <TableCell className="max-sm:hidden"><span className="break-all text-xs text-muted">{target || '—'}</span></TableCell>
-    <TableCell><span className="inline-flex items-center gap-1 text-xs tabular-nums text-muted">
-      <button type="button" aria-label={t('上移 {{name}}', { name: menuNodeLabel(node) })} className="rounded p-0.5 hover:text-ink" onClick={() => handlers.onShiftNode(node.id, -1)}><ArrowUp size={13} /></button>
-      {node.sort}
-      <button type="button" aria-label={t('下移 {{name}}', { name: menuNodeLabel(node) })} className="rounded p-0.5 hover:text-ink" onClick={() => handlers.onShiftNode(node.id, 1)}><ArrowDown size={13} /></button>
-    </span></TableCell>
-    <TableCell><label>
-      {/* The shared Switch drops extra props, so the row name comes from a visually hidden label. */}
-      <span className="sr-only">{t('显示或隐藏 {{name}}', { name: menuNodeLabel(node) })}</span>
-      <Switch checked={node.visible} onChange={value => handlers.onVisibleNode(node.id, value)} />
-    </label></TableCell>
-    <TableCell className="text-end">
-      {handlers.onAssign && <Button variant="ghost" size="sm" aria-label={t('分配角色：{{name}}', { name: menuNodeLabel(node) })} onClick={() => handlers.onAssign?.(node.id)}>{t('分配角色')}</Button>}
+    <TableCell className="max-md:hidden"><Badge size="md" variant="subtle"><TypeIcon size={11} aria-hidden="true" />{t(TYPE_LABELS[node.type])}</Badge></TableCell>
+    <TableCell className="max-xl:hidden"><span className="block truncate text-sm text-muted" title={target}>{target || '—'}</span></TableCell>
+    <TableCell className="max-lg:hidden"><span className="tabular-nums text-muted">{node.sort}</span></TableCell>
+    <TableCell><Switch aria-label={t('显示或隐藏 {{name}}', { name: menuNodeLabel(node) })} showStateText={false} checked={node.visible} onChange={value => handlers.onVisibleNode(node.id, value)} /></TableCell>
+    <TableCell className="max-xl:hidden"><span className="text-muted">—</span></TableCell>
+    <TableCell className="max-2xl:hidden"><div className="text-xs text-muted">
+      <span className="block truncate" title={handlers.onAssign ? roleSummary : undefined}>{handlers.onAssign ? roleSummary : null}</span>
+      {handlers.statuses?.get(node.id) && <span className="block truncate" title={handlers.statuses.get(node.id)!.reasons.map(reason => t(navigationReasonLabels[reason])).join(' · ')}>
+        {handlers.statuses.get(node.id)!.visible ? t('当前账号侧栏：已显示') : t('当前账号侧栏：未显示')}
+        {handlers.statuses.get(node.id)!.reasons.map(reason => <span key={reason} className="sr-only">{t(navigationReasonLabels[reason])}</span>)}
+      </span>}
+      <span className="sr-only">{t('适用工作台：{{surfaces}}', { surfaces: node.surfaces.map(surface => surface === 'user' ? t('用户工作台') : t('管理工作台')).join(' · ') })}</span>
+    </div></TableCell>
+    <TableCell className="whitespace-nowrap text-end">
+      {handlers.onAssign && <Button variant="ghost" size="icon" aria-label={t('分配角色：{{name}}', { name: menuNodeLabel(node) })} title={t('分配角色')} onClick={() => handlers.onAssign?.(node.id)}><ShieldCheck size={15} /></Button>}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button variant="ghost" size="icon" aria-label={t('更多操作：{{name}}', { name: menuNodeLabel(node) })}>
@@ -692,6 +670,8 @@ function NodeRow({ row, handlers, drag }: { row: Extract<TreeRow, { kind: 'node'
             <Plus size={13} aria-hidden="true" />{t('添加子菜单')}
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => handlers.onEditNode(node.id)}><Pencil size={13} aria-hidden="true" />{t('编辑')}</DropdownMenuItem>
+          <DropdownMenuItem aria-label={t('上移 {{name}}', { name: menuNodeLabel(node) })} onSelect={() => handlers.onShiftNode(node.id, -1)}><ArrowUp size={13} />{t('上移')}</DropdownMenuItem>
+          <DropdownMenuItem aria-label={t('下移 {{name}}', { name: menuNodeLabel(node) })} onSelect={() => handlers.onShiftNode(node.id, 1)}><ArrowDown size={13} />{t('下移')}</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => handlers.onMoveNode(node.id)}><ListTree size={13} aria-hidden="true" />{t('移动…')}</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => handlers.onCopyNode(node.id)}><Copy size={13} aria-hidden="true" />{t('复制')}</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => handlers.onDeleteNode(node.id)}><Trash2 size={13} aria-hidden="true" />{t('删除')}</DropdownMenuItem>
@@ -840,7 +820,7 @@ function NodeDialog({ state, draft, pages, onClose, onSubmit }: {
         <NavigationIconPicker value={form.icon} onChange={icon => patch({ icon })} />
         <label className="flex items-center justify-between gap-3 text-sm font-medium text-ink sm:col-span-2">
           {t('允许在导航中显示')}
-          <Switch aria-label={t('允许在导航中显示')} className="shrink-0 whitespace-nowrap" checked={form.visible} onChange={value => patch({ visible: value })} />
+          <Switch showStateText={false} aria-label={t('允许在导航中显示')} className="shrink-0 whitespace-nowrap" checked={form.visible} onChange={value => patch({ visible: value })} />
         </label>
       </div>
       <Accordion items={[{ id: 'display', title: t('排序与显示选项'), content: <div className="grid gap-4 sm:grid-cols-2">
@@ -860,7 +840,7 @@ function NodeDialog({ state, draft, pages, onClose, onSubmit }: {
         </label>
         <label className="flex items-center justify-between gap-3 text-sm font-medium text-ink sm:col-span-2">
           {t('圆点角标')}
-          <Switch aria-label={t('圆点角标')} className="shrink-0 whitespace-nowrap" checked={form.badgeDot} onChange={value => patch({ badgeDot: value })} />
+          <Switch showStateText={false} aria-label={t('圆点角标')} className="shrink-0 whitespace-nowrap" checked={form.badgeDot} onChange={value => patch({ badgeDot: value })} />
         </label>
         {type !== 'action' && <label className={`${nodeField} sm:col-span-2`}>{t('高亮菜单（active_menu）')}
           <SimpleSelect label={t('高亮菜单（active_menu）')} value={form.activeMenu} placeholder={t('默认按目标高亮')} onChange={value => patch({ activeMenu: value })}

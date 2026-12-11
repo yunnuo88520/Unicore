@@ -107,7 +107,7 @@ function PartnerShell({ workspaces }: ConsoleShellProps) {
 | 子入口 | 独立组件与用途 | API 与限制 |
 | --- | --- | --- |
 | `@unicore/ui/controls` | Accordion、Carousel、ContextMenu、CommandPalette | 各自持有展开/轮播/菜单交互；命令面板以 `open/onOpenChange/items` 接入，不自动注册全局快捷键或执行应用路由 |
-| `@unicore/ui/controls` | Combobox、SegmentedControl、TagGroup、TreeView | Combobox 为单值搜索选择；TreeView 分别以 `selectedIds/onSelectionChange`、`expandedIds/onExpandedChange` 控制选择与展开；标签移除只调用 `onRemove` |
+| `@unicore/ui/controls` | Combobox、MultiSelect、SegmentedControl、TagGroup、TreeView | Combobox 为单值搜索选择；MultiSelect 为既有目录的可搜索多值选择，受控 value/onValueChange、options（label/description/disabled）、清空和加载/错误/重试，Portal 不挤动后续字段，业务名称保留原文；TreeView 分别以 `selectedIds/onSelectionChange`、`expandedIds/onExpandedChange` 控制选择与展开；标签移除只调用 `onRemove` |
 | `@unicore/ui/controls` | SearchField、NumberField、TimeField、Slider、ColorPicker、InputOTP | 字符串/数值控件使用 `onValueChange`，不是原生 change event；NumberField 空值为 `''`，TimeField 为原生 `HH:mm[:ss]`，ColorPicker 为宿主受控六位不透明 hex；InputOTP 的 `onComplete` 不负责验证码校验 |
 | `@unicore/ui/controls` | ButtonGroup、IconButton、CloseButton、LinkButton、SocialButton、Counter、Spinner、Meter、Announcement、Notification、NotificationViewport | 操作、布局及反馈表面；图标按钮必须提供可访问 label，SocialButton 不实现第三方登录；富通知不取数、不持久化，队列由宿主维护 |
 | `@unicore/ui/controls` | Pagination、FileUploadDropzone | Pagination 的 `current` 从 1 起，`total` 是页数；Dropzone 通过 `onFiles/onReject` 返回本次选择结果，按 accept/maxSize/maxFiles 本地筛选，不含上传、累积附件限额或服务端安全校验 |
@@ -187,7 +187,9 @@ const table = useTable({ features, columns, data: list.data?.items ?? [], meta, 
 
 约定：
 
-- 服务端分页传 `page/pageSize/total/onPageChange`，客户端分页直接传 `table` 实例；两种模式共享同一分页外观。
+- `Table` 正文使用 `type-body`（默认 14px），表头使用 13px/600 与主文字色；细线、悬停、选中及字号/密度偏好统一继承主题。名称、邮箱、角色和组织信息使用主文字，说明、时间与空值使用次要文字。表内状态徽标用 `Badge size="md"`（12px）；默认小徽标仍可用于紧凑辅助场景。
+- `DataTable.columnClassNames` 以稳定列 ID 同时控制表头与单元格的宽度、对齐等布局；选择列默认 48px、窄屏 40px，操作列按内容收敛并右对齐。窄屏摘要与 `compactHiddenColumns` 配合，避免把全尺寸表格压成小字。
+- 分页栏始终位于表格下方并靠右，依次展示真实总数、每页条数与数字页码；空列表和单页也保留，当前页用中性底色，前后箭头在边界禁用。工具栏只放搜索、筛选与操作，不放总数。服务端模式传 `page/pageSize/total/onPageChange`；TanStack 模式传 `table`，手动分页还须传服务端 `total`，不能用页数或当前页长度冒充总数。`onPageSizeChange` 接真实查询并回到第一页，默认 10/20/50/100 条，接口限制更小时显式传候选值；固定条数接口显示禁用的条数选择，不能提供无效果的切换。角色和岗位在完整目录上做客户端分页，筛选或改条数回到第一页。
 - 列设置菜单接 `useColumnVisibility(tableKey, columns)`（见上文），列隐藏只影响呈现。
 - 骨架加载、错误重试（role=alert）、图标空态由 `DataTable` 内建；`empty` 的图标/标题/提示由调用方提供中英文。
 - 业务数据（名称、备注、时间）不过翻译；套件自带的按钮与提示文案已含中英文词条。
@@ -242,3 +244,5 @@ const rowSelection = useDataTableSelection(features, {
 `@unicore/ui/controls` 新增 RangeSlider（双端+数值同步）、TagInput（回车/IME/删除）和 Cascader（相邻层级列）。Combobox 支持 `query/onQueryChange` 交由宿主异步检索，`loading/error/onRetry/footer` 保持在锚定浮层；`translateOptions={false}` 保留业务姓名，匹配内容高亮。`selectedOption` 保留不在当前远程结果页的选中身份；`clearOnSearch={false}` 让替换搜索在明确选中或清除前保留原值，`options[].icon` 提供候选及已选标识。FileUploadDropzone 的受控 `files/onRemove` 展示真实进度；未接上传服务时仅显示等待状态，不制造进度。
 
 `@unicore/ui/calendar` 的 BirthDatePicker 提供年/月/日三列滚动选择、闰日校正与日期范围限制，仍不附带业务资料存储。DatePicker 手输和快捷日期同步日历月份。以上组件可在开发目录的 slider、tag-group、tree-view、date-picker family 中交互检查。
+
+表格排序复用 `useTableRowDrag` 与 `TableDragHandle`：主页面提供 `canDrop`、`onDrop` 与 `onKeyboardMove`，行接 `rowProps(target)`，手柄接 `handleProps(id)`。支持鼠标原生拖拽、触屏/笔指针和方向键，只有手柄可发起移动，普通输入/点击不触发拖动。`DataTable.rowProps` 可连接同一能力；层级、循环、持久化与权限由业务页验证，拖动本身不请求 API。

@@ -1,7 +1,7 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Role-bound personal credentials on the shared data table kit, with bounded editors and one-time secret disclosure.
 // Lives inside the account settings modal; the admin access-token console reuses TokenManager with manage=true.
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { createColumnHelper, tableFeatures, useTable } from '@tanstack/react-table';
 import { Combobox } from '@unicore/ui/controls';
@@ -9,9 +9,11 @@ import { Bot, Copy, KeyRound } from 'lucide-react';
 import type { AdminPersonalTokenInput, AppClient, PersonalToken, PersonalTokenCreated, PersonalTokenInput, PersonalTokenRenewInput, WebClient } from '@unicore/sdk';
 import { AppControllerField, AppField, AppForm, AppFormBody, AppFormFooter, useAppForm, type ControlledField } from '@unicore/form';
 import { Badge, Button, Card, CardContent, ConfirmDialog, FormDrawer, Input, Modal, SimpleSelect, Textarea, useMessage } from '@unicore/ui';
-import { DataTable, DataTableToolbar, DataTablePagination } from '../components/data-table';
+import { DataTable, DataTableToolbar, DataTablePagination, DataTableRowActions, useDataTableSelection } from '../components/data-table';
 import { defineMessages, t, useLocale } from '../i18n';
 import { useColumnVisibility } from '../column-visibility';
+import { ListPageShell } from '../components/page-shells';
+import { BulkActionDialog } from '../components/bulk-action-dialog';
 import { roleDisplayLabel } from '../role-display';
 
 const lifetimes = defineMessages([
@@ -25,7 +27,7 @@ const features = tableFeatures({});
 const helper = createColumnHelper<typeof features, PersonalToken>();
 const EMPTY_TOKENS: PersonalToken[] = [];
 
-type TokensTableMeta = { date: (value: number) => string; busy: boolean; onRenew: (token: PersonalToken) => void; onRevoke: (token: PersonalToken) => void };
+type TokensTableMeta = { date: (value: number) => string; busy: boolean; onRenew: (token: PersonalToken) => void; onRevoke: (token: PersonalToken) => void; onDelete: (token: PersonalToken) => void };
 
 const statusOf = (token: PersonalToken) => {
   const expired = token.expires_at !== 0 && token.expires_at <= Date.now() / 1000;
@@ -43,12 +45,12 @@ const buildColumns = (manage: boolean) => helper.columns([
   helper.display({
     id: 'status',
     header: () => t('状态'),
-    cell: info => { const status = statusOf(info.row.original); return <Badge variant={status.variant}>{status.label}</Badge>; },
+    cell: info => { const status = statusOf(info.row.original); return <Badge size="md" variant={status.variant}>{status.label}</Badge>; },
   }),
   helper.display({
     id: 'role',
     header: () => t('绑定角色'),
-    cell: info => <span className="break-all text-muted">{info.row.original.role_name || info.row.original.role_id}</span>,
+    cell: info => <span className="break-all text-muted">{roleDisplayLabel({ id: info.row.original.role_id, name: info.row.original.role_name })}</span>,
   }),
   ...(manage ? [helper.display({
     id: 'username',
@@ -73,10 +75,11 @@ const buildColumns = (manage: boolean) => helper.columns([
     cell: info => {
       const meta = info.table.options.meta as TokensTableMeta;
       const token = info.row.original;
-      return <div className="flex gap-2">
-        <Button variant="secondary" size="sm" disabled={token.revoked} onClick={() => meta.onRenew(token)}>{t('续期')}</Button>
-        <Button variant="secondary" size="sm" disabled={token.revoked || meta.busy} onClick={() => meta.onRevoke(token)}>{t('作废')}</Button>
-      </div>;
+      return <DataTableRowActions label={t('操作：{{name}}', { name: token.name })} items={[
+        { label: t('续期'), disabled: token.revoked || meta.busy, onSelect: () => meta.onRenew(token) },
+        { label: t('作废'), disabled: token.revoked || meta.busy, onSelect: () => meta.onRevoke(token) },
+        { label: t('删除'), danger: true, disabled: meta.busy, onSelect: () => meta.onDelete(token) },
+      ]} />;
     },
   }),
 ]);
@@ -91,42 +94,70 @@ export function TokenManager({ web, userID, manage = false }: { web: WebClient; 
   const message = useMessage();
   const [creating, setCreating] = useState(false);
   const [revoking, setRevoking] = useState<PersonalToken>();
+  const [deleting, setDeleting] = useState<PersonalToken>();
+  const [bulk, setBulk] = useState<{ action: 'revoke' | 'delete'; tokens: PersonalToken[] }>();
   const [renewing, setRenewing] = useState<PersonalToken>();
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const query = useQuery({ queryKey: ['personal-tokens', userID, manage, search, page], queryFn: () => manage ? web.adminPersonalTokens(search, page) : web.personalTokens(search, page) });
+  useEffect(() => {
+    if (!query.data) return;
+    const last = Math.max(1, Math.ceil(query.data.total / query.data.page_size));
+    if (page > last) setPage(last);
+  }, [query.data, page]);
   const revoke = useMutation({ mutationFn: (id: string) => manage ? web.adminRevokePersonalToken(id) : web.revokePersonalToken(id), onSuccess: () => { setRevoking(undefined); message.success(t('访问令牌已作废')); void query.refetch(); } });
+  const remove = useMutation({ mutationFn: (id: string) => manage ? web.adminRevokePersonalToken(id, true) : web.revokePersonalToken(id, true), onSuccess: (_result, id) => { setDeleting(undefined); selection.remove(id); message.success(t('访问令牌已删除')); void query.refetch(); } });
+  const selection = useDataTableSelection(features, {
+    rows: query.data?.items ?? EMPTY_TOKENS, getKey: token => token.id,
+    isSelectable: () => !query.isFetching && !bulk && !revoke.isPending && !remove.isPending,
+    labels: { selectAll: t('选择本页令牌'), selectRow: token => t('选择令牌 {{name}}', { name: token.name }) },
+  });
+  const selectionKey = JSON.stringify([search, page]);
+  const previousKey = useRef(selectionKey);
+  if (previousKey.current !== selectionKey) { previousKey.current = selectionKey; selection.clear(); }
   const date = (value: number) => new Date(value * 1000).toLocaleString(locale);
   const columns = useMemo(() => buildColumns(manage), [manage]);
   const { columnVisibility, menu, toggle } = useColumnVisibility(manage ? 'admin-tokens' : 'personal-tokens',
     menuKeys(manage).map(id => ({ id, label: t(columnLabels[id]) })));
   const table = useTable({
     features,
-    columns,
+    columns: [selection.column, ...columns],
     data: query.data?.items ?? EMPTY_TOKENS,
     getRowId: token => token.id,
-    meta: { date, busy: revoke.isPending, onRenew: setRenewing, onRevoke: setRevoking } satisfies TokensTableMeta,
+    meta: { date, busy: revoke.isPending || remove.isPending || !!bulk, onRenew: setRenewing, onRevoke: setRevoking, onDelete: setDeleting } satisfies TokensTableMeta,
     state: { columnVisibility },
   });
-  return <div className="flex min-w-0 flex-col gap-4">
+  const content = <div className="flex min-w-0 flex-col gap-4">
     {!manage && <McpHint web={web} />}
-    <div className="flex flex-wrap items-center justify-between gap-2 px-3">
-      <p className="text-xs text-muted">{t(manage ? '管理所有用户的访问令牌，或选择用户为其签发。' : '每个令牌绑定一个角色，仅使用该角色的当前权限和数据范围。')}</p>
+    {!manage && <div className="flex flex-wrap items-center justify-between gap-2">
+      <p className="text-xs text-muted">{t('每个令牌绑定一个角色，仅使用该角色的当前权限和数据范围。')}</p>
       <Button size="sm" onClick={() => setCreating(true)}>{t('创建访问令牌')}</Button>
-    </div>
+    </div>}
     <div className="flex min-w-0 flex-col gap-4">
       <DataTableToolbar
         search={{ label: t('搜索访问令牌'), placeholder: t(manage ? '搜索名称、用户或备注' : '搜索名称或备注'), value: search, onChange: value => { setSearch(value); setPage(1); } }}
         columnMenu={{ entries: menu, onToggle: toggle }} />
-      <DataTable table={table} pending={query.isPending} error={query.error} onRetry={() => void query.refetch()}
+      <DataTable table={table} selection={{ ...selection.selection, align: manage ? 'content' : 'viewport', busy: !!bulk || query.isFetching, actions: [
+        { id: 'revoke', label: t('批量作废'), disabled: !selection.selected.some(token => !token.revoked), onSelect: () => setBulk({ action: 'revoke', tokens: [...selection.selected] }) },
+        { id: 'delete', label: t('删除选中项'), variant: 'danger', onSelect: () => setBulk({ action: 'delete', tokens: [...selection.selected] }) },
+      ] }} pending={query.isPending} error={query.error} onRetry={() => void query.refetch()}
         empty={{ icon: KeyRound, title: t('暂无访问令牌'), hint: t('创建访问令牌，按绑定角色调用开放 API。') }} />
-      {query.data && query.data.total > query.data.page_size
-        && <DataTablePagination page={page} pageSize={query.data.page_size} total={query.data.total} onPageChange={setPage} disabled={query.isFetching} />}
+      {query.data && <DataTablePagination page={page} pageSize={query.data.page_size} total={query.data.total} onPageChange={setPage} disabled={query.isFetching} />}
     </div>
+    {bulk && <BulkActionDialog title={t(bulk.action === 'delete' ? '批量删除访问令牌' : '批量作废访问令牌')}
+      description={t(bulk.action === 'delete' ? '删除后令牌立即失效并从列表移除，历史调用与审计记录保留。' : '作废后令牌立即失效，无法恢复；已作废的项目会跳过。')}
+      actionLabel={t(bulk.action === 'delete' ? '确认删除' : '确认作废')} danger
+      items={bulk.tokens.map(token => ({ id: token.id, label: token.name, value: token,
+        skipReason: bulk.action === 'revoke' && token.revoked ? t('令牌已作废') : undefined }))}
+      run={token => manage ? web.adminRevokePersonalToken(token.id, bulk.action === 'delete') : web.revokePersonalToken(token.id, bulk.action === 'delete')}
+      onApplied={ids => { selection.removeMany(ids); void query.refetch(); }} onClose={() => setBulk(undefined)} />}
+    {deleting && <ConfirmDialog title={t('删除访问令牌')} description={t('删除后令牌立即失效并从列表移除，历史调用与审计记录保留。')} confirmLabel={t('确认删除')} cancelLabel={t('取消')} danger pending={remove.isPending} onConfirm={() => remove.mutate(deleting.id)} onCancel={() => setDeleting(undefined)} />}
     {creating && <CreateToken web={web} userID={userID} manage={manage} onClose={() => setCreating(false)} onCreated={() => void query.refetch()} />}
     {renewing && <RenewToken web={web} token={renewing} manage={manage} onClose={() => setRenewing(undefined)} onSaved={() => { setRenewing(undefined); void query.refetch(); }} />}
     {revoking && <ConfirmDialog title={t('作废访问令牌')} description={t('作废后立即失效，且无法通过续期恢复。')} confirmLabel={t('确认作废')} cancelLabel={t('取消')} danger pending={revoke.isPending} onConfirm={() => revoke.mutate(revoking.id)} onCancel={() => setRevoking(undefined)} />}
   </div>;
+  return manage ? <ListPageShell title={t('访问令牌管理')} description={t('管理所有用户的访问令牌，或选择用户为其签发。')}
+    actions={<Button onClick={() => setCreating(true)}>{t('创建访问令牌')}</Button>}>{content}</ListPageShell> : content;
 }
 function LifetimeField() {
   return <AppControllerField name="expires_in_days" label={t('有效期')}>{field => <SimpleSelect label={t('有效期')} value={String(field.value)} onChange={value => field.onChange(Number(value))} options={lifetimes.map(option => ({ ...option, label: t(option.label) }))} />}</AppControllerField>;

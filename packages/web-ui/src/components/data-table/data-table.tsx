@@ -1,6 +1,6 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Standard data table renderer: one header/body loop, skeleton loading, error retry and icon empty state so list pages stop hand-rolling scaffolding.
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, type HTMLAttributes, type ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { RotateCcw } from 'lucide-react';
 import { flexRender, type Cell, type Row, type RowData, type Table as TableInstance, type TableFeatures } from '@tanstack/react-table';
@@ -55,6 +55,8 @@ export type DataTableProps<TFeatures extends TableFeatures, TData extends RowDat
   empty?: DataTableEmptyProps;
   /** Extra content (expandable details, sub-rows) rendered under one data row. */
   afterRow?: (row: Row<TFeatures, TData>) => ReactNode;
+  /** Attach shared row drag/drop props or other accessible row behaviors. */
+  rowProps?: (row: Row<TFeatures, TData>) => HTMLAttributes<HTMLTableRowElement>;
   pendingRows?: number;
   /** Passed to the inner <table>; use for min-width on dense tables. */
   className?: string;
@@ -62,14 +64,21 @@ export type DataTableProps<TFeatures extends TableFeatures, TData extends RowDat
   wrapperClassName?: string;
   /** Columns omitted below sm when their content is included in a compact cell. */
   compactHiddenColumns?: readonly string[];
+  /** Shared header/cell layout by stable column ID, including responsive widths and alignment. */
+  columnClassNames?: Readonly<Record<string, string>>;
   /** Row selection presentation; the floating bar stays outside the table flow and disappears at zero count. */
   selection?: DataTableSelection<TData>;
 };
 
 export function DataTable<TFeatures extends TableFeatures, TData extends RowData>({
-  table, pending = false, busy = false, error, onRetry, empty, afterRow, pendingRows = 5, className, wrapperClassName, compactHiddenColumns, selection,
+  table, pending = false, busy = false, error, onRetry, empty, afterRow, rowProps, pendingRows = 5, className, wrapperClassName, compactHiddenColumns, columnClassNames, selection,
 }: DataTableProps<TFeatures, TData>) {
-  const columnClass = (id: string) => compactHiddenColumns?.includes(id) ? 'max-sm:hidden' : undefined;
+  const columnClass = (id: string) => cn(
+    id === 'selection' && 'w-12 max-sm:w-10',
+    id === 'actions' && 'w-px whitespace-nowrap text-end',
+    columnClassNames?.[id],
+    compactHiddenColumns?.includes(id) && 'max-sm:hidden',
+  );
   const leafHeaders = table.getHeaderGroups().at(-1)?.headers ?? [];
   const columnCount = leafHeaders.filter(header => !header.isPlaceholder).length;
   const rows = pending ? [] : table.getRowModel().rows;
@@ -93,7 +102,7 @@ export function DataTable<TFeatures extends TableFeatures, TData extends RowData
       {emptyBlock ?? <Table className={className}>
         <TableHeader>
           {table.getHeaderGroups().map(group => <TableRow key={group.id} className="hover:bg-transparent">
-            {group.headers.map(header => <TableHead key={header.id} className={columnClass(header.column.id)} aria-sort={ariaSortOf(header.column)}>{header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}</TableHead>)}
+            {group.headers.map(header => <TableHead key={header.id} data-column={header.column.id} className={columnClass(header.column.id)} aria-sort={ariaSortOf(header.column)}>{header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}</TableHead>)}
           </TableRow>)}
         </TableHeader>
         <TableBody>
@@ -102,8 +111,8 @@ export function DataTable<TFeatures extends TableFeatures, TData extends RowData
                 <TableCell colSpan={columnCount}><Skeleton className={cn('h-5', SKELETON_WIDTHS[index % SKELETON_WIDTHS.length])} /></TableCell>
               </TableRow>)
             : rows.map(row => <Fragment key={row.id}>
-                    <TableRow data-state={rowSelected(row) ? 'selected' : undefined}>
-                      {cellsOf(row).map(cell => <TableCell key={cell.id} className={columnClass(cell.column.id)}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>)}
+                    <TableRow {...rowProps?.(row)} data-state={rowSelected(row) ? 'selected' : undefined}>
+                      {cellsOf(row).map(cell => <TableCell key={cell.id} data-column={cell.column.id} className={columnClass(cell.column.id)}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>)}
                     </TableRow>
                     {afterRow?.(row)}
                   </Fragment>)}

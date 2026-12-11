@@ -63,6 +63,7 @@ async function selectRowAction(row: HTMLElement, label: string) {
 }
 
 async function expectRowActionUnavailable(row: HTMLElement, label: string) {
+  expect(within(row).queryByRole('button', { name: label })).toBeNull();
   const trigger = within(row).queryByRole('button', { name: '操作' });
   if (!trigger) return;
   await userEvent.click(trigger);
@@ -70,14 +71,20 @@ async function expectRowActionUnavailable(row: HTMLElement, label: string) {
   await userEvent.keyboard('{Escape}');
 }
 
+async function openMultiple(dialog: HTMLElement, label: string) {
+  await userEvent.click(within(dialog).getByRole('combobox', { name: label }));
+  return screen.getByRole('listbox', { name: label });
+}
+async function closeMultiple() { await userEvent.keyboard('{Escape}'); }
+
 it('resolves department names in the list column next to the role column', async () => {
   mount(metadata(['departments:read', 'users:read']), { users: vi.fn().mockResolvedValue(users('d2')), roleOptions, listDepartments: vi.fn().mockResolvedValue(departments()) });
   const row = await screen.findByRole('row', { name: /member/ });
   expect(within(row).getByText('前端组')).toBeVisible();
-  expect(within(row).getByText('本地密码')).toBeVisible();
+  expect(within(row).queryByText('本地密码')).toBeNull();
   // The department column sits right after the role column in the header.
   const headers = within(row.closest('table')!).getAllByRole('columnheader').map(header => header.textContent);
-  expect(headers).toContain('登录方式');
+  expect(headers).not.toContain('登录方式');
   expect(headers.indexOf('部门')).toBe(headers.indexOf('角色') + 1);
 });
 
@@ -97,7 +104,7 @@ it('renders catalogue role names in the role column instead of raw ids', async (
   mount(metadata(['users:read']), { users: vi.fn().mockResolvedValue(payload), roleOptions, listDepartments: vi.fn().mockResolvedValue(departments()) });
   const operator = await screen.findByRole('row', { name: /operator/ });
   // The custom role renders its catalogue name and the builtin localizes.
-  expect(within(operator).getByText('运营, 用户')).toBeVisible();
+  expect(within(operator).getAllByText('运营, 用户').length).toBeGreaterThan(0);
   // The builtin super-admin role is localized like the other role labels.
   const owner = screen.getByRole('row', { name: /owner/ });
   expect(within(owner).getByText('超级管理员')).toBeVisible();
@@ -126,36 +133,25 @@ it('creates users with an optional department left unassigned by default', async
   await vi.waitFor(() => expect(createUser).toHaveBeenCalledWith(expect.objectContaining({ username: 'newcomer', department_id: 'd1' })));
 });
 
-it('renders the role selection as a spaced, wrap-friendly chip group', async () => {
+it('offers searchable multi-role selection and rejects unavailable choices', async () => {
   mount(metadata(['users:read', 'users:create']), {
     users: vi.fn().mockResolvedValue(users()),
-    roleOptions: () => ({ items: [{ id: 'user', name: '用户', assignable: true }, { id: 'auditor', name: '只读审计', assignable: false }] }),
-    listDepartments: vi.fn().mockResolvedValue(departments()),
+    roleOptions: () => ({ items: [{ id: 'user', name: '用户', assignable: true }, { id: 'ops', name: '运营', assignable: true }, { id: 'auditor', name: '只读审计', assignable: false }] }),
   });
   await screen.findByRole('row', { name: /member/ });
   await userEvent.click(screen.getByRole('button', { name: '新增用户' }));
   const dialog = screen.getByRole('dialog', { name: '新增用户' });
-  const group = within(dialog).getByRole('group', { name: '角色' });
-  // The group wraps with spacing instead of gluing the checkboxes into one line.
-  expect(group.className).toContain('flex-wrap');
-  expect(group.className).toContain('gap-2');
-  const chips = [...group.querySelectorAll<HTMLElement>('label[data-role-chip]')];
-  expect(chips.map(chip => chip.dataset.roleChip)).toEqual(['user', 'auditor']);
-  for (const [name, chip] of [['用户', chips[0]], ['只读审计', chips[1]]] as const) {
-    // Every chip is a bordered label holding exactly one checkbox and its name.
-    expect(chip.className).toContain('border');
-    expect(chip.querySelectorAll('[role="checkbox"]')).toHaveLength(1);
-    expect(chip.textContent).toContain(name);
-  }
-  // The default selection highlights its chip; the non-assignable role stays disabled and dimmed.
-  expect(chips[0].className).toContain('bg-primary-soft');
-  expect(chips[0].querySelector('[role="checkbox"]')).toBeChecked();
-  expect(chips[1].className).not.toContain('bg-primary-soft');
-  expect(chips[1].querySelector('[role="checkbox"]')).toBeDisabled();
-  // Toggling through the chip still flips the underlying selection.
-  await userEvent.click(within(dialog).getByRole('checkbox', { name: '用户' }));
-  expect(within(dialog).getByRole('checkbox', { name: '用户' })).not.toBeChecked();
-  expect(chips[0].className).not.toContain('bg-primary-soft');
+  const list = await openMultiple(dialog, '角色');
+  expect(within(list).getByRole('option', { name: '用户' })).toHaveAttribute('aria-selected', 'true');
+  expect(within(list).getByRole('option', { name: /只读审计/ })).toHaveAttribute('aria-disabled', 'true');
+  await userEvent.click(within(list).getByRole('option', { name: '运营' }));
+  expect(within(list).getByRole('option', { name: '用户' })).toHaveAttribute('aria-selected', 'true');
+  expect(within(list).getByRole('option', { name: '运营' })).toHaveAttribute('aria-selected', 'true');
+  await userEvent.type(screen.getByRole('textbox', { name: '搜索选项' }), '审计');
+  expect(within(list).queryByRole('option', { name: '用户' })).toBeNull();
+  await closeMultiple();
+  expect(within(dialog).getByRole('combobox', { name: '角色' })).toHaveTextContent('用户');
+  expect(within(dialog).getByRole('combobox', { name: '角色' })).toHaveTextContent('运营');
 });
 
 it('echoes the persisted department when editing and clears it via the unassigned option', async () => {
@@ -298,11 +294,12 @@ it('creates users with the selected enabled posts', async () => {
   await screen.findByRole('row', { name: /member/ });
   await userEvent.click(screen.getByRole('button', { name: '新增用户' }));
   const dialog = screen.getByRole('dialog', { name: '新增用户' });
-  const group = within(dialog).getByRole('group', { name: '岗位' });
+  const group = await openMultiple(dialog, '岗位');
   // Disabled posts never enter the create pool.
-  expect(within(group).queryByRole('checkbox', { name: '停用岗' })).toBeNull();
-  await userEvent.click(within(group).getByRole('checkbox', { name: '工程师' }));
-  await userEvent.click(within(group).getByRole('checkbox', { name: '评审员' }));
+  expect(within(group).queryByRole('option', { name: /停用岗/ })).toBeNull();
+  await userEvent.click(within(group).getByRole('option', { name: /工程师/ }));
+  await userEvent.click(within(group).getByRole('option', { name: /评审员/ }));
+  await closeMultiple();
   await userEvent.type(within(dialog).getByLabelText('账号'), 'newcomer');
   await userEvent.type(within(dialog).getByLabelText('邮箱'), 'n@example.test');
   await userEvent.type(within(dialog).getByLabelText('初始密码'), 'test-password-strong');
@@ -318,14 +315,15 @@ it('echoes saved posts when editing and clears them through unchecked boxes', as
   expect(within(row).getByText('工程师、停用岗')).toBeVisible();
   await selectRowAction(row, '编辑');
   const dialog = screen.getByRole('dialog', { name: '编辑member' });
-  const group = within(dialog).getByRole('group', { name: '岗位' });
-  expect(within(group).getByRole('checkbox', { name: '工程师' })).toBeChecked();
+  const group = await openMultiple(dialog, '岗位');
+  expect(within(group).getByRole('option', { name: /工程师/ })).toHaveAttribute('aria-selected', 'true');
   // Disabled posts keep their existing membership visible and removable,
   // but cannot gain a new member.
-  expect(within(group).getByRole('checkbox', { name: '停用岗' })).toBeChecked();
-  expect(within(group).getByRole('checkbox', { name: '停用岗' })).toBeEnabled();
-  await userEvent.click(within(group).getByRole('checkbox', { name: '工程师' }));
-  await userEvent.click(within(group).getByRole('checkbox', { name: '停用岗' }));
+  expect(within(group).getByRole('option', { name: /停用岗/ })).toHaveAttribute('aria-selected', 'true');
+  expect(within(group).getByRole('option', { name: /停用岗/ })).not.toHaveAttribute('aria-disabled');
+  await userEvent.click(within(group).getByRole('option', { name: /工程师/ }));
+  await userEvent.click(within(group).getByRole('option', { name: /停用岗/ }));
+  await closeMultiple();
   await userEvent.click(within(dialog).getByRole('button', { name: '保存' }));
   // An empty selection sends [] which the contract maps to "clear all posts".
   await vi.waitFor(() => expect(updateUser).toHaveBeenCalledWith('u1', expect.objectContaining({ post_ids: [] })));
@@ -337,8 +335,9 @@ it('cannot assign a disabled post that the user does not already hold', async ()
   const row = await screen.findByRole('row', { name: /member/ });
   await selectRowAction(row, '编辑');
   const dialog = screen.getByRole('dialog', { name: '编辑member' });
-  expect(within(dialog).getByRole('checkbox', { name: '停用岗' })).toBeDisabled();
-  expect(within(dialog).getByRole('checkbox', { name: '停用岗' })).not.toBeChecked();
+  const group = await openMultiple(dialog, '岗位');
+  expect(within(group).getByRole('option', { name: /停用岗/ })).toHaveAttribute('aria-disabled', 'true');
+  expect(within(group).getByRole('option', { name: /停用岗/ })).toHaveAttribute('aria-selected', 'false');
 });
 
 it('gates create and import on users:create and row actions on users:update', async () => {
@@ -347,7 +346,7 @@ it('gates create and import on users:create and row actions on users:update', as
   // Readers keep the list; every mutating button hides without its own point.
   expect(screen.queryByRole('button', { name: '新增用户' })).toBeNull();
   expect(screen.queryByRole('button', { name: '导入用户' })).toBeNull();
-  expect(within(row).queryByRole('button', { name: '操作' })).toBeNull();
+  await expectRowActionUnavailable(row, '编辑');
   // The catalogue stays exported for readers.
   expect(screen.getByRole('button', { name: '导出用户' })).toBeEnabled();
 });
@@ -356,9 +355,10 @@ it('does not turn users:update into credential management and omits unchanged em
   const updateUser = vi.fn().mockResolvedValue({});
   mount(metadata(['users:read', 'users:update']), { users: vi.fn().mockResolvedValue(users()), roleOptions, listDepartments: vi.fn().mockResolvedValue(departments()), updateUser });
   const row = await screen.findByRole('row', { name: /member/ });
+  expect(within(row).queryByRole('button', { name: '编辑' })).not.toBeInTheDocument();
   await userEvent.click(within(row).getByRole('button', { name: '操作' }));
-  expect(screen.getByRole('menuitem', { name: '禁用' })).toBeVisible();
   expect(screen.getByRole('menuitem', { name: '编辑' })).toBeVisible();
+  expect(screen.getByRole('menuitem', { name: '禁用' })).toBeVisible();
   expect(screen.queryByRole('menuitem', { name: '重置密码' })).toBeNull();
   await userEvent.keyboard('{Escape}');
   await selectRowAction(row, '编辑');
@@ -455,16 +455,18 @@ it('lets a super administrator remove a stopped membership without offering new 
   const row = await screen.findByRole('row', { name: /member/ });
   await selectRowAction(row, '编辑');
   const dialog = screen.getByRole('dialog');
-  const stopped = await within(dialog).findByRole('checkbox', { name: '停用的原角色' });
-  expect(stopped).toBeChecked();
-  expect(stopped).toBeEnabled();
-  expect(within(dialog).getByRole('checkbox', { name: '未分配的停用角色' })).toBeDisabled();
+  const group = await openMultiple(dialog, '角色');
+  const stopped = within(group).getByRole('option', { name: /停用的原角色/ });
+  expect(stopped).toHaveAttribute('aria-selected', 'true');
+  expect(stopped).not.toHaveAttribute('aria-disabled');
+  expect(within(group).getByRole('option', { name: /未分配的停用角色/ })).toHaveAttribute('aria-disabled', 'true');
   await userEvent.click(stopped);
-  expect(stopped).not.toBeChecked();
+  expect(stopped).toHaveAttribute('aria-selected', 'false');
   // An unsaved removal can be undone because the stored membership still exists.
   await userEvent.click(stopped);
-  expect(stopped).toBeChecked();
+  expect(stopped).toHaveAttribute('aria-selected', 'true');
   await userEvent.click(stopped);
+  await closeMultiple();
   await userEvent.click(within(dialog).getByRole('button', { name: '保存' }));
   await vi.waitFor(() => expect(updateUser).toHaveBeenCalledWith('u1', expect.objectContaining({ role_ids: ['user'] })));
 });
@@ -482,10 +484,9 @@ it('locks all existing role assignments for a delegated user editor', async () =
   const row = await screen.findByRole('row', { name: /member/ });
   await selectRowAction(row, '编辑');
   const dialog = screen.getByRole('dialog');
-  const stopped = await within(dialog).findByRole('checkbox', { name: '停用的原角色' });
-  for (const checkbox of within(dialog).getAllByRole('checkbox')) expect(checkbox).toBeDisabled();
-  await userEvent.click(stopped);
-  expect(stopped).toBeChecked();
+  const roles = within(dialog).getByRole('combobox', { name: '角色' });
+  expect(roles).toBeDisabled();
+  expect(roles).toHaveTextContent('用户');
   await userEvent.click(within(dialog).getByRole('button', { name: '保存' }));
   await vi.waitFor(() => expect(updateUser).toHaveBeenCalledWith('u1', expect.not.objectContaining({ role_ids: expect.anything() })));
 });
@@ -511,10 +512,12 @@ it('echoes multiple assigned roles and submits the complete selected set', async
   const row = await screen.findByRole('row', { name: /member/ });
   await selectRowAction(row, '编辑');
   const dialog = screen.getByRole('dialog', { name: '编辑member' });
-  expect(await within(dialog).findByRole('checkbox', { name: '用户' })).toBeChecked();
-  const operator = within(dialog).getByRole('checkbox', { name: '运营' });
-  expect(operator).toBeChecked();
+  const group = await openMultiple(dialog, '角色');
+  expect(within(group).getByRole('option', { name: '用户' })).toHaveAttribute('aria-selected', 'true');
+  const operator = within(group).getByRole('option', { name: '运营' });
+  expect(operator).toHaveAttribute('aria-selected', 'true');
   await userEvent.click(operator);
+  await closeMultiple();
   await userEvent.click(within(dialog).getByRole('button', { name: '保存' }));
   await vi.waitFor(() => expect(updateUser).toHaveBeenCalledWith('u1', expect.objectContaining({ role_ids: ['user'] })));
 });
@@ -525,13 +528,86 @@ it('sends department, status and derived sign-in filters with the users query', 
   await screen.findByRole('row', { name: /member/ });
   await userEvent.click(screen.getByLabelText('筛选部门'));
   await userEvent.click(screen.getByRole('option', { name: /前端组/ }));
-  await vi.waitFor(() => expect(listUsers).toHaveBeenLastCalledWith('', 1, { departmentId: 'd2' }));
+  await vi.waitFor(() => expect(listUsers).toHaveBeenLastCalledWith('', 1, { departmentId: 'd2' }, 20));
   await userEvent.click(screen.getByLabelText('筛选状态'));
   await userEvent.click(screen.getByRole('option', { name: '已禁用' }));
-  await vi.waitFor(() => expect(listUsers).toHaveBeenLastCalledWith('', 1, { departmentId: 'd2', status: 'disabled' }));
+  await vi.waitFor(() => expect(listUsers).toHaveBeenLastCalledWith('', 1, { departmentId: 'd2', status: 'disabled' }, 20));
+  await userEvent.click(screen.getByRole('button', { name: '更多筛选' }));
   await userEvent.click(screen.getByLabelText('筛选登录方式'));
   await userEvent.click(screen.getByRole('option', { name: '企业登录' }));
   await vi.waitFor(() => expect(listUsers).toHaveBeenLastCalledWith('', 1, {
     departmentId: 'd2', status: 'disabled', loginMethod: 'enterprise_sso',
-  }));
+  }, 20));
+});
+
+it('does not request diagnostics until the explicit tab is opened', async () => {
+  const response = users('d2');
+  const userAccess = vi.fn().mockResolvedValue({ user: response.items[0], roles: [], scopes: [], login_allowed: true, user_navigation: { nodes: [] }, administrator_navigation: { nodes: [] } });
+  mount(metadata(['users:read', 'roles:read']), { users: vi.fn().mockResolvedValue(response), roleOptions, userAccess });
+  const row = await screen.findByRole('row', { name: /member/ });
+  await selectRowAction(row, '查看详情');
+  const dialog = screen.getByRole('dialog', { name: '用户详情' });
+  expect(within(dialog).getByText('member@example.test')).toBeVisible();
+  expect(userAccess).not.toHaveBeenCalled();
+  await userEvent.click(within(dialog).getByRole('tab', { name: '权限诊断' }));
+  await vi.waitFor(() => expect(userAccess).toHaveBeenCalledWith('u1'));
+  expect(await within(dialog).findByText('技术明细')).toBeVisible();
+  expect(within(dialog).getByRole('heading', { name: '当前 API 授权', hidden: true })).not.toBeVisible();
+});
+
+it('supports partial bulk results without retrying conflicts or sending roles', async () => {
+  const response = users();
+  response.items.push({ ...response.items[0], id: 'u2', username: 'another', email: 'another@example.test', version: 4 });
+  response.items.push({ ...response.items[0], id: 'admin-1', username: 'self', email: 'self@example.test' });
+  response.total = 3;
+  const updateUser = vi.fn().mockResolvedValueOnce(response.items[0]).mockRejectedValueOnce(new AppError('ENTITY_CONFLICT', '记录已被其他人修改'));
+  mount(metadata(['users:read', 'users:update']), { users: vi.fn().mockResolvedValue(response), roleOptions, updateUser });
+  await screen.findByRole('row', { name: /member/ });
+  expect(screen.getByRole('checkbox', { name: '选择用户 self' })).toBeDisabled();
+  await userEvent.click(screen.getByRole('checkbox', { name: '选择本页用户' }));
+  const bar = screen.getByRole('region', { name: '批量操作' });
+  expect(bar).toHaveTextContent('2');
+  await userEvent.click(within(bar).getByRole('button', { name: '批量禁用' }));
+  const dialog = screen.getByRole('dialog', { name: '批量禁用' });
+  expect(updateUser).not.toHaveBeenCalled();
+  await userEvent.click(within(dialog).getByRole('button', { name: '确认批量禁用' }));
+  await within(dialog).findByText('已更新 1 个，未变更 0 个，失败 1 个');
+  expect(updateUser.mock.calls).toEqual([['u1', { version: 1, status: 'disabled' }], ['u2', { version: 4, status: 'disabled' }]]);
+  expect(within(dialog).getByText('记录已被其他人修改')).toBeVisible();
+  await userEvent.click(within(dialog).getByRole('button', { name: '关闭' }));
+  expect(screen.getByRole('checkbox', { name: '选择用户 member' })).not.toBeChecked();
+  expect(screen.getByRole('checkbox', { name: '选择用户 another' })).toBeChecked();
+  await userEvent.type(screen.getByRole('searchbox', { name: '搜索用户' }), 'member');
+  expect(screen.queryByRole('region', { name: '批量操作' })).toBeNull();
+  expect(updateUser).toHaveBeenCalledTimes(2);
+});
+
+it('adds positions to each account without replacing existing disabled assignments', async () => {
+  const response = usersWithPosts(['p3']);
+  const updateUser = vi.fn().mockResolvedValue(response.items[0]);
+  mount(metadata(['users:read', 'users:update', 'posts:read']), { users: vi.fn().mockResolvedValue(response), roleOptions, listPosts: vi.fn().mockResolvedValue(posts()), updateUser });
+  await screen.findByRole('row', { name: /member/ });
+  await userEvent.click(screen.getByRole('checkbox', { name: '选择用户 member' }));
+  await userEvent.click(screen.getByRole('button', { name: '设置岗位' }));
+  const dialog = screen.getByRole('dialog', { name: '设置岗位' });
+  const options = await openMultiple(dialog, '岗位');
+  await userEvent.click(within(options).getByRole('option', { name: /工程师/ }));
+  await closeMultiple();
+  await userEvent.click(within(dialog).getByRole('button', { name: '确认设置岗位' }));
+  await vi.waitFor(() => expect(updateUser).toHaveBeenCalledWith('u1', { version: 1, status: 'active', post_ids: ['p3', 'p1'] }));
+});
+
+it('requires explicit confirmation before replacing all positions with an empty set', async () => {
+  const updateUser = vi.fn().mockResolvedValue(users().items[0]);
+  mount(metadata(['users:read', 'users:update', 'posts:read']), { users: vi.fn().mockResolvedValue(usersWithPosts(['p1'])), roleOptions, listPosts: vi.fn().mockResolvedValue(posts()), updateUser });
+  await screen.findByRole('row', { name: /member/ });
+  await userEvent.click(screen.getByRole('checkbox', { name: '选择用户 member' }));
+  await userEvent.click(screen.getByRole('button', { name: '设置岗位' }));
+  const dialog = screen.getByRole('dialog', { name: '设置岗位' });
+  await userEvent.click(within(dialog).getByRole('radio', { name: '替换全部岗位' }));
+  const save = within(dialog).getByRole('button', { name: '确认设置岗位' });
+  expect(save).toBeDisabled();
+  await userEvent.click(within(dialog).getByRole('checkbox', { name: '确认清空选中用户的所有岗位' }));
+  await userEvent.click(save);
+  await vi.waitFor(() => expect(updateUser).toHaveBeenCalledWith('u1', { version: 1, status: 'active', post_ids: [] }));
 });

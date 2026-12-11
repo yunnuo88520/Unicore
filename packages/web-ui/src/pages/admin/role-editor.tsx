@@ -1,8 +1,8 @@
 // Author: yunnuo <ymz@ebox.vip>
-// Description: Page-centric role editor with explicit profile, data scope, menu/action grants and a dedicated advanced API workspace.
+// Description: Separate role profile and authorization drawers with versioned saves and independent grants.
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { ChevronDown, ChevronRight, Circle, FileText, FolderTree, Link2, ListChecks, Lock, Network, Search, ShieldCheck } from 'lucide-react';
+import { ChevronDown, ChevronRight, Circle, FileText, FolderTree, Link2, ListChecks, Lock, Search, ShieldCheck } from 'lucide-react';
 import { AppError, operations } from '@unicore/sdk';
 import { roleDisplayLabel } from '../../role-display';
 import { OperationCatalogue } from './api-operations';
@@ -12,7 +12,7 @@ import { buildMenuTree, directoryTitle, isRegisteredPage, sectionTitle, type Men
 import { routes } from '../../routes';
 import { buildDepartmentTree, departmentEffectiveEnabled, flattenDepartmentTree, useDepartmentsQuery } from '../../queries';
 import { operationPermissionsAllow } from '../../permissions';
-import { Alert, Badge, Button, Checkbox, ConfirmDialog, FormDrawer, Input, RadioGroup, RadioGroupItem, Switch, TabsPrimitive, Textarea, useMessage } from '@unicore/ui';
+import { Alert, Badge, Button, Checkbox, ConfirmDialog, FormDrawer, Input, SimpleSelect, Switch, TabsPrimitive, Textarea, useMessage } from '@unicore/ui';
 import { cn } from '@unicore/ui/cn';
 import { AppFormBody, AppFormFooter } from '@unicore/form';
 
@@ -110,15 +110,17 @@ function SectionHeading({ icon, title, description, aside }: { icon: ReactNode; 
   </div>;
 }
 
-export function RoleEditor({ web, realm, role, source, permissions, onClose, onSaved }: {
-  web: WebClient; realm: Role['realm']; role?: Role; source?: Role; permissions: PermissionDefinition[]; onClose: () => void; onSaved: () => void;
+export function RoleEditor({ web, realm, role, source, permissions, mode = 'profile', onClose, onSaved }: {
+  web: WebClient; realm: Role['realm']; role?: Role; source?: Role; mode?: 'profile' | 'authorization'; permissions: PermissionDefinition[]; onClose: () => void; onSaved: () => void;
 }) {
   useLocale();
   const message = useMessage();
+  const authorizing = mode === 'authorization';
   // Edits mutate the role itself; copies start from the source's grants but
   // always create a new role, so the strict create-time validation applies.
   const baseline = role ?? source;
   const scopeLocked = role?.id === 'user';
+  const [storedName, setStoredName] = useState(role?.name ?? '');
   const [version, setVersion] = useState(role?.version);
   const [conflicted, setConflicted] = useState(false);
   const [confirmRefresh, setConfirmRefresh] = useState(false);
@@ -127,6 +129,7 @@ export function RoleEditor({ web, realm, role, source, permissions, onClose, onS
   const [confirmNoPages, setConfirmNoPages] = useState(false);
   const noPagesBypass = useRef(false);
   const [name, setName] = useState(role ? roleDisplayLabel(role) : (source ? t('{{name}} 副本', { name: roleDisplayLabel(source) }) : ''));
+  const [nameEdited, setNameEdited] = useState(false);
   const [nameError, setNameError] = useState('');
   // Copies never reuse the source code: the create path generates one when the
   // field stays empty, so the unique catalog code cannot collide.
@@ -147,7 +150,7 @@ export function RoleEditor({ web, realm, role, source, permissions, onClose, onS
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const [accessTab, setAccessTab] = useState<'pages' | 'advanced'>('pages');
   const [search, setSearch] = useState('');
-  const navigation = useQuery({ queryKey: ['menu-config'], queryFn: () => web.menuConfig() });
+  const navigation = useQuery({ queryKey: ['menu-config'], queryFn: () => web.menuConfig(), enabled: authorizing });
   const sections = navigation.data?.sections ?? [];
   const nodes = navigation.data?.nodes ?? [];
   const byId = useMemo(() => new Map(nodes.map(node => [node.id, node])), [nodes]);
@@ -195,8 +198,10 @@ export function RoleEditor({ web, realm, role, source, permissions, onClose, onS
     const permittedPoint = (point: string) => permissions.some(definition => definition.id === point && !definition.super_admin && (role?.id !== 'user' || definition.assignable));
     return op.permissionMode === 'any' ? !op.permissions.some(permittedPoint) : !op.permissions.every(permittedPoint);
   };
+  const selectableMenu = (node: NavigationNode) => !node.disabled && !reservedNode(node)
+    && ancestorsOf(node.id).every(id => { const parent = byId.get(id); return !!parent && !parent.disabled && !reservedNode(parent); });
   const toggleMenu = (node: NavigationNode, checked: boolean) => {
-    const ids = [...descendants(node.id), ...(checked ? ancestorsOf(node.id) : [])].filter(id => !checked || !reservedNode(byId.get(id)!));
+    const ids = [...descendants(node.id), ...(checked ? ancestorsOf(node.id) : [])].filter(id => !checked || selectableMenu(byId.get(id)!));
     setMenuIds(current => checked ? [...new Set([...current, ...ids])] : current.filter(id => !ids.includes(id)));
     // Page selection is read-only by default; writes/buttons are explicit.
     if (checked) {
@@ -204,12 +209,22 @@ export function RoleEditor({ web, realm, role, source, permissions, onClose, onS
       setOperationIds(current => [...new Set([...current, ...ids.flatMap(id => pageOperations(id).filter(op => op.method === 'GET' && operationPermissionsAllow(points, op.id) && (!op.identityRealm || op.identityRealm === (byId.get(id)?.surfaces.includes('user') ? 'user' : 'administrator'))).map(op => op.id))])]);
     }
   };
+  const selectAllPages = () => {
+    const ids = nodes.filter(node => node.type !== 'action' && selectableMenu(node)).map(node => node.id);
+    const nextMenus = [...new Set([...menuIds, ...ids])];
+    const points = derivePermissions(nodes, nextMenus, actionIds, operationIds, grants);
+    setMenuIds(nextMenus);
+    setOperationIds(current => [...new Set([...current, ...ids.flatMap(id => pageOperations(id)
+      .filter(op => op.method === 'GET' && !operationLocked(op) && operationPermissionsAllow(points, op.id) && (!op.identityRealm || op.identityRealm === (byId.get(id)?.surfaces.includes('user') ? 'user' : 'administrator')))
+      .map(op => op.id))])]);
+  };
+  const clearAuthorization = () => { setMenuIds([]); setActionIds([]); setOperationIds([]); setGrants([]); };
   const selectOperations = (next: string[]) => {
     const selection = effectiveSelection(nodes, menuIds, actionIds, next, grants);
     setOperationIds(selection.operations);
     setActionIds(selection.actions);
   };
-  const departments = useDepartmentsQuery(web, { enabled: dataScope === 'custom' });
+  const departments = useDepartmentsQuery(web, { enabled: !authorizing && !scopeLocked && dataScope === 'custom' });
   const departmentTree = useMemo(() => buildDepartmentTree(departments.data?.items ?? []), [departments.data]);
   const departmentStatus = useMemo(() => departmentEffectiveEnabled(departmentTree), [departmentTree]);
   const departmentItems = useMemo(() => flattenDepartmentTree(departmentTree).filter(({ department }) => {
@@ -235,7 +250,7 @@ export function RoleEditor({ web, realm, role, source, permissions, onClose, onS
   const selectedPoints = useMemo(() => groups.reduce((count, group) => count + group.items.filter(permission => effectivePermissions.includes(permission.id)).length, 0), [groups, effectivePermissions]);
   const save = useMutation({
     mutationFn: (input: RoleSaveInput) => (role ? web.updateRole(role.id, input) : web.createRole(input)),
-    onSuccess: () => { message.success(t(role ? '角色已更新' : '角色已创建')); onSaved(); },
+    onSuccess: () => { message.success(t(authorizing ? '角色权限已更新' : role ? '角色已更新' : '角色已创建')); onSaved(); },
     onError: error => {
       if (role && error instanceof AppError && ['ENTITY_CONFLICT', 'VERSION_CONFLICT'].includes(error.code)) setConflicted(true);
       message.error(t(error.message));
@@ -249,7 +264,9 @@ export function RoleEditor({ web, realm, role, source, permissions, onClose, onS
       const fresh = data.items.find(item => item.id === role?.id);
       if (!fresh) { message.error(t('角色已不存在，请关闭后重新选择')); return; }
       setVersion(fresh.version);
+      setStoredName(fresh.name);
       setName(roleDisplayLabel(fresh));
+      setNameEdited(false);
       setCode(fresh.code ?? '');
       setDescription(fresh.description ?? '');
       setSort(fresh.sort ?? 0);
@@ -292,7 +309,7 @@ export function RoleEditor({ web, realm, role, source, permissions, onClose, onS
   };
   const clearDepartments = () => setDepartmentIds([]);
   const submit = () => {
-    if (conflicted || pending || (role && version === undefined)) return;
+    if (conflicted || pending || (role && version === undefined) || (authorizing && (!role || navigation.isPending || navigation.isError))) return;
     const trimmed = name.trim();
     if (!trimmed) { setNameError(t('请输入角色名称')); return; }
     if (trimmed.length > 80) { setNameError(t('最多 {{count}} 个字符', { count: 80 })); return; }
@@ -312,23 +329,26 @@ export function RoleEditor({ web, realm, role, source, permissions, onClose, onS
       description: description.trim(),
       sort,
       enabled,
+      data_scope: scopeLocked ? 'self' : dataScope,
+      department_ids: !scopeLocked && dataScope === 'custom' ? departmentIds : [],
     };
-    // Creates carry the editor-fixed realm; updates cannot move a role between realms.
-    const { permissions: derived, operations: validOperations, actions: validActions } = effectiveSelection(nodes, menuIds, actionIds, operationIds, grants);
-    const authorization = { menu_ids: menuIds, action_ids: validActions, operation_ids: validOperations };
-    const input: RoleSaveInput = role ? { name: role.builtin ? role.name : trimmed, version, permissions: derived, ...profile, ...authorization } : { name: trimmed, permissions: derived, realm, ...profile, ...authorization };
-    {
-      // Only custom scope keeps an explicit department selection.
-      input.data_scope = scopeLocked ? 'self' : dataScope;
-      input.department_ids = !scopeLocked && dataScope === 'custom' ? departmentIds : [];
-    }
-    // A role without a single granted page parks its members on the no-access
-    // terminal state right after sign-in; parking is legitimate, so it takes an
-    // explicit confirmation instead of a silent save.
-    if (role?.enabled && !enabled && !disableConfirmed.current) { setConfirmDisable(true); return; }
-    if (!noPagesBypass.current && !menuIds.some(id => byId.get(id)?.type === 'page')) {
-      setConfirmNoPages(true);
-      return;
+    let input: RoleSaveInput;
+    if (authorizing && role) {
+      const selection = effectiveSelection(nodes, menuIds, actionIds, operationIds, grants);
+      // Only authorization fields are replaced. Metadata stays on the server.
+      input = { name: storedName, version, permissions: selection.permissions,
+        menu_ids: menuIds, action_ids: selection.actions, operation_ids: selection.operations };
+      if (!noPagesBypass.current && !menuIds.some(id => byId.get(id)?.type === 'page')) {
+        setConfirmNoPages(true); return;
+      }
+    } else {
+      // Profile edits must never derive or replace the stored grant sets.
+      input = role
+        ? { name: nameEdited ? trimmed : storedName, version, permissions: grants, ...profile }
+        : { name: trimmed, realm, permissions: baseline?.permissions ?? [], ...profile,
+            menu_ids: baseline?.menu_ids ?? [], action_ids: baseline?.action_ids ?? [],
+            operation_ids: baseline?.operation_ids ?? [] };
+      if (role?.enabled && !enabled && !disableConfirmed.current) { setConfirmDisable(true); return; }
     }
     disableConfirmed.current = false; noPagesBypass.current = false;
     save.mutate(input);
@@ -393,7 +413,7 @@ export function RoleEditor({ web, realm, role, source, permissions, onClose, onS
     const hasChildren = menuChildren.length > 0;
     const hasDetail = groups.length > 0 || pageOps.length > 0;
     const detailOpen = (!!needle && (groups.some(group => `${group.label} ${group.hint}`.toLowerCase().includes(needle)) || pageOps.some(op => `${op.id} ${op.method} ${op.path}`.toLowerCase().includes(needle)))) || expanded.has(node.id);
-    const open = hasChildren ? !collapsed.has(node.id) : detailOpen;
+    const open = hasChildren ? !!needle || !collapsed.has(node.id) : detailOpen;
     const selectedSelf = menuIds.includes(node.id);
     const NodeIcon = node.type === 'directory' ? FolderTree : node.type === 'link' ? Link2 : node.type === 'page' ? FileText : Circle;
     // Implied permission points: the page's route point once granted plus the
@@ -404,7 +424,7 @@ export function RoleEditor({ web, realm, role, source, permissions, onClose, onS
     for (const group of groups) for (const action of group.nodes) if (actionIds.includes(action.id)) imply(action.permission);
     for (const op of pageOps) if (operationIds.includes(op.id)) for (const point of op.permissions) imply(point);
     return <div key={node.id} className="flex min-w-0 flex-col">
-      <div className={cn('flex min-h-9 items-center gap-1.5 rounded-md px-1.5 transition-colors hover:bg-primary-soft/40', selectedSelf && 'bg-primary-soft')}
+      <div className={cn('flex min-h-9 items-center gap-1.5 rounded-md px-1.5 transition-colors hover:bg-surface-hover', selectedSelf && 'bg-surface-hover')}
         style={{ paddingInlineStart: `${depth * 16 + 6}px` }}>
         {hasChildren || hasDetail
           ? <Button variant="ghost" size="icon" className="size-6 shrink-0" aria-label={t('展开或收起 {{name}}', { name: nodeLabel(node) })} aria-expanded={open} disabled={pending}
@@ -415,26 +435,26 @@ export function RoleEditor({ web, realm, role, source, permissions, onClose, onS
               {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
             </Button>
           : <span className="size-6 shrink-0" aria-hidden="true" />}
-        <Checkbox aria-label={nodeLabel(node)} disabled={pending || node.disabled || (!selectedSelf && reservedNode(node))}
-          checked={(() => { const ids = descendants(node.id); const selected = ids.filter(id => menuIds.includes(id)).length; return selected === ids.length ? true : selected ? 'indeterminate' : false; })()}
+        <Checkbox aria-label={nodeLabel(node)} disabled={pending || node.disabled || (!selectedSelf && !selectableMenu(node))}
+          checked={(() => { const ids = descendants(node.id).filter(id => menuIds.includes(id) || selectableMenu(byId.get(id)!)); const selected = ids.filter(id => menuIds.includes(id)).length; return ids.length > 0 && selected === ids.length ? true : selected ? 'indeterminate' : false; })()}
           onChange={checked => toggleMenu(node, checked)} />
         <NodeIcon size={14} className={cn('shrink-0', selectedSelf ? 'text-accent' : 'text-subtle')} aria-hidden="true" />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className={cn('truncate text-sm', selectedSelf ? 'font-medium text-ink' : 'text-ink')}>{nodeLabel(node)}</span>
-          {node.type === 'page' && routePermission(node.route_id) && <code className="truncate font-mono text-2xs text-subtle">{routePermission(node.route_id)}</code>}
+          {node.type === 'page' && routePermission(node.route_id) && <span className="sr-only">{routePermission(node.route_id)}</span>}
         </span>
         {node.disabled && <Badge variant="warning">{t('已禁用')}</Badge>}
       </div>
-      {hasDetail && detailOpen && <div className="mb-1 mt-1 flex flex-col gap-2 rounded-lg border border-primary-line/70 bg-primary-soft/40 p-2.5" style={{ marginInlineStart: `${(depth + 1) * 16 + 28}px` }}>
+      {hasDetail && detailOpen && <div className="mb-2 mt-1 flex flex-col gap-2 border-s border-line ps-3 pe-1" style={{ marginInlineStart: `${(depth + 1) * 16 + 28}px` }}>
         {groups.length > 0 && <div className="flex flex-col gap-1">
           <div className="flex items-center justify-between gap-2 px-0.5">
             <small className="text-2xs font-semibold text-ink">{t('按钮')}</small>
             <small className={cn('text-2xs', groups.some(group => group.ids.some(id => actionIds.includes(id))) ? 'font-medium text-accent' : 'text-subtle')}>{t('已选 {{selected}}/{{total}}', { selected: groups.reduce((count, group) => count + group.ids.filter(id => actionIds.includes(id)).length, 0), total: groups.reduce((count, group) => count + group.ids.length, 0) })}</small>
           </div>
-          <div className="grid gap-1 sm:grid-cols-2">
+          <div className="flex flex-col gap-1">
             {groups.map(group => {
               const selected = group.ids.filter(id => actionIds.includes(id)).length;
-              return <label key={group.key} className={cn('flex min-h-8 items-center gap-1.5 rounded-md border px-2 transition-colors', selected ? 'border-primary-line bg-primary-soft/40' : 'border-line bg-surface hover:border-primary-line hover:bg-primary-soft/30')} title={group.hint}>
+              return <label key={group.key} className={cn('flex min-h-8 items-center gap-2 rounded-md px-2 transition-colors hover:bg-surface-hover', selected && 'bg-surface-hover')} title={group.hint}>
                 <Checkbox aria-label={group.label} disabled={pending || group.nodes.some(node => node.disabled) || (!selected && group.nodes.some(node => actionLocked(node)))}
                   checked={selected === group.ids.length ? true : selected ? 'indeterminate' : false}
                   onChange={checked => {
@@ -480,10 +500,10 @@ export function RoleEditor({ web, realm, role, source, permissions, onClose, onS
           })}
         </div>}
       </div>}
-      {!collapsed.has(node.id) && hasChildren && menuChildren.map(child => renderRow(child, depth + 1))}
+      {(!!needle || !collapsed.has(node.id)) && hasChildren && menuChildren.map(child => renderRow(child, depth + 1))}
     </div>;
   };
-  return <FormDrawer title={t(role ? '编辑角色' : '新建角色')} description={t('配置角色身份、数据范围与访问授权。')} onClose={onClose} pending={pending} size="lg">
+  return <FormDrawer title={authorizing && role ? t('分配权限：{{name}}', { name: roleDisplayLabel({ ...role, name: storedName }) }) : t(role ? '编辑角色' : '新建角色')} onClose={onClose} pending={pending} size={authorizing ? 'lg' : 'md'}>
     <form className="flex min-h-0 flex-1 flex-col overflow-hidden" onSubmit={event => { event.preventDefault(); submit(); }}>
       {(save.error || conflicted || reload.error) && <div className="flex shrink-0 flex-col gap-2 px-5 pt-4 sm:px-6">
         {/* Guarded saves (403 PERMISSION_DENIED, version conflicts) render inside
@@ -499,16 +519,16 @@ export function RoleEditor({ web, realm, role, source, permissions, onClose, onS
         confirmLabel={t('确认停用')} cancelLabel={t('返回编辑')} pending={save.isPending} onCancel={() => setConfirmDisable(false)} onConfirm={() => { disableConfirmed.current = true; setConfirmDisable(false); submit(); }} />}
       {confirmNoPages && <ConfirmDialog title={t('保存无页面授权的角色？')} description={t('该角色没有勾选任何页面，成员登录后将直接进入无可访问工作台的终态，只能退出登录或等待授权变更。')} confirmLabel={t('仍然保存')} cancelLabel={t('返回编辑')} pending={save.isPending} onConfirm={() => { noPagesBypass.current = true; setConfirmNoPages(false); submit(); }} onCancel={() => { disableConfirmed.current = false; setConfirmNoPages(false); }} />}
       <AppFormBody className="gap-4 pe-5 sm:pe-6">
-        {effectivePermissions.includes('users:update') && (!effectivePermissions.includes('departments:read') || !operationIds.includes('listDepartments') || !effectivePermissions.includes('posts:read') || !operationIds.includes('listPosts')) && <Alert>{t('用户编辑依赖目录读取：缺少部门或岗位的查看权限及对应 API 时，当前归属将只读，不会自动补授权。')}</Alert>}
-        <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,.95fr)]">
+        {authorizing && effectivePermissions.includes('users:update') && (!effectivePermissions.includes('departments:read') || !operationIds.includes('listDepartments') || !effectivePermissions.includes('posts:read') || !operationIds.includes('listPosts')) && <Alert>{t('用户编辑依赖目录读取：缺少部门或岗位的查看权限及对应 API 时，当前归属将只读，不会自动补授权。')}</Alert>}
+        {!authorizing && <div className="flex min-w-0 flex-col gap-4">
           <section aria-label={t('角色信息')} className="flex min-w-0 flex-col gap-4 rounded-xl border border-line bg-surface p-4 sm:p-5">
             <SectionHeading icon={<ShieldCheck size={16} />} title={t('角色信息')} description={t('名称、编码与显示顺序。')}
               aside={role?.builtin ? <Badge variant="primary">{t('内置角色')}</Badge> : undefined} />
             <div className="grid min-w-0 gap-3 sm:grid-cols-2">
               <div className="flex min-w-0 flex-col gap-1">
                 <Input label={t('角色名称')} id="role-editor-name" required maxLength={80} autoComplete="off" value={name} aria-invalid={!!nameError}
-                  disabled={pending || !!role?.builtin} placeholder={t('例如 运营')}
-                  onChange={event => { setName(event.target.value); setNameError(''); }} />
+                  disabled={pending} placeholder={t('例如 运营')}
+                  onChange={event => { setName(event.target.value); setNameEdited(true); setNameError(''); }} />
                 {nameError && <p role="alert" className="text-xs text-danger">{nameError}</p>}
               </div>
               <div className="flex min-w-0 flex-col gap-1">
@@ -536,24 +556,16 @@ export function RoleEditor({ web, realm, role, source, permissions, onClose, onS
                 </div>
               </div>
             </div>
-            {role?.builtin && <p className="text-xs leading-5 text-muted">{t('内置角色名称与编码固定，状态保持启用；可调整权限范围。')}</p>}
+            {role?.builtin && <p className="text-xs leading-5 text-muted">{t('内置角色的编码与状态由系统维护。')}</p>}
           </section>
-          <section className="flex min-w-0 flex-col gap-4 rounded-xl border border-line bg-surface p-4 sm:p-5">
-            <SectionHeading icon={<Network size={16} />} title={t('数据范围')} description={t('控制角色成员可见的账号与业务数据范围。')}
-              aside={<Badge variant="primary">{scopeLocked ? t('仅本人') : t(dataScopeLabels[dataScope])}</Badge>} />
-            <RadioGroup label={t('数据范围')} name="role-data-scope" disabled={pending || scopeLocked} value={scopeLocked ? 'self' : dataScope}
-              onValueChange={value => setDataScope(value as Role['data_scope'])}
-              className="grid min-w-0 gap-2 sm:grid-cols-2">
-              {DATA_SCOPES.map(scope => <RadioGroupItem key={scope} value={scope} itemLabel={t(dataScopeLabels[scope])}
-                className="h-full items-start gap-2.5 py-2.5 text-start">
-                <span className="flex min-w-0 flex-col gap-0.5 pe-1">
-                  <strong className="text-sm font-medium">{t(dataScopeLabels[scope])}</strong>
-                  <span className="text-xs leading-4 text-muted">{t(dataScopeDescriptions[scope])}</span>
-                </span>
-              </RadioGroupItem>)}
-            </RadioGroup>
+          <section className="flex min-w-0 flex-col gap-2">
+            <label htmlFor="role-data-scope" className="text-sm font-medium text-ink">{t('数据范围')}</label>
+            <SimpleSelect id="role-data-scope" aria-describedby="role-data-scope-description" label={t('数据范围')} name="role-data-scope" presentation="dropdown" disabled={pending || scopeLocked}
+              value={scopeLocked ? 'self' : dataScope} onChange={value => setDataScope(value as Role['data_scope'])}
+              options={DATA_SCOPES.map(scope => ({ value: scope, label: t(dataScopeLabels[scope]) }))} />
+            <p id="role-data-scope-description" className="text-xs leading-5 text-muted">{t(dataScopeDescriptions[scopeLocked ? 'self' : dataScope])}</p>
             {scopeLocked && <p className="text-xs leading-5 text-muted">{t('内置用户角色的数据范围固定为仅本人；复制为自定义角色后可调整。')}</p>}
-            {!role && !scopeLocked && dataScope === 'self' && <p className="text-xs leading-5 text-muted">{t('新建角色默认仅本人；保存前可按需放宽。')}</p>}
+
             {!scopeLocked && dataScope === 'custom' && <div className="flex flex-col gap-2 rounded-lg border border-primary-line bg-primary-soft/40 p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2">
@@ -588,8 +600,8 @@ export function RoleEditor({ web, realm, role, source, permissions, onClose, onS
                   </div>}
             </div>}
           </section>
-        </div>
-        <section aria-label={t('访问授权')} className="flex min-w-0 flex-col rounded-xl border border-line bg-surface">
+        </div>}
+        {authorizing && <section aria-label={t('访问授权')} className="flex min-w-0 flex-col rounded-xl border border-line bg-surface">
           <div className="flex min-w-0 flex-wrap items-start gap-3 border-b border-line px-4 py-4">
             <SectionHeading icon={<ListChecks size={16} />} title={t('访问授权')} description={t('页面、按钮与 API 授权相互独立；页面默认授予浏览接口。')}
               aside={<div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
@@ -612,17 +624,19 @@ export function RoleEditor({ web, realm, role, source, permissions, onClose, onS
                     <Input appearance="search" leadingIcon={<Search size={15} />} aria-label={t('搜索菜单或按钮')} placeholder={t('搜索菜单或按钮')}
                       autoComplete="off" value={search} disabled={pending} onChange={event => setSearch(event.target.value)} />
                   </div>
-                  <Button size="sm" variant="secondary" disabled={pending} onClick={expandEverything}>{t('全部展开')}</Button>
-                  <Button size="sm" variant="secondary" disabled={pending} onClick={collapseEverything}>{t('全部折叠')}</Button>
+                  <Button size="sm" variant="ghost" disabled={pending || navigation.isPending || navigation.isError} onClick={selectAllPages}>{t('选择全部页面')}</Button>
+                  <Button size="sm" variant="ghost" disabled={pending || !(menuIds.length || actionIds.length || operationIds.length || grants.length)} onClick={clearAuthorization}>{t('清空授权')}</Button>
+                  <Button size="sm" variant="ghost" disabled={pending} onClick={expandEverything}>{t('全部展开')}</Button>
+                  <Button size="sm" variant="ghost" disabled={pending} onClick={collapseEverything}>{t('全部折叠')}</Button>
                 </div>
                 {navigation.isError && <p role="alert" className="text-sm text-danger">{t(navigation.error.message)} <Button variant="secondary" onClick={() => void navigation.refetch()}>{t('重试')}</Button></p>}
-                <div className="flex max-h-[480px] min-w-0 flex-col gap-2 overflow-y-auto overscroll-contain rounded-lg border border-primary-line/60 bg-primary-soft/20 p-2 pe-3">
+                <div className="flex min-w-0 flex-col gap-4">
                   {tree.map(({ section, children }) => {
                     const label = t(sectionTitle(section));
                     const visible = needle ? filterTree(children) : children;
                     const menuable = nodes.filter(node => node.section_id === section.id && node.type !== 'action');
                     const selected = menuable.filter(node => menuIds.includes(node.id)).length;
-                    return <section key={section.id} aria-label={label} className="flex min-w-0 flex-col rounded-lg border border-line bg-surface p-2">
+                    return <section key={section.id} aria-label={label} className="flex min-w-0 flex-col">
                       <div className="flex items-center gap-2 px-1.5 pb-1">
                         <h3 className="text-xs font-semibold text-ink">{label}</h3>
                         <small className={cn('ms-auto text-2xs', selected > 0 ? 'font-medium text-accent' : 'text-subtle')}>{t('已选 {{count}}', { count: selected })}</small>
@@ -673,7 +687,7 @@ export function RoleEditor({ web, realm, role, source, permissions, onClose, onS
                                 </div>
                               : <label key={permission.id} className={cn('flex min-h-12 items-start gap-2 rounded-lg border px-2.5 py-2 text-sm transition-colors', effectivePermissions.includes(permission.id) ? 'border-primary-line bg-primary-soft/40' : 'border-line bg-surface hover:border-primary-line hover:bg-primary-soft/25')}>
                                   <Checkbox className="mt-0.5" aria-label={t(permission.name)} checked={effectivePermissions.includes(permission.id)}
-                                    onChange={checked => toggle(permission.id, checked)} />
+                                    disabled={pending} onChange={checked => toggle(permission.id, checked)} />
                                   <span className="flex min-w-0 flex-col">
                                     <span className="font-medium text-ink">{t(permission.name)}</span>
                                     <small className="text-2xs text-muted">{t(permission.description)}</small>
@@ -689,12 +703,12 @@ export function RoleEditor({ web, realm, role, source, permissions, onClose, onS
               </TabsPrimitive.Content>
             </TabsPrimitive.Root>
           </div>
-        </section>
+        </section>}
       </AppFormBody>
       <AppFormFooter>
-        <p className="me-auto hidden max-w-[34rem] text-xs leading-5 text-muted sm:block">{t('{{pages}} 个页面 · {{actions}} 个按钮 · {{apis}} 个 API', { pages: selectedPages, actions: actionIds.length, apis: operationIds.length })}{role && role.user_count > 0 ? ` · ${t('保存会撤销 {{count}} 位成员的会话。', { count: role.user_count })}` : ''}</p>
+        {authorizing && <p className="me-auto hidden max-w-[34rem] text-xs leading-5 text-muted sm:block">{t('{{pages}} 个页面 · {{actions}} 个按钮 · {{apis}} 个 API', { pages: selectedPages, actions: actionIds.length, apis: operationIds.length })}{role && role.user_count > 0 ? ` · ${t('保存会撤销 {{count}} 位成员的会话。', { count: role.user_count })}` : ''}</p>}
         <Button variant="secondary" disabled={pending} onClick={onClose}>{t('取消')}</Button>
-        <Button type="submit" pending={pending} disabled={navigation.isPending || navigation.isError || conflicted || (!!role && version === undefined)}>{pending ? t('处理中…') : t('保存')}</Button>
+        <Button type="submit" pending={pending} disabled={(authorizing && (navigation.isPending || navigation.isError)) || conflicted || (!!role && version === undefined)}>{pending ? t('处理中…') : t(authorizing ? '保存权限' : '保存')}</Button>
       </AppFormFooter>
     </form>
   </FormDrawer>;

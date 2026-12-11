@@ -669,7 +669,7 @@ func (r *Repository) prepareUserListQuery(ctx context.Context, q platform.UserLi
 }
 
 func validateUserListQuery(q platform.UserListQuery) error {
-	if q.Page < 1 || q.Size < 1 || q.Size > 50 {
+	if q.Page < 1 || q.Size < 1 || q.Size > 100 {
 		return platform.ErrInput
 	}
 	switch q.Status {

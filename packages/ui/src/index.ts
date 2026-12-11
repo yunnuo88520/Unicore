@@ -41,3 +41,5 @@ export { MessageProvider, useMessage, type MessageAPI, type MessageOptions, type
 export { SelectionActionBar, type SelectionAction, type SelectionActionBarProps } from './selection-action-bar';
 // RichTextEditor (Tiptap) stays out of this barrel: import from '@unicore/ui/editor'
 // so heavy dependencies load only in the routes that use them.
+
+export { TableDragHandle, useTableRowDrag, type TableDropPosition } from './table-drag';

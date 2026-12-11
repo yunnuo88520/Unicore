@@ -126,12 +126,12 @@ export interface WebClient extends InboxClient {
  userAccess(id:string):Promise<OperationData['userAccess']>;
  personalTokens(search?:string,page?:number):Promise<PersonalTokenList>;
  createPersonalToken(input:PersonalTokenInput):Promise<PersonalTokenCreated>;
- revokePersonalToken(id:string):Promise<ActionResult>;
+ revokePersonalToken(id:string,deleteRecord?:boolean):Promise<ActionResult>;
  personalTokenRoles():Promise<RoleOptions>;
  renewPersonalToken(id:string,input:PersonalTokenRenewInput):Promise<ActionResult>;
  adminPersonalTokens(search?:string,page?:number):Promise<PersonalTokenList>;
  adminCreatePersonalToken(input:AdminPersonalTokenInput):Promise<PersonalTokenCreated>;
- adminRevokePersonalToken(id:string):Promise<ActionResult>;
+ adminRevokePersonalToken(id:string,deleteRecord?:boolean):Promise<ActionResult>;
  adminRenewPersonalToken(id:string,input:PersonalTokenRenewInput):Promise<ActionResult>;
  personalTokenUsers(search:string,page:number):Promise<UserList>;
  adminPersonalTokenRoles(id:string):Promise<RoleOptions>;
@@ -227,10 +227,10 @@ export interface WebClient extends InboxClient {
   logTail(query?:{before_seq?:number;limit?:number}): Promise<LogTailList>;
  exportSystemLogs(query:AuditLogQuery):Promise<AuditLogExport>;
  changePassword(input:ChangePasswordInput):Promise<{success:boolean}>;
- administrators(search:string,page:number):Promise<UserList>;
+ administrators(search:string,page:number,pageSize?:number):Promise<UserList>;
  createAdministrator(input:UserCreate):Promise<User>;
  updateAdministrator(id:string,input:UserUpdate):Promise<User>;
-  users(search: string, page: number, filters?: UserListFilters): Promise<UserList>;
+  users(search: string, page: number, filters?: UserListFilters, pageSize?: number): Promise<UserList>;
   listPosts(): Promise<PostList>;
   createPost(input: PostSaveInput): Promise<Post>;
   updatePost(id: string, input: PostSaveInput): Promise<Post>;
@@ -604,10 +604,10 @@ export class HttpTransport implements AppClient, WebClient, FileClient, StorageC
   logTail(query?:{before_seq?:number;limit?:number}){return this.call('logTail',undefined,{query:query?{...query}:undefined});}
  exportSystemLogs(query:AuditLogQuery){return this.call('exportSystemLogs',undefined,{query:{...query}});}
  async changePassword(input:ChangePasswordInput){const result=await this.call('changePassword',input);this.csrf='';this.identity='';this.authenticated=false;this.sessionChanged('password-changed');return result;}
- administrators(search:string,page:number){return this.call('listAdministrators',undefined,{query:{search,page}});}
+ administrators(search:string,page:number,pageSize?:number){return this.call('listAdministrators',undefined,{query:{search,page,...(pageSize == null ? {} : {page_size:pageSize})}});}
  createAdministrator(input:UserCreate){return this.call('createAdministrator',input);}
  updateAdministrator(id:string,input:UserUpdate){return this.call('updateAdministrator',input,{params:{id}});}
-  users(search: string, page: number, filters?: UserListFilters) { return this.call('listUsers', undefined, { query: { search, page, ...userFilterQuery(filters) } }); }
+  users(search: string, page: number, filters?: UserListFilters, pageSize?: number) { return this.call('listUsers', undefined, { query: { search, page, ...(pageSize == null ? {} : { page_size: pageSize }), ...userFilterQuery(filters) } }); }
   userAccess(id: string) { return this.call('userAccess',undefined,{params:{id}}); }
   listPosts() { return this.call('listPosts'); }
   createPost(input: PostSaveInput) { return this.call('createPost', input); }
@@ -739,12 +739,12 @@ export class HttpTransport implements AppClient, WebClient, FileClient, StorageC
   settings() { return this.call(this.platform ? 'adminSettings' : 'localSettings'); }
   personalTokens(search='',page=1){return this.call('personalTokens',undefined,{query:{search,page}});}
   createPersonalToken(input:PersonalTokenInput){return this.call('createPersonalToken',input);}
-  revokePersonalToken(id:string){return this.call('revokePersonalToken',undefined,{params:{id}});}
+  revokePersonalToken(id:string,deleteRecord?:boolean){return this.call('revokePersonalToken',undefined,{params:{id},query:deleteRecord===undefined?{}:{delete_record:deleteRecord}});}
   personalTokenRoles(){return this.call('personalTokenRoles');}
   renewPersonalToken(id:string,input:PersonalTokenRenewInput){return this.call('renewPersonalToken',input,{params:{id}});}
   adminPersonalTokens(search='',page=1){return this.call('adminPersonalTokens',undefined,{query:{search,page}});}
   adminCreatePersonalToken(input:AdminPersonalTokenInput){return this.call('adminCreatePersonalToken',input);}
-  adminRevokePersonalToken(id:string){return this.call('adminRevokePersonalToken',undefined,{params:{id}});}
+  adminRevokePersonalToken(id:string,deleteRecord?:boolean){return this.call('adminRevokePersonalToken',undefined,{params:{id},query:deleteRecord===undefined?{}:{delete_record:deleteRecord}});}
   adminRenewPersonalToken(id:string,input:PersonalTokenRenewInput){return this.call('adminRenewPersonalToken',input,{params:{id}});}
   personalTokenUsers(search:string,page:number){return this.call('personalTokenUsers',undefined,{query:{search,page}});}
   adminPersonalTokenRoles(id:string){return this.call('adminPersonalTokenRoles',undefined,{params:{id}});}

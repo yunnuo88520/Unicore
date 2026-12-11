@@ -67,6 +67,14 @@ func TestUserLoginMethodsAndFilters(t *testing.T) {
 		}
 		return result
 	}
+	largePage, err := repo.ListUsersScoped(ctx, owner, platform.UserListQuery{Search: "login-", Page: 1, Size: 100})
+	if err != nil || largePage.PageSize != 100 || largePage.Total != 3 || len(largePage.Items) != 3 {
+		t.Fatalf("100-row account page: %+v %v", largePage, err)
+	}
+	if _, err := repo.ListUsersScoped(ctx, owner, platform.UserListQuery{Page: 1, Size: 101}); err != platform.ErrInput {
+		t.Fatalf("oversized account page must fail: %v", err)
+	}
+
 	localPage := counts("local_password")
 	if localPage["login-local"] != 2 || localPage["login-dual"] != 2 || localPage["login-sso"] != 0 {
 		t.Fatalf("local password filter: %v", localPage)

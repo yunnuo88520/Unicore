@@ -200,7 +200,7 @@ function LogsPanel({ web }: { web: WebClient }) {
           <DataTable wrapperClassName="audit-table audit-table-wrap" table={auditTable} pending={audit.isPending} busy={audit.isFetching}
             error={audit.error} onRetry={() => void audit.refetch()}
             empty={{ icon: ScrollText, title: t('没有匹配的操作记录'), hint: t('试试其他类型、关键词或日期范围。') }} />
-          <DataTablePagination className="audit-pagination" page={query.page} pageSize={query.page_size} total={audit.data?.total ?? 0}
+          <DataTablePagination pageSizeOptions={[20, 50, 100]} className="audit-pagination" page={query.page} pageSize={query.page_size} total={audit.data?.total ?? 0}
             onPageChange={page => setQuery(current => ({ ...current, page }))} onPageSizeChange={size => filter({ page_size: size })} disabled={audit.isFetching} />
         </div>
         : <div className="flex min-w-0 flex-col gap-4">

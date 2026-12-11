@@ -319,8 +319,8 @@ function DepartmentConsole({ web, metadata }: { web: WebClient; metadata: Bootst
                           <TableCell><button type="button" className="flex min-w-0 items-center gap-1.5 text-start hover:text-accent" onClick={() => setSelectedId(child.id)}>
                             <Folder size={13} className="shrink-0 text-muted" aria-hidden="true" /><span className="truncate font-medium">{child.name}</span>
                           </button></TableCell>
-                          <TableCell><span className="font-mono text-xs">{child.code}</span></TableCell>
-                          <TableCell className="text-muted"><DepartmentLeaderIdentity department={child} /></TableCell>
+                          <TableCell><span className="font-mono">{child.code}</span></TableCell>
+                          <TableCell><DepartmentLeaderIdentity department={child} /></TableCell>
                           <TableCell><span className="inline-flex items-center gap-1 whitespace-nowrap"><Users size={12} className="text-muted" aria-hidden="true" />{memberText(child.member_count)}</span></TableCell>
                           <TableCell className="tabular-nums">{child.sort}</TableCell>
                           <TableCell><div className="flex min-w-0 flex-col gap-1">

@@ -1,6 +1,6 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: The completed user editor (nickname, email, roles) and the row-level password reset, driven through the real dialogs against the real backend.
-import { test, expect, installPlatform, sdkClient, loginClient, adminLogin, navigate, memberPassword, captchaAnswer } from './fixtures';
+import { openUserEditor, test, expect, toggleMultiOption, installPlatform, sdkClient, loginClient, adminLogin, navigate, memberPassword, captchaAnswer } from './fixtures';
 
 test('editing a user rewrites nickname and roles, and the reset password flow issues a working credential', async ({ page, instance }) => {
   test.setTimeout(120000);
@@ -19,13 +19,12 @@ test('editing a user rewrites nickname and roles, and the reset password flow is
 
   // The full editor: the username is read-only, nickname and role submit with
   // the echoed email.
-  await row.getByRole('button', { name: '操作', exact: true }).click();
-  await page.getByRole('menuitem', { name: '编辑', exact: true }).click();
+  await openUserEditor(page, row);
   const dialog = page.getByRole('dialog', { name: /编辑/ });
   await expect(dialog.getByLabel('账号')).toHaveValue('editable');
   await expect(dialog.getByLabel('账号')).toHaveAttribute('readonly');
   await dialog.getByLabel('昵称').fill('编辑甲');
-  await dialog.getByRole('checkbox', { name: '笔记员' }).check();
+  await toggleMultiOption(page, '角色', '笔记员');
   await dialog.getByRole('button', { name: '保存', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: '已保存' })).toBeVisible();
 

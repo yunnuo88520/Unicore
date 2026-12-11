@@ -385,7 +385,7 @@ func (r *Repository) PersonalTokens(ctx context.Context, source string, manage b
 	}
 	return result, total, rows.Err()
 }
-func (r *Repository) changePersonalToken(ctx context.Context, source, id string, expires *int, manage bool) error {
+func (r *Repository) changePersonalToken(ctx context.Context, source, id string, expires *int, manage, deleteRecord bool) error {
 	tx, err := r.accountTransaction(ctx)
 	if err != nil {
 		return err
@@ -409,6 +409,14 @@ func (r *Repository) changePersonalToken(ctx context.Context, source, id string,
 	if expires == nil {
 		if err = r.revokeCredential(ctx, tx, id, actor.User.ID, "auth.personal_token.revoked"); err != nil {
 			return err
+		}
+		if deleteRecord {
+			if _, err = r.exec(ctx, tx, "DELETE FROM unicore_api_credentials WHERE id=? AND kind='pat'", id); err != nil {
+				return err
+			}
+			if err = r.audit(audit.Target(ctx, "credential/"+id, "owner="+owner), tx, actor.User.ID, "auth.personal_token.deleted"); err != nil {
+				return err
+			}
 		}
 	} else {
 		if _, _, err = r.tokenOwner(ctx, tx, source, owner, manage); err != nil {
@@ -445,14 +453,17 @@ func (r *Repository) changePersonalToken(ctx context.Context, source, id string,
 	return tx.Commit()
 }
 func (r *Repository) RevokePersonalToken(ctx context.Context, source, id string, manage bool) error {
-	return r.changePersonalToken(ctx, source, id, nil, manage)
+	return r.changePersonalToken(ctx, source, id, nil, manage, false)
+}
+func (r *Repository) DeletePersonalToken(ctx context.Context, source, id string, manage bool) error {
+	return r.changePersonalToken(ctx, source, id, nil, manage, true)
 }
 func (r *Repository) RenewPersonalToken(ctx context.Context, source, id string, days int, manage bool) error {
 	expires, err := platform.TokenExpiry(days)
 	if err != nil {
 		return err
 	}
-	return r.changePersonalToken(ctx, source, id, &expires, manage)
+	return r.changePersonalToken(ctx, source, id, &expires, manage, false)
 }
 func (r *Repository) TokenKey(ctx context.Context, id string, candidate platform.TokenSigningKey, rotate bool) (platform.TokenSigningKey, error) {
 	read := func(q sqlstore.Runner) (platform.TokenSigningKey, error) {

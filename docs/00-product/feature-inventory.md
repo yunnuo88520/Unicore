@@ -14,10 +14,10 @@
 | 登录认证（密码/邮箱验证码/MFA/验证码） | 已实现（统一账号与共享会话；MySQL 个人安全关联键由 platform@2 显式统一排序规则，保留旧数据） | 不装配 | 不装配 | unicore_sessions 等 | `internal/platform/service.go`、`internal/platform/security.go`、`migrations/platform/mysql/0002_personal_key_collations.sql` |
 | 注册 / 找回密码 / 邮箱验证 | 已实现，默认关闭，依赖 SMTP 测试通过 | 不装配 | 不装配 | unicore_account_tokens | `internal/platform/accounts.go` |
 | OIDC 企业登录与账号绑定 | 已实现，默认关闭 | 不装配 | 不装配 | unicore_oidc_flows | `internal/platform/oidc.go`、[OIDC 需求](feature-oidc.md) |
-| 用户管理（含 XLSX 导入导出） | 已实现，users:*；列表展示角色与由本地密码/企业身份关联推导的登录方式，支持搜索、角色、岗位、部门（可含下级）、状态、登录方式筛选，不记录账号来源；XLSX 导出复用全部筛选与既有列 | 不装配 | 不装配 | unicore_users | `internal/adapter/http/accounts.go`、`internal/adapter/http/xlsx.go`、[ADR-0059](../adr/ADR-0059-role-catalog-status-and-login-methods.md) |
+| 用户管理（含 XLSX 导入导出） | 已实现，users:*；列表突出账号/归属/角色/状态，手机合并组织摘要；角色与岗位为可搜索多选下拉；支持组合筛选、当前页多选及逐账号 CAS 的批量启停/部门/岗位调整，逐项结果不自动重试；详情按需加载权限诊断；XLSX 导出复用全部筛选与既有列 | 不装配 | 不装配 | unicore_users | `internal/adapter/http/accounts.go`、`internal/adapter/http/xlsx.go`、`packages/web-ui/src/pages/admin/users.tsx`、[ADR-0059](../adr/ADR-0059-role-catalog-status-and-login-methods.md) |
 | 管理员账号管理 | 已实现，保护实际可登录的超管及本地密码恢复入口 | 不装配 | 不装配 | unicore_users 与 unicore_user_roles | `internal/platform/roles.go` |
 | 管理端凭据委派 | 已实现：users:credentials:write 独立范围，邮箱另需 users:update 范围；完整管理目标（含停用的管理角色）仅超管，PAT 禁止，旧角色不自动授予 | 不装配 | 不装配 | 复用 unicore_users 与安全状态表 | `internal/adapter/storage/platformsql/repository.go`、[ADR-0046](../adr/ADR-0046-credential-delegation-role-concurrency.md) |
-| 角色与操作级授权（RBAC） | 已实现：服务端保留元数据 + 完整高级 API 选择器 + 显式撤销；更新强制 version CAS，内置 user 固定 self，复制后可调；角色目录含编码/说明/排序/状态/时间与成员数，停用立即停止权限投影并撤销成员会话，不能新分配或绑定 PAT，超管可直接移除既有停用角色 | 不装配 | 不装配 | unicore_roles 等（platform@5 增补目录列） | `internal/platform/roles.go`、`internal/platform/operations.go`、[角色需求](feature-roles.md)、[ADR-0059](../adr/ADR-0059-role-catalog-status-and-login-methods.md)、[权限契约](../api/permissions.md) |
+| 角色与操作级授权（RBAC） | 已实现：基础资料（含可编辑名称及数据范围下拉）与独立授权抽屉分开保存 + 支持搜索/半选/展开折叠的菜单树 + 完整高级 API 选择器 + 显式撤销；更新强制 version CAS，内置 user 可改显示名称、固定 self，复制后可调范围；角色目录含编码/说明/排序/状态/时间与成员数，停用立即停止权限投影并撤销成员会话，不能新分配或绑定 PAT，超管可直接移除既有停用角色 | 不装配 | 不装配 | unicore_roles 等（platform@5 增补目录列） | `internal/platform/roles.go`、`internal/platform/operations.go`、[角色需求](feature-roles.md)、[ADR-0059](../adr/ADR-0059-role-catalog-status-and-login-methods.md)、[权限契约](../api/permissions.md) |
 | 菜单与导航授权 | 已实现：共享导航树 CAS + 菜单节点角色补丁（导航 version/expected_role_ids，实际改变角色也递增其版本）；停用模块后保留既有菜单绑定及授权，其他菜单仍可保存；允许显示是配置意图，提示当前账号实际侧栏及多个失败条件；超管默认访问不绕过 surface/隐藏禁用祖先 | 不装配（导航由客户端默认树生成） | 不适用 | unicore_navigation_state | `internal/platform/navigation.go`、`internal/adapter/storage/platformsql/navigation.go`、`packages/web-ui/src/navigation.ts` |
 | 部门治理与数据范围 | 已实现：组织树 + 编码、账号关联负责人（搜索/分页选择、旧姓名兼容）、备注、状态与子树成员计数；停用部门级联隐藏于选择器并撤销子树会话/API 凭据；权限特定五值范围、显式部门 ID（含空部门）、事务读写交集及源/目标转移校验，PAT 单角色 | 不装配部门治理 | 不装配 | unicore_departments（platform@4 档案、@7 负责人账号引用） | `internal/adapter/storage/platformsql/departments.go`、`internal/platform/datascope.go`、[ADR-0058](../adr/ADR-0058-department-profile-status.md)、[ADR-0061](../adr/ADR-0061-department-leader-account.md) |
 | 岗位管理 | 已实现（组织人事岗位，非内容帖子）：编码/名称/在岗人数/排序/状态/创建时间/说明，搜索、状态筛选与行内启停；不新增部门所有权、主岗或有效期 | 不装配 | 不装配 | unicore_posts | `internal/adapter/http/posts.go`、[ADR-0059](../adr/ADR-0059-role-catalog-status-and-login-methods.md) |
@@ -26,7 +26,7 @@
 | 人机验证（Turnstile/腾讯/阿里） | 已实现，设置门控 | 不装配 | 不装配 | security.human_check_* | `internal/platform/humancheck.go` |
 | 登录防护（IP 封禁/会话策略/强制 2FA） | 已实现：会话有效期、用户/管理员空闲时限及管理员绝对上限默认均为 24 小时；超管在账户安全配置，保留旧实例显式值 | 不装配 | 不装配 | settings security.* | `internal/platform/login_guard.go`、`internal/platform/service.go` |
 
-客户端 JWT / Refresh Token 与个人 API 令牌：Platform 已实现；Standalone / CLI 不装配。持久化为 platform@1 的 unicore_api_credentials、unicore_api_refresh_tokens、unicore_api_token_keys；个人中心弹窗的访问令牌分区管理单角色令牌，支持固定有效期、永久、备注、续期和作废；超级管理员管理全部令牌并可代用户签发；创建时先输入用户名或邮箱搜索，空搜索不枚举用户，选择后才加载绑定角色。客户端认证与刷新走独立 API，见 [API 认证](../product/api-authentication.md) 与 [ADR-0044](../adr/ADR-0044-role-bound-personal-tokens.md)。
+客户端 JWT / Refresh Token 与个人 API 令牌：Platform 已实现；Standalone / CLI 不装配。持久化为 platform@1 的 unicore_api_credentials、unicore_api_refresh_tokens、unicore_api_token_keys；个人中心弹窗的访问令牌分区管理单角色令牌，支持固定有效期、永久、备注、续期、作废和删除，以及当前页多选批量作废/删除、逐项结果与失败保留；超级管理员管理全部令牌并可代用户签发；创建时先输入用户名或邮箱搜索，空搜索不枚举用户，选择后才加载绑定角色。客户端认证与刷新走独立 API，见 [API 认证](../product/api-authentication.md) 与 [ADR-0044](../adr/ADR-0044-role-bound-personal-tokens.md)。
 
 ## B. 通知与消息（外部渠道仅 Platform）
 
@@ -152,7 +152,7 @@ Platform 两工作台与 Standalone 两载体共用连续的顶栏/正文背景�
 - 更新兼容性使用 Catalog 世代与完整 SQL 指纹（D5 已解决）；包含迁移的版本需停服备份后人工升级。
 - 实例默认外观（appearance.theme）、bootstrap theme 和外观页面已移除（D13）：单机/桌面外观只走设备级偏好，右上角切换不受影响。
 
-共享表单交互在 Platform 与 Standalone 两载体统一提供上置/浮动标签、六格一次性代码（邮箱/短信/动态口令）、普通图形验证码输入与刷新图片、常驻帮助、失焦校验、按候选数量选控件、范围/出生日期、双端滑块、自动补全、级联、标签与真实文件进度；实体编辑默认使用固定头尾、正文独立滚动的 FormDrawer 表单模式，字段采用单列、固定上置标签、surface 底色与细边框。数据列表统一为工具栏、单层边框表格与分页。认证与安装页使用可辨认的共享输入区域。仅为 UI 能力，无新增身份、短信服务或业务资料持久化；CLI 不适用。见 [表单交互规范](../product/form-interaction.md)。
+共享表单交互在 Platform 与 Standalone 两载体统一提供上置/浮动标签、六格一次性代码（邮箱/短信/动态口令）、普通图形验证码输入与刷新图片、常驻帮助、失焦校验、按候选数量选控件、范围/出生日期、双端滑块、自动补全、级联、标签与真实文件进度；实体编辑默认使用固定头尾、正文独立滚动的 FormDrawer 表单模式，字段采用单列、固定上置标签、surface 底色与细边框。数据列表统一为工具栏、单层边框表格与分页，采用默认 14px 正文、13px 深色表头、收敛的选择/操作列与响应式常用动作；总数、每页条数与数字页码统一放在表格下方右侧，空列表和单页也保留。用户分页接真实 page_size 并保留 URL，角色与岗位在完整目录上分页，筛选/改条数回到第一页。认证与安装页使用可辨认的共享输入区域。仅为 UI 能力，无新增身份、短信服务或业务资料持久化；CLI 不适用。见 [表单交互规范](../product/form-interaction.md)。
 
 | 框架扩展单元 | Platform | Standalone | CLI | 持久化 | 证据 |
 | --- | --- | --- | --- | --- | --- |
@@ -167,4 +167,6 @@ Platform 两工作台与 Standalone 两载体共用连续的顶栏/正文背景�
 | --- | --- | --- | --- | --- | --- |
 | 独立 API 开发者文档 | 条件支持：默认关闭，启用后公开只读 | Web 条件支持；desktop 无 HTTP 端点 | 不适用 | 无新表；启动定向清理退役页面绑定 | [开发者文档](../product/api-reference.md)、[ADR-0054](../adr/ADR-0054-independent-api-reference.md) |
 
-账号与组织治理完善（Platform）：账号、部门、岗位通过 version 拒绝过期草稿；部门停用与账号变更保护实际可登录的恢复超管。角色/部门/岗位成员入口联通带筛选 URL 的账号编辑，列表与导出共享全部筛选，受限目录只读并保留归属，密码重置提供持续可复制结果，375px 组织选择区限制高度。“实际权限”只读说明要求用户和角色查看权限及 userAccess API，展示有效角色、API、菜单及各权限点范围。Standalone Web/desktop 只同步 platform@6 结构，不装配治理；CLI 无 UI/自身持久化。具体边界见 [角色权限](feature-roles.md) 与 [ADR-0060](../adr/ADR-0060-identity-governance-recovery-and-revisions.md)。
+账号与组织治理完善（Platform）：账号、部门、岗位通过 version 拒绝过期草稿；部门停用与账号变更保护实际可登录的恢复超管。角色/部门/岗位成员入口联通带筛选 URL 的账号编辑，列表与导出共享全部筛选，受限目录只读并保留归属，密码重置提供持续可复制结果，375px 组织选择区限制高度。用户详情默认展示资料；“权限诊断”标签要求用户和角色查看权限及 userAccess API，按需展示角色来源与菜单，技术明细折叠 API 和各权限点范围。Standalone Web/desktop 只同步 platform@6 结构，不装配治理；CLI 无 UI/自身持久化。具体边界见 [角色权限](feature-roles.md) 与 [ADR-0060](../adr/ADR-0060-identity-governance-recovery-and-revisions.md)。
+
+角色目录支持除 super_admin 外的当前页多选与受内置/成员/版本校验约束的批量启停、删除。菜单管理使用中性树表与共享拖拽手柄（鼠标、触屏、键盘）；MCP 调用记录使用有界长文本、等高筛选和手机合并摘要。均仅 Platform 装配；共享表格拖拽原语可用于 Standalone 两载体，CLI 无 UI。

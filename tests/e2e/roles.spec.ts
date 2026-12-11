@@ -3,7 +3,7 @@
 // and isolated client appearance; the three-way authorization model (menus,
 // buttons, API operations) stays independent of the permission upper bound.
 import { mkdir } from 'node:fs/promises';
-import { chooseOption, saveRoleEditor, test, expect, installPlatform, adminLogin, workspaceLogin, sdkClient, loginClient, navigate, nodeDisplayLabel, pageNode, menuChain, chainActions, materializedOperations, pageBoot, memberPassword, type Instance } from './fixtures';
+import { openUserEditor, toggleMultiOption, chooseOption, saveRoleEditor, test, expect, installPlatform, adminLogin, workspaceLogin, sdkClient, loginClient, navigate, nodeDisplayLabel, pageNode, menuChain, chainActions, materializedOperations, pageBoot, memberPassword, type Instance } from './fixtures';
 import { operations } from '../../packages/contracts/src/operations.gen';
 
 const adminPassword = 'administrator-password-strong';
@@ -119,11 +119,16 @@ test('custom roles assign through the console, echo the three grant sets and sur
   await page.goto(`${instance.url}/admin/roles`);
   await expect(page.getByRole('heading', { name: '角色权限', exact: true, level: 1 })).toBeVisible();
   await page.getByRole('button', { name: '新建角色', exact: true }).click();
-  const editor = page.getByRole('dialog', { name: '新建角色', exact: true });
+  let editor = page.getByRole('dialog', { name: '新建角色', exact: true });
   // The console has no realm picker: creates are user-realm roles and edits
   // keep the role's own realm.
   await expect(editor.getByLabel('角色域')).toHaveCount(0);
   await editor.getByLabel('角色名称', { exact: true }).fill('记录员');
+  await expect(editor.getByRole('tab')).toHaveCount(0);
+  await editor.getByRole('button', { name: '保存', exact: true }).click();
+  await expect(editor).toHaveCount(0);
+  await page.getByRole('button', { name: '分配权限 记录员', exact: true }).click();
+  editor = page.getByRole('dialog', { name: '分配权限：记录员', exact: true });
   // Overlay scrollbars float above content on macOS instead of reserving a
   // gutter, so interactive elements must stay clear of the rightmost band.
   const clearOfGutter = await editor.evaluate((surface: HTMLElement) => {
@@ -154,21 +159,20 @@ test('custom roles assign through the console, echo the three grant sets and sur
   await page.goto(`${instance.url}/admin/users`);
   const memberRow = page.getByRole('row').filter({ hasText: 'member' });
   const openDialog = async () => {
-    await memberRow.getByRole('button', { name: '操作', exact: true }).click();
-    await page.getByRole('menuitem', { name: '编辑', exact: true }).click();
+    await openUserEditor(page, memberRow);
     return page.getByRole('dialog', { name: '编辑member', exact: true });
   };
   let dialog = await openDialog();
-  await dialog.getByRole('checkbox', { name: '用户', exact: true }).uncheck();
-  await dialog.getByRole('checkbox', { name: '记录员', exact: true }).check();
+  await toggleMultiOption(page, '角色', '用户');
+  await toggleMultiOption(page, '角色', '记录员');
   await dialog.getByRole('button', { name: '保存', exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await loginClient(admin, 'admin', adminPassword);
   const assigned = await admin.web!.users('', 1);
   expect(assigned.items.find(item => item.id === memberID)?.roles).toEqual([recorder!.id]);
   dialog = await openDialog();
-  await expect(dialog.getByRole('checkbox', { name: '记录员', exact: true })).toBeChecked();
-  await expect(dialog.getByRole('checkbox', { name: '用户', exact: true })).not.toBeChecked();
+  await expect(dialog.getByRole('combobox', { name: '角色', exact: true })).toContainText('记录员');
+  await expect(dialog.getByRole('combobox', { name: '角色', exact: true })).not.toContainText('用户');
   await dialog.getByRole('button', { name: '取消', exact: true }).click();
   await expect(dialog).toHaveCount(0);
   // Omitted grant sets keep their values; explicit arrays replace them.
@@ -198,8 +202,8 @@ test('custom roles assign through the console, echo the three grant sets and sur
   const restored = await admin.web!.users('', 1);
   expect(restored.items.find(item => item.id === memberID)?.roles).toEqual([recorder!.id]);
   dialog = await openDialog();
-  await expect(dialog.getByRole('checkbox', { name: '记录员', exact: true })).toBeChecked();
-  await expect(dialog.getByRole('checkbox', { name: '用户', exact: true })).not.toBeChecked();
+  await expect(dialog.getByRole('combobox', { name: '角色', exact: true })).toContainText('记录员');
+  await expect(dialog.getByRole('combobox', { name: '角色', exact: true })).not.toContainText('用户');
   await dialog.getByRole('button', { name: '取消', exact: true }).click();
   await expect(dialog).toHaveCount(0);
 });
@@ -225,9 +229,12 @@ test('restricted administrators keep user administration without role management
   await page.goto(`${instance.url}/admin/roles`);
   await expect(page.getByRole('heading', { name: '角色权限', exact: true, level: 1 })).toBeVisible();
   await expect(page.getByRole('row').filter({ hasText: '内容运营' })).toBeVisible();
-  await page.getByRole('row').filter({ hasText: '内容运营' }).getByRole('button', { name: '编辑角色 内容运营', exact: true }).click();
-  const roleEditor = page.getByRole('dialog', { name: '编辑角色', exact: true });
-  await expect(roleEditor.getByRole('radio', { name: '全部', exact: true })).toBeChecked();
+  await page.getByRole('button', { name: '编辑角色 内容运营', exact: true }).click();
+  const profile = page.getByRole('dialog', { name: '编辑角色', exact: true });
+  await expect(profile.getByRole('combobox', { name: '数据范围', exact: true })).toContainText('全部');
+  await profile.getByRole('button', { name: '取消', exact: true }).click();
+  await page.getByRole('button', { name: '分配权限 内容运营', exact: true }).click();
+  const roleEditor = page.getByRole('dialog', { name: '分配权限：内容运营', exact: true });
   // The advanced catalogue carries the raw points and the super-only locks.
   await roleEditor.getByRole('tab', { name: /高级/ }).click();
   const pointsPanel = roleEditor.getByRole('group', { name: '权限点' });
@@ -254,8 +261,8 @@ test('restricted administrators keep user administration without role management
   await adminDialog.getByLabel('账号', { exact: true }).fill('ops');
   await adminDialog.getByLabel('邮箱', { exact: true }).fill('ops@example.test');
   await adminDialog.getByLabel('初始密码', { exact: true }).fill('ops-password-strong');
-  await adminDialog.getByRole('checkbox', { name: '超级管理员', exact: true }).uncheck();
-  await adminDialog.getByRole('checkbox', { name: '内容运营', exact: true }).check();
+  await toggleMultiOption(page, '角色', '超级管理员');
+  await toggleMultiOption(page, '角色', '内容运营');
   await adminDialog.getByRole('button', { name: '创建管理员', exact: true }).click();
   await expect(adminDialog).toHaveCount(0);
   // A normal member exists for the restricted administrator to toggle.
@@ -363,8 +370,8 @@ test('button-level grants hide note actions while the notes page stays reachable
     // is derived inside the editor, so the buttons, their API operations and
     // the raw points leave together before the save.
     await page.goto(`${instance.url}/admin/roles`);
-    await page.getByRole('row').filter({ hasText: '记录员' }).getByRole('button', { name: '编辑角色 记录员', exact: true }).click();
-    const editDialog = page.getByRole('dialog', { name: '编辑角色', exact: true });
+    await page.getByRole('row').filter({ hasText: '记录员' }).getByRole('button', { name: '分配权限 记录员', exact: true }).click();
+    const editDialog = page.getByRole('dialog', { name: /^分配权限：/, exact: true });
     await editDialog.getByRole('button', { name: `展开或收起 ${labelOf('notes')}`, exact: true }).click();
     // Button groups merge same-label derived nodes, so a partially granted
     // group renders aria-checked="mixed" where Radix cycles a click back to
@@ -382,7 +389,7 @@ test('button-level grants hide note actions while the notes page stays reachable
     await points.getByRole('checkbox', { name: '创建笔记', exact: true }).uncheck();
     await points.getByRole('checkbox', { name: '上传文件', exact: true }).uncheck();
     const keep = materializedOperations('user', ['notes:access', 'notes:update', 'files:access']);
-    await editDialog.getByRole('button', { name: '保存', exact: true }).click();
+    await editDialog.getByRole('button', { name: '保存权限', exact: true }).click();
     await expect(editDialog).toHaveCount(0);
     await loginClient(admin, 'admin', adminPassword);
     const revoked = (await admin.web!.roles()).items.find(item => item.id === recorder.id)!;
@@ -505,13 +512,18 @@ test('custom department scopes echo in the role editor and guard attached depart
   // A role scoped to the child department through the editor.
   await page.goto(`${instance.url}/admin/roles`);
   await page.getByRole('button', { name: '新建角色', exact: true }).click();
-  const editor = page.getByRole('dialog', { name: '新建角色', exact: true });
+  let editor = page.getByRole('dialog', { name: '新建角色', exact: true });
   await editor.getByLabel('角色名称', { exact: true }).fill('区域记录员');
+  await expect(editor.getByRole('tab')).toHaveCount(0);
+  await chooseOption(page, '数据范围', '自定义', editor);
+  await editor.getByRole('group', { name: '自定义部门范围' }).getByRole('checkbox', { name: '前端组' }).check();
+  await editor.getByRole('button', { name: '保存', exact: true }).click();
+  await expect(editor).toHaveCount(0);
+  await page.getByRole('button', { name: '分配权限 区域记录员', exact: true }).click();
+  editor = page.getByRole('dialog', { name: '分配权限：区域记录员', exact: true });
   await editor.getByRole('tab', { name: /高级/ }).click();
   const pointsPanel = editor.getByRole('group', { name: '权限点' });
   await pointsPanel.getByRole('checkbox', { name: '使用我的笔记', exact: true }).check();
-  await editor.getByRole('radio', { name: '自定义', exact: true }).click();
-  await editor.getByRole('group', { name: '自定义部门范围' }).getByRole('checkbox', { name: '前端组' }).check();
   await saveRoleEditor(editor, page);
   await expect(editor).toHaveCount(0);
   await loginClient(admin, 'admin', adminPassword);
@@ -519,14 +531,17 @@ test('custom department scopes echo in the role editor and guard attached depart
   const scoped = roles.items.find(item => item.name === '区域记录员');
   expect(scoped?.data_scope).toBe('custom');
   expect(scoped?.department_ids).toEqual([child!.id]);
-  // Reopening the editor echoes the granted point, the scope and the department selection.
-  await page.getByRole('row').filter({ hasText: '区域记录员' }).getByRole('button', { name: '编辑角色 区域记录员', exact: true }).click();
-  const editDialog = page.getByRole('dialog', { name: '编辑角色', exact: true });
-  await expect(editDialog.getByRole('radio', { name: '自定义', exact: true })).toBeChecked();
+  // Profile and authorization drawers independently echo the saved scope and grants.
+  await page.getByRole('button', { name: '编辑角色 区域记录员', exact: true }).click();
+  const profile = page.getByRole('dialog', { name: '编辑角色', exact: true });
+  await expect(profile.getByRole('combobox', { name: '数据范围', exact: true })).toContainText('自定义');
+  await expect(profile.getByRole('group', { name: '自定义部门范围' }).getByRole('checkbox', { name: '前端组' })).toBeChecked();
+  await profile.getByRole('button', { name: '取消', exact: true }).click();
+  await page.getByRole('button', { name: '分配权限 区域记录员', exact: true }).click();
+  const editDialog = page.getByRole('dialog', { name: /^分配权限：/, exact: true });
   await editDialog.getByRole('tab', { name: /高级/ }).click();
   const echoPanel = editDialog.getByRole('group', { name: '权限点' });
   await expect(echoPanel.getByRole('checkbox', { name: '使用我的笔记', exact: true })).toBeChecked();
-  await expect(editDialog.getByRole('group', { name: '自定义部门范围' }).getByRole('checkbox', { name: '前端组' })).toBeChecked();
   await editDialog.getByRole('button', { name: '取消', exact: true }).click();
   // The user console attaches the child department and resolves its name in the list.
   await page.goto(`${instance.url}/admin/users`);
@@ -540,7 +555,7 @@ test('custom department scopes echo in the role editor and guard attached depart
   await expect(userDialog).toHaveCount(0);
   const row = page.getByRole('row').filter({ hasText: 'deptmember' });
   await expect(row).toBeVisible();
-  await expect(row.getByText('前端组')).toBeVisible();
+  await expect(row.getByText('前端组', { exact: true }).or(row.getByText('前端组 · 用户', { exact: true })).filter({ visible: true })).toBeVisible();
   await loginClient(admin, 'admin', adminPassword);
   const users = await admin.web!.users('', 1);
   expect(users.items.find(item => item.username === 'deptmember')?.department_id).toBe(child!.id);
@@ -849,23 +864,25 @@ test('stopped management memberships protect credentials until a super administr
     const opsRow = ops.getByRole('row').filter({ hasText: 'protected-member@example.test' });
     await opsRow.getByRole('button', { name: '操作', exact: true }).click();
     await expect(ops.getByRole('menuitem', { name: '重置密码', exact: true })).toHaveCount(0);
-    await ops.getByRole('menuitem', { name: '编辑', exact: true }).click();
+    await openUserEditor(ops, opsRow);
     const opsEditor = ops.getByRole('dialog', { name: '编辑protected-member', exact: true });
     await expect(opsEditor.getByLabel('邮箱', { exact: true })).toHaveAttribute('readonly', '');
-    await expect(opsEditor.getByRole('checkbox', { name: management.name, exact: true })).toBeChecked();
-    await expect(opsEditor.getByRole('checkbox', { name: management.name, exact: true })).toBeDisabled();
-    await expect(opsEditor.getByRole('checkbox', { name: '用户', exact: true })).toBeDisabled();
+    await expect(opsEditor.getByRole('combobox', { name: '角色', exact: true })).toContainText(management.name);
+    await expect(opsEditor.getByRole('combobox', { name: '角色', exact: true })).toContainText('用户');
+    await expect(opsEditor.getByRole('combobox', { name: '角色', exact: true })).toBeDisabled();
     await opsEditor.getByRole('button', { name: '取消', exact: true }).click();
     await expect(opsEditor).toHaveCount(0);
 
     await adminLogin(page, instance.url, 'admin', adminPassword);
     await page.goto(`${instance.url}/admin/users`);
     const targetRow = page.getByRole('row').filter({ hasText: 'protected-member@example.test' });
-    await targetRow.getByRole('button', { name: '操作', exact: true }).click();
-    await page.getByRole('menuitem', { name: '编辑', exact: true }).click();
+    await openUserEditor(page, targetRow);
     const editor = page.getByRole('dialog', { name: '编辑protected-member', exact: true });
     await expect(editor.getByLabel('邮箱', { exact: true })).not.toHaveAttribute('readonly', '');
-    await editor.getByRole('checkbox', { name: management.name, exact: true }).uncheck();
+    await editor.getByRole('combobox', { name: '角色', exact: true }).click();
+    await expect(page.getByRole('option', { name: `${management.name} 已停用`, exact: true })).toHaveAttribute('aria-selected', 'true');
+    await page.getByRole('option', { name: `${management.name} 已停用`, exact: true }).click();
+    await page.keyboard.press('Escape');
     await editor.getByRole('button', { name: '保存', exact: true }).click();
     await expect(editor).toHaveCount(0);
     const ordinary = (await admin.web!.users('protected-member', 1)).items.find(user => user.id === target.id)!;
@@ -877,10 +894,11 @@ test('stopped management memberships protect credentials until a super administr
     await ops.reload();
     await opsRow.getByRole('button', { name: '操作', exact: true }).click();
     await expect(ops.getByRole('menuitem', { name: '重置密码', exact: true })).toBeVisible();
-    await ops.getByRole('menuitem', { name: '编辑', exact: true }).click();
+    await openUserEditor(ops, opsRow);
     await expect(opsEditor.getByLabel('邮箱', { exact: true })).not.toHaveAttribute('readonly', '');
-    await expect(opsEditor.getByRole('checkbox', { name: management.name, exact: true })).not.toBeChecked();
-    await expect(opsEditor.getByRole('checkbox', { name: management.name, exact: true })).toBeDisabled();
+    await expect(opsEditor.getByRole('combobox', { name: '角色', exact: true })).not.toContainText(management.name);
+    await expect(opsEditor.getByRole('combobox', { name: '角色', exact: true })).toContainText('用户');
+    await expect(opsEditor.getByRole('combobox', { name: '角色', exact: true })).toBeDisabled();
     await opsEditor.getByRole('button', { name: '取消', exact: true }).click();
     await expect(opsEditor).toHaveCount(0);
     await opsApi.web!.resetUserPassword(target.id, { password: 'ordinary-password-strong' });

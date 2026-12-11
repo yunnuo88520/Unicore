@@ -54,7 +54,7 @@ test('workspace consoles render and create users', async ({ page, instance }, in
   await page.getByLabel('邮箱', { exact: true }).fill('member@example.test');
   await page.getByLabel('初始密码', { exact: true }).fill('test-password-strong');
   await page.getByRole('button', { name: '创建用户', exact: true }).click();
-  await expect(page.getByRole('cell', { name: 'member', exact: true })).toBeVisible();
+  await expect(page.getByRole('cell').filter({ has: page.getByText('member', { exact: true }) })).toBeVisible();
 });
 
 test('site settings survive logout and captcha login', async ({ page, instance }, info) => {

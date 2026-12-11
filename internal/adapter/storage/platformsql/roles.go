@@ -503,7 +503,7 @@ func (r *Repository) CreateRole(ctx context.Context, input contracts.RoleSaveInp
 }
 
 // UpdateRole edits name, grants and the data scope. The builtin user role keeps
-// its name and personal-only scope but may be re-granted; super_admin is
+// its personal-only scope but may be renamed and re-granted; super_admin is
 // immutable; a role never moves between realms. Omitted grant arrays keep the
 // current authorization; an explicit empty array clears it, so an empty
 // authorization is a real state and never "all".
@@ -617,9 +617,6 @@ func (r *Repository) UpdateRole(ctx context.Context, id string, input contracts.
 	departments, err := r.validateScopeDepartments(ctx, tx, scope, departmentIDs)
 	if err != nil {
 		return contracts.Role{}, err
-	}
-	if before.Builtin {
-		name = before.Name
 	}
 	result, err := r.Store.Exec(ctx, tx, "UPDATE unicore_roles SET code=?,name=?,data_scope=?,description=?,sort=?,enabled=?,updated_at=?,version=version+1 WHERE id=? AND version=?", code, name, scope, description, sort, boolInt(enabled), time.Now().Unix(), id, *input.Version)
 	if err != nil {

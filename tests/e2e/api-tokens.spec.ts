@@ -50,7 +50,8 @@ test('role-bound personal tokens support issuance, renewal and global revocation
   await expect(row.getByText('永久', { exact: true })).toBeVisible();
   await expect(row.getByText('Nightly export', { exact: true })).toBeVisible();
   expect(await page.locator('input').evaluateAll(elements => elements.some(element => (element as HTMLInputElement).value.startsWith('ucp_')))).toBe(false);
-  await row.getByRole('button', { name: '续期', exact: true }).click();
+  await row.getByRole('button', { name: '操作：Browser API reader', exact: true }).click();
+  await page.getByRole('menuitem', { name: '续期', exact: true }).click();
   dialog = page.getByRole('dialog', { name: '续期访问令牌', exact: true });
   await dialog.getByRole('combobox', { name: '有效期', exact: true }).click();
   await page.getByRole('option', { name: '7 天', exact: true }).click();
@@ -121,12 +122,23 @@ test('role-bound personal tokens support issuance, renewal and global revocation
   await dialog.getByRole('button', { name: '生成令牌', exact: true }).click();
   await expect(dialog.getByLabel('新访问令牌', { exact: true })).toBeVisible();
   await dialog.getByRole('button', { name: '完成', exact: true }).click();
-  await page.getByRole('row', { name: /Browser API reader/ }).getByRole('button', { name: '作废', exact: true }).click();
+  await page.getByRole('row', { name: /Browser API reader/ }).getByRole('button', { name: '操作：Browser API reader', exact: true }).click();
+  await page.getByRole('menuitem', { name: '作废', exact: true }).click();
   const confirm = page.getByRole('alertdialog', { name: '作废访问令牌', exact: true });
   await confirm.getByRole('button', { name: '确认作废', exact: true }).click();
   await expect(confirm).toHaveCount(0);
   await expect(client.call('listNotes')).rejects.toMatchObject({ code: 'AUTH_REQUIRED' });
-  await expect(page.getByRole('row', { name: /Browser API reader/ }).getByRole('button', { name: '续期', exact: true })).toBeDisabled();
+  await page.getByRole('row', { name: /Browser API reader/ }).getByRole('button', { name: '操作：Browser API reader', exact: true }).click();
+  await expect(page.getByRole('menuitem', { name: '续期', exact: true })).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await page.getByRole('checkbox', { name: '选择本页令牌' }).check();
+  await page.getByRole('button', { name: '删除选中项', exact: true }).click();
+  const removal = page.getByRole('dialog', { name: '批量删除访问令牌', exact: true });
+  await removal.getByRole('button', { name: '确认删除', exact: true }).click();
+  await expect(removal).toContainText('成功 2 项，跳过 0 项，失败 0 项。');
+  await removal.getByRole('button', { name: '关闭', exact: true }).click();
+  await expect(page.getByText('暂无访问令牌', { exact: true })).toBeVisible();
+  expect((await admin.web!.adminPersonalTokens()).total).toBe(0);
   // The same real management page renders translated forms with a small viewport.
   await page.evaluate(() => {
     const key = 'unicore.preferences.v1';

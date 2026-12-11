@@ -28,3 +28,12 @@ it('keeps tables isolated and keeps decoding strict for stored values', () => {
   expect(other.result.current.columnVisibility).toEqual({ a: true, b: true });
   expect(getPreferences().hiddenColumns).toEqual({ users: ['b'], mixed: ['a'] });
 });
+
+it('allows default hidden columns to be shown and remembers an explicit all-visible choice', () => {
+  const first = renderHook(() => useColumnVisibility('users', columns, ['b']));
+  expect(first.result.current.columnVisibility.b).toBe(false);
+  act(() => first.result.current.toggle('b', true));
+  first.unmount();
+  const reopened = renderHook(() => useColumnVisibility('users', columns, ['b']));
+  expect(reopened.result.current.columnVisibility.b).toBe(true);
+});

@@ -151,7 +151,6 @@ function FileCatalogPanel({ client, metadata }: Pick<PageProps, 'client' | 'meta
   const resetPage = (apply: (value: string) => void) => (value: string) => { apply(value); setPage(1); rowSelection.clear(); };
   return <div className="flex min-w-0 flex-col gap-4">
     <DataTableToolbar
-      summary={{ label: t('文件总数'), value: list.data?.total ?? 0 }}
       search={{ label: t('搜索文件'), placeholder: t('文件名、文件 ID 或上传者'), value: search, maxLength: 200, onChange: value => { setSearch(value); setPage(1); rowSelection.clear(); } }}
       actions={<FilesViewSwitch view={view} onView={next => { setView(next); rowSelection.clear(); }} />}>
       <FilesFilters locationID={locationID} onLocation={resetPage(setLocationID)}

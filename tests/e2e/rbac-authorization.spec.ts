@@ -1,6 +1,6 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Framework menu/action/API grants exercised through the demo consumer.
-import { test, expect, installPlatform, sdkClient, loginClient, workspaceLogin, adminLogin, memberPassword } from './fixtures';
+import { test, expect, toggleMultiOption, installPlatform, sdkClient, loginClient, workspaceLogin, adminLogin, memberPassword } from './fixtures';
 
 test('menu, action and API revocations remain independent across role edits', async ({ page, instance }) => {
  test.setTimeout(90000);
@@ -66,12 +66,17 @@ test('an administrator grants the notes page through the role editor UI and the 
   // cascades its buttons, API operations and implied points into one save.
   await page.goto(`${instance.url}/admin/roles`);
   await page.getByRole('button', { name: '新建角色', exact: true }).click();
-  const editor = page.getByRole('dialog', { name: '新建角色', exact: true });
+  let editor = page.getByRole('dialog', { name: '新建角色', exact: true });
   await editor.getByLabel('角色名称', { exact: true }).fill('笔记运营');
+  await expect(editor.getByRole('tab')).toHaveCount(0);
+  await editor.getByRole('button', { name: '保存', exact: true }).click();
+  await expect(editor).toHaveCount(0);
+  await page.getByRole('button', { name: '分配权限 笔记运营', exact: true }).click();
+  editor = page.getByRole('dialog', { name: '分配权限：笔记运营', exact: true });
   await editor.getByRole('checkbox', { name: '我的笔记', exact: true }).check();
   await editor.getByRole('button', { name: '展开或收起 我的笔记', exact: true }).click();
   await editor.getByRole('checkbox', { name: '创建笔记', exact: true }).check();
-  await editor.getByRole('button', { name: '保存', exact: true }).click();
+  await editor.getByRole('button', { name: '保存权限', exact: true }).click();
   await expect(editor).toHaveCount(0);
   // The member account is created in the user console; the role chip group
   // swaps the builtin default for the new role.
@@ -81,8 +86,8 @@ test('an administrator grants the notes page through the role editor UI and the 
   await userDialog.getByLabel('账号', { exact: true }).fill('ui-publisher');
   await userDialog.getByLabel('邮箱', { exact: true }).fill('ui-publisher@example.test');
   await userDialog.getByLabel('初始密码', { exact: true }).fill(memberPassword);
-  await userDialog.getByRole('checkbox', { name: '用户', exact: true }).uncheck();
-  await userDialog.getByRole('checkbox', { name: '笔记运营', exact: true }).check();
+  await toggleMultiOption(page, '角色', '用户');
+  await toggleMultiOption(page, '角色', '笔记运营');
   await userDialog.getByRole('button', { name: '创建用户', exact: true }).click();
   await expect(userDialog).toHaveCount(0);
   // The administrator session rides the same browser context: drop it so the

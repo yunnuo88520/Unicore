@@ -11,6 +11,7 @@ export const controlMessagesZh = defineMessages({
   'Remove {{label}}': '移除{{label}}', 'Choose files': '选择文件', 'Or drop files here': '或将文件拖放到此处',
   'No results': '无匹配结果', 'Commands': '命令', 'Search commands': '搜索命令',
   'Clear selection': '清除选择', 'Searching…': '正在搜索…', 'Retry': '重试',
+  'Select options': '请选择', 'Search options': '搜索选项', 'Done': '完成', '{{count}} more selected': '另有 {{count}} 项已选',
   'Minimum': '最小值', 'Maximum': '最大值', 'Minimum {{label}}': '{{label}}下限', 'Maximum {{label}}': '{{label}}上限',
   'This tag already exists': '此标签已存在', 'Use at most {{count}} tags': '最多添加 {{count}} 个标签', 'Press Enter to add a tag': '按回车添加标签', 'Level {{level}}': '第 {{level}} 级',
   'Any file type': '不限文件类型', 'Up to {{size}} MB per file': '每个文件最大 {{size}} MB', 'No size limit': '未限制大小', 'Queued': '等待上传',

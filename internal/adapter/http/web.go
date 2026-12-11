@@ -583,7 +583,7 @@ func mountWeb(api chi.Router, config Config) {
 			if page > 100000 {
 				page = 100000
 			}
-			if size < 1 || size > 50 {
+			if size < 1 || size > 100 {
 				size = 20
 			}
 			query, err := userListQuery(r, page, size)

@@ -1,7 +1,7 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Real account/organization governance regression flows in desktop and 375px viewports.
 import { mkdir } from 'node:fs/promises';
-import { test, expect, installPlatform, adminLogin, sdkClient, loginClient, memberPassword, menuChain, chainActions, chooseOption } from './fixtures';
+import { openUserEditor, test, expect, toggleMultiOption, installPlatform, adminLogin, sdkClient, loginClient, memberPassword, menuChain, chainActions, chooseOption } from './fixtures';
 
 const password = 'administrator-password-strong';
 test.setTimeout(120000);
@@ -22,8 +22,7 @@ test('filtered export and duplicate email errors stay consistent with the accoun
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: '导出用户', exact: true }).click()]);
   expect(new URL((await response).url()).searchParams.get('status')).toBe('disabled');
   expect(download.suggestedFilename()).toBe('users.xlsx');
-  await row.getByRole('button', { name: '操作', exact: true }).click();
-  await page.getByRole('menuitem', { name: '编辑', exact: true }).click();
+  await openUserEditor(page, row);
   const editor = page.getByRole('dialog');
   await editor.getByRole('textbox', { name: '邮箱', exact: true }).fill('admin@example.test');
   await editor.getByRole('button', { name: '保存', exact: true }).click();
@@ -50,8 +49,7 @@ test('restricted directory access preserves assignments and a large mobile tree 
   await page.goto(`${instance.url}/admin/users`);
   const row = page.getByRole('row').filter({ hasText: 'restricted-member' });
   await expect(row).toContainText('受限研发部');
-  await row.getByRole('button', { name: '操作', exact: true }).click();
-  await page.getByRole('menuitem', { name: '编辑', exact: true }).click();
+  await openUserEditor(page, row);
   const editor = page.getByRole('dialog');
   await expect(editor.getByRole('combobox', { name: '部门', exact: true })).toBeDisabled();
   await expect(editor.getByRole('combobox', { name: '部门', exact: true })).toContainText('受限研发部');
@@ -79,10 +77,9 @@ test('stale account draft cannot restore revoked roles and requires explicit rel
   const target = await api.web!.createUser({ username: 'stale-member', email: 'stale@example.test', password: memberPassword, role_ids: ['user', elevated.id] });
   await adminLogin(page, instance.url, 'admin', password);
   await page.goto(`${instance.url}/admin/users`);
-  await page.getByRole('row').filter({ hasText: 'stale-member' }).getByRole('button', { name: '操作', exact: true }).click();
-  await page.getByRole('menuitem', { name: '编辑', exact: true }).click();
+  await openUserEditor(page, page.getByRole('row').filter({ hasText: 'stale-member' }));
   const editor = page.getByRole('dialog');
-  await expect(editor.getByRole('checkbox', { name: '临时管理员', exact: true })).toBeChecked();
+  await expect(editor.getByRole('combobox', { name: '角色', exact: true })).toContainText('临时管理员');
   await api.web!.updateUser(target.id, { version: target.version, status: 'active', role_ids: ['user'] });
   await editor.getByRole('textbox', { name: '昵称', exact: true }).fill('保留的旧草稿');
   await editor.getByRole('button', { name: '保存', exact: true }).click();
@@ -92,7 +89,7 @@ test('stale account draft cannot restore revoked roles and requires explicit rel
   expect((await api.web!.users('stale-member', 1)).items[0].roles).toEqual(['user']);
   await editor.getByRole('button', { name: '重新读取', exact: true }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: '重新读取', exact: true }).click();
-  await expect(editor.getByRole('checkbox', { name: '临时管理员', exact: true })).not.toBeChecked();
+  await expect(editor.getByRole('combobox', { name: '角色', exact: true })).not.toContainText('临时管理员');
   await editor.getByRole('textbox', { name: '昵称', exact: true }).fill('重新确认昵称');
   await editor.getByRole('button', { name: '保存', exact: true }).click();
   await expect(editor).toHaveCount(0);
@@ -142,9 +139,11 @@ test('role members lead to account editing and password reset has a persistent r
   await expect(page).toHaveURL(new RegExp(`role_id=${role.id}`));
   const row = page.getByRole('row').filter({ hasText: member.username });
   await row.getByRole('button', { name: '操作', exact: true }).click();
-  await page.getByRole('menuitem', { name: '实际权限', exact: true }).click();
+  await page.getByRole('menuitem', { name: '查看详情', exact: true }).click();
   let dialog = page.getByRole('dialog');
+  await dialog.getByRole('tab', { name: '权限诊断', exact: true }).click();
   await expect(dialog.getByText('权限来源', { exact: true })).toBeVisible();
+  await dialog.getByText('技术明细', { exact: true }).click();
   await expect(dialog.getByRole('heading', { name: '各权限点的数据范围', exact: true })).toBeVisible();
   await dialog.getByRole('button', { name: '关闭', exact: true }).click();
   await row.getByRole('button', { name: '操作', exact: true }).click();
@@ -162,10 +161,9 @@ test('role members lead to account editing and password reset has a persistent r
   await mkdir('build/acceptance/identity', { recursive: true });
   await page.screenshot({ path: `build/acceptance/identity/${info.project.name}-password-result.png`, fullPage: true });
   await dialog.getByRole('button', { name: '关闭', exact: true }).click();
-  await row.getByRole('button', { name: '操作', exact: true }).click();
-  await page.getByRole('menuitem', { name: '编辑', exact: true }).click();
+  await openUserEditor(page, row);
   dialog = page.getByRole('dialog');
-  await dialog.getByRole('checkbox', { name: '回收角色', exact: true }).uncheck();
+  await toggleMultiOption(page, '角色', '回收角色');
   await dialog.getByRole('button', { name: '保存', exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole('row').filter({ hasText: member.username })).toHaveCount(0);

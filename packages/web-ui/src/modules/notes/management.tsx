@@ -90,7 +90,6 @@ export default function NoteManagementPage({ client, metadata }: PageProps) {
   const { columnVisibility, menu, toggle } = useColumnVisibility('note-management',
     compactHiddenColumns.map(id => ({ id, label: t(columnLabels[id]) })));
   const refresh = () => cache.invalidateQueries({ queryKey: ['note-management'] });
-  const filtered = !!(filter.search || filter.status);
   const firstPage = () => setPagination(current => current.pageIndex === 0 ? current : { ...current, pageIndex: 0 });
   const mutation = useMutation({
     mutationFn: ({ note, status }: Mutation) => status ? web!.updateNoteManagementStatus(note.owner_id, note.id, { status, version: note.version }) : web!.deleteManagedNote(note.owner_id, note.id, note.version),
@@ -127,9 +126,6 @@ export default function NoteManagementPage({ client, metadata }: PageProps) {
   });
   return <div className="flex min-w-0 flex-col gap-4">
       <DataTableToolbar
-        summary={{ label: filtered ? t('筛选结果') : t('笔记总数'), value: <span role="status">
-          {list.isFetching ? t('加载中…') : list.data ? t('共 {{count}} 条', { count: list.data.total }) : '–'}
-        </span> }}
         search={{ label: t('搜索标题或作者'), placeholder: t('搜索'), value: search, maxLength: 128,
           onChange: value => { setSearch(value); firstPage(); } }}
         columnMenu={{ entries: menu, onToggle: toggle }}>
@@ -139,7 +135,7 @@ export default function NoteManagementPage({ client, metadata }: PageProps) {
       </DataTableToolbar>
       <DataTable table={table} pending={list.isPending} busy={list.isFetching} error={list.error} onRetry={() => void list.refetch()}
         compactHiddenColumns={compactHiddenColumns} empty={{ icon: NotebookPen, title: t('没有符合条件的笔记') }} />
-      <DataTablePagination table={table} disabled={list.isFetching} />
+      <DataTablePagination table={table} total={list.data?.total ?? 0} disabled={list.isFetching} />
     {web && opened && canPreview && <ManagedNoteDialog web={web} opened={opened}
       edit={canEdit && opened.edit} onClose={() => setOpened(null)} onSaved={() => { setOpened(null); void refresh(); }} />}
     {confirm && <ConfirmDialog

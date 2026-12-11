@@ -1,20 +1,43 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Interactive synthetic base-family examples, with real controlled state.
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import themeTokens from '../../../../theme/src/resolved.gen.json';
-import { Plus, Settings2 } from 'lucide-react';
+import { Plus, Settings2, Sparkles } from 'lucide-react';
 import { Alert, Avatar, Badge, Breadcrumb, BreadcrumbItem, BreadcrumbSeparator, Button, Checkbox, ConfirmDialog, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Drawer, DrawerContent, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, FormDrawer, Input, Kbd, Label, Modal, NativeSelect, Popover, PopoverContent, PopoverTrigger, Progress, RadioGroup, RadioGroupItem, Separator, SimpleSelect, Skeleton, Switch, Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow, Tabs, Textarea, Tooltip, useMessage } from '@unicore/ui';
 import { AppField, AppForm, AppFormBody, AppFormFooter, useAppForm } from '@unicore/form';
-import { Accordion, Announcement, ButtonGroup, Carousel, CloseButton, ColorPicker, Combobox, CommandPalette, ContextMenu, Counter, FileUploadDropzone, IconButton, InputOTP, Cascader, RangeSlider, TagInput, LinkButton, Meter, Notification, NumberField, Pagination, SearchField, SegmentedControl, Slider, SocialButton, Spinner, TagGroup, TimeField, TreeView } from '@unicore/ui/controls';
+import { Accordion, Announcement, ButtonGroup, Carousel, CloseButton, ColorPicker, Combobox, CommandPalette, ContextMenu, Counter, FileUploadDropzone, IconButton, InputOTP, Cascader, RangeSlider, TagInput, LinkButton, Meter, Notification, NotificationViewport, NumberField, Pagination, SearchField, SegmentedControl, Slider, SocialButton, Spinner, TagGroup, TimeField, TreeView, type NotificationPosition } from '@unicore/ui/controls';
 import { BirthDatePicker, DateCalendar, DatePicker, MeetingScheduler, type DateRange } from '@unicore/ui/calendar';
 import { t, useLocale } from '../../i18n';
 import { baseIds, type BaseId } from './catalog';
 import { Sample, Feedback } from './frame';
 
+type PreviewNotification = { id: string; variant: 'information' | 'success' | 'error' | 'avatar' | 'actions' | 'icon' };
+
 export function BaseDemo({ id }: { id: BaseId }) {
   const locale = useLocale(); const message = useMessage();
   const [text, setText] = useState(''); const [number, setNumber] = useState<number | ''>(42); const [flag, setFlag] = useState(false); const [open, setOpen] = useState(false); const [selection, setSelection] = useState('one'); const [ids, setIds] = useState<string[]>([]); const [expanded, setExpanded] = useState<string[]>([]); const [date, setDate] = useState('2026-11-13'); const [range, setRange] = useState<DateRange | null>(null); const [calendarRange, setCalendarRange] = useState<Partial<DateRange>>({}); const [zone, setZone] = useState('UTC'); const [cycle, setCycle] = useState<'h12' | 'h23'>('h23'); const [modalType, setModalType] = useState('dialog'); const [price, setPrice] = useState<readonly [number, number]>([20, 80]);
+  const [notifications, setNotifications] = useState<PreviewNotification[]>([]); const [notificationPosition, setNotificationPosition] = useState<NotificationPosition>('top-right'); const notificationSequence = useRef(0);
   const options = [{ value: 'one', label: t('选项一') }, { value: 'two', label: t('选项二') }, { value: 'three', label: t('选项三'), disabled: true }];
+  const notificationPositions: Array<{ value: NotificationPosition; label: string }> = [
+    { value: 'top-left', label: t('左上') }, { value: 'top-center', label: t('顶部中心') }, { value: 'top-right', label: t('右上') },
+    { value: 'bottom-left', label: t('左下') }, { value: 'bottom-center', label: t('底部中心') }, { value: 'bottom-right', label: t('右下') },
+  ];
+  const addNotification = (variant: PreviewNotification['variant']) => setNotifications(current => [...current.slice(-4), { id: String(++notificationSequence.current), variant }]);
+  const closeNotification = (id: string) => setNotifications(current => current.filter(item => item.id !== id));
+  const renderNotification = (item: PreviewNotification) => {
+    const deadline = { autoDismissDuration: 8000, onDismiss: () => closeNotification(item.id) };
+    switch (item.variant) {
+      case 'information': return <Notification key={item.id} {...deadline} status="information" title={t('新版本可用')} description={t('刷新以开始使用最新更新。')} />;
+      case 'success': return <Notification key={item.id} {...deadline} status="success" title={t('更改已保存')} description={t('工作空间设置已更新。')} />;
+      case 'error': return <Notification key={item.id} {...deadline} status="error" title={t('上传失败')} description={t('请检查文件大小并重试。')} />;
+      case 'avatar': return <Notification key={item.id} {...deadline} status="information" avatar={{ alt: t('示例用户'), initials: 'LS', presence: 'busy' }} title={t('示例用户')} timestamp={t('刚刚')} description={t('在启动清单中提到了你。')} />;
+      case 'actions': return <Notification key={item.id} {...deadline} status="information" title={t('备份已就绪')} description={t('最新的工作空间备份已可下载。')} actions={[
+        { id: 'later', label: t('稍后'), variant: 'secondary', onClick: () => closeNotification(item.id) },
+        { id: 'download', label: t('下载'), variant: 'primary', onClick: () => { closeNotification(item.id); message.success(t('本地操作示例')); } },
+      ]} />;
+      case 'icon': return <Notification key={item.id} {...deadline} status="success" icon={Sparkles} title={t('自定义图标')} description={t('使用任意图标组件。')} />;
+    }
+  };
   const action = (value: string) => { setText(value); setNumber(value.length); };
   const feedback = text && ['button', 'command-palette', 'context-menu', 'dropdown', 'file-upload'].includes(id) ? <Feedback>{text}</Feedback> : null;
   let demo: ReactNode;
@@ -46,7 +69,8 @@ export function BaseDemo({ id }: { id: BaseId }) {
     case 'link-button': demo = <LinkButton href="#catalog-top">{t('返回顶部')}</LinkButton>; break;
     case 'meter': demo = <Meter label={t('进度')} value={Number(number)} />; break;
     case 'modal': demo = <><div className="flex flex-wrap gap-2">{['dialog','modal','confirm'].map(kind => <Button key={kind} variant="secondary" onClick={() => { setModalType(kind); setOpen(true); }}>{kind}</Button>)}</div><Dialog open={open && modalType === 'dialog'} onOpenChange={setOpen}><DialogContent><DialogHeader><DialogTitle>{t('对话框标题')}</DialogTitle><DialogDescription>{t('对话框正文文案，用于检查排版与按钮顺序。')}</DialogDescription></DialogHeader><Input aria-label={t('名称')} value={text} onChange={event => setText(event.target.value)} /><DialogFooter><Button variant="secondary" onClick={() => setOpen(false)}>{t('取消')}</Button><Button onClick={() => { setFlag(true); setOpen(false); }}>{t('保存')}</Button></DialogFooter></DialogContent></Dialog>{open && modalType === 'modal' && <Modal title={t('模态框标题')} onClose={() => setOpen(false)}><Input aria-label={t('名称')} value={text} onChange={event => setText(event.target.value)} /><Button onClick={() => { setFlag(true); setOpen(false); }}>{t('保存')}</Button></Modal>}{open && modalType === 'confirm' && <ConfirmDialog title={t('确认删除这条记录？')} description={t('仅删除本页的合成输入。')} confirmLabel={t('确认删除')} cancelLabel={t('取消')} danger pending={false} onConfirm={() => { setText(''); setFlag(true); setOpen(false); }} onCancel={() => setOpen(false)} />}</>; break;
-    case 'notification': demo = flag ? <Button onClick={() => setFlag(false)}>{t('重置')}</Button> : <Notification title={t('通知')} onDismiss={() => setFlag(true)} dismissLabel={t('关闭')} action={<Button size="sm" onClick={() => setFlag(true)}>{t('已读')}</Button>}>{t('合成示例：仅修改本页内存状态，不连接服务。')}</Notification>; break;
+    case 'notification': demo = flag ? <Button onClick={() => setFlag(false)}>{t('重置')}</Button> : <Notification status="success" title={t('更改已保存')} description={t('工作空间设置已更新。')} timestamp={t('刚刚')} onDismiss={() => setFlag(true)} dismissLabel={t('关闭')} actions={[{ id: 'view', label: t('查看'), variant: 'secondary', onClick: () => setFlag(true) }]} />; break;
+    case 'notification-viewport': demo = <><div className="flex flex-wrap items-end gap-2"><SimpleSelect label={t('通知位置')} value={notificationPosition} onChange={value => setNotificationPosition(value as NotificationPosition)} options={notificationPositions} /><Button variant="secondary" onClick={() => addNotification('information')}>{t('信息通知')}</Button><Button variant="secondary" onClick={() => addNotification('success')}>{t('成功通知')}</Button><Button variant="secondary" onClick={() => addNotification('error')}>{t('错误通知')}</Button><Button variant="secondary" onClick={() => addNotification('avatar')}>{t('带头像的通知')}</Button><Button variant="secondary" onClick={() => addNotification('actions')}>{t('带操作的通知')}</Button><Button variant="secondary" onClick={() => addNotification('icon')}>{t('自定义图标通知')}</Button></div><NotificationViewport position={notificationPosition}>{notifications.map(renderNotification)}</NotificationViewport></>; break;
     case 'number-field': demo = <NumberField label={t('数量')} value={number} onValueChange={setNumber} min={0} max={100} />; break;
     case 'pagination': demo = <Pagination current={Math.max(1, Number(number) % 8)} total={8} onPageChange={setNumber} />; break;
     case 'popover': demo = <Popover><PopoverTrigger asChild><Button>{t('打开气泡')}</Button></PopoverTrigger><PopoverContent><Label htmlFor="preview-popover">{t('名称')}</Label><Input id="preview-popover" value={text} onChange={event => setText(event.target.value)} /></PopoverContent></Popover>; break;

@@ -2,6 +2,7 @@
 // Description: Independent reusable controls; host integration may re-export this barrel.
 export * from './actions';
 export * from './feedback';
+export * from './notification';
 export * from './accordion';
 export * from './fields';
 export * from './selection';

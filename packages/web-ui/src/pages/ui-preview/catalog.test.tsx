@@ -12,13 +12,14 @@ import GridSection from './grid';
 import FoundationsSection from './foundations';
 afterEach(cleanup);
 describe('explicit catalog coverage', () => {
-  it('registers exactly 49 base + 19 chart + 20 composite families, with grid counted once', () => {
-    expect(baseIds).toHaveLength(49); expect(chartIds).toHaveLength(19); expect(compositeIds).toHaveLength(20);
-    expect(catalogItems).toHaveLength(2 + 49 + 19 + 20);
-    expect(new Set(catalogItems.map(item => item.id)).size).toBe(90);
+  it('registers exactly 50 base + 19 chart + 20 composite families, with grid counted once', () => {
+    expect(baseIds).toHaveLength(50); expect(chartIds).toHaveLength(19); expect(compositeIds).toHaveLength(20);
+    expect(catalogItems).toHaveLength(2 + 50 + 19 + 20);
+    expect(new Set(catalogItems.map(item => item.id)).size).toBe(91);
     expect(catalogItems.filter(item => item.category === 'data-grid').map(item => item.id)).toEqual(['data-grid']);
     expect(catalogItems.find(item => item.id === 'chip')?.implementation).toBe('Badge');
     expect(catalogItems.find(item => item.id === 'toast')?.implementation).toBe('useMessage');
+    expect(catalogItems.find(item => item.id === 'notification-viewport')?.implementation).toBe('NotificationViewport');
   });
   it.each(['color', 'typography'])('renders actual foundation content: %s', id => {
     const { container } = render(<FoundationsSection />);

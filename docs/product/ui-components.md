@@ -49,6 +49,7 @@ setTranslator(t);
 | Modal / ConfirmDialog | `@unicore/ui` | 模态与确认框；`pending` 抑制 Esc 与遮罩关闭 |
 | DropdownMenu / Tooltip / Table | `@unicore/ui` | 弹出菜单、悬停提示、表格 |
 | MessageProvider / useMessage | `@unicore/ui` | 全局消息（五态、语义色底、独立叠加、可选 `max` 栈深、自动消失、树外静态代理） |
+| NotificationViewport / Notification | `@unicore/ui/controls` | 浮动富通知（六向定位、堆叠、倒计时自动关闭、头像 presence、图标与操作数组）；队列和持久化由调用方持有 |
 | AppField / AppForm | `@unicore/form` | 契约驱动表单层，见 [表单交互](form-interaction.md) |
 | AppFormBody / AppFormFooter | `@unicore/form` | FormDrawer 表单的独立滚动正文与固定操作区 |
 | FormDrawer | `@unicore/ui` | 新建/编辑实体的抽屉表单外壳；固定头部，`size="md"`（560）或 `size="lg"`（800） |
@@ -108,7 +109,7 @@ function PartnerShell({ workspaces }: ConsoleShellProps) {
 | `@unicore/ui/controls` | Accordion、Carousel、ContextMenu、CommandPalette | 各自持有展开/轮播/菜单交互；命令面板以 `open/onOpenChange/items` 接入，不自动注册全局快捷键或执行应用路由 |
 | `@unicore/ui/controls` | Combobox、SegmentedControl、TagGroup、TreeView | Combobox 为单值搜索选择；TreeView 分别以 `selectedIds/onSelectionChange`、`expandedIds/onExpandedChange` 控制选择与展开；标签移除只调用 `onRemove` |
 | `@unicore/ui/controls` | SearchField、NumberField、TimeField、Slider、ColorPicker、InputOTP | 字符串/数值控件使用 `onValueChange`，不是原生 change event；NumberField 空值为 `''`，TimeField 为原生 `HH:mm[:ss]`，ColorPicker 为宿主受控六位不透明 hex；InputOTP 的 `onComplete` 不负责验证码校验 |
-| `@unicore/ui/controls` | ButtonGroup、IconButton、CloseButton、LinkButton、SocialButton、Counter、Spinner、Meter、Announcement、Notification | 操作、布局及反馈表面；图标按钮必须提供可访问 label，SocialButton 不实现第三方登录 |
+| `@unicore/ui/controls` | ButtonGroup、IconButton、CloseButton、LinkButton、SocialButton、Counter、Spinner、Meter、Announcement、Notification、NotificationViewport | 操作、布局及反馈表面；图标按钮必须提供可访问 label，SocialButton 不实现第三方登录；富通知不取数、不持久化，队列由宿主维护 |
 | `@unicore/ui/controls` | Pagination、FileUploadDropzone | Pagination 的 `current` 从 1 起，`total` 是页数；Dropzone 通过 `onFiles/onReject` 返回本次选择结果，按 accept/maxSize/maxFiles 本地筛选，不含上传、累积附件限额或服务端安全校验 |
 | `@unicore/ui/calendar` | DateCalendar、DatePicker、EventCalendar、MeetingScheduler | 日期选择、事务式日期弹层、事件月历与可用时段展示，见下文 |
 | `@unicore/ui/charts` | 独立图表卡片与数据工具 | 受控业务数据 + 语义配色 + 数据表替代视图，见下文 |
@@ -150,6 +151,8 @@ MeetingScheduler 的 date、timeZone、hourCycle 和 selectedSlotId 均由宿主
 | Questionnaire | 单选/多选/文本题，answers/step 或各自 default 值，onSubmit | 分支逻辑、调查服务或持久化；只做线性导航和必填检查 |
 
 通知中心沿用 EboxUI Notification Center 的 430px 面板、24px 外圆角、18px 标题、14px 正文、32px 按钮与浅色列表底；时间使用本地化短格式，悬停可查看完整时间。分页和加载更多通过 footer 插槽与面板保持同一外框，列表独立滚动并适应可用窗口高度。已读、分页和按钮回调由调用方控制，不在组件中模拟持久化。
+
+浮动富通知使用 `NotificationViewport` 承载一个或多个 `Notification`：支持 top-left、top-center、top-right、bottom-left、bottom-center、bottom-right 六个位置，标题/描述/status、自定义图标或头像 presence、时间戳、操作数组，以及 `autoDismissDuration` 倒计时和 `introDelay` 入场延迟。`message` 继续只负责短、轻、顶部居中的瞬时提示；需要标题、头像、操作或停留阅读的浮层使用富通知。富通知不取数、不持久化、不自动注册全局队列：通知数组、`onDismiss` 移除和去重上限都由调用方维护；站内信与历史事件仍使用 `NotificationCenter`。错误和警告状态使用 alert 语义，其余使用 status；操作按钮的权限、确认和业务副作用仍由宿主负责。
 
 AgentCreator 默认紧凑宽度并在字段上方显示资料预览；仅 `layout="split"` 显式选择较宽分栏。头像提供八种造型与六种表情，`localeSlot/voiceSlot/preferencesSlot` 只承载宿主控件，不提供对应服务。AgentProgress 可传真实 `steps/revealedIds/onRevealChange`，不会从步骤伪造百分比；非有限进度为未知态。TaskList 与 SearchActivity 支持受控详情展开，禁用状态不调用动作；来源链接拒绝可执行协议。AuthCard 无媒体时限制表单宽度，SettingsDialog 不呈现禁用分区的内容。
 

@@ -107,7 +107,7 @@ for (const locale of ['zh-CN', 'en'] as const) for (const theme of ['light', 'da
     await capture('install-database');
     await page.getByRole('combobox', { name: t('数据库类型') }).click();await page.getByRole('option', { name: t('SQLite · 本机或小型测试'), exact: true }).click();
     await button('测试连接').click();
-    await expect(page.getByText(t('连接测试成功'), { exact: true })).toBeVisible();
+    await expect(page.getByText(t('连接测试成功'), { exact: true }).first()).toBeVisible();
     await button('下一步').click();
     for (const label of ['站点名称', '管理员账号', '管理员邮箱', '管理员密码']) await expectVisibleField(field(label));
     await capture('install-admin-empty');

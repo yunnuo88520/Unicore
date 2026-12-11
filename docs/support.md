@@ -19,7 +19,7 @@ Standalone 的 Web 与桌面提供相同的业务功能。载体差异包括初�
 - **Web**：提供 tar 和 Docker 部署。在线多用户应用推荐 PostgreSQL 或 MySQL；本机试用可选 SQLite。部署步骤以 PostgreSQL 15、MySQL 8.0 为示例。
 - **桌面**：提供 Windows、macOS、Linux 的原生构建入口。需要对应系统的 WebView 和 Wails 依赖，安装包及原生窗口验证范围见对应 Release。
 - **浏览器**：面向现代常青浏览器，不支持 IE 和旧版 Edge。界面提供中英文，布局固定从左到右。
-- **源码工具链**：Go 1.26.11+，Node.js 与 pnpm 范围见 [package.json](../package.json)。`make doctor` 可检查本机环境。
+- **源码工具链**：Go 1.26.12+，Node.js 与 pnpm 范围见 [package.json](../package.json)。`make doctor` 可检查本机环境。
 
 ## 部署限制
 

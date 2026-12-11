@@ -159,3 +159,30 @@ it('native inbox matches HTTP pagination and errors, and releases its event list
  await expect(native.notifications.inbox(0,20)).rejects.toMatchObject({code:'INVALID_INPUT',requestId:'invalid-page'});
  await expect(new WailsTransport(()=>({Bootstrap:vi.fn(),Execute:vi.fn()})).notifications.inbox()).rejects.toMatchObject({code:'NOT_AVAILABLE'});
 });
+
+
+it('forwards account pagination sizes while preserving optional defaults', async () => {
+  const fetcher = vi.fn().mockImplementation(() => Promise.resolve(new Response(JSON.stringify({ ...response, data: { items: [], total: 0, page: 1, page_size: 10 } }))));
+  const http = new HttpTransport('https://example.test', fetcher);
+  await http.users('support', 3, { status: 'active' }, 10);
+  const users = new URL(fetcher.mock.calls[0][0]);
+  expect(Object.fromEntries(users.searchParams)).toEqual({ search: 'support', page: '3', page_size: '10', status: 'active' });
+  await http.administrators('', 2, 50);
+  expect(new URL(fetcher.mock.calls[1][0]).searchParams.get('page_size')).toBe('50');
+  await http.users('', 1);
+  expect(new URL(fetcher.mock.calls[2][0]).searchParams.has('page_size')).toBe(false);
+});
+
+it('keeps token revocation compatible and forwards explicit record deletion', async () => {
+  const fetcher = vi.fn().mockImplementation(() => Promise.resolve(new Response(JSON.stringify({ ...response, data: { success: true } }))));
+  const http = new HttpTransport('https://example.test', fetcher);
+  await http.revokePersonalToken('one');
+  await http.adminRevokePersonalToken('two', true);
+  await http.revokePersonalToken('three', true);
+  expect(fetcher.mock.calls.map(call => call[0])).toEqual([
+    'https://example.test/api/v1/account/tokens/one',
+    'https://example.test/api/v1/admin/access-tokens/two?delete_record=true',
+    'https://example.test/api/v1/account/tokens/three?delete_record=true',
+  ]);
+  expect(fetcher.mock.calls.every(call => call[1].method === 'DELETE')).toBe(true);
+});

@@ -9,6 +9,11 @@ import (
 	"strings"
 )
 
+// Historical actor snapshots take precedence over current usernames; old rows
+// without metadata can still resolve an account without exposing its ID as a name.
+const auditActorNameSQL = "COALESCE(NULLIF(m.actor_name,''),u.username,'')"
+const auditActorsSQL = " FROM unicore_audit_logs a LEFT JOIN unicore_audit_metadata m ON m.audit_id=a.id LEFT JOIN unicore_users u ON u.id=a.actor_id"
+
 func (r *Repository) audit(ctx context.Context, tx sqlstore.Runner, actor, action string) error {
 	m, _ := audit.From(ctx)
 	if m.Realm == "" {

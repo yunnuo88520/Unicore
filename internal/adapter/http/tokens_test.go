@@ -19,9 +19,11 @@ import (
 
 	jose "github.com/go-jose/go-jose/v4"
 	"github.com/go-jose/go-jose/v4/jwt"
+	"github.com/yunnuo/unicore/internal/adapter/storage/platformsql"
 	"github.com/yunnuo/unicore/internal/bootstrap"
 	"github.com/yunnuo/unicore/internal/contracts"
 	"github.com/yunnuo/unicore/internal/install"
+	"github.com/yunnuo/unicore/internal/mcp"
 	"github.com/yunnuo/unicore/internal/platform"
 	"github.com/yunnuo/unicore/migrations/runner"
 )
@@ -267,12 +269,12 @@ func TestTokensFollowAccountLifecycle(t *testing.T) {
 				}
 			case "disabled":
 				status := "disabled"
-				if _, err := f.identity.Store.UpdateUser(ctx, f.user.ID, contracts.UserUpdate{Status: status}, f.admin.ID); err != nil {
+				if _, err := f.identity.Store.UpdateUser(ctx, f.user.ID, contracts.UserUpdate{Version: 1, Status: status}, f.admin.ID); err != nil {
 					t.Fatal(err)
 				}
 			case "role":
 				roles := []string{"user"}
-				if _, err := f.identity.Store.UpdateUser(ctx, f.user.ID, contracts.UserUpdate{Status: "active", RoleIds: &roles}, f.admin.ID); err != nil {
+				if _, err := f.identity.Store.UpdateUser(ctx, f.user.ID, contracts.UserUpdate{Version: 1, Status: "active", RoleIds: &roles}, f.admin.ID); err != nil {
 					t.Fatal(err)
 				}
 			case "device":
@@ -462,7 +464,7 @@ func TestPersonalTokenSingleRoleAndBrowserOnlyAdministration(t *testing.T) {
 		t.Fatal(err)
 	}
 	roles := []string{"user", read.ID}
-	user, err := f.identity.Store.UpdateUser(ctx, f.user.ID, contracts.UserUpdate{Status: "active", RoleIds: &roles}, f.admin.ID)
+	user, err := f.identity.Store.UpdateUser(ctx, f.user.ID, contracts.UserUpdate{Version: 1, Status: "active", RoleIds: &roles}, f.admin.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -508,7 +510,7 @@ func TestExpiredPersonalTokenRenewalKeepsSecurityAnchor(t *testing.T) {
 	tokenData[any](t, f.request("POST", "/account/tokens/"+pat.Credential.ID+"/renew", contracts.PersonalTokenRenewInput{ExpiresInDays: 1}, "", f.userRaw, true), 200)
 	tokenData[any](t, f.request("GET", "/notes", nil, pat.Token, "", false), 200)
 	status := "disabled"
-	if _, err := f.identity.Store.UpdateUser(ctx, f.user.ID, contracts.UserUpdate{Status: status}, f.admin.ID); err != nil {
+	if _, err := f.identity.Store.UpdateUser(ctx, f.user.ID, contracts.UserUpdate{Version: 1, Status: status}, f.admin.ID); err != nil {
 		t.Fatal(err)
 	}
 	// A super administrator can still revoke retained records of a disabled owner.
@@ -546,8 +548,8 @@ func TestPersonalTokenAdministrativeDataScope(t *testing.T) {
 	if full.Total < 3 {
 		t.Fatal("cookie lost multi-role scope", full)
 	}
-	tokenData[any](t, f.request("PATCH", "/admin/users/"+f.user.ID, contracts.UserUpdate{Status: "active"}, pat.Token, "", false), 403)
-	tokenData[any](t, f.request("PATCH", "/admin/users/"+f.user.ID, contracts.UserUpdate{Status: "active"}, "", raw, true), 200)
+	tokenData[any](t, f.request("PATCH", "/admin/users/"+f.user.ID, contracts.UserUpdate{Version: 1, Status: "active"}, pat.Token, "", false), 403)
+	tokenData[any](t, f.request("PATCH", "/admin/users/"+f.user.ID, contracts.UserUpdate{Version: 1, Status: "active"}, "", raw, true), 200)
 	tokenData[any](t, f.request("POST", "/admin/users", contracts.UserCreate{Username: "forbidden", Email: "forbidden@example.test", Password: "test-password-strong", Role: "user"}, pat.Token, "", false), 403)
 }
 
@@ -573,4 +575,52 @@ func TestExpiredPersonalTokenRenewalRespectsActiveLimit(t *testing.T) {
 	tokenData[any](t, f.request("POST", path, input, "", f.userRaw, true), 400)
 	tokenData[any](t, f.request("DELETE", "/account/tokens/"+active.ID, nil, "", f.userRaw, true), 200)
 	tokenData[any](t, f.request("POST", path, input, "", f.userRaw, true), 200)
+}
+
+func TestPersonalTokenDeletionAuthorizationAndHistory(t *testing.T) {
+	f := newTokenHTTP(t)
+	pat := f.pat()
+	path := "/account/tokens/" + pat.Credential.ID + "?delete_record=true"
+	adminPath := "/admin/access-tokens/" + pat.Credential.ID + "?delete_record=true"
+	tokenData[any](t, f.request("DELETE", path, nil, "", "", false), 401)
+	tokenData[any](t, f.request("DELETE", path, nil, "", f.userRaw, false), 403)
+	tokenData[any](t, f.request("DELETE", path, nil, "", f.adminRaw, true), 403)
+	tokenData[any](t, f.request("DELETE", path, nil, pat.Token, "", false), 403)
+	tokenData[any](t, f.request("DELETE", adminPath, nil, "", f.userRaw, true), 403)
+	tokenData[any](t, f.request("DELETE", adminPath, nil, "", f.adminRaw, false), 403)
+	for _, suffix := range []string{"", "invalid", "true&delete_record=false"} {
+		tokenData[any](t, f.request("DELETE", "/account/tokens/"+pat.Credential.ID+"?delete_record="+suffix, nil, "", f.userRaw, true), 400)
+	}
+	tokenData[any](t, f.request("GET", "/notes", nil, pat.Token, "", false), 200)
+	store, _, _, _ := f.manager.Services()
+	repo := &platformsql.Repository{Store: store}
+	ctx := context.Background()
+	if err := repo.BeginMCPCall(ctx, mcp.CallStart{RequestID: "deleted-pat-history", ActorID: f.user.ID, CredentialID: pat.Credential.ID, RoleID: "user", AuthMethod: "pat", Kind: mcp.KindTool, Name: "notes.search", StartedAt: time.Now().Unix()}); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.FinishMCPCall(ctx, "deleted-pat-history", mcp.CallFinish{Status: "succeeded", DurationMs: 12, FinishedAt: time.Now().Unix()}); err != nil {
+		t.Fatal(err)
+	}
+	tokenData[any](t, f.request("DELETE", path, nil, "", f.userRaw, true), 200)
+	tokenData[any](t, f.request("GET", "/notes", nil, pat.Token, "", false), 401)
+	list := tokenData[contracts.PersonalTokenList](t, f.request("GET", "/admin/access-tokens", nil, "", f.adminRaw, false), 200)
+	if list.Total != 0 {
+		t.Fatalf("deleted token still listed: %+v", list)
+	}
+	history, err := repo.GetMCPCall(ctx, "deleted-pat-history")
+	if err != nil || !history.CredentialDeleted || history.Start.CredentialID != pat.Credential.ID || history.Finish.Status != "succeeded" {
+		t.Fatalf("deletion lost call history: %+v, %v", history, err)
+	}
+	// A revoked record is still removable, including by the global manager.
+	revoked := f.pat()
+	tokenData[any](t, f.request("DELETE", "/account/tokens/"+revoked.Credential.ID, nil, "", f.userRaw, true), 200)
+	own := tokenData[contracts.PersonalTokenList](t, f.request("GET", "/account/tokens", nil, "", f.userRaw, false), 200)
+	if own.Total != 1 || !own.Items[0].Revoked {
+		t.Fatal("revoke no longer preserves its record")
+	}
+	tokenData[any](t, f.request("DELETE", "/admin/access-tokens/"+revoked.Credential.ID+"?delete_record=true", nil, "", f.adminRaw, true), 200)
+	own = tokenData[contracts.PersonalTokenList](t, f.request("GET", "/account/tokens", nil, "", f.userRaw, false), 200)
+	if own.Total != 0 {
+		t.Fatal("admin deletion left revoked token in owner list")
+	}
 }

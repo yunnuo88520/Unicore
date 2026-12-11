@@ -5,19 +5,19 @@
 
 | 权限 | API（均在 /api/v1 下） |
 | --- | --- |
-| roles:write | POST /admin/roles；PUT/DELETE /admin/roles/{id}（仅 super_admin；角色可组合两个工作台的权限与授权；创建与更新角色拒绝 super_admin 保留权限点进入存储角色行，保留点仅由 super_admin 隐式持有）；PUT /admin/menus/{id}/roles 同时要求 menus:write、roles:write 与 super_admin |
+| roles:write | POST /admin/roles；PUT/DELETE /admin/roles/{id}（仅 super_admin；角色可组合两个工作台的权限与授权；创建与更新角色拒绝 super_admin 保留权限点进入存储角色行，保留点仅由 super_admin 隐式持有；角色目录编码跨 realm 唯一、内置编码固定，停用角色停止权限投影与数据范围并撤销成员会话，不能新分配/PAT 绑定；编码冲突返回 409 ROLE_CODE_CONFLICT；PUT /admin/menus/{id}/roles 同时要求 menus:write、roles:write 与 super_admin） |
 | menus:write | GET/PUT /admin/menus（单棵共享导航树 navigation.{sections,nodes,version}，PUT 版本号 CAS 冲突返回 409，空数组持久化为空树；`reset` 恢复共享默认树，仅 super_admin） |
 | posts:read/write | GET /admin/posts；POST /admin/posts；PUT/DELETE /admin/posts/{id}（岗位目录，assignable；删除仍有用户关联的岗位返回冲突。用户创建/更新携带 post_ids 多岗位，用户列表支持 post_id 过滤） |
 | dictionaries:read/write | GET/POST /admin/dictionaries；GET/PUT/DELETE /admin/dictionaries/{id}；PUT /admin/dictionaries/{id}/items（可授权给管理员域角色）；用户域 GET /dictionaries/{code} 读取 active 条目 |
-| departments:read/write | GET/POST /admin/departments；PUT/DELETE /admin/departments/{id}（部门组织树，assignable 双域可授；删除被子部门或用户挂靠返回 409 DEPARTMENT_IN_USE） |
+| departments:read/write | GET/POST /admin/departments；PUT/DELETE /admin/departments/{id}；GET /admin/departments/leader-options（departments:write + departmentLeaderOptions；全局最小账号身份搜索，不授予 users:read）（部门组织树与编码/负责人/备注/状态档案；department 点为 governance 管理点，双域角色可显式持有但不自动授予内置 user；编码在同一上级下唯一，删除被子部门或直属成员挂靠返回 409 DEPARTMENT_IN_USE；停用部门在用户/角色选择器中隐藏，其子树成员登录与既有会话按 ADR-0058 失效） |
 | files:access / notes:access | 业务读取门槛。notes:access 为默认用户业务权限；files:* 仅显式授权文件 API，不再默认授予 user，无文件管理页面。files:access 覆盖 GET /files；POST /files/{id}/access 要求 files:access 或 notes:access 任一（跨用户下载须提交可读笔记的 note_id）；GET /files/policy 仅要求登录，不设权限点；notes:access 覆盖 GET /notes；撤销后仅保留登录与数据归属校验 |
 | notes:create/update/delete<br>files:upload/delete | 业务写操作权限点（notes:* 默认用户业务权限；files:* 仅显式 API 授权）：POST /notes、PUT/DELETE /notes/{id}；POST /files/uploads 与 multipart 全流程、DELETE /files/{id}。前端按钮联合校验权限点、动作授权及 API 授权，API 按契约权限点和 operation grant 校验（见 [ADR-0035](../adr/ADR-0035-action-permissions-departments.md)） |
 
 | 权限 | API（均在 /api/v1 下） |
 | --- | --- |
 | admin:access | POST /admin/core/execute；GET /admin/dashboard（全站工作台统计，另须 super_admin） |
-| users:read/create/update | GET/POST /admin/users；PATCH /admin/users/{id}，用户域 role 可为 user 或任意自建角色；用户保存可携带 post_ids 多岗位，列表支持 post_id 过滤；GET /admin/users/role-options（返回统一角色选项，users:read/create/update 任一可调；分配仍仅超管）；实际修改登录邮箱还须 users:credentials:write 及其范围 |
-| users:credentials:write | POST /admin/users/{id}/password；PATCH /admin/users/{id} 实际修改规范化后的登录邮箱时追加校验。可委派普通业务目标；完整目标具有 HasManagementAccess 时仅 super_admin；管理端凭据写一律禁止 PAT，不自动授予旧角色 |
+| users:read/create/update | GET/POST /admin/users；PATCH /admin/users/{id}，用户域 role 可为 user 或任意自建角色；用户保存可携带 post_ids 多岗位，列表支持 post_id、department_id、status、login_method 过滤并返回由本地密码与企业身份关联推导的 login_methods（可用凭据路径，不是账号来源）；GET /admin/users/export.xlsx 继续只接受 search 并输出既有列；GET /admin/users/role-options（返回统一角色选项，users:read/create/update 任一可调；分配仍仅超管）；实际修改登录邮箱还须 users:credentials:write 及其范围 |
+| users:credentials:write | POST /admin/users/{id}/password；PATCH /admin/users/{id} 实际修改规范化后的登录邮箱时追加校验。可委派普通业务目标；完整目标的已分配角色含管理权限时仅 super_admin（停用角色也计入凭据保护）；管理端凭据写一律禁止 PAT，不自动授予旧角色 |
 | administrators:read/create/update | GET/POST /admin/administrators；PATCH /admin/administrators/{id}，统一账号管理的旧别名（均仅 super_admin），新界面使用 /admin/users 与 role_ids |
 | roles:read | GET /admin/roles（双域自建角色与成员数）；GET /admin/roles/admin-options（返回统一角色选项，仅 super_admin）。注意 GET /admin/users/role-options 不属于 roles:read，见上行 users:read/create/update |
 | settings:read | GET /admin/settings、/admin/branding、/admin/settings/mail/templates |
@@ -85,7 +85,9 @@ XLSX：`GET /admin/users/export.xlsx` 要求 users:read；`GET /admin/users/impo
 
 PUT 角色必须携带读取到的正整数 version；缺失/非法拒绝输入，过期返回 409，成功在事务中 CAS 并递增。创建不要求 version，Role.version 从 1 起。省略 menu_ids/action_ids/operation_ids/data_scope/department_ids 表示保留，权限收紧时仅裁剪失效引用。增加权限点不会自动重授已撤销 API 或动作。创建时省略授权数组派生初始授权，显式空数组保持空。所有改变角色可编辑聚合的旁路入口（菜单补丁、兼容整树分配、导航裁剪/初始化、部门范围清理等）同样维护角色版本；仅成员数变化不使角色编辑过期。冲突须显式重读和复核，不自动替换 version 重试。见 [ADR-0046](../adr/ADR-0046-credential-delegation-role-concurrency.md)。
 
-管理端密码重置使用 users:credentials:write 的目标范围，不以 users:update 替代；邮箱实际变化同时满足 users:update 的目标/目的部门范围及 users:credentials:write 的目标范围。邮箱先 trim、小写化，规范化后未变不触发新增凭据鉴权。事务中用完整目标账号判定 HasManagementAccess（super_admin 或拥有非 Assignable 管理权限点），这类目标仅超管可改凭据；不得用 PAT 单角色投影缩窄目标。管理端凭据写禁止 PAT，包含本人和超管绑定令牌；未变邮箱的普通资料更新不因此一概禁止 PAT。新权限不自动回填旧角色，需显式授予权限点、适用 operation/action 与范围。本人 account 安全流程仍独立校验原凭据/邮箱证明。
+角色目录字段一并走上述版本化更新：`code`/`description`/`sort`/`enabled` 均可省略并在更新时保留存储值，创建默认自动编码/空说明/0 排序/启用；编码 trim 大写且跨 realm 唯一，内置编码不可改。停用角色保留配置、成员关系与历史授权，但权限点、菜单、动作、operation 与数据范围投影全部忽略该角色；新用户分配与 PAT 绑定被拒绝，既有成员关系可保留或由超管直接移除，普通编辑者不可变更角色，既有 PAT 可用性检查与 MCP 主体复核要求绑定角色仍启用。角色更新成功（含状态切换）在同一事务撤销该角色全部成员共享会话。内置角色不可停用，`super_admin` 整体不可编辑。见 [ADR-0059](../adr/ADR-0059-role-catalog-status-and-login-methods.md)。
+
+管理端密码重置使用 users:credentials:write 的目标范围，不以 users:update 替代；邮箱实际变化同时满足 users:update 的目标/目的部门范围及 users:credentials:write 的目标范围。邮箱先 trim、小写化，规范化后未变不触发新增凭据鉴权。事务中按完整目标账号的全部已分配角色判定凭据保护（super_admin 或任一 Governance 管理权限点，包含停用角色），这类目标仅超管可改凭据；不得用 PAT 单角色投影缩窄目标，也不得从仅含启用角色的有效权限推断。User.credentials_protected 为只读分类，缺失按受保护处理；它不参与权限授予或 MFA 策略。管理端凭据写禁止 PAT，包含本人和超管绑定令牌；未变邮箱的普通资料更新不因此一概禁止 PAT。新权限不自动回填旧角色，需显式授予权限点、适用 operation/action 与范围。本人 account 安全流程仍独立校验原凭据/邮箱证明。
 
 数据范围按当前权限点解析：users:read 约束用户列表与导出，users:create/update 在事务内约束目标及目的部门；files:access 约束通用文件 API，storage:read 约束管理文件列表/导出，notes:access 约束示例及其附件。同权限多角色范围取并集；其他权限角色的 all 不参与。部门/岗位目录、公告、字典、任务及实例设置属于全局对象，不套用用户行范围。
 
@@ -108,3 +110,7 @@ PUT 角色必须携带读取到的正整数 version；缺失/非法拒绝输入�
 `adminDashboard` 为管理端 `superAdmin` 保留接口，`admin:access`、概览菜单或旧 operation 授权均不能单独获得全站账号/审计聚合。受限管理员首页只提供已授权页面入口。
 
 `notesOverview` 使用 `notes:access` 与独立 operation 授权，Platform 始终按请求会话的 `user/<id>` 聚合，不接受客户端 owner，也不扩大到部门/全站数据范围；只返回计数、每日分布和最近 5 条进行中笔记元数据，不返回正文或附件。Standalone 使用 local scope，桌面由 `NotesOverview` 桥接。此接口遵循 Notes 构建裁剪；既有自定义角色不自动追加授权。统计支持 UTC 7/30/90 日，详见 [工作台呈现](../00-product/feature-presentation.md#4-仪表盘与组件)。
+
+账号/组织更新：UserUpdate 必须携带正整数 version；DepartmentSaveInput/PostSaveInput 创建可省略，更新必须携带。缺失/非法 400，过期 409 ENTITY_CONFLICT；新客户端须先读取并显式处理冲突，不可自动重试旧草稿。账号状态和组织变更保护实际可登录及本地密码恢复超管，普通部门管理员不可停用含超管子树。
+
+GET /admin/users/{id}/access：users:read + roles:read（all）、userAccess operation，users:read 目标范围；只读无需 CSRF。返回目标完整角色状态、有效授权、NavigationFor 两工作台投影及每权限点范围，调用主体事务重查且保留 PAT 单角色边界。账号/组织名称随已授权用户投影供数，不授予目录读取。listUsers/exportUsers 共用 search、role_id、post_id、department_id、include_descendants、status、login_method；导出上限仍为 10000，无部分结果。

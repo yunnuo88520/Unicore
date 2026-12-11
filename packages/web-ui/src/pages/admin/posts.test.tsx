@@ -14,8 +14,8 @@ import type { PageProps } from '../../router';
 
 const posts = () => ({
   items: [
-    { id: 'p1', code: 'engineer', name: '工程师', sort: 0, enabled: true, description: '负责交付', created_at: 1, updated_at: 1 },
-    { id: 'p2', code: 'reviewer', name: '评审员', sort: 1, enabled: false, description: '', created_at: 2, updated_at: 2 },
+    { id: 'p1', code: 'engineer', name: '工程师', sort: 0, enabled: true, description: '负责交付', created_at: 1, updated_at: 1, member_count: 2 },
+    { id: 'p2', code: 'reviewer', name: '评审员', sort: 1, enabled: false, description: '', created_at: 2, updated_at: 2, member_count: 0 },
   ],
   total: 2,
 });
@@ -42,6 +42,8 @@ it('renders the post directory with codes, sort and enabled state', async () => 
   expect(within(row).getByText('engineer')).toBeVisible();
   expect(within(row).getByText('负责交付')).toBeVisible();
   expect(within(row).getByText('已启用')).toBeVisible();
+  expect(within(row).getByText('2')).toBeVisible();
+  expect(screen.getByRole('columnheader', { name: '在岗人数' })).toBeVisible();
   const disabled = screen.getByRole('row', { name: /评审员/ });
   expect(within(disabled).getByText('已禁用')).toBeVisible();
   expect(within(disabled).getByText('—')).toBeVisible();
@@ -82,7 +84,7 @@ it('lists post members through the paginated users query filtered by post', asyn
   const dialog = screen.getByRole('dialog', { name: '岗位成员：工程师' });
   expect((await within(dialog).findAllByRole('listitem')).map(item => item.textContent)).toEqual(['member · member@example.test']);
   // Membership reads go through the real users projection with the post filter.
-  expect(users).toHaveBeenCalledWith('', 1, 'p1');
+  expect(users).toHaveBeenCalledWith('', 1, { postId: 'p1' });
 });
 
 it('surfaces a duplicate code conflict inline and as a toast without closing the dialog', async () => {
@@ -147,4 +149,23 @@ it('keeps the directory readable without posts:write and hides membership withou
   expect(screen.queryByRole('button', { name: '编辑岗位 工程师' })).toBeNull();
   expect(screen.queryByRole('button', { name: '删除岗位 工程师' })).toBeNull();
   expect(screen.queryByRole('button', { name: '成员' })).toBeNull();
+});
+
+it('filters post metadata by search/status and toggles status from the row', async () => {
+  const updatePost = vi.fn().mockResolvedValue({ ...posts().items[1], enabled: true });
+  mount(metadata(['posts:read', 'posts:write']), baseWeb({ updatePost }));
+  await screen.findByRole('row', { name: /工程师/ });
+  const search = screen.getByPlaceholderText('搜索岗位名称 / 编码');
+  await userEvent.type(search, 'reviewer');
+  expect(screen.queryByText('工程师')).toBeNull();
+  expect(screen.getByText('评审员')).toBeVisible();
+  await userEvent.clear(search);
+  await userEvent.click(screen.getByLabelText('筛选岗位状态'));
+  await userEvent.click(screen.getByRole('option', { name: '已禁用' }));
+  expect(screen.queryByText('工程师')).toBeNull();
+  const row = screen.getByRole('row', { name: /评审员/ });
+  await userEvent.click(within(row).getByRole('switch', { name: '点击启用岗位 评审员' }));
+  await vi.waitFor(() => expect(updatePost).toHaveBeenCalledWith('p2', expect.objectContaining({
+    code: 'reviewer', name: '评审员', enabled: true,
+  })));
 });

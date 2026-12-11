@@ -5,9 +5,9 @@ import type { QueryClient } from '@tanstack/react-query';
 import type { Department, WebClient } from '@unicore/sdk';
 const affected = {
  branding: ['branding', 'bootstrap', 'mail-templates'],
-  users: ['users', 'posts', 'roles', 'role-options', 'user-role-options', 'admin-role-options', 'administrators', 'bootstrap'],
-  roles: ['roles', 'menu-config', 'role-options', 'user-role-options', 'admin-role-options', 'users', 'administrators', 'bootstrap', 'notes', 'files', 'note-files'],
-  departments: ['departments', 'roles', 'users', 'bootstrap', 'notes', 'files', 'note-files'],
+  users: ['user-access', 'users', 'posts', 'roles', 'role-options', 'user-role-options', 'admin-role-options', 'administrators', 'bootstrap'],
+  roles: ['user-access', 'roles', 'menu-config', 'role-options', 'user-role-options', 'admin-role-options', 'users', 'administrators', 'bootstrap', 'notes', 'files', 'note-files'],
+  departments: ['user-access', 'departments', 'roles', 'users', 'bootstrap', 'notes', 'files', 'note-files'],
   posts: ['posts', 'users', 'bootstrap'],
   settings: ['persistent-settings', 'bootstrap', 'auth-policy', 'oidc-public', 'oidc-account', 'oidc-settings', 'mail-policy', 'mail-templates'],
 } as const;
@@ -53,6 +53,34 @@ export function buildDepartmentTree(items: readonly Department[]): DepartmentNod
 /** Depth-first flatten of the ordered tree, for indented selects and lookups. */
 export function flattenDepartmentTree(nodes: readonly DepartmentNode[], depth = 0): { department: Department; depth: number }[] {
   return nodes.flatMap(node => [{ department: node, depth }, ...flattenDepartmentTree(node.children, depth + 1)]);
+}
+
+/**
+ * Resolve effective status through the ancestor chain. A disabled department
+ * makes its whole subtree inactive for access and selectors even though the
+ * descendants keep their own stored switch.
+ */
+export function departmentEffectiveEnabled(nodes: readonly DepartmentNode[]): Map<string, boolean> {
+  const result = new Map<string, boolean>();
+  const visit = (list: readonly DepartmentNode[], ancestorDisabled: boolean) => {
+    for (const node of list) {
+      const enabled = !ancestorDisabled && node.enabled;
+      result.set(node.id, enabled);
+      visit(node.children, !enabled);
+    }
+  };
+  visit(nodes, false);
+  return result;
+}
+
+/** Locate one node anywhere in the ordered department tree. */
+export function findDepartmentNode(nodes: readonly DepartmentNode[], id: string): DepartmentNode | undefined {
+  for (const node of nodes) {
+    if (node.id === id) return node;
+    const found = findDepartmentNode(node.children, id);
+    if (found) return found;
+  }
+  return undefined;
 }
 
 /** The sibling array containing `id` (roots included), for move up/down. */

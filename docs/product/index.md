@@ -16,7 +16,7 @@ Web 的形态在安装向导中确定，安装后不能切换。Standalone Web �
 
 ## 准备环境
 
-安装 Go 1.26.11+、Node.js 22.22.2+、pnpm 11.25.0、Git、Make 和 ripgrep（`rg`）。Node.js 的其他支持版本见根目录 `package.json` 的 `engines`。Windows 开发 Web/CLI 可使用 WSL2；原生桌面开发需在目标系统安装 [Wails 依赖](https://wails.io/docs/gettingstarted/installation)。
+安装 Go 1.26.12+、Node.js 22.22.2+、pnpm 11.25.0、Git、Make 和 ripgrep（`rg`）。Node.js 的其他支持版本见根目录 `package.json` 的 `engines`。Windows 开发 Web/CLI 可使用 WSL2；原生桌面开发需在目标系统安装 [Wails 依赖](https://wails.io/docs/gettingstarted/installation)。
 
 ```sh
 git clone https://github.com/yunnuo88520/Unicore.git

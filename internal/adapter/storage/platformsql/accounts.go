@@ -80,7 +80,7 @@ func (r *Repository) RegisterAccount(ctx context.Context, input contracts.Regist
 	if err != nil {
 		return err
 	}
-	if _, err = r.exec(ctx, tx, "UPDATE unicore_users SET status='pending' WHERE id=?", user.ID); err != nil {
+	if _, err = r.exec(ctx, tx, "UPDATE unicore_users SET status='pending',version=version+1 WHERE id=?", user.ID); err != nil {
 		return err
 	}
 	if err = r.tokenAndMail(ctx, tx, user.ID, "verify", tokenHash, expires, payload); err != nil {
@@ -132,9 +132,9 @@ func (r *Repository) ConsumeAccountToken(ctx context.Context, hash, purpose, pas
 		return platform.ErrAccountToken
 	}
 	if purpose == "verify" {
-		_, err = r.exec(ctx, tx, "UPDATE unicore_users SET status='active',updated_at=? WHERE id=?", now, user)
+		_, err = r.exec(ctx, tx, "UPDATE unicore_users SET status='active',updated_at=?,version=version+1 WHERE id=?", now, user)
 	} else {
-		_, err = r.exec(ctx, tx, "UPDATE unicore_users SET password_hash=?,updated_at=? WHERE id=?", passwordHash, now, user)
+		_, err = r.exec(ctx, tx, "UPDATE unicore_users SET password_hash=?,updated_at=?,version=version+1 WHERE id=?", passwordHash, now, user)
 		if err == nil {
 			_, err = r.exec(ctx, tx, "DELETE FROM unicore_sessions WHERE user_id=?", user)
 		}
@@ -246,6 +246,7 @@ func (r *Repository) FinishMail(ctx context.Context, job mailer.Job, delivered b
 	_, err := r.exec(ctx, r.Store.DB, "UPDATE unicore_mail_jobs SET state=?,last_error=?,payload=?,available_at=?,lease_id='',lease_until=0 WHERE id=? AND state='sending' AND lease_id=?", state, lastError, payload, next, job.ID, job.Lease)
 	return err
 }
+
 // MailQueueStats reports durable queue depth for the /metrics gauges.
 func (r *Repository) MailQueueStats(ctx context.Context) (pending, oldestPending, dead int, err error) {
 	now := time.Now().Unix()

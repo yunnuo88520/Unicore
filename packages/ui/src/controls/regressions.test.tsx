@@ -155,3 +155,20 @@ it('remote autocomplete waits for a query, hides stale results while loading and
   expect(change).toHaveBeenCalledWith('owner');
   expect(input).toHaveFocus();
 });
+
+it('remote replacement searches keep a committed identity outside the result page until explicitly cleared', () => {
+  const change = vi.fn();
+  const queryChange = vi.fn();
+  const selected = { value: 'current', label: 'Current owner', icon: <span>avatar</span> };
+  const view = render(<Combobox label="Owner" options={[]} value="current" selectedOption={selected} query="" onQueryChange={queryChange} onValueChange={change} clearOnSearch={false} />);
+  const input = screen.getByRole('combobox');
+  expect(input).toHaveValue('Current owner');
+  act(() => input.focus());
+  fireEvent.change(input, { target: { value: 'replacement' } });
+  expect(change).not.toHaveBeenCalled();
+  view.rerender(<Combobox label="Owner" options={options} value="current" selectedOption={selected} query="replacement" onQueryChange={queryChange} onValueChange={change} clearOnSearch={false} />);
+  fireEvent.keyDown(input, { key: 'Escape' });
+  expect(input).toHaveValue('Current owner');
+  fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
+  expect(change).toHaveBeenCalledWith('');
+});

@@ -25,3 +25,10 @@ const actions = defineMessages({
 });
 
 export const auditActionLabel = (action: string) => t(actions[action as keyof typeof actions] ?? action);
+
+export function auditActorLabel(entry: { actor_id: string; actor_name: string }) {
+  if (entry.actor_name?.trim()) return entry.actor_name;
+  if (entry.actor_id === 'bootstrap') return t('首次安装');
+  if (entry.actor_id === 'system') return t('系统操作');
+  return entry.actor_id ? t('未知操作人') : t('未登录访客');
+}

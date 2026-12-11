@@ -45,13 +45,13 @@ func TestUnifiedIdentityMultipleRoles(t *testing.T) {
 		t.Fatal(err)
 	}
 	super := []string{"user", "super_admin"}
-	if _, err = repo.UpdateUser(ctx, target.ID, contracts.UserUpdate{Status: "active", RoleIds: &super}, user.ID); !errors.Is(err, platform.ErrForbidden) {
+	if _, err = repo.UpdateUser(ctx, target.ID, contracts.UserUpdate{Version: identityFixtureVersion(t, repo, ctx, "users", target.ID), Status: "active", RoleIds: &super}, user.ID); !errors.Is(err, platform.ErrForbidden) {
 		t.Fatalf("self escalation allowed: %v", err)
 	}
 	// Whole-set validation is atomic; malformed sets never change membership.
 	invalid := [][]string{{}, {operator.ID, operator.ID}, {"missing-role"}}
 	for _, ids := range invalid {
-		if _, err = repo.UpdateUser(ctx, user.ID, contracts.UserUpdate{Status: "active", RoleIds: &ids}, owner.ID); err == nil {
+		if _, err = repo.UpdateUser(ctx, user.ID, contracts.UserUpdate{Version: identityFixtureVersion(t, repo, ctx, "users", user.ID), Status: "active", RoleIds: &ids}, owner.ID); err == nil {
 			t.Fatalf("invalid roles accepted: %v", ids)
 		}
 	}
@@ -61,17 +61,17 @@ func TestUnifiedIdentityMultipleRoles(t *testing.T) {
 	}
 	// Removing a role revokes the one shared session across both workspaces.
 	member := []string{"user"}
-	if _, err = repo.UpdateUser(ctx, user.ID, contracts.UserUpdate{Status: "active", RoleIds: &member}, owner.ID); err != nil {
+	if _, err = repo.UpdateUser(ctx, user.ID, contracts.UserUpdate{Version: identityFixtureVersion(t, repo, ctx, "users", user.ID), Status: "active", RoleIds: &member}, owner.ID); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err = adminSurface.Session(ctx, "shared"); err == nil {
 		t.Fatal("old session survived role removal")
 	}
 	// Last-super-admin protection works even when super_admin is one of several roles.
-	if _, err = repo.UpdateUser(ctx, owner.ID, contracts.UserUpdate{Status: "active", RoleIds: &super}, owner.ID); err != nil {
+	if _, err = repo.UpdateUser(ctx, owner.ID, contracts.UserUpdate{Version: identityFixtureVersion(t, repo, ctx, "users", owner.ID), Status: "active", RoleIds: &super}, owner.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = repo.UpdateUser(ctx, owner.ID, contracts.UserUpdate{Status: "active", RoleIds: &member}, owner.ID); !errors.Is(err, platform.ErrLastAdmin) {
+	if _, err = repo.UpdateUser(ctx, owner.ID, contracts.UserUpdate{Version: identityFixtureVersion(t, repo, ctx, "users", owner.ID), Status: "active", RoleIds: &member}, owner.ID); !errors.Is(err, platform.ErrLastAdmin) {
 		t.Fatalf("last super admin removed: %v", err)
 	}
 	var tables int

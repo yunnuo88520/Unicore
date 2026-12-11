@@ -33,16 +33,19 @@ test.setTimeout(120_000);test('cross-tab logout/account switch, field focus and 
   await capture(page,info,'foundation-field-error');
   await page.getByLabel('账号',{exact:true}).fill('member');
   await page.getByRole('button',{name:'创建用户',exact:true}).click();
-  await expect(page.getByRole('cell',{name:'member',exact:true})).toBeVisible();
+  // Mobile folds department/role/status summaries into the account cell, so
+  // anchor the rendered username inside the row instead of the cell name.
+  const memberName = () => page.getByRole('row').filter({ hasText: 'member' }).locator('[data-column="username"] strong');
+  await expect(memberName()).toHaveText('member');
   const second=await context.newPage();await second.goto(`${instance.url}/admin/users`);
-  await expect(second.getByRole('cell',{name:'member',exact:true})).toBeVisible();
+  await expect(second.getByRole('row').filter({ hasText: 'member' }).locator('[data-column="username"] strong')).toHaveText('member');
   await second.getByRole('button',{name:'新增用户',exact:true}).click();
   await second.getByLabel('初始密码', { exact: true }).fill('private-unsent-draft');
   await page.getByRole('button',{name:'账号菜单',exact:true}).click();
   await page.getByRole('menuitem',{name:'退出登录',exact:true}).click();
   await expect(page.getByRole('heading',{name:'管理员登录 · Unicore',exact:true})).toBeVisible();
   await expect(second.getByRole('heading',{name:'管理员登录 · Unicore',exact:true})).toBeVisible();
-  await expect(second.getByRole('cell',{name:'member',exact:true})).toHaveCount(0);
+  await expect(second.getByRole('row').filter({ hasText: 'member' })).toHaveCount(0);
   await capture(second,info,'foundation-cross-tab-logout');
   await page.goto(`${instance.url}/login`);await second.goto(`${instance.url}/users`);
   await login(page,'member');
@@ -62,14 +65,15 @@ test.setTimeout(120_000);test('cross-tab logout/account switch, field focus and 
     const session=(await auth.json()).data;
     const users=(await(await admin.request.get(`${instance.url}/api/v1/admin/users`,{headers:{}})).json()).data;
     const member=users.items.find((user:{username:string})=>user.username==='member');
-    const update=await admin.request.patch(`${instance.url}/api/v1/admin/users/${member.id}`,{headers:{'X-CSRF-Token':session.csrf_token},data:{status:'disabled',role:'user'}});expect(update.status()).toBe(200);
+    const update=await admin.request.patch(`${instance.url}/api/v1/admin/users/${member.id}`,{headers:{'X-CSRF-Token':session.csrf_token},data:{version:member.version,status:'disabled',role:'user'}});expect(update.status()).toBe(200);
     await page.getByLabel('搜索笔记').fill('session-revocation-probe');
     await page.getByRole('button',{name:'搜索',exact:true}).click();
     await expect(page.getByRole('heading',{name:'登录 Unicore',exact:true})).toBeVisible();
     await expect(page.getByText('会话已失效，请重新登录。',{exact:true})).toBeVisible();
     await expect(second.getByRole('heading',{name:'登录 Unicore',exact:true})).toBeVisible();
     await capture(page,info,'foundation-session-expired');
-    expect((await admin.request.patch(`${instance.url}/api/v1/admin/users/${member.id}`,{headers:{'X-CSRF-Token':session.csrf_token},data:{status:'active',role:'user'}})).status()).toBe(200);
+    const disabledMember=(await update.json()).data;
+    expect((await admin.request.patch(`${instance.url}/api/v1/admin/users/${member.id}`,{headers:{'X-CSRF-Token':session.csrf_token},data:{version:disabledMember.version,status:'active',role:'user'}})).status()).toBe(200);
     // Browser redirects can replace the session without broadcasting localStorage.
     const challenge=(await(await page.request.get(`${instance.url}/api/v1/auth/captcha`)).json()).data;
     const freshAnswer=[...Buffer.from(challenge.image.split(',')[1],'base64').toString().matchAll(/>([0-9])<\/text>/g)].map(match=>match[1]).join('');

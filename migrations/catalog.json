@@ -141,6 +141,38 @@
             "postgres": "platform/postgres/0003_inbox_dedup_key_encoding.sql",
             "mysql": "platform/mysql/0003_inbox_dedup_key_encoding.sql"
           }
+        },
+        {
+          "version": 4,
+          "files": {
+            "sqlite": "platform/sqlite/0004_department_profile.sql",
+            "postgres": "platform/postgres/0004_department_profile.sql",
+            "mysql": "platform/mysql/0004_department_profile.sql"
+          }
+        },
+        {
+          "version": 5,
+          "files": {
+            "sqlite": "platform/sqlite/0005_role_catalog.sql",
+            "postgres": "platform/postgres/0005_role_catalog.sql",
+            "mysql": "platform/mysql/0005_role_catalog.sql"
+          }
+        },
+        {
+          "version": 6,
+          "files": {
+            "sqlite": "platform/sqlite/0006_identity_revisions.sql",
+            "postgres": "platform/postgres/0006_identity_revisions.sql",
+            "mysql": "platform/mysql/0006_identity_revisions.sql"
+          }
+        },
+        {
+          "version": 7,
+          "files": {
+            "sqlite": "platform/sqlite/0007_department_leader.sql",
+            "postgres": "platform/postgres/0007_department_leader.sql",
+            "mysql": "platform/mysql/0007_department_leader.sql"
+          }
         }
       ]
     },

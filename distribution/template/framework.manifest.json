@@ -42,6 +42,7 @@
     "migrationMetadata": "migrations/metadata.gen.json",
     "guide": "docs/product/index.md",
     "development": "docs/product/development.md",
+    "frontendFoundations": "docs/product/frontend-foundations.md",
     "updates": "docs/product/updates.md",
     "backup": "docs/product/backup.md",
     "notifications": "docs/03-runbooks/notifications.md",

@@ -65,7 +65,7 @@ func TestPostAdministration(t *testing.T) {
 	}
 
 	// Updates rename and disable; the echo reflects the saved state.
-	w = request("PUT", "/api/v1/admin/posts/"+postID, map[string]any{"code": "engineer", "name": "高级工程师", "enabled": false}, adminCookie, adminCSRF)
+	w = request("PUT", "/api/v1/admin/posts/"+postID, map[string]any{"version": 1, "code": "engineer", "name": "高级工程师", "enabled": false}, adminCookie, adminCSRF)
 	if w.Code != http.StatusOK {
 		t.Fatal("update", w.Code, w.Body.String())
 	}
@@ -73,7 +73,7 @@ func TestPostAdministration(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &updated); err != nil || updated.Data.Enabled || updated.Data.Name != "高级工程师" {
 		t.Fatal("update payload", w.Body.String(), err)
 	}
-	if w = request("PUT", "/api/v1/admin/posts/missing-post", map[string]any{"code": "ghost", "name": "幽灵"}, adminCookie, adminCSRF); w.Code != http.StatusBadRequest {
+	if w = request("PUT", "/api/v1/admin/posts/missing-post", map[string]any{"version": 1, "code": "ghost", "name": "幽灵"}, adminCookie, adminCSRF); w.Code != http.StatusBadRequest {
 		t.Fatal("unknown post updated", w.Code, w.Body.String())
 	}
 
@@ -166,7 +166,7 @@ func TestUserPostMembership(t *testing.T) {
 	}
 
 	// An explicit list replaces; a single disabled-post assignment is refused.
-	w = request("PATCH", "/api/v1/admin/users/"+created.Data.ID, map[string]any{"status": "active", "post_ids": []string{}}, adminCookie, adminCSRF)
+	w = request("PATCH", "/api/v1/admin/users/"+created.Data.ID, map[string]any{"version": 1, "status": "active", "post_ids": []string{}}, adminCookie, adminCSRF)
 	if w.Code != 200 {
 		t.Fatal("clear posts", w.Code, w.Body.String())
 	}
@@ -175,7 +175,7 @@ func TestUserPostMembership(t *testing.T) {
 	if cleared.Data.PostIds == nil || len(*cleared.Data.PostIds) != 0 {
 		t.Fatal("clear echo", w.Body.String())
 	}
-	if w = request("PATCH", "/api/v1/admin/users/"+created.Data.ID, map[string]any{"status": "active", "post_ids": []string{engineer.Data.ID, "missing-post"}}, adminCookie, adminCSRF); w.Code != 400 {
+	if w = request("PATCH", "/api/v1/admin/users/"+created.Data.ID, map[string]any{"version": 2, "status": "active", "post_ids": []string{engineer.Data.ID, "missing-post"}}, adminCookie, adminCSRF); w.Code != 400 {
 		t.Fatal("unknown post accepted", w.Code, w.Body.String())
 	}
 

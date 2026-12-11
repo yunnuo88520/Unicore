@@ -1,23 +1,22 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Controlled notification, task and search activity views; no synthetic data or services.
 import { useId, type ReactNode } from 'react';
-import { Bell, BellOff, CheckCircle2, Info, TriangleAlert, type LucideIcon } from 'lucide-react';
+import { BellOff, type LucideIcon } from 'lucide-react';
 import { Button } from '../button';
 import { Input, Label } from '../input';
 import { cn } from '../cn';
 import { useLocale } from '../i18n';
+import { notificationStatusIcons as statusIcon, notificationStatusSurfaces as statusDisc, type NotificationStatus } from '../notification-status';
 import { compositeT as t } from './messages';
 import { agentActivityT as extra } from './agent-activity.messages';
 
-export type NotificationStatus = 'neutral' | 'information' | 'success' | 'error';
+export type { NotificationStatus } from '../notification-status';
 export interface NotificationTab { id: string; label: ReactNode; count?: number; disabled?: boolean }
 export interface NotificationAction { id: string; label: ReactNode; disabled?: boolean }
 export interface NotificationItem { id: string; title: ReactNode; description?: ReactNode; timestamp?: ReactNode; unread?: boolean; status?: NotificationStatus; icon?: LucideIcon; actions?: NotificationAction[]; disabled?: boolean }
 export interface NotificationCenterProps { title?: ReactNode; tabs: NotificationTab[]; activeTabId: string; onTabChange?: (id: string) => void; items: NotificationItem[]; unreadCount?: number; onMarkAllRead?: () => void; onItemActivate?: (id: string) => void; onAction?: (itemId: string, actionId: string) => void; busy?: boolean; disabled?: boolean; empty?: ReactNode; footer?: ReactNode; className?: string }
 const validCount = (value: number | undefined): value is number => value !== undefined && Number.isFinite(value) && value >= 0;
 const notificationControls = 'a,button,input,select,textarea,label,summary,[tabindex],[contenteditable]:not([contenteditable="false"]),[role="button"],[role="link"],[role="checkbox"],[role="radio"],[role="switch"],[role="combobox"],[role="textbox"],[role="slider"],[role="spinbutton"],[role="tab"],[role^="menuitem"],[role="option"]';
-const statusDisc: Record<NotificationStatus, string> = { neutral: 'bg-surface-inset text-muted dark:bg-surface', information: 'bg-info-soft text-info', success: 'bg-success-soft text-success', error: 'bg-danger-soft text-danger' };
-const statusIcon: Record<NotificationStatus, LucideIcon> = { neutral: Bell, information: Info, success: CheckCircle2, error: TriangleAlert };
 
 // Geometry and type follow EboxUI's Notification Center; state stays caller-owned.
 export function NotificationCenter({ title, tabs, activeTabId, onTabChange, items, unreadCount, onMarkAllRead, onItemActivate, onAction, busy, disabled, empty, footer, className }: NotificationCenterProps) {
@@ -63,7 +62,7 @@ export function NotificationCenter({ title, tabs, activeTabId, onTabChange, item
                   : <p className={cn(body, 'min-w-0 font-medium text-ink [overflow-wrap:anywhere]')}>{item.title}</p>}
                 <span className="flex shrink-0 items-center gap-2">
                   {item.timestamp != null && <span className="whitespace-nowrap text-sm font-medium leading-4 text-subtle">{item.timestamp}</span>}
-                  {unread && <span className="size-2 shrink-0 rounded-full bg-accent" aria-label={t('Unread')} />}
+                  {unread && <span role="img" className="size-2 shrink-0 rounded-full bg-accent" aria-label={t('Unread')} />}
                 </span>
               </div>
               {item.description != null && <div className={cn(body, 'text-muted [overflow-wrap:anywhere]')}>{item.description}</div>}

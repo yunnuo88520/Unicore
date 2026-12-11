@@ -30,10 +30,20 @@ var (
 	// ErrDepartmentInUse refuses deleting a department that still has child
 	// departments or attached users.
 	ErrDepartmentInUse = errors.New("department still has children or members")
+	// ErrDepartmentConflict marks a duplicate sibling department code distinct
+	// from account conflicts.
+	ErrDepartmentConflict = errors.New("department code already exists")
+	// ErrDepartmentDisabled refuses creating or moving a child under a disabled
+	// department and attaching a user to an effective disabled department.
+	ErrDepartmentDisabled = errors.New("department is disabled")
+	// ErrDepartmentLeaderInvalid rejects a missing or inactive new responsibility account.
+	ErrDepartmentLeaderInvalid = errors.New("department leader account is missing or inactive")
 	// ErrPostInUse refuses deleting a post that still has user memberships.
 	ErrPostInUse = errors.New("post still has members")
 	// ErrPostConflict marks a duplicate post code distinct from account conflicts.
 	ErrPostConflict = errors.New("post code already exists")
+	// ErrRoleConflict marks a duplicate role code distinct from account conflicts.
+	ErrRoleConflict = errors.New("role code already exists")
 	// ErrMenuRolePermissionMissing refuses a menu role assignment for a role
 	// that does not hold the page's permission point: menu edits configure
 	// visibility only and never widen authorization (ADR-0050).

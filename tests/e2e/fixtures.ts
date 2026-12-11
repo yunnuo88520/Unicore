@@ -12,6 +12,14 @@ import { operations } from '../../packages/contracts/src/operations.gen';
 
 export type { MenuList };
 
+/** User directories keep editing in the row action menu at both viewport sizes. */
+export async function openUserEditor(page: Page, row: Locator, label = '编辑') {
+  if (await page.getByRole('menu').isVisible()) await page.keyboard.press('Escape');
+  await expect(row).toBeVisible();
+  await row.getByRole('button', { name: label === 'Edit' ? 'Actions' : '操作', exact: true }).click();
+  await page.getByRole('menuitem', { name: label, exact: true }).click();
+}
+
 export type Instance = { url: string; token: string; request: APIRequestContext; directory: string; restart: () => Promise<void>; unlockForReinstall: () => Promise<string> };
 type InstanceFixtures = { instance: Instance; instanceNoDocs: Instance };
 
@@ -124,7 +132,7 @@ export async function installStandalone(instance: Instance) {
 // Bootstrap from the browser's own session: page.request shares the page's
 // cookie jar, so its CSRF token matches the requests made through it.
 export async function pageBoot(page: Page, url: string) {
-  return (await (await page.request.get(`${url}/api/v1/admin/bootstrap`, { headers: {} })).json()).data as { csrf_token: string; current_user: { id: string } };
+  return (await (await page.request.get(`${url}/api/v1/admin/bootstrap`, { headers: {} })).json()).data as { csrf_token: string; current_user: { id: string; version: number } };
 }
 
 export function captchaAnswer(image: string) {
@@ -157,7 +165,7 @@ function workspaceArrived(page: Page) {
   return page.getByRole('heading', { name: '工作台概览' })
     .or(page.getByRole('heading', { name: '没有访问权限' }))
     .or(page.getByRole('heading', { name: '暂无可访问的工作台' }))
-    .or(page.getByRole('button', { name: '账号菜单', exact: true }));
+    .or(page.getByRole('button', { name: '账号菜单', exact: true })).first();
 }
 
 export async function adminLogin(page: Page, url: string, username: string, password: string) {
@@ -328,9 +336,36 @@ export async function chooseOption(page: Page, label: string, option: string | R
 // so the save goes through only after an explicit follow-up click. The probe
 // keeps saves that grant pages (no dialog) on the direct path.
 export async function saveRoleEditor(scope: Locator, page: Page) {
-  await scope.getByRole('button', { name: '保存', exact: true }).click();
+  await scope.getByRole('button', { name: /^保存(?:权限)?$/, exact: true }).click();
   const parked = page.getByRole('button', { name: '仍然保存' });
   await parked.waitFor({ state: 'visible', timeout: 500 })
     .then(() => parked.click())
     .catch(() => { /* pages granted: the save went straight through */ });
+}
+
+/** Toggle one value in a searchable multi-choice field without submitting its containing form. */
+export async function toggleMultiOption(page: Page, label: string, option: string) {
+  await page.getByRole('combobox', { name: label, exact: true }).click();
+  await page.getByRole('option', { name: option, exact: false }).click();
+  await page.keyboard.press('Escape');
+}
+
+/** Real public MCP protocol client for producing metadata without database fixtures. Never persist secrets. */
+export async function invokeMcpTool(url: string, token: string, name: string, args: Record<string, unknown> = {}) {
+  const send = async (id: number, method: string, params: Record<string, unknown>) => {
+    const response = await fetch(new URL('/mcp', url), {
+      method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', 'MCP-Protocol-Version': '2026-07-28', 'Mcp-Method': method, ...(method === 'tools/call' ? { 'Mcp-Name': name } : {}) },
+      body: JSON.stringify({ jsonrpc: '2.0', id, method, params: { ...params, _meta: { 'io.modelcontextprotocol/protocolVersion': '2026-07-28', 'io.modelcontextprotocol/clientInfo': { name: 'Layout fixture', version: '1' }, 'io.modelcontextprotocol/clientCapabilities': {} } } }),
+    });
+    if (!response.ok) throw new Error(`MCP ${method} returned HTTP ${response.status}`);
+    const body = await response.text();
+    const messages = response.headers.get('content-type')?.includes('text/event-stream')
+      ? body.split('\n').filter(line => line.startsWith('data:')).map(line => JSON.parse(line.slice(5)))
+      : [JSON.parse(body)];
+    const message = messages.find(message => message.id === id);
+    if (!message || message.error) throw new Error('MCP protocol rejected the request');
+    return message.result as { isError?: boolean };
+  };
+  await send(1, 'server/discover', {});
+  return send(2, 'tools/call', { name, arguments: args });
 }

@@ -55,7 +55,7 @@ export type Page = keyof typeof routes;
 
 const pageHeadingOwners = new Set<string>([
   'overview', 'users', 'administrators', 'roles', 'departments', 'announcements', 'posts',
-  'tasks', 'menus', 'access-tokens',
+  'tasks', 'menus', 'access-tokens', 'dictionaries',
   'monitor', 'monitor-services', 'monitor-resources', 'monitor-events', 'files', 'ui-preview', 'not-found',
   'ai-access', 'ai-tools', 'ai-calls', 'ai-oauth',
 ]);

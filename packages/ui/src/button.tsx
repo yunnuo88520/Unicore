@@ -16,6 +16,7 @@ const buttonVariants = cva(
         // active ramp swaps the background directly.
         primary: 'bg-[linear-gradient(180deg,var(--button-gradient-from),var(--button-gradient-to))] text-on-primary shadow-tint before:absolute before:inset-0 before:-z-10 before:rounded-[inherit] before:bg-[linear-gradient(180deg,var(--button-gradient-hover-from),var(--button-gradient-hover-to))] before:opacity-0 before:transition-opacity hover:before:opacity-100 active:bg-[linear-gradient(180deg,var(--button-gradient-active-from),var(--button-gradient-active-to))] active:before:opacity-0',
         secondary: 'border border-line bg-surface text-ink hover:bg-surface-hover',
+        soft: 'bg-surface-hover text-ink hover:bg-surface-hover',
         ghost: 'text-ink hover:bg-surface-hover',
         danger: 'bg-danger text-on-primary hover:bg-danger/90',
         dangerSoft: 'border border-danger-line bg-danger-soft text-danger hover:opacity-85',

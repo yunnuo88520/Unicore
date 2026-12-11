@@ -42,7 +42,7 @@ function decode(raw: string): Preferences {
     for (const [table, columns] of Object.entries(input.hiddenColumns as Record<string, unknown>)) {
       if (Array.isArray(columns)) {
         const ids = columns.filter((id): id is string => typeof id === 'string');
-        if (ids.length) hiddenColumns[table] = ids;
+        if (ids.length || columns.length === 0) hiddenColumns[table] = ids;
       }
     }
     result.hiddenColumns = hiddenColumns;

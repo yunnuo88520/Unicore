@@ -20,14 +20,15 @@ async function evidence(page: Page, info: TestInfo, feature: string, fullPage = 
 
 // The editor target cell echoes the stable route id, so rows are located by
 // target instead of operator labels. The page is one tree table whose columns
-// are 名称/类型/目标, so the target is the third cell; node rows carry their
+// are 名称/类型/目标/排序/允许显示/标题/授权与可见性/操作, so the target is the
+// fourth cell (hidden under xl but present in the DOM); node rows carry their
 // owning region id in data-section and region rows are tr[data-region].
 function rowByTarget(page: Page, target: string) {
-  return page.locator('tr[data-node-type="page"]').filter({ has: page.locator('td').nth(2).filter({ hasText: target }) });
+  return page.locator('tr[data-node-type="page"]').filter({ has: page.locator('td').nth(3).filter({ hasText: target }) });
 }
 
 async function pageTargets(page: Page) {
-  return page.locator('tr[data-node-type="page"]').evaluateAll(rows => rows.map(row => row.querySelector('td:nth-child(3)')?.textContent?.trim() ?? ''));
+  return page.locator('tr[data-node-type="page"]').evaluateAll(rows => rows.map(row => row.querySelector('td:nth-child(4)')?.textContent?.trim() ?? ''));
 }
 
 // Node rows keep their owning region id in data-section, so the region row is
@@ -54,7 +55,9 @@ async function rowPoint(page: Page, selector: string, edge: 'top' | 'middle' | '
 // the dragstart/dragover/drop sequence the editor reads — the locator dragTo
 // pre-check loop can stall across repeated drags under mobile emulation.
 async function dragRow(page: Page, sourceSelector: string, targetSelector: string, edge: 'top' | 'middle' | 'bottom') {
-  await page.locator(sourceSelector).hover();
+  // Mouse drags start only from the row's drag handle (the row itself is no
+  // longer draggable); hover the handle before pressing.
+  await page.locator(`${sourceSelector} [draggable="true"]`).hover();
   const point = await rowPoint(page, targetSelector, edge);
   await page.mouse.down();
   await page.mouse.move(point.x, point.y, { steps: 4 });
@@ -383,7 +386,10 @@ test('visibility toggles persist through save', async ({ page, instance }) => { 
   await page.locator('tr[data-node="administration"]').getByRole('button', { name: /展开或收起/ }).click();
   const tasksRow = rowByTarget(page, 'tasks');
   await expect(tasksRow).toBeVisible();
-  await expect(tasksRow.getByText('当前账号侧栏：已显示', { exact: true })).toBeVisible();
+  // The per-account sidebar status lives in the visibility column that is
+  // hidden under 2xl; assert attachment, the switch state carries the intent.
+  // Hidden states append sr-only reason labels, so match by substring.
+  await expect(tasksRow.getByText('当前账号侧栏：已显示')).toBeAttached();
   const tasksSwitch = tasksRow.getByRole('switch');
   await tasksSwitch.click();
   await expect(tasksSwitch).toHaveAttribute('data-state', 'unchecked');
@@ -392,7 +398,7 @@ test('visibility toggles persist through save', async ({ page, instance }) => { 
   await expect(page.getByRole('status').filter({ hasText: '菜单配置已保存' })).toBeVisible();
   const tree = await admin.web!.menuConfig();
   expect(tree.nodes.find(node => node.route_id === 'tasks')?.visible).toBe(false);
-  await expect(tasksRow.getByText('当前账号侧栏：未显示', { exact: true })).toBeVisible();
+  await expect(tasksRow.getByText('当前账号侧栏：未显示')).toBeAttached();
 });
 
 test('drag reordering and cross-region moves save the whole tree, survive a reload, then restore', async ({ page, instance }, info) => {

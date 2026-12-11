@@ -80,14 +80,14 @@ func exercisePosts(t *testing.T, ctx context.Context, store *sqlstore.Store, r *
 	// Updates rename, re-enable and re-sort; a code colliding with another
 	// post conflicts and unknown ids stay input errors.
 	reEnable := true
-	updated, err := r.UpdatePost(ctx, reviewer.ID, contracts.PostSaveInput{Code: "reviewer", Name: "复核员", Sort: &sortValue, Enabled: &reEnable, Description: &description}, admin.ID)
+	updated, err := r.UpdatePost(ctx, reviewer.ID, contracts.PostSaveInput{Version: ptrInt(identityFixtureVersion(t, r, ctx, "posts", reviewer.ID)), Code: "reviewer", Name: "复核员", Sort: &sortValue, Enabled: &reEnable, Description: &description}, admin.ID)
 	if err != nil || !updated.Enabled || updated.Name != "复核员" || updated.Sort != 2 {
 		t.Fatal("update", updated, err)
 	}
-	if _, err = r.UpdatePost(ctx, reviewer.ID, contracts.PostSaveInput{Code: "engineer", Name: "复核员"}, admin.ID); !errors.Is(err, platform.ErrPostConflict) {
+	if _, err = r.UpdatePost(ctx, reviewer.ID, contracts.PostSaveInput{Version: ptrInt(identityFixtureVersion(t, r, ctx, "posts", reviewer.ID)), Code: "engineer", Name: "复核员"}, admin.ID); !errors.Is(err, platform.ErrPostConflict) {
 		t.Fatal("code collision accepted", err)
 	}
-	if _, err = r.UpdatePost(ctx, "missing-post", contracts.PostSaveInput{Code: "ghost", Name: "幽灵"}, admin.ID); !errors.Is(err, platform.ErrInput) {
+	if _, err = r.UpdatePost(ctx, "missing-post", contracts.PostSaveInput{Version: ptrInt(1), Code: "ghost", Name: "幽灵"}, admin.ID); !errors.Is(err, platform.ErrInput) {
 		t.Fatal("unknown post updated", err)
 	}
 
@@ -205,7 +205,7 @@ func exercisePosts(t *testing.T, ctx context.Context, store *sqlstore.Store, r *
 	if _, err = r.CreatePost(ctx, contracts.PostSaveInput{Code: "sneak", Name: "空操作"}, ""); !errors.Is(err, platform.ErrForbidden) {
 		t.Fatal("empty actor created post", err)
 	}
-	if _, err = r.UpdatePost(ctx, reviewer.ID, contracts.PostSaveInput{Code: "reviewer", Name: "越权"}, member.ID); !errors.Is(err, platform.ErrForbidden) {
+	if _, err = r.UpdatePost(ctx, reviewer.ID, contracts.PostSaveInput{Version: ptrInt(identityFixtureVersion(t, r, ctx, "posts", reviewer.ID)), Code: "reviewer", Name: "越权"}, member.ID); !errors.Is(err, platform.ErrForbidden) {
 		t.Fatal("member updated post", err)
 	}
 	if _, err = r.DeletePost(ctx, reviewer.ID, member.ID); !errors.Is(err, platform.ErrForbidden) {

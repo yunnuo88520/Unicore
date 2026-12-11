@@ -24,10 +24,13 @@ it('disabled switch ignores interaction', async () => {
   expect(onChange).not.toHaveBeenCalled();
 });
 
-it('checkbox reports plain booleans and supports the inline label', async () => {
+it('checkbox reports plain booleans, keeps an editable surface and supports the inline label', async () => {
   const onChange = vi.fn();
   render(<Checkbox checked={false} onChange={onChange}>同意</Checkbox>);
-  await userEvent.click(screen.getByRole('checkbox'));
+  const checkbox = screen.getByRole('checkbox');
+  expect(checkbox).toHaveClass('bg-surface');
+  expect(checkbox).not.toHaveClass('bg-field');
+  await userEvent.click(checkbox);
   expect(onChange).toHaveBeenCalledWith(true);
   expect(screen.getByText('同意')).toHaveAttribute('for');
 });

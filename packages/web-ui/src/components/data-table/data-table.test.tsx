@@ -87,60 +87,66 @@ it('drops hidden columns when the instance carries the visibility feature', () =
   expect(screen.getAllByRole('row')).toHaveLength(3); // header + two body rows
 });
 
-it('drives server-side pagination from explicit page state', async () => {
+it('shows the actual result count, numbered pages and working server pagination', async () => {
   const onPageChange = vi.fn();
   const onPageSizeChange = vi.fn();
   const view = render(<DataTablePagination page={2} pageSize={20} total={45} onPageChange={onPageChange} onPageSizeChange={onPageSizeChange} />);
   expect(screen.getByText('共 45 条')).toBeInTheDocument();
-  expect(screen.getByText('第 2 / 3 页')).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: '上一页' })).toHaveAccessibleName('上一页');
+  expect(screen.getByRole('button', { name: '第 2 页' })).toHaveAttribute('aria-current', 'page');
   await userEvent.click(screen.getByRole('button', { name: '上一页' }));
-  expect(onPageChange).toHaveBeenCalledWith(1);
+  expect(onPageChange).toHaveBeenLastCalledWith(1);
   await userEvent.click(screen.getByRole('button', { name: '下一页' }));
-  expect(onPageChange).toHaveBeenCalledWith(3);
-  await userEvent.click(screen.getByRole('button', { name: '上一页' }));
-  expect(onPageChange).toHaveBeenCalledWith(1);
-  view.rerender(<DataTablePagination page={1} pageSize={20} total={45} onPageChange={onPageChange} disabled />);
+  expect(onPageChange).toHaveBeenLastCalledWith(3);
+  await userEvent.click(screen.getByRole('button', { name: '第 1 页' }));
+  expect(onPageChange).toHaveBeenLastCalledWith(1);
+  await userEvent.click(screen.getByRole('combobox', { name: '每页条数' }));
+  await userEvent.click(screen.getByRole('option', { name: '50 条/页' }));
+  expect(onPageSizeChange).toHaveBeenCalledExactlyOnceWith(50);
+  view.rerender(<DataTablePagination page={1} pageSize={20} total={45} onPageChange={onPageChange} onPageSizeChange={onPageSizeChange} disabled />);
   expect(screen.getByRole('button', { name: '上一页' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: '第 2 页' })).toBeDisabled();
+  expect(screen.getByRole('combobox', { name: '每页条数' })).toBeDisabled();
 });
 
-it('never renders page 1 / 0 and hides empty or single-page controls unless alwaysShow is set', () => {
-  const emptyPager: DataTablePager = {
-    state: { pagination: { pageIndex: 0, pageSize: 20 } },
-    getPageCount: () => 0,
-    getCanPreviousPage: () => false,
-    getCanNextPage: () => false,
-    previousPage: () => {},
-    nextPage: () => {},
-  };
-  const emptyView = render(<DataTablePagination table={emptyPager} />);
-  expect(emptyView.container).toBeEmptyDOMElement();
-  emptyView.rerender(<DataTablePagination table={emptyPager} alwaysShow />);
-  expect(screen.getByText('第 1 / 1 页')).toBeInTheDocument();
-  expect(screen.queryByText('第 1 / 0 页')).not.toBeInTheDocument();
-  emptyView.unmount();
-
-  const single = render(<DataTablePagination page={1} pageSize={20} total={1} onPageChange={() => {}} />);
+it('retains a valid first page and disabled navigation for empty and single-page results', () => {
+  const view = render(<DataTablePagination page={1} pageSize={20} total={0} onPageChange={() => {}} />);
+  expect(screen.getByText('共 0 条')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: '第 1 页' })).toHaveAttribute('aria-current', 'page');
+  expect(screen.getByRole('button', { name: '上一页' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: '下一页' })).toBeDisabled();
+  // A fixed backend page size stays visible without advertising an unsupported action.
+  expect(screen.getByRole('combobox', { name: '每页条数' })).toBeDisabled();
+  view.rerender(<DataTablePagination page={1} pageSize={20} total={1} onPageChange={() => {}} onPageSizeChange={() => {}} />);
   expect(screen.getByText('共 1 条')).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: '上一页' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: '下一页' })).toBeDisabled();
+  expect(screen.getByRole('combobox', { name: '每页条数' })).toBeEnabled();
 });
 
-it('binds client-side pagination to the table instance state', async () => {
-  const calls: string[] = [];
+it('recovers an out-of-range page only after the result count is fresh', () => {
+  const onPageChange = vi.fn();
+  const view = render(<DataTablePagination page={9} pageSize={20} total={45} onPageChange={onPageChange} disabled />);
+  expect(onPageChange).not.toHaveBeenCalled();
+  view.rerender(<DataTablePagination page={9} pageSize={20} total={45} onPageChange={onPageChange} />);
+  expect(onPageChange).toHaveBeenCalledExactlyOnceWith(3);
+});
+
+it('binds numbered navigation to the table and preserves the real row count', async () => {
+  const setPageIndex = vi.fn();
   const pager: DataTablePager = {
     state: { pagination: { pageIndex: 1, pageSize: 20 } },
     getPageCount: () => 4,
-    getCanPreviousPage: () => true,
-    getCanNextPage: () => true,
-    previousPage: () => calls.push('prev'),
-    nextPage: () => calls.push('next'),
-    setPageSize: size => calls.push(`size:${size}`),
+    getRowCount: () => 67,
+    setPageIndex,
   };
-  render(<DataTablePagination table={pager} onPageSizeChange={() => {}} />);
-  expect(screen.getByText('第 2 / 4 页')).toBeInTheDocument();
+  const view = render(<DataTablePagination table={pager} />);
+  expect(screen.getByText('共 67 条')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: '第 2 页' })).toHaveAttribute('aria-current', 'page');
   await userEvent.click(screen.getByRole('button', { name: '上一页' }));
   await userEvent.click(screen.getByRole('button', { name: '下一页' }));
-  expect(calls).toEqual(['prev', 'next']);
+  await userEvent.click(screen.getByRole('button', { name: '第 4 页' }));
+  expect(setPageIndex.mock.calls).toEqual([[0], [2], [3]]);
+  view.rerender(<DataTablePagination table={pager} total={76} />);
+  expect(screen.getByText('共 76 条')).toBeInTheDocument();
 });
 
 it('keeps sortable headers wired to the column toggle', async () => {
@@ -172,4 +178,15 @@ it('hides row actions without items and fires selected actions through the menu'
   await userEvent.click(screen.getByRole('button', { name: '操作 alpha' }));
   await userEvent.click(screen.getByRole('menuitem', { name: '作废' }));
   expect(onSelect).toHaveBeenCalledOnce();
+});
+
+it('keeps disabled menu actions unavailable while permitting other actions', async () => {
+  const edit = vi.fn();
+  const remove = vi.fn();
+  render(<DataTableRowActions label="更多操作" items={[{ label: '编辑', onSelect: edit, disabled: true }, { label: '删除', danger: true, onSelect: remove }]} />);
+  await userEvent.click(screen.getByRole('button', { name: '更多操作' }));
+  expect(screen.getByRole('menuitem', { name: '编辑' })).toHaveAttribute('aria-disabled', 'true');
+  await userEvent.click(screen.getByRole('menuitem', { name: '删除' }));
+  expect(edit).not.toHaveBeenCalled();
+  expect(remove).toHaveBeenCalledOnce();
 });

@@ -15,7 +15,7 @@ function metadata(overrides: Partial<Bootstrap> = {}): Bootstrap {
     profile: 'web-platform', identity_realm: 'administrator', version: '0.1.3', commit: 'dev', build_time: 'now',
     stage: 'M3b', deployment_kind: 'development', installed: true, site_name: 'Unicore', admin_path: '/admin',
     capabilities: { execute: true, authentication: true, database: true, installation: true, settings: true, license: false, updater: true, features: {} },
-    current_user: { id: 'admin-1', username: 'admin', email: '', status: 'active', roles: ['super_admin'], permissions: ['updates:read'], created_at: 1, last_login_at: 1, totp_enabled: false },
+    current_user: { id: 'admin-1', username: 'admin', email: '', status: 'active', roles: ['super_admin'], permissions: ['updates:read'], created_at: 1, last_login_at: 1, version: 1, totp_enabled: false },
     ...overrides,
   } as Bootstrap;
 }
@@ -44,7 +44,7 @@ it('opens a read-only popover for members and never requests update data', async
   const member = metadata({
     identity_realm: 'user',
     capabilities: { execute: true, authentication: true, database: true, installation: true, settings: true, license: false, updater: false, features: {} } as Bootstrap['capabilities'],
-    current_user: { id: 'u1', username: 'member', email: '', status: 'active', roles: ['user'], permissions: ['notes:access'], created_at: 1, last_login_at: 1, totp_enabled: false },
+    current_user: { id: 'u1', username: 'member', email: '', status: 'active', roles: ['user'], permissions: ['notes:access'], created_at: 1, last_login_at: 1, version: 1, totp_enabled: false },
   });
   await mount(client, member);
   await userEvent.click(await screen.findByRole('button', { name: /当前版本 0\.1\.3/ }));
@@ -60,7 +60,7 @@ it('opens a read-only popover for members and never requests update data', async
 it('keeps restricted administrators read-only without update requests', async () => {
   const client = updatesClient({});
   const restricted = metadata({
-    current_user: { id: 'a2', username: 'restricted', email: '', status: 'active', roles: ['restricted-id'], permissions: ['users:read'], created_at: 1, last_login_at: 1, totp_enabled: false },
+    current_user: { id: 'a2', username: 'restricted', email: '', status: 'active', roles: ['restricted-id'], permissions: ['users:read'], created_at: 1, last_login_at: 1, version: 1, totp_enabled: false },
   });
   await mount(client, restricted);
   await userEvent.click(await screen.findByRole('button', { name: /当前版本 0\.1\.3/ }));

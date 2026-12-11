@@ -4,8 +4,9 @@ import type { HTMLAttributes } from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from './cn';
 
-const badgeVariants = cva('inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-2xs font-medium whitespace-nowrap', {
+const badgeVariants = cva('inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-medium whitespace-nowrap', {
   variants: {
+    size: { sm: 'text-2xs', md: 'text-sm' },
     variant: {
       subtle: 'border-line bg-surface-alt text-muted',
       primary: 'border-primary-line bg-primary-soft text-accent',
@@ -15,13 +16,13 @@ const badgeVariants = cva('inline-flex items-center gap-1 rounded-full border px
       info: 'border-transparent bg-info-soft text-info',
     },
   },
-  defaultVariants: { variant: 'subtle' },
+  defaultVariants: { variant: 'subtle', size: 'sm' },
 });
 
 export type BadgeProps = HTMLAttributes<HTMLSpanElement> & VariantProps<typeof badgeVariants> & { dot?: boolean };
 
-export function Badge({ className, variant, dot = false, children, ...props }: BadgeProps) {
-  return <span className={cn(badgeVariants({ variant }), className)} {...props}>
+export function Badge({ className, variant, size, dot = false, children, ...props }: BadgeProps) {
+  return <span className={cn(badgeVariants({ variant, size }), className)} {...props}>
     {dot && <span className="size-1.5 shrink-0 rounded-full bg-current" aria-hidden="true" />}
     {children}
   </span>;

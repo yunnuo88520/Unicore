@@ -7,12 +7,12 @@ Unicore 共享 UI 层：基于 Radix UI、原生控件与 Tailwind v4 设计令�
 
 | 模块 | 导入路径 | 说明 |
 | --- | --- | --- |
-| 组件 barrel | `@unicore/ui` | Alert/Breadcrumb/Button/Card/Drawer/EmptyState/Kbd/PageHeader/Popover/RadioGroup/StatCard/Input/Checkbox/Switch/Select/Tabs/Dialog/Modal/ConfirmDialog/DropdownMenu/Table/Tooltip/Message 等 |
+| 组件 barrel | `@unicore/ui` | Alert/Breadcrumb/Button/Card/Drawer/EmptyState/Kbd/PageHeader/Popover/RadioGroup/StatCard/Input/Checkbox/Switch/Select/Tabs/Dialog/Modal/ConfirmDialog/DropdownMenu/Table/Tooltip/Message/SelectionActionBar 等 |
 | `cn` | `@unicore/ui/cn` | clsx + tailwind-merge |
 | i18n 桩 | `@unicore/ui/i18n` | `t`/`useLocale`/`useI18n`/`defineMessages`/`setTranslator` |
-| 消息 | `@unicore/ui/message` | MessageProvider/useMessage（五态、自动消失） |
+| 消息 | `@unicore/ui/message` | MessageProvider/useMessage（五态、语义色底、独立叠加、可选 `max`、自动消失） |
 | 富文本 | `@unicore/ui/editor` | Tiptap 封装（较重，刻意不入 barrel 以保持代码分割） |
-| 独立控件 | `@unicore/ui/controls` | Accordion、Combobox、CommandPalette、ContextMenu、Carousel、TreeView、InputOTP、Pagination、FileUploadDropzone，以及操作、输入、选择与反馈组件 |
+| 独立控件 | `@unicore/ui/controls` | Accordion、Combobox、CommandPalette、ContextMenu、Carousel、TreeView、InputOTP、Pagination、FileUploadDropzone、Notification、NotificationViewport（可暂停倒计时、限高滚动），以及操作、输入、选择与反馈组件 |
 | 图表卡片 | `@unicore/ui/charts` | Area/Line/Combo、比较、条形、径向、雷达、矩阵、散点与 Sankey；数据与交互回调由宿主持有 |
 | 日期与日历 | `@unicore/ui/calendar` | DateCalendar、DatePicker、EventCalendar、MeetingScheduler 与日期工具 |
 | UI 组合件 | `@unicore/ui/composites` | AgentCreator、Composer、AuthCard、SettingsDialog、Sidebar、NotificationCenter、TaskList、Questionnaire 等；无对应后端服务 |
@@ -31,7 +31,7 @@ Unicore 共享 UI 层：基于 Radix UI、原生控件与 Tailwind v4 设计令�
 
 开发环境（`pnpm dev-web`）访问 `/ui-preview`，按显式 family 登记浏览组件与状态，用于主题、双语、键盘及窄屏自检。预览是开发工具，不是业务菜单或接口授权，也不表示所有状态均已视觉验收；生产构建与测试环境不注册该路由。公开 API 与当前限制见 [UI 组件参考](../../docs/product/ui-components.md)。
 
-构建当前 Web/Go 产物后运行 `pnpm test:ui-system`，会启动隔离的真实 Standalone 后端及 Vite 开发前端，覆盖桌面/375px、中英文与亮暗主题。设置 `UNICORE_UI_SYSTEM_PRODUCTION=1` 同时检查生产产物不暴露目录。截图与 trace 是测试证据，不是已经批准的视觉基准；输出保存在 `build/ui-system` 与 `test-results`。
+构建当前 Web/Go 产物后运行 `pnpm test:ui-system`，会启动隔离的真实 Standalone 后端及 Vite 开发前端，覆盖桌面/375px、中英文、亮暗主题、富通知悬停/焦点暂停及目录结构/ARIA axe 扫描；颜色对比度按设计令牌专项跟踪。设置 `UNICORE_UI_SYSTEM_PRODUCTION=1` 同时检查生产产物不暴露目录。截图与 trace 是测试证据，不是已经批准的视觉基准；输出保存在 `build/ui-system` 与 `test-results`。
 
 ## i18n 接线
 
@@ -86,3 +86,4 @@ message.success(t('已保存')); // success/info/warning/error/loading
 - 日历不提供重复事件引擎或预约服务；Agent/Composer/Search 等组合件不提供模型调用、检索、认证、配额或上传服务。
 - 工作区固定 LTR，只由 WorkspaceLayout 负责壳层占位；Sidebar 组合件不能成为第二套工作区布局。正文页首使用 PageHeader（默认 h1），顶栏标题/面包屑不能替代正文标题。
 - 组件不负责权限与数据获取，页面层（`@unicore/web-ui`）负责；Platform 与 Standalone 两载体共享 UI，不向 CLI 引入图形依赖。
+- `SelectionActionBar` 只呈现计数、清空和动作描述符，不持有选择状态、不提交业务变更；固定层不进入列表文档流。行选择列、选中记录与 DataTable 接线在 `@unicore/web-ui/data-table`，页面仍需提供权限、确认与 mutation。

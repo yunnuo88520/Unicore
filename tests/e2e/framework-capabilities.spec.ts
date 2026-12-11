@@ -185,13 +185,15 @@ test('XLSX import results, file export, column preferences and saved avatar surv
   await api.bootstrap();
   await page.goto(`${instance.url}/admin/users`);
   const templateDownload = page.waitForEvent('download');
-  await page.getByRole('button', { name: '下载导入模板', exact: true }).click();
+  await page.getByRole('button', { name: '更多操作', exact: true }).click();
+  await page.getByRole('menuitem', { name: '下载导入模板', exact: true }).click();
   const template = await downloaded(templateDownload, 'users-import-template.xlsx');
   expect(workbookText(template)).toContain('username');
   expect(workbookText(template)).toContain('password');
   const payload = { name: 'members.xlsx', mimeType: xlsxMime, buffer: filledTemplate(template) };
   async function importWorkbook() {
-    await page.getByRole('button', { name: '导入用户', exact: true }).click();
+    await page.getByRole('button', { name: '更多操作', exact: true }).click();
+    await page.getByRole('menuitem', { name: '导入用户', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: '导入用户', exact: true });
     await dialog.getByLabel('选择 XLSX 文件', { exact: true }).setInputFiles(payload);
     await dialog.getByRole('button', { name: '开始导入', exact: true }).click();
@@ -200,7 +202,7 @@ test('XLSX import results, file export, column preferences and saved avatar surv
   const imported = await importWorkbook();
   await expect(imported).toContainText('成功导入 1 位用户');
   await imported.getByRole('button', { name: '关闭', exact: true }).click();
-  await expect(page.getByRole('cell', { name: 'imported.member', exact: true })).toBeVisible();
+  await expect(page.getByRole('cell').filter({ has: page.getByText('imported.member', { exact: true }) })).toBeVisible();
   const duplicate = await importWorkbook();
   await expect(duplicate).toContainText('成功导入 0 位用户');
   await expect(duplicate.getByRole('alert')).toContainText('1 行导入失败');
@@ -210,11 +212,12 @@ test('XLSX import results, file export, column preferences and saved avatar surv
   expect((await api.web.users('imported.member', 1)).total).toBe(1);
 
   await page.getByRole('button', { name: '列设置', exact: true }).click();
+  await page.getByRole('checkbox', { name: '手机号', exact: true }).check();
   await page.getByRole('checkbox', { name: '手机号', exact: true }).uncheck();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('columnheader', { name: '手机号', exact: true })).toHaveCount(0);
   await page.reload();
-  await expect(page.getByRole('cell', { name: 'imported.member', exact: true })).toBeVisible();
+  await expect(page.getByRole('cell').filter({ has: page.getByText('imported.member', { exact: true }) })).toBeVisible();
   await expect(page.getByRole('columnheader', { name: '手机号', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: '列设置', exact: true }).click();
   await expect(page.getByRole('checkbox', { name: '手机号', exact: true })).not.toBeChecked();
@@ -235,7 +238,7 @@ test('XLSX import results, file export, column preferences and saved avatar surv
   await expect(center.getByRole('status')).toHaveText('头像已上传，保存后生效');
   await center.getByLabel('昵称', { exact: true }).fill('验收管理员');
   await center.getByLabel('昵称', { exact: true }).blur();
-  await expect(page.getByText('已保存', { exact: true })).toBeVisible();
+  await expect(page.getByText('已保存', { exact: true }).first()).toBeVisible();
   const profile = await api.web.accountProfile();
   expect(profile.avatar_url).toBeTruthy();
   await page.reload();

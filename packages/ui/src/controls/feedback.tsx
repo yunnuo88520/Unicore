@@ -15,10 +15,6 @@ export type AnnouncementProps = HTMLAttributes<HTMLDivElement> & { tone?: 'neutr
 export const Announcement = forwardRef<HTMLDivElement, AnnouncementProps>(function Announcement({ tone, onDismiss, dismissLabel = 'Dismiss announcement', className, children, ...props }, ref) {
   return <div ref={ref} role="status" className={cn(feedbackVariants({ tone }), className)} {...props}><div className="min-w-0 flex-1">{children}</div>{onDismiss && <CloseButton label={dismissLabel} onClick={onDismiss} />}</div>;
 });
-export const Notification = forwardRef<HTMLDivElement, AnnouncementProps & { title: string; action?: ReactNode; urgent?: boolean }>(function Notification({ title, action, urgent, children, ...props }, ref) {
-  const { t } = useControlI18n();
-  return <Announcement ref={ref} dismissLabel="Dismiss notification" role={urgent ? 'alert' : 'status'} {...props}><p className="font-medium">{t(title)}</p>{children && <div className="mt-1 text-muted">{children}</div>}{action && <div className="mt-2">{action}</div>}</Announcement>;
-});
 export const Counter = forwardRef<HTMLOutputElement, HTMLAttributes<HTMLOutputElement> & { value: number; max?: number; label: string }>(function Counter({ value, max, label, className, ...props }, ref) {
   const { t, locale } = useControlI18n();
   const format = (number: number) => new Intl.NumberFormat(locale).format(number);

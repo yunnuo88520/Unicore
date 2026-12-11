@@ -39,7 +39,7 @@ func TestRegisteredAPIRootContractFixture(t *testing.T) {
 		t.Fatal(err)
 	}
 	roles := []string{role.ID}
-	updated, err := identity.Store.UpdateUser(t.Context(), member.User.ID, contracts.UserUpdate{Status: "active", RoleIds: &roles}, admin.User.ID)
+	updated, err := identity.Store.UpdateUser(t.Context(), member.User.ID, contracts.UserUpdate{Version: 1, Status: "active", RoleIds: &roles}, admin.User.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

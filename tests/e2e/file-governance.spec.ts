@@ -22,6 +22,7 @@ test('platform file governance uses real files, permissions and governance actio
   const referenced = await admin.files!.uploadFile(new globalThis.File(['referenced private bytes'], 'referenced-governance.txt', { type: 'text/plain' }));
   await admin.createNote({ title: 'Governance attachment reference', body: 'A real note keeps this file referenced.', status: 'open', attachment_ids: [referenced.file_id] });
   const removable = await admin.files!.uploadFile(new globalThis.File(['unreferenced private bytes'], 'removable-governance.txt', { type: 'text/plain' }));
+  const bulk = await admin.files!.uploadFile(new globalThis.File(['bulk private bytes'], 'bulk-governance.txt', { type: 'text/plain' }));
   const brandBytes = await readFile('assets/brand/icon-64.png');
   await admin.updateBranding!({ slot: 'logo', content: brandBytes.toString('base64') });
 
@@ -43,6 +44,46 @@ test('platform file governance uses real files, permissions and governance actio
   await expect(memberRow).toContainText('林小满');
   await expect(memberRow).toContainText('@filemember');
   await expect(page.getByRole('row').filter({ hasText: 'referenced-governance.txt' })).toHaveCount(0);
+
+  // Selecting a row opens the shared floating action bar without moving the table.
+  const table = page.getByRole('table').first();
+  const beforeSelect = await table.boundingBox();
+  await page.getByRole('checkbox', { name: '选择本页可删除文件', exact: true }).check();
+  const selectionBar = page.getByRole('region', { name: '批量操作', exact: true });
+  await expect(selectionBar).toBeVisible();
+  await expect(selectionBar.getByRole('status')).toContainText('1');
+  await expect(selectionBar.getByRole('button', { name: '批量删除', exact: true })).toBeVisible();
+  const afterSelect = await table.boundingBox();
+  const contentBox = await page.locator('#main-content').boundingBox();
+  const barBox = await selectionBar.boundingBox();
+  expect(beforeSelect?.y).toBeDefined();
+  expect(afterSelect?.y).toBeDefined();
+  expect(Math.abs((afterSelect?.y ?? 0) - (beforeSelect?.y ?? 0))).toBeLessThanOrEqual(1);
+  expect(Math.abs((barBox!.x + barBox!.width / 2) - (contentBox!.x + contentBox!.width / 2))).toBeLessThanOrEqual(2);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  const footer = page.locator('footer').first();
+  await footer.scrollIntoViewIfNeeded();
+  const footerBox = await footer.boundingBox();
+  const raisedBarBox = await selectionBar.boundingBox();
+  expect(footerBox).not.toBeNull();
+  expect(raisedBarBox!.y + raisedBarBox!.height).toBeLessThanOrEqual(footerBox!.y + 1);
+  await selectionBar.getByRole('button', { name: '取消选择', exact: true }).click();
+  await expect(selectionBar).toHaveCount(0);
+
+  // The shared destructive action still asks for confirmation and clears the bar after deletion.
+  await search.fill('bulk-governance.txt');
+  const bulkRow = page.getByRole('row').filter({ hasText: 'bulk-governance.txt' });
+  await expect(bulkRow).toBeVisible();
+  await page.getByRole('checkbox', { name: '选择本页可删除文件', exact: true }).check();
+  await selectionBar.getByRole('button', { name: '批量删除', exact: true }).click();
+  const bulkDialog = page.getByRole('alertdialog', { name: '删除文件', exact: true });
+  await expect(bulkDialog).toBeVisible();
+  await bulkDialog.getByRole('button', { name: '确认删除', exact: true }).click();
+  await expect(bulkRow).toHaveCount(0);
+  await expect(selectionBar).toHaveCount(0);
+  expect((await admin.fileCatalog!.catalog({ search: 'bulk-governance.txt' })).total).toBe(0);
+  await search.fill('member-governance.txt');
+  await expect(memberRow).toBeVisible();
 
   const download = page.waitForEvent('download');
   await memberRow.getByRole('button', { name: '下载文件', exact: true }).click();
@@ -78,7 +119,8 @@ test('platform file governance uses real files, permissions and governance actio
   await expect(deleteDialog).toBeVisible();
   await deleteDialog.getByRole('button', { name: '确认删除', exact: true }).click();
   await expect(removableRow).toHaveCount(0);
-  const deletedMessage = page.getByText('文件已删除', { exact: true });
+  // Stacked messages may hold two identical deletion toasts; read the newest.
+  const deletedMessage = page.getByText('文件已删除', { exact: true }).first();
   await expect(deletedMessage).toBeVisible();
   await expect(deletedMessage).toHaveCount(0, { timeout: 5000 });
   expect((await admin.fileCatalog!.catalog({ search: 'removable-governance.txt' })).total).toBe(0);
@@ -157,4 +199,5 @@ test('platform file governance uses real files, permissions and governance actio
   expect(memberFile.file_id).toBeTruthy();
   expect(referenced.file_id).toBeTruthy();
   expect(removable.file_id).toBeTruthy();
+  expect(bulk.file_id).toBeTruthy();
 });

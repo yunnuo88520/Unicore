@@ -45,7 +45,7 @@ func TestCLIOutboundClientAndForbiddenAssemblies(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			write("go.mod", "module "+app+"\n\ngo 1.26.11\n")
+			write("go.mod", "module "+app+"\n\ngo 1.26.12\n")
 			for _, p := range []string{"internal/domain", "internal/usecase", "internal/bootstrap/local", "internal/bootstrap/filelocal", "internal/adapter/desktop", "internal/adapter/http", "internal/platform"} {
 				write(p+"/fixture.go", "package fixture\n")
 			}
@@ -55,8 +55,8 @@ func TestCLIOutboundClientAndForbiddenAssemblies(t *testing.T) {
 				if strings.HasSuffix(dep, "/v5") {
 					version = "v5.0.0"
 				}
-				write("go.mod", "module "+app+"\n\ngo 1.26.11\nrequire "+dep+" "+version+"\nreplace "+dep+" => ./external\n")
-				write("external/go.mod", "module "+dep+"\n\ngo 1.26.11\n")
+				write("go.mod", "module "+app+"\n\ngo 1.26.12\nrequire "+dep+" "+version+"\nreplace "+dep+" => ./external\n")
+				write("external/go.mod", "module "+dep+"\n\ngo 1.26.12\n")
 				write("external/fixture.go", "package fixture\n")
 			}
 			write("cmd/cli/main.go", "package main\nfunc main() {}\n")

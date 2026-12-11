@@ -11,7 +11,7 @@ import { AccountSettingsModal } from './modal';
 import { grantUI } from '../test-authorization';
 import type { AppClient, Bootstrap } from '@unicore/sdk';
 
-const metadata: Bootstrap = { profile: 'web-platform', version: '', commit: '', build_time: '', stage: '', deployment_kind: 'development', installed: true, site_name: 'Unicore', admin_path: '', identity_realm: 'user', current_user: { totp_enabled: false, id: 'user', status: 'active', created_at: 0, last_login_at: 0, username: 'demo', email: 'demo@example.test', roles: ['user'], permissions: ['notes:access'] }, capabilities: { execute: true, api_docs: false, authentication: true, database: true, installation: false, settings: true, license: false, updater: false, features: { notes: true } } };
+const metadata: Bootstrap = { profile: 'web-platform', version: '', commit: '', build_time: '', stage: '', deployment_kind: 'development', installed: true, site_name: 'Unicore', admin_path: '', identity_realm: 'user', current_user: { version: 1, totp_enabled: false, id: 'user', status: 'active', created_at: 0, last_login_at: 0, username: 'demo', email: 'demo@example.test', roles: ['user'], permissions: ['notes:access'] }, capabilities: { execute: true, api_docs: false, authentication: true, database: true, installation: false, settings: true, license: false, updater: false, features: { notes: true } } };
 
 function client(overrides: Partial<Record<string, unknown>> = {}): AppClient {
   return {
@@ -23,7 +23,7 @@ function client(overrides: Partial<Record<string, unknown>> = {}): AppClient {
       subscribeEvents: vi.fn().mockReturnValue(() => {}),
       announcements: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, page_size: 10 }),
       inbox: vi.fn().mockResolvedValue({ unread: 0, items: [] }),
-      accountProfile: vi.fn().mockResolvedValue({ display_name: 'Demo', avatar_url: '', totp_enabled: false, force_2fa: false, can_disable_2fa: false, user: { username: 'demo', email: 'demo@example.test', status: 'active' } }),
+      accountProfile: vi.fn().mockResolvedValue({ display_name: 'Demo', avatar_url: '', version: 1, totp_enabled: false, force_2fa: false, can_disable_2fa: false, user: { username: 'demo', email: 'demo@example.test', status: 'active' } }),
       saveAccountProfile: vi.fn(async (_input: unknown) => ({})),
       accountSessions: vi.fn().mockResolvedValue({ items: [{ id: 's1', user_agent: 'Mozilla/5.0 (Macintosh)', ip_address: '10.0.0.2', current: true, last_seen_at: 1700000000, created_at: 1699000000, expires_at: 1799000000 }], total: 1, page: 1, page_size: 20 }),
       revokeOtherSessions: vi.fn(),

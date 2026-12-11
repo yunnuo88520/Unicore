@@ -75,6 +75,8 @@ internal/platform/Accounts 编排独立注册/邮箱验证策略、后缀与黑�
 
 当前身份与授权以 [ADR-0037](../adr/ADR-0037-unified-user-identity.md) 和 [角色需求](../00-product/feature-roles.md) 为准：统一 users/user_roles/session/account 安全存储，用户与管理工作台共用账号；角色可以跨工作台组合业务与管理权限，多角色各类授权分别取并集。前端隐藏不构成权限控制，服务端始终校验契约、权限点、operation grant、超级管理员保留策略和 CSRF。角色变更仅超管执行，事务重查身份与权限，保护最后启用及最后有本地密码超管。角色/状态/密码变化撤销共享会话。
 
+[ADR-0059](../adr/ADR-0059-role-catalog-status-and-login-methods.md) 为角色增加编码、说明、排序、状态与创建/更新时间（platform@5），编码跨 realm 唯一、内置编码固定；停用角色保留成员关系但不再贡献权限点、菜单、动作、operation 或数据范围，新分配与 PAT 绑定被拒绝，既有 PAT 与 MCP 主体复核按启用状态失效。用户列表的登录方式由本地密码哈希与企业身份关联推导为 `local_password` / `enterprise_sso`，不是账号来源；部门/状态/登录方式筛选只收窄 users:read 既有范围。岗位管理只呈现既有编码、状态、在岗人数与时间字段，不新增部门所有权或主岗语义。
+
 导航仍采用 ADR-0036 的 surface=user|administrator 区域树，两种 surface 描述工作台而非独立账号域；笔记与业务文件归属为 user，头像使用独立 avatar 文件域。部门、岗位与数据范围面向统一账号。公开注册与 JIT 只能创建 user，外部身份声明不自动授权。非平台形态不装配账号体系。旧双域 ADR 仅保留历史决策背景。
 
 ## M3a 企业身份
@@ -99,7 +101,7 @@ Web 启动参数、APP_* 环境与可选 YAML/JSON 配置由 internal/config.Loa
 
 ## 统一账号与多个工作台
 
-[ADR-0037](../adr/ADR-0037-unified-user-identity.md) 定义统一 users/user_roles 及会话、安全存储。安装创建持 super_admin 角色的账号，角色可叠加，管理员资格由授权决定。HTTP 两种路径选择工作台接口，两端共用 Cookie、凭据和个人资源；无 SQL 表名映射。写事务从统一账号表重查操作者；角色分配与关键操作保留给超管，JIT 只创建默认 user。两工作台共享登录防护和会话失效通知，安全时限及强制 MFA 按实际管理权限选择。当前未发布分支直接调整新安装结构，不兼容旧双身份账本。
+[ADR-0037](../adr/ADR-0037-unified-user-identity.md) 定义统一 users/user_roles 及会话、安全存储。安装创建持 super_admin 角色的账号，角色可叠加，管理员资格由授权决定。HTTP 两种路径选择工作台接口，两端共用 Cookie、凭据和个人资源；无 SQL 表名映射。写事务从统一账号表重查操作者；角色分配与关键操作保留给超管，JIT 只创建默认 user。两工作台共享登录防护和会话失效通知，安全时限及强制 MFA 按实际管理权限选择。管理端改密与登录邮箱修改另按完整已分配角色判断凭据保护，停用管理角色仍受超管保护；该分类通过 User.credentials_protected 返回，不恢复停用角色的访问权限（ADR-0059）。当前未发布分支直接调整新安装结构，不兼容旧双身份账本。
 
 React 的独立可折叠导航、Radix dialog 弹层、头像密码/退出、邮件单页与系统日志由 routes.ts/router.tsx 注册；基础设置保持单层业务 Tabs。后台改名同步地址，OIDC 解除不改变当前域路径。共享 shell 适用于 Web/Wails，身份组件仅平台装配。
 
@@ -151,3 +153,5 @@ Web 安装完成还写入私有 install.lock，配置中的 lock_version 区分�
 
 
 Web 发行入口另提供 `internal/webmanage` 终端运维适配器，通过配置解析、既有 SQL repository 与实例密钥执行离线恢复，并在 Linux 生成 systemd unit。它不进入业务 CLI 或桌面；服务生命周期仍交给 systemd/Docker，程序不实现第二套后台守护器。OS owner 恢复边界与实例锁见 [ADR-0032](../adr/ADR-0032-web-management.md)。
+
+账号/部门/岗位聚合以 platform@6 的整数 version 做管理更新 CAS。安装锁事务序列化授权复核、源版本校验、写入、实际可登录恢复超管校验、会话撤销与审计；事务失败整体回滚。恢复口径包含部门祖先状态，普通部门权限不能间接禁用超管。读取账号可返回归属名称，不等于目录授权；实际权限说明在双读取权限、operation 与账号范围内用服务端角色及 NavigationFor 投影生成，不改变 PAT 主体。见 [ADR-0060](../adr/ADR-0060-identity-governance-recovery-and-revisions.md)。

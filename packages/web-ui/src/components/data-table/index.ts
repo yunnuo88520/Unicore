@@ -5,3 +5,13 @@ export { DataTableToolbar, DataTableColumnMenu, type DataTableSearch, type DataT
 export { DataTablePagination, type DataTablePager, type DataTablePaginationProps } from './data-table-pagination';
 export { DataTableSortHeader } from './data-table-column-header';
 export { DataTableRowActions, type DataTableAction } from './data-table-row-actions';
+export {
+  DataTableSelectionBar,
+  selectionDeleteAction,
+  useDataTableSelection,
+  type DataTableSelection,
+  type DataTableSelectionAction,
+  type DataTableSelectionLabels,
+  type UseDataTableSelectionOptions,
+  type UseDataTableSelectionResult,
+} from './data-table-selection';

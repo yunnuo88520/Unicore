@@ -265,6 +265,14 @@ export function applyRepositoryLinks(base, repository, slug) {
         .replaceAll('https://github.com/yunnuo88520/Unicore', repository)
         .replaceAll('ghcr.io/yunnuo88520/unicore', imageReference);
       if (slug) text = text.replaceAll(`ghcr.io/yunnuo88520/${slug}`, imageReference);
+      // The workspace help links are application-facing: a derived product
+      // points at its own repository docs, never at the framework's public
+      // site. Documentation pages keep their upstream attribution links.
+      if (path === 'packages/web-ui/src/shell-tools.tsx') {
+        text = text
+          .replaceAll('https://unicore.ebox.vip/product/', `${repository}/tree/main/docs/product`)
+          .replaceAll('https://unicore.ebox.vip', `${repository}/tree/main/docs`);
+      }
       writeFileSync(full, text);
     }
   }

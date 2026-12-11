@@ -200,6 +200,86 @@
               "checksum": "2cccb646267d5ab9df5f768d9c2e15448b822d9b3a5e583d73b978d354fa0c48"
             }
           }
+        },
+        {
+          "version": 4,
+          "files": {
+            "mysql": {
+              "path": "platform/mysql/0004_department_profile.sql",
+              "bytes": 1131,
+              "checksum": "7920ea7cde9affe0de2c79a701280c98ce90eee1ccca2053e4a2335a575cecad"
+            },
+            "postgres": {
+              "path": "platform/postgres/0004_department_profile.sql",
+              "bytes": 1100,
+              "checksum": "ba0bfb09d0641eeeb6b83df6eeedca6432722281d309aa44e766a80cbcdb7605"
+            },
+            "sqlite": {
+              "path": "platform/sqlite/0004_department_profile.sql",
+              "bytes": 1046,
+              "checksum": "c4c4d9f78a0650b6e3ec616c6081c3c91b14c3a09c9bfb542a21bb77993ffea1"
+            }
+          }
+        },
+        {
+          "version": 5,
+          "files": {
+            "mysql": {
+              "path": "platform/mysql/0005_role_catalog.sql",
+              "bytes": 1242,
+              "checksum": "707d5c891d63aee2718cba90a48f8f3be2440b6994691c25e616286aa2f5dfb5"
+            },
+            "postgres": {
+              "path": "platform/postgres/0005_role_catalog.sql",
+              "bytes": 1403,
+              "checksum": "0ad8f9cf87236a1306223bda16ac1cc19a42ee737261b6b9113846e589b020bb"
+            },
+            "sqlite": {
+              "path": "platform/sqlite/0005_role_catalog.sql",
+              "bytes": 1330,
+              "checksum": "e06e79aba7e08a82bd264692c6939d76c3d9cf0f9ff911f802fb5e50f68be6fd"
+            }
+          }
+        },
+        {
+          "version": 6,
+          "files": {
+            "mysql": {
+              "path": "platform/mysql/0006_identity_revisions.sql",
+              "bytes": 343,
+              "checksum": "a9dc7096f5522123d8e4d1fd475a08d397e501a12228eb925b34700287ec42af"
+            },
+            "postgres": {
+              "path": "platform/postgres/0006_identity_revisions.sql",
+              "bytes": 343,
+              "checksum": "a9dc7096f5522123d8e4d1fd475a08d397e501a12228eb925b34700287ec42af"
+            },
+            "sqlite": {
+              "path": "platform/sqlite/0006_identity_revisions.sql",
+              "bytes": 343,
+              "checksum": "a9dc7096f5522123d8e4d1fd475a08d397e501a12228eb925b34700287ec42af"
+            }
+          }
+        },
+        {
+          "version": 7,
+          "files": {
+            "mysql": {
+              "path": "platform/mysql/0007_department_leader.sql",
+              "bytes": 745,
+              "checksum": "5b0a9c58e4071b13dbd501de9b42b634da8c2644c13092aab67b2f86e904cb86"
+            },
+            "postgres": {
+              "path": "platform/postgres/0007_department_leader.sql",
+              "bytes": 693,
+              "checksum": "3c1214f44901ea9bf3a3208558e88e9182f4b3d79bc479700100b8a6e46ef670"
+            },
+            "sqlite": {
+              "path": "platform/sqlite/0007_department_leader.sql",
+              "bytes": 693,
+              "checksum": "3c1214f44901ea9bf3a3208558e88e9182f4b3d79bc479700100b8a6e46ef670"
+            }
+          }
         }
       ]
     }
@@ -229,9 +309,9 @@
       "levels": {
         "core": 2,
         "module.notes": 1,
-        "platform": 3
+        "platform": 7
       },
-      "schema_fingerprint": "6487e002aefc55d283b54865bfe9c8d7a3f5798ee1aea26fe1b74f738d5c3fc4"
+      "schema_fingerprint": "d965165a5b285e119100361bfd99a6c0bd9bd1d66a912beae54ec916d3b1a545"
     },
     "web-platform": {
       "dialects": [
@@ -252,9 +332,9 @@
       "levels": {
         "core": 2,
         "module.notes": 1,
-        "platform": 3
+        "platform": 7
       },
-      "schema_fingerprint": "b3354c87b64b1518c5bbe5d453dd614087f1334a4f997bdd5832ca2d73b33bdd"
+      "schema_fingerprint": "f39e70d5c6533d8e712d37cb450200d40b7a6e81d8006bb973759819af9cd03b"
     },
     "web-standalone": {
       "dialects": [
@@ -275,9 +355,9 @@
       "levels": {
         "core": 2,
         "module.notes": 1,
-        "platform": 3
+        "platform": 7
       },
-      "schema_fingerprint": "b3354c87b64b1518c5bbe5d453dd614087f1334a4f997bdd5832ca2d73b33bdd"
+      "schema_fingerprint": "f39e70d5c6533d8e712d37cb450200d40b7a6e81d8006bb973759819af9cd03b"
     }
   }
 }

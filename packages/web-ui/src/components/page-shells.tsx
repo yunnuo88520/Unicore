@@ -25,7 +25,7 @@ import {
 } from './data-table';
 
 function isToolbarProps(value: DataTableToolbarProps | ReactNode): value is DataTableToolbarProps {
-  return typeof value === 'object' && value !== null && !isValidElement(value) && ('search' in value || 'summary' in value || 'filters' in value || 'actions' in value || 'columnMenu' in value || 'children' in value);
+  return typeof value === 'object' && value !== null && !isValidElement(value) && ('search' in value || 'filters' in value || 'actions' in value || 'columnMenu' in value || 'children' in value);
 }
 
 export type ListPageShellProps<TFeatures extends TableFeatures, TData extends RowData> = {

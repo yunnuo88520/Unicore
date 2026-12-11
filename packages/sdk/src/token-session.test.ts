@@ -3,7 +3,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { BearerTransport, ClientTokenSession, type ClientTokenPair } from './index';
 
-const user = { id: 'member', username: 'member', email: 'member@example.test', roles: ['user'], permissions: [], status: 'active', created_at: 1, last_login_at: 1, totp_enabled:false };
+const user = { id: 'member', username: 'member', email: 'member@example.test', roles: ['user'], permissions: [], status: 'active', created_at: 1, last_login_at: 1, version: 1, totp_enabled:false };
 const pair = (access: string, refresh: string): ClientTokenPair => ({ access_token: access, refresh_token: refresh.padEnd(43, 'x'), token_type: 'Bearer', expires_in: 900, refresh_expires_at: 9999999999, user });
 function response(data: unknown, code = 'OK', status = 200) { return new Response(JSON.stringify({ code, data, request_id: 'test', message: code }), { status }); }
 function deferred<T>() { let resolve!: (value: T) => void; const promise = new Promise<T>(done => { resolve = done; }); return { promise, resolve }; }

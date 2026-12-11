@@ -28,9 +28,21 @@ async function openBrandNavigation(page: Page) {
   if ((page.viewportSize()?.width ?? 0) < 768) await page.getByRole('button', { name: '打开导航', exact: true }).click();
 }
 
+async function closeToasts(page: Page) {
+  // Stacked messages keep earlier toasts visible; dismiss them all so brand
+  // geometry assertions never resolve two identical toasts. Resolve the
+  // locator fresh each round: closing a toast unmounts stale handles.
+  while (await page.getByRole('button', { name: '关闭消息' }).count()) {
+    const close = page.getByRole('button', { name: '关闭消息' }).first();
+    await close.click();
+    await close.waitFor({ state: 'detached' }).catch(() => {});
+  }
+}
+
 async function expectIconTitleBrand(page: Page, info: TestInfo, mode: 'light' | 'dark', siteName: string, logoSrc: string) {
-  await expect(page.getByText('图片已保存', { exact: true })).toBeHidden({ timeout: 6000 });
-  await expect(page.getByText('显示方式已保存', { exact: true })).toBeHidden({ timeout: 6000 });
+  await closeToasts(page);
+  await expect(page.getByText('图片已保存', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('显示方式已保存', { exact: true })).toHaveCount(0);
   await openBrandNavigation(page);
   const sidebar = page.locator('.sidebar');
   const header = sidebar.locator('[data-brand-header="icon-title"]');
@@ -94,8 +106,9 @@ async function expectCollapsedBrand(page: Page, info: TestInfo, siteName: string
 }
 
 async function expectWordmarkBrand(page: Page, info: TestInfo, mode: 'light' | 'dark', siteName: string, expectedRatio: number) {
-  await expect(page.getByText('图片已保存', { exact: true })).toBeHidden({ timeout: 6000 });
-  await expect(page.getByText('显示方式已保存', { exact: true })).toBeHidden({ timeout: 6000 });
+  await closeToasts(page);
+  await expect(page.getByText('图片已保存', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('显示方式已保存', { exact: true })).toHaveCount(0);
   await openBrandNavigation(page);
   const sidebar = page.locator('.sidebar');
   const brandHeader = sidebar.locator('[data-brand-header="wordmark"]');
@@ -186,17 +199,17 @@ test('instance brand preview, save, system theme and restore defaults', async ({
   await expect(originalIconPreview).toHaveJSProperty('naturalWidth', 128);
   await expect(originalIconPreview).toHaveJSProperty('naturalHeight', 128);
   await icon.getByRole('button', { name: '保存站点图标' }).click();
-  await expect(page.getByText('图片已保存', { exact: true })).toBeVisible();
+  await expect(page.getByText('图片已保存', { exact: true }).first()).toBeVisible();
   const faviconSrc = await icon.getByRole('img', { name: '站点图标当前预览', exact: true }).getAttribute('src');
   expect(faviconSrc).toMatch(/^\/brand-assets\//);
   await expect(page.locator('link[rel="icon"]').first()).toHaveAttribute('href', /^\/brand-assets\//);
   await light.locator('input[type="file"]').setInputFiles({ name: 'square-brand.png', mimeType: 'image/png', buffer: variant(false) });
   await light.getByRole('button', { name: '保存浅色 Logo' }).click();
-  await expect(page.getByText('图片已保存', { exact: true })).toBeVisible();
+  await expect(page.getByText('图片已保存', { exact: true }).first()).toBeVisible();
   await expectIconTitleBrand(page, info, 'light', 'Unicore', (await light.getByRole('img', { name: '浅色 Logo当前预览', exact: true }).getAttribute('src'))!);
   await light.locator('input[type="file"]').setInputFiles({ name: 'brand.png', mimeType: 'image/png', buffer: wide });
   await light.getByRole('button', { name: '保存浅色 Logo' }).click();
-  await expect(page.getByText('图片已保存', { exact: true })).toBeVisible();
+  await expect(page.getByText('图片已保存', { exact: true }).first()).toBeVisible();
   const lightNormalizedRatio = await light.getByRole('img', { name: '浅色 Logo当前预览', exact: true }).evaluate(async (image: HTMLImageElement) => { await image.decode(); return image.naturalWidth / image.naturalHeight; });
   await expectIconTitleBrand(page, info, 'light', 'Unicore', (await light.getByRole('img', { name: '浅色 Logo当前预览', exact: true }).getAttribute('src'))!);
   if ((page.viewportSize()?.width ?? 0) >= 768) {
@@ -206,7 +219,7 @@ test('instance brand preview, save, system theme and restore defaults', async ({
   await page.getByRole('radio', { name: /完整字标/ }).click();
   await expect(light.locator('figure').filter({ hasText: '网站展示预览' }).locator('[data-brand-layout="wordmark"]')).toBeVisible();
   await page.getByRole('button', { name: '保存显示方式' }).click();
-  await expect(page.getByText('显示方式已保存', { exact: true })).toBeVisible();
+  await expect(page.getByText('显示方式已保存', { exact: true }).first()).toBeVisible();
   await page.reload();
   await expectWordmarkBrand(page, info, 'light', 'Unicore', lightNormalizedRatio);
   if ((page.viewportSize()?.width ?? 0) < 768) {
@@ -226,7 +239,7 @@ test('instance brand preview, save, system theme and restore defaults', async ({
   await expect(originalDarkPreview).toHaveJSProperty('naturalWidth', 640);
   await expect(originalDarkPreview).toHaveJSProperty('naturalHeight', 820);
   await dark.getByRole('button', { name: '保存深色 Logo' }).click();
-  await expect(page.getByText('图片已保存', { exact: true })).toBeVisible();
+  await expect(page.getByText('图片已保存', { exact: true }).first()).toBeVisible();
   const darkNormalizedRatio = await dark.getByRole('img', { name: '深色 Logo当前预览', exact: true }).evaluate(async (image: HTMLImageElement) => { await image.decode(); return image.naturalWidth / image.naturalHeight; });
   await page.evaluate(() => { localStorage.setItem('unicore.preferences.v1',JSON.stringify({...JSON.parse(localStorage.getItem('unicore.preferences.v1')??'{}'),theme:'system'})); });
   await page.emulateMedia({ colorScheme: 'dark' });
@@ -242,8 +255,9 @@ test('instance brand preview, save, system theme and restore defaults', async ({
   await page.getByRole('tab', { name: '品牌图片', exact: true }).click();
   await page.getByRole('radio', { name: /图标 \+ 站点名称/ }).click();
   await page.getByRole('button', { name: '保存显示方式' }).click();
-  await expect(page.getByText('显示方式已保存', { exact: true })).toBeVisible();
-  await expect(page.getByText('显示方式已保存', { exact: true })).toBeHidden({ timeout: 6000 });
+  await expect(page.getByText('显示方式已保存', { exact: true }).first()).toBeVisible();
+  await closeToasts(page);
+  await expect(page.getByText('显示方式已保存', { exact: true })).toHaveCount(0);
   await openBrandNavigation(page);
   const updatedBrand = page.locator('.sidebar [data-brand-header="icon-title"]');
   const brandName = updatedBrand.locator('a').nth(1);
@@ -255,8 +269,9 @@ test('instance brand preview, save, system theme and restore defaults', async ({
   if ((page.viewportSize()?.width ?? 0) < 768) await page.keyboard.press('Escape');
   await page.getByRole('radio', { name: /完整字标/ }).click();
   await page.getByRole('button', { name: '保存显示方式' }).click();
-  await expect(page.getByText('显示方式已保存', { exact: true })).toBeVisible();
-  await expect(page.getByText('显示方式已保存', { exact: true })).toBeHidden({ timeout: 6000 });
+  await expect(page.getByText('显示方式已保存', { exact: true }).first()).toBeVisible();
+  await closeToasts(page);
+  await expect(page.getByText('显示方式已保存', { exact: true })).toHaveCount(0);
   await page.reload();
   const manifest = await (await page.request.get(`${instance.url}/site.webmanifest`)).json();
   expect(manifest.name).toBe('品牌工作空间');expect(manifest.icons[0].src).toMatch(/^\/brand-assets\//);
@@ -300,7 +315,7 @@ test('brand upload accepts a compressed PNG above 16 megapixels', async ({ page,
   await expect(original).toHaveJSProperty('naturalWidth', 12228);
   await expect(original).toHaveJSProperty('naturalHeight', 2227);
   await form.getByRole('button', { name: '保存浅色 Logo' }).click();
-  await expect(page.getByText('图片已保存', { exact: true })).toBeVisible({ timeout: 15000 });
+  await expect(page.getByText('图片已保存', { exact: true }).first()).toBeVisible({ timeout: 15000 });
   const saved = form.getByRole('img', { name: '浅色 Logo当前预览', exact: true });
   await expect(saved).toHaveAttribute('src', /^\/brand-assets\//);
   const savedURL = await saved.getAttribute('src');
@@ -340,19 +355,19 @@ test('platform login and all mail previews use public instance branding', async 
   const form=page.getByRole('form',{name:'浅色 Logo',exact:true});
   await form.locator('input[type="file"]').setInputFiles({name:'custom.png',mimeType:'image/png',buffer:wideLogo()});
   await form.getByRole('button',{name:'保存浅色 Logo'}).click();
-  await expect(page.getByText('图片已保存',{exact:true})).toBeVisible();
+  await expect(page.getByText('图片已保存',{exact:true}).first()).toBeVisible();
   const previewLogo=await form.getByRole('img', { name: '浅色 Logo当前预览', exact: true }).getAttribute('src');
   expect(previewLogo).toMatch(/^\/brand-assets\//);
   const normalizedLightRatio = await form.getByRole('img', { name: '浅色 Logo当前预览', exact: true }).evaluate(async (image: HTMLImageElement) => { await image.decode(); return image.naturalWidth / image.naturalHeight; });
   const darkForm=page.getByRole('form',{name:'深色 Logo',exact:true});
   await darkForm.locator('input[type="file"]').setInputFiles({name:'vertical.png',mimeType:'image/png',buffer:verticalLogo()});
   await darkForm.getByRole('button',{name:'保存深色 Logo'}).click();
-  await expect(page.getByText('图片已保存',{exact:true})).toBeVisible();
+  await expect(page.getByText('图片已保存',{exact:true}).first()).toBeVisible();
   const normalizedDarkRatio = await darkForm.getByRole('img', { name: '深色 Logo当前预览', exact: true }).evaluate(async (image: HTMLImageElement) => { await image.decode(); return image.naturalWidth / image.naturalHeight; });
   await page.getByRole('radio', { name: /完整字标/ }).click();
   await expect(form.locator('figure').filter({ hasText: '网站展示预览' }).locator('[data-brand-layout="wordmark"]')).toBeVisible();
   await page.getByRole('button', { name: '保存显示方式' }).click();
-  await expect(page.getByText('显示方式已保存', { exact: true })).toBeVisible();
+  await expect(page.getByText('显示方式已保存', { exact: true }).first()).toBeVisible();
   // Templates remain internal; render their generated HTML directly for visual regression.
   const templates=(await(await page.request.get(`${instance.url}/api/v1/admin/settings/mail/templates`,{headers:{}})).json()).data.items;
   const preview=await page.context().newPage();let mailLogo='';

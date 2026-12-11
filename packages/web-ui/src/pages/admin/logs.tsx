@@ -12,7 +12,7 @@ import { currentLocale, defineMessages, t, useI18n } from '../../i18n';
 import { Badge, Button, Input, SimpleSelect, Tabs, useMessage } from '@unicore/ui';
 import { DataTable, DataTablePagination, DataTableSortHeader, DataTableToolbar } from '../../components/data-table';
 import type { PageProps } from '../../router';
-import { auditActionLabel as actionLabel } from './audit-labels';
+import { auditActionLabel as actionLabel, auditActorLabel } from './audit-labels';
 
 const auditFeatures = tableFeatures({ rowSortingFeature, sortedRowModel: createSortedRowModel() });
 const mailFeatures = tableFeatures({});
@@ -40,8 +40,8 @@ const auditColumns = auditHelper.columns([
     header: () => t('操作人'),
     cell: info => {
       const item = info.row.original;
-      return <span className="flex flex-col" title={item.actor_id}>
-        <span className="max-w-40 truncate">{item.actor_name || (item.actor_id === 'bootstrap' ? t('首次安装') : item.actor_id.slice(0, 12))}</span>
+      return <span className="flex flex-col" title={auditActorLabel(item)}>
+        <span className="max-w-40 truncate">{auditActorLabel(item)}</span>
         {item.realm && <small className="text-2xs text-subtle">{item.realm === 'administrator' ? t('管理员') : t('普通用户')}</small>}
       </span>;
     },
@@ -200,7 +200,7 @@ function LogsPanel({ web }: { web: WebClient }) {
           <DataTable wrapperClassName="audit-table audit-table-wrap" table={auditTable} pending={audit.isPending} busy={audit.isFetching}
             error={audit.error} onRetry={() => void audit.refetch()}
             empty={{ icon: ScrollText, title: t('没有匹配的操作记录'), hint: t('试试其他类型、关键词或日期范围。') }} />
-          <DataTablePagination className="audit-pagination" page={query.page} pageSize={query.page_size} total={audit.data?.total ?? 0}
+          <DataTablePagination pageSizeOptions={[20, 50, 100]} className="audit-pagination" page={query.page} pageSize={query.page_size} total={audit.data?.total ?? 0}
             onPageChange={page => setQuery(current => ({ ...current, page }))} onPageSizeChange={size => filter({ page_size: size })} disabled={audit.isFetching} />
         </div>
         : <div className="flex min-w-0 flex-col gap-4">

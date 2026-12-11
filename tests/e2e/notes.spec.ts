@@ -118,7 +118,7 @@ test('notes have distinct personal and management pages and menu assignments', a
   await search.fill('  笔记作者  ');
   await expect(page.getByText('Owner personal note', { exact: true })).toHaveCount(0);
   await expect(authorCell).toBeVisible();
-  await expect(page.getByText('筛选结果', { exact: true })).toBeVisible();
+  await expect(page.locator('[data-slot="data-table-pagination"]').getByText('共 1 条', { exact: true })).toBeVisible();
   await chooseOption(page, '笔记状态', '待处理');
   await expect(page.getByText('没有符合条件的笔记')).toBeVisible();
   await page.getByRole('button', { name: '清除搜索' }).click();

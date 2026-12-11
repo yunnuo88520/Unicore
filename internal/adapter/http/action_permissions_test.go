@@ -19,12 +19,12 @@ import (
 
 	"github.com/yunnuo/unicore/internal/bootstrap"
 	"github.com/yunnuo/unicore/internal/contracts"
-	"github.com/yunnuo/unicore/internal/platform"
 	"github.com/yunnuo/unicore/internal/files"
 	"github.com/yunnuo/unicore/internal/install"
 	"github.com/yunnuo/unicore/internal/module"
 	notesmodule "github.com/yunnuo/unicore/internal/modules/notes"
 	"github.com/yunnuo/unicore/internal/modules/notes/storage/notessql"
+	"github.com/yunnuo/unicore/internal/platform"
 	"github.com/yunnuo/unicore/internal/runtime"
 )
 
@@ -110,7 +110,7 @@ func TestButtonLevelPermissions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if w := request("PATCH", "/api/v1/admin/users/"+member.ID, contracts.UserUpdate{Role: rolePtr(readerRole), Status: "active"}, adminCookie, adminCSRF); w.Code != 200 {
+	if w := request("PATCH", "/api/v1/admin/users/"+member.ID, contracts.UserUpdate{Version: 1, Role: rolePtr(readerRole), Status: "active"}, adminCookie, adminCSRF); w.Code != 200 {
 		t.Fatal("role assignment", w.Code, w.Body.String())
 	}
 	memberCookie, memberCSRF := issueSession(t, manager, false, member)
@@ -292,7 +292,7 @@ func TestAnyModeAttachmentAccess(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if w := request("PATCH", "/api/v1/admin/users/"+member.ID, contracts.UserUpdate{Role: rolePtr(created.Data.ID), Status: "active"}, adminCookie, adminCSRF); w.Code != 200 {
+	if w := request("PATCH", "/api/v1/admin/users/"+member.ID, contracts.UserUpdate{Version: 1, Role: rolePtr(created.Data.ID), Status: "active"}, adminCookie, adminCSRF); w.Code != 200 {
 		t.Fatal("role assignment", w.Code, w.Body.String())
 	}
 
@@ -361,10 +361,10 @@ func TestRowCapabilitiesRespectActionGrants(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if w = request("PATCH", "/api/v1/admin/users/"+noteOwner.ID, contracts.UserUpdate{Role: rolePtr(notesRole.Data.ID), Status: "active"}, adminCookie, adminCSRF); w.Code != 200 {
+	if w = request("PATCH", "/api/v1/admin/users/"+noteOwner.ID, contracts.UserUpdate{Version: 1, Role: rolePtr(notesRole.Data.ID), Status: "active"}, adminCookie, adminCSRF); w.Code != 200 {
 		t.Fatal("notes role assignment", w.Code, w.Body.String())
 	}
-	if w = request("PATCH", "/api/v1/admin/users/"+fileOwner.ID, contracts.UserUpdate{Role: rolePtr(filesRole.Data.ID), Status: "active"}, adminCookie, adminCSRF); w.Code != 200 {
+	if w = request("PATCH", "/api/v1/admin/users/"+fileOwner.ID, contracts.UserUpdate{Version: 1, Role: rolePtr(filesRole.Data.ID), Status: "active"}, adminCookie, adminCSRF); w.Code != 200 {
 		t.Fatal("files role assignment", w.Code, w.Body.String())
 	}
 
@@ -537,7 +537,7 @@ func TestBusinessUploadsUseBusinessGrantsAndExactOwnership(t *testing.T) {
 	if err := json.Unmarshal(role.Body.Bytes(), &created); err != nil {
 		t.Fatal(err)
 	}
-	if w = request("PATCH", "/api/v1/admin/users/"+first.ID, contracts.UserUpdate{Role: rolePtr(created.Data.ID), Status: "active"}, adminCookie, adminCSRF); w.Code != 200 {
+	if w = request("PATCH", "/api/v1/admin/users/"+first.ID, contracts.UserUpdate{Version: 2, Role: rolePtr(created.Data.ID), Status: "active"}, adminCookie, adminCSRF); w.Code != 200 {
 		t.Fatal(w.Code, w.Body.String())
 	}
 	cookie, csrf = issueSession(t, manager, false, first)

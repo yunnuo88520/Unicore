@@ -68,7 +68,7 @@ func TestPermissionScopesAndAccountMutationBoundaries(t *testing.T) {
 	if err != nil || !fileScope.All {
 		t.Fatal(fileScope, err)
 	}
-	list, err := repo.ListUsersScoped(ctx, actor, "scope-", 1, 50)
+	list, err := repo.ListUsersScoped(ctx, actor, platform.UserListQuery{Search: "scope-", Page: 1, Size: 50})
 	if err != nil || list.Total != 2 {
 		t.Fatalf("list/export scope: %+v %v", list, err)
 	}
@@ -78,7 +78,7 @@ func TestPermissionScopesAndAccountMutationBoundaries(t *testing.T) {
 		}
 	}
 	update := func(target, dep string) error {
-		_, e := repo.UpdateUser(ctx, target, contracts.UserUpdate{Status: "active", DepartmentID: &dep}, actor.ID)
+		_, e := repo.UpdateUser(ctx, target, contracts.UserUpdate{Version: identityFixtureVersion(t, repo, ctx, "users", target), Status: "active", DepartmentID: &dep}, actor.ID)
 		return e
 	}
 	if err := update(outside.ID, b.ID); !errors.Is(err, platform.ErrForbidden) {

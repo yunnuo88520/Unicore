@@ -51,7 +51,21 @@ for (const locale of ['zh-CN', 'en'] as const) {
       await expect(drawer).toHaveCount(0);
       const table = page.getByRole('table');
       await expect(table.getByText('layoutmember', { exact: true })).toBeVisible();
+      const account = table.getByRole('row').filter({ hasText: 'layoutmember' }).locator('[data-column="username"] strong');
+      const typography = await account.evaluate(element => {
+        const text = getComputedStyle(element);
+        const heading = getComputedStyle(document.querySelector('th[data-column="username"]')!);
+        return { bodySize: parseFloat(text.fontSize), headerSize: parseFloat(heading.fontSize), headerWeight: Number(heading.fontWeight), color: text.color, headerColor: heading.color };
+      });
+      expect(typography.bodySize).toBeGreaterThanOrEqual(14);
+      expect(typography.headerSize).toBeGreaterThanOrEqual(13);
+      expect(typography.headerWeight).toBeGreaterThanOrEqual(500);
+      expect(typography.headerColor).toBe(typography.color);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+      const rowAction = table.getByRole('row').filter({ hasText: 'layoutmember' }).getByRole('button', { name: en ? 'Actions' : '操作', exact: true });
+      await expect(rowAction).toBeInViewport();
+      const actionBounds = await rowAction.boundingBox();
+      expect(actionBounds!.x + actionBounds!.width).toBeLessThanOrEqual(page.viewportSize()!.width - 8);
       await page.screenshot({ path: `${directory}/users-table.png`, fullPage: true, animations: 'disabled' });
     });
   }

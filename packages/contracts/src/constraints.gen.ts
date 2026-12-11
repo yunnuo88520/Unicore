@@ -5947,7 +5947,7 @@ export const constraints = {
       },
       "leader_name": {
         "type": "string",
-        "maxLength": 64
+        "maxLength": 80
       },
       "member_count": {
         "type": "integer"
@@ -5961,6 +5961,13 @@ export const constraints = {
       "version": {
         "type": "integer",
         "minimum": 1
+      },
+      "leader_user_id": {
+        "type": "string",
+        "maxLength": 64
+      },
+      "leader": {
+        "$ref": "#/components/schemas/DepartmentLeader"
       }
     }
   },
@@ -6024,6 +6031,10 @@ export const constraints = {
       "version": {
         "type": "integer",
         "minimum": 1
+      },
+      "leader_user_id": {
+        "type": "string",
+        "maxLength": 64
       }
     }
   },
@@ -10493,6 +10504,84 @@ export const constraints = {
       },
       "data": {
         "$ref": "#/components/schemas/UserAccess"
+      },
+      "request_id": {
+        "type": "string"
+      }
+    }
+  },
+  "DepartmentLeader": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "id",
+      "username",
+      "display_name",
+      "status"
+    ],
+    "properties": {
+      "id": {
+        "type": "string",
+        "maxLength": 64
+      },
+      "username": {
+        "type": "string",
+        "maxLength": 64
+      },
+      "display_name": {
+        "type": "string",
+        "maxLength": 80
+      },
+      "status": {
+        "type": "string"
+      }
+    }
+  },
+  "DepartmentLeaderOptions": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "items",
+      "total",
+      "page",
+      "page_size"
+    ],
+    "properties": {
+      "items": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/DepartmentLeader"
+        }
+      },
+      "total": {
+        "type": "integer"
+      },
+      "page": {
+        "type": "integer"
+      },
+      "page_size": {
+        "type": "integer"
+      }
+    }
+  },
+  "DepartmentLeaderOptionsResponse": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "code",
+      "message",
+      "data",
+      "request_id"
+    ],
+    "properties": {
+      "code": {
+        "type": "string"
+      },
+      "message": {
+        "type": "string"
+      },
+      "data": {
+        "$ref": "#/components/schemas/DepartmentLeaderOptions"
       },
       "request_id": {
         "type": "string"

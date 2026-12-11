@@ -138,6 +138,8 @@ func webError(w http.ResponseWriter, err error) {
 		code = "DEPARTMENT_IN_USE"
 	case errors.Is(err, platform.ErrDepartmentConflict):
 		code = "DEPARTMENT_CODE_CONFLICT"
+	case errors.Is(err, platform.ErrDepartmentLeaderInvalid):
+		code = "DEPARTMENT_LEADER_INVALID"
 	case errors.Is(err, platform.ErrDepartmentDisabled):
 		code = "DEPARTMENT_DISABLED"
 	case errors.Is(err, platform.ErrPostInUse):

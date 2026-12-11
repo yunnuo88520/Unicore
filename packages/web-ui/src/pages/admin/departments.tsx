@@ -13,6 +13,7 @@ import { buildDepartmentTree, departmentEffectiveEnabled, findDepartmentNode, fl
 import { usePermissions } from '../../permissions';
 import { canAccess } from '../../routes';
 import type { PageProps } from '../../router';
+import { DepartmentLeaderIdentity, DepartmentLeaderPicker, legacyLeaderValue } from './department-leader';
 
 export function AdminDepartmentsPage({ client, metadata }: PageProps) {
   if (!client.web) return null;
@@ -23,7 +24,7 @@ type DepartmentFormValues = {
   code: string;
   name: string;
   parent_id: string;
-  leader_name: string;
+  leader_user_id: string;
   description: string;
   sort: number;
   enabled: boolean;
@@ -85,6 +86,7 @@ function DepartmentConsole({ web, metadata }: { web: WebClient; metadata: Bootst
   const canCreate = can('createDepartment');
   const canUpdate = can('updateDepartment');
   const canDelete = can('deleteDepartment');
+  const canSelectLeader = metadata.current_user?.roles.includes('super_admin') || (metadata.current_user?.permissions.includes('departments:write') && metadata.current_user?.operation_ids?.includes('departmentLeaderOptions')) || false;
   const list = useDepartmentsQuery(web);
   const items = list.data?.items ?? [];
   const tree = useMemo(() => buildDepartmentTree(items), [items]);
@@ -151,7 +153,6 @@ function DepartmentConsole({ web, metadata }: { web: WebClient; metadata: Bootst
       parent_id: department.parent_id,
       sort: department.sort,
       enabled,
-      leader_name: department.leader_name,
       description: department.description,
     }),
     onSuccess: () => {
@@ -280,7 +281,7 @@ function DepartmentConsole({ web, metadata }: { web: WebClient; metadata: Bootst
                   </div>
                   <dl className="grid min-w-0 grid-cols-1 gap-x-5 gap-y-4 px-4 py-4 sm:grid-cols-2 sm:px-5 xl:grid-cols-4">
                     <ProfileItem label={t('部门编码')}><span className="font-mono">{selected.code || '—'}</span></ProfileItem>
-                    <ProfileItem label={t('负责人')}>{selected.leader_name || '—'}</ProfileItem>
+                    <ProfileItem label={t('负责人')}><DepartmentLeaderIdentity department={selected} /></ProfileItem>
                     <ProfileItem label={t('成员人数')}>
                       {can('listUsers') && canAccess('users', metadata) ? <a className="inline-flex items-center gap-1 text-accent hover:underline" href={`${metadata.admin_path || '/admin'}/users?department_id=${encodeURIComponent(selected.id)}&include_descendants=true`}><Users size={13} />{memberText(selected.member_count)}</a> : memberText(selected.member_count)}
                       <p className="mt-1 text-xs text-muted">{t('包含下级部门成员；名单按你的查看范围显示。')}</p>
@@ -319,7 +320,7 @@ function DepartmentConsole({ web, metadata }: { web: WebClient; metadata: Bootst
                             <Folder size={13} className="shrink-0 text-muted" aria-hidden="true" /><span className="truncate font-medium">{child.name}</span>
                           </button></TableCell>
                           <TableCell><span className="font-mono text-xs">{child.code}</span></TableCell>
-                          <TableCell className="text-muted">{child.leader_name || '—'}</TableCell>
+                          <TableCell className="text-muted"><DepartmentLeaderIdentity department={child} /></TableCell>
                           <TableCell><span className="inline-flex items-center gap-1 whitespace-nowrap"><Users size={12} className="text-muted" aria-hidden="true" />{memberText(child.member_count)}</span></TableCell>
                           <TableCell className="tabular-nums">{child.sort}</TableCell>
                           <TableCell><div className="flex min-w-0 flex-col gap-1">
@@ -358,9 +359,9 @@ function DepartmentConsole({ web, metadata }: { web: WebClient; metadata: Bootst
               </>}
             </div>
           </div>}
-    {creating && <DepartmentEditor items={items} tree={tree} parent={creating.parent}
+    {creating && <DepartmentEditor web={web} canSelectLeader={canSelectLeader} items={items} tree={tree} parent={creating.parent}
       onClose={() => setCreating(null)} onSubmit={async input => { await create.mutateAsync(input); }} />}
-    {editing && <DepartmentEditor key={`${editing.id}:${editing.version}`} onReload={async () => {
+    {editing && <DepartmentEditor web={web} canSelectLeader={canSelectLeader} key={`${editing.id}:${editing.version}`} onReload={async () => {
       const fresh = (await list.refetch({ throwOnError: true })).data?.items.find(item => item.id === editing.id);
       if (!fresh) throw new Error(t('记录已不存在或不在可见范围内'));
       setEditing(fresh);
@@ -384,7 +385,9 @@ function ProfileItem({ label, children, className }: { label: string; children: 
   </div>;
 }
 
-function DepartmentEditor({ items, tree, parent, department, onClose, onSubmit, onReload }: {
+function DepartmentEditor({ web, canSelectLeader, items, tree, parent, department, onClose, onSubmit, onReload }: {
+  web: WebClient;
+  canSelectLeader: boolean;
   items: readonly Department[];
   tree: readonly DepartmentNode[];
   parent?: Department | null;
@@ -407,7 +410,10 @@ function DepartmentEditor({ items, tree, parent, department, onClose, onSubmit, 
     try { await onSubmit(input); }
     catch (error) {
       if (error instanceof AppError && error.code === 'ENTITY_CONFLICT') setConflicted(true);
-      form.applyServerError(error);
+      if (error instanceof AppError && error.code === 'DEPARTMENT_LEADER_INVALID') {
+        form.setError('leader_user_id', { type: 'server', message: t('负责人账号不存在或已停用，请重新选择。') });
+        form.setFocus('leader_user_id');
+      } else form.applyServerError(error);
       setImpact(null);
     } finally { setImpactSaving(false); }
   };
@@ -428,7 +434,7 @@ function DepartmentEditor({ items, tree, parent, department, onClose, onSubmit, 
       code: department?.code ?? '',
       name: department?.name ?? '',
       parent_id: parentId,
-      leader_name: department?.leader_name ?? '',
+      leader_user_id: department?.leader_user_id ?? (department?.leader_name ? legacyLeaderValue : ''),
       description: department?.description ?? '',
       sort: department?.sort ?? nextSortValue,
       enabled: department?.enabled ?? true,
@@ -471,7 +477,7 @@ function DepartmentEditor({ items, tree, parent, department, onClose, onSubmit, 
           parent_id: destination || undefined,
           sort: Number(values.sort),
           enabled: values.enabled,
-          leader_name: values.leader_name.trim(),
+          ...(canSelectLeader && values.leader_user_id !== legacyLeaderValue ? { leader_user_id: values.leader_user_id } : {}),
           description: values.description.trim(),
         };
         if (department && ((department.enabled && !values.enabled) || (department.parent_id ?? '') !== destination)) setImpact(input);
@@ -520,7 +526,9 @@ function DepartmentEditor({ items, tree, parent, department, onClose, onSubmit, 
             onFieldChange={event => form.setValue('code', event.target.value.toUpperCase(), { shouldDirty: true })}>
             <Input maxLength={64} autoComplete="off" className="font-mono" placeholder={t('例如：RD-BMC')} />
           </AppField>
-          <AppField name="leader_name" label={t('负责人')}><Input maxLength={64} autoComplete="off" placeholder={t('负责人姓名')} /></AppField>
+          <AppControllerField name="leader_user_id" label={t('负责人')} hint={t('可选本部门或其他部门的启用账号；选择负责人不会授予权限。')}>
+            {field => <DepartmentLeaderPicker web={web} field={field} department={department} enabled={canSelectLeader} />}
+          </AppControllerField>
           <AppField name="sort" label={t('显示排序')} hint={t('数值越小越靠前。')} rules={{ valueAsNumber: true }}>
             <Input type="number" min={0} max={2147483647} step={1} />
           </AppField>

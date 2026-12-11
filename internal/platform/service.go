@@ -54,6 +54,7 @@ type Store interface {
 	CreateRole(context.Context, contracts.RoleSaveInput, string) (contracts.Role, error)
 	UpdateRole(context.Context, string, contracts.RoleSaveInput, string) (contracts.Role, error)
 	DeleteRole(context.Context, string, string) (contracts.Role, error)
+	DepartmentLeaderOptions(context.Context, string, string, int) (contracts.DepartmentLeaderOptions, error)
 	ListDepartments(context.Context) (contracts.DepartmentList, error)
 	CreateDepartment(context.Context, contracts.DepartmentSaveInput, string) (contracts.Department, error)
 	UpdateDepartment(context.Context, string, contracts.DepartmentSaveInput, string) (contracts.Department, error)

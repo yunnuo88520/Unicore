@@ -40,3 +40,5 @@
 用户资源投影携带当前 department_name 和与 post_ids 平行的 post_names；有权读取账号不代表可读完整目录。读取目录同时要求权限点及对应 operation；未授权时当前归属只读，加载失败保留原值、显示错误及重试，不以空目录替代错误。角色编辑器提示相关依赖，不自动补权限。随机重置密码是可重复使用的新密码，不称一次性临时凭据；结果仅在持续打开的可复制弹窗中展示，主动关闭后不再显示，不放入 toast。
 
 “实际权限”只读入口调用 GET /admin/users/{id}/access，同时要求 users:read、roles:read 和 userAccess operation，目标受 users:read 范围限制。事务内重查主体，PAT 仍仅持绑定角色权限；返回完整目标账号、角色启用状态、有效权限/API 集合、两工作台的服务端导航投影和按权限点合并的数据范围。范围说明区分用户/部门资源与全局目录；停用角色显示为不贡献授权，登录仍须满足状态、组织、凭据和双因素策略。它不增加授权、批量变更或 HR 任职能力。见 [ADR-0060](../adr/ADR-0060-identity-governance-recovery-and-revisions.md)。
+
+部门负责人按统一账号 ID 关联，支持跨部门兼任且不隐式授权；候选目录使用 departments:write + departmentLeaderOptions，仅提供全局最小身份，不授予 users:read。旧姓名保留为未关联文本，无候选授权时负责人只读。见 [ADR-0061](../adr/ADR-0061-department-leader-account.md)。

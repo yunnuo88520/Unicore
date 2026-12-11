@@ -81,4 +81,5 @@ var ErrorCatalog = map[string]ErrorDefinition{
 	"MCP_CONFLICT":                         {Status: 409, Message: "配置或策略已被其他管理员修改，请刷新后重试"},
 	"MCP_UNAVAILABLE":                      {Status: 503, Message: "MCP 服务当前不可用"},
 	"MCP_OAUTH_FORBIDDEN":                  {Status: 403, Message: "所选角色不属于当前账号"},
+	"DEPARTMENT_LEADER_INVALID":            {Status: 400, Message: "负责人账号不存在或已停用，请重新选择。"},
 }

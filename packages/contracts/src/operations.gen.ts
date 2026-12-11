@@ -5725,6 +5725,27 @@ export const operations = {
     "csrf": false,
     "identityRealm": "administrator",
     "uiPage": "users"
+  },
+  "departmentLeaderOptions": {
+    "method": "GET",
+    "path": "/api/v1/admin/departments/leader-options",
+    "requestSchema": null,
+    "responseSchema": "DepartmentLeaderOptionsResponse",
+    "binaryRequest": false,
+    "binaryResponse": false,
+    "multipartRequest": false,
+    "profiles": [
+      "web-platform"
+    ],
+    "access": "session",
+    "permissions": [
+      "departments:write"
+    ],
+    "permissionMode": "all",
+    "superAdmin": false,
+    "csrf": false,
+    "identityRealm": "administrator",
+    "uiPage": "departments"
   }
 } as const;
 export type OperationId = keyof typeof operations;
@@ -6022,6 +6043,7 @@ export interface OperationInputs {
   retryFailedStorageMigration: undefined;
   notesOverview: undefined;
   userAccess: undefined;
+  departmentLeaderOptions: undefined;
 }
 export interface OperationData {
   bootstrap: Models.BootstrapResponse['data'];
@@ -6317,4 +6339,5 @@ export interface OperationData {
   retryFailedStorageMigration: Models.ActionResultResponse['data'];
   notesOverview: Models.NoteOverviewResponse['data'];
   userAccess: Models.UserAccessResponse['data'];
+  departmentLeaderOptions: Models.DepartmentLeaderOptionsResponse['data'];
 }

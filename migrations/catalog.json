@@ -165,6 +165,14 @@
             "postgres": "platform/postgres/0006_identity_revisions.sql",
             "mysql": "platform/mysql/0006_identity_revisions.sql"
           }
+        },
+        {
+          "version": 7,
+          "files": {
+            "sqlite": "platform/sqlite/0007_department_leader.sql",
+            "postgres": "platform/postgres/0007_department_leader.sql",
+            "mysql": "platform/mysql/0007_department_leader.sql"
+          }
         }
       ]
     },

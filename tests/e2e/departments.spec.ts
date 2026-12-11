@@ -39,6 +39,10 @@ test('departments manage the tree, profile, child table and disabled access', as
   const leaf = await admin.web!.createDepartment({ name: 'BMC 开发部', code: 'RD-BMC', parent_id: child.id, sort: 1 });
   await admin.web!.createDepartment({ name: '交付与运维部', code: 'OPS', parent_id: root.id, sort: 2 });
   await admin.web!.createUser({ username: 'deptmember', email: 'deptmember@example.test', password: memberPassword, role: 'user', department_id: leaf.id });
+  const firmwareOwner = await admin.web!.createUser({ username: 'firmware.lead', email: 'firmware.lead@example.test', password: memberPassword, role: 'user' });
+  await admin.web!.updateUser(firmwareOwner.id, { version: firmwareOwner.version, status: 'active', display_name: '陈立' });
+  const bmcOwner = await admin.web!.createUser({ username: 'bmc.lead', email: 'bmc.lead@example.test', password: memberPassword, role: 'user' });
+  await admin.web!.updateUser(bmcOwner.id, { version: bmcOwner.version, status: 'active', display_name: '王允' });
 
   await adminLogin(page, instance.url, 'admin', adminPassword);
   // Exercise the same wide desktop canvas as the operator console: the child
@@ -84,7 +88,8 @@ test('departments manage the tree, profile, child table and disabled access', as
   const createDialog = page.getByRole('dialog', { name: '新增下级部门', exact: true });
   await createDialog.getByLabel('部门名称', { exact: true }).fill('固件工程部');
   await createDialog.getByLabel('部门编码', { exact: true }).fill('rd-fw');
-  await createDialog.getByLabel('负责人', { exact: true }).fill('陈立');
+  await createDialog.getByRole('combobox', { name: '负责人', exact: true }).fill('firmware.lead');
+  await page.getByRole('option').filter({ hasText: 'firmware.lead' }).click();
   await createDialog.getByRole('button', { name: '创建', exact: true }).click();
   await expect(createDialog).toHaveCount(0);
   await expect(tree.getByText('固件工程部', { exact: true })).toBeVisible();
@@ -101,7 +106,8 @@ test('departments manage the tree, profile, child table and disabled access', as
   const bmcRow = childPanel(page).getByRole('row').filter({ hasText: 'BMC 开发部' });
   await bmcRow.getByRole('button', { name: '编辑 BMC 开发部', exact: true }).click();
   const editDialog = page.getByRole('dialog', { name: '编辑部门', exact: true });
-  await editDialog.getByLabel('负责人', { exact: true }).fill('王允');
+  await editDialog.getByRole('combobox', { name: '负责人', exact: true }).fill('王允');
+  await page.getByRole('option').filter({ hasText: 'bmc.lead' }).click();
   await editDialog.getByRole('button', { name: '保存', exact: true }).click();
   await expect(editDialog).toHaveCount(0);
   // Saving selects the edited department, so its own child table replaces the
@@ -181,5 +187,79 @@ test('the department console reads in English and stays inside 375px', async ({ 
   await expect(profile.getByText('Department code', { exact: true })).toBeVisible();
   await expect(profile.getByText('Members', { exact: true })).toBeVisible();
   await expect(profile.getByText('A long department note', { exact: false })).toBeVisible();
+  await profile.getByRole('button', { name: 'Edit department', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Edit department', exact: true });
+  const leader = dialog.getByRole('combobox', { name: 'Leader', exact: true });
+  await leader.fill('admin');
+  await expect(page.getByRole('option').filter({ hasText: 'admin' })).toBeVisible();
+  await evidence(page, info, 'en-department-leader');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeVisible();
+  await expect(leader).toHaveValue('张明');
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
   await evidence(page, info, 'en-departments');
+});
+
+test('department leaders select stable accounts, preserve legacy names and allow clearing', async ({ page, instance }, info) => {
+  await installPlatform(instance, { username: 'admin', email: 'admin@example.test', password: adminPassword });
+  const admin = sdkClient(instance.url, 'administrator');
+  await loginClient(admin, 'admin', adminPassword);
+  const department = await admin.web!.createDepartment({ name: '负责人选择测试', code: 'LEADERS', leader_name: '历史姓名' });
+  let selectedID = '';
+  for (let index = 0; index < 21; index++) {
+    const username = `owner.${String(index).padStart(2, '0')}`;
+    const user = await admin.web!.createUser({ username, email: `${username}@example.test`, password: memberPassword, role: 'user' });
+    if (index >= 19) {
+      await admin.web!.updateUser(user.id, { version: user.version, status: 'active', display_name: '同名负责人' });
+      if (index === 20) selectedID = user.id;
+    }
+  }
+  await adminLogin(page, instance.url, 'admin', adminPassword);
+  await page.goto(`${instance.url}/admin/departments`);
+  const profile = detailPanel(page, department.name);
+  await expect(profile.getByText('未关联账号', { exact: true })).toBeVisible();
+  await profile.getByRole('button', { name: '编辑部门', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: '编辑部门', exact: true });
+  const picker = dialog.getByRole('combobox', { name: '负责人', exact: true });
+  const sort = dialog.getByLabel('显示排序', { exact: true });
+  const before = await sort.boundingBox();
+  await picker.click();
+  await expect(page.getByRole('option')).toHaveCount(20);
+  await page.getByRole('button', { name: '下一页', exact: true }).click();
+  await expect(page.getByRole('option')).toHaveCount(2);
+  await expect(page.getByRole('option').filter({ hasText: 'owner.19' })).toContainText('同名负责人');
+  await expect(page.getByRole('option').filter({ hasText: 'owner.20' })).toContainText('同名负责人');
+  const after = await sort.boundingBox();
+  expect(Math.abs(after!.y - before!.y)).toBeLessThanOrEqual(1);
+  await evidence(page, info, 'department-leader-options');
+  // Search and keyboard selection keep the popup anchored inside the drawer.
+  await picker.fill('owner.20');
+  await expect(page.getByRole('option')).toHaveCount(1);
+  await picker.press('Enter');
+  await expect(dialog).toBeVisible();
+  await expect(page.getByRole('option')).toHaveCount(1);
+  await picker.press('ArrowDown');
+  await picker.press('Enter');
+  await expect(picker).toHaveValue('同名负责人');
+  await dialog.getByRole('button', { name: '保存', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(profile.getByText('owner.20', { exact: true })).toBeVisible();
+  let stored = (await admin.web!.listDepartments()).items.find(item => item.id === department.id)!;
+  expect(stored.leader_user_id).toBe(selectedID);
+  expect(stored.leader?.username).toBe('owner.20');
+  // Changing a name follows the account; responsibility grants no role or membership.
+  const account = (await admin.web!.users('owner.20', 1)).items[0];
+  expect(account.roles).toEqual(['user']);
+  expect(account.department_id).toBeUndefined();
+  await admin.web!.updateUser(account.id, { version: account.version, status: 'active', display_name: '负责人已改名' });
+  await page.reload();
+  await expect(profile.getByText('负责人已改名', { exact: true })).toBeVisible();
+  await profile.getByRole('button', { name: '编辑部门', exact: true }).click();
+  await dialog.getByRole('button', { name: '清除选择', exact: true }).click();
+  await dialog.getByRole('button', { name: '保存', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  stored = (await admin.web!.listDepartments()).items.find(item => item.id === department.id)!;
+  expect(stored.leader_user_id).toBeUndefined();
+  expect(stored.leader_name).toBe('');
+  await evidence(page, info, 'department-leader-cleared');
 });

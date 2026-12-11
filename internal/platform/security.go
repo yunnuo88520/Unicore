@@ -36,6 +36,8 @@ var (
 	// ErrDepartmentDisabled refuses creating or moving a child under a disabled
 	// department and attaching a user to an effective disabled department.
 	ErrDepartmentDisabled = errors.New("department is disabled")
+	// ErrDepartmentLeaderInvalid rejects a missing or inactive new responsibility account.
+	ErrDepartmentLeaderInvalid = errors.New("department leader account is missing or inactive")
 	// ErrPostInUse refuses deleting a post that still has user memberships.
 	ErrPostInUse = errors.New("post still has members")
 	// ErrPostConflict marks a duplicate post code distinct from account conflicts.

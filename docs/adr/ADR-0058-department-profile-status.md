@@ -1,7 +1,7 @@
 <!-- Author: yunnuo <ymz@ebox.vip> -->
 # ADR-0058：部门档案、子树成员计数与停用状态边界
 
-状态：接受 · 日期：2026-12-09 · 作者：yunnuo / ymz@ebox.vip
+状态：接受（负责人部分由 [ADR-0061](ADR-0061-department-leader-account.md) 修订） · 日期：2026-12-09 · 作者：yunnuo / ymz@ebox.vip
 
 决定：Platform 的部门治理从「名称 + 上级 + 排序」扩展为组织档案与状态治理，并保持 Standalone/CLI 边界不变。部门新增 `code`（部门编码）、`leader_name`（信息性负责人姓名）、`description`（备注）、`enabled`（存储状态）与只读 `member_count`（部门及全部下级的成员合计）；现有 `DepartmentSaveInput` 保持 name 必填、code 可按需省略，新增字段省略时保留存储值。
 

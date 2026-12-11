@@ -6,6 +6,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -683,5 +684,118 @@ func exerciseUserDepartments(t *testing.T, ctx context.Context, repository *Repo
 	created, err := admins.CreateUser(ctx, contracts.UserCreate{Username: "admindept", Email: "admindept@example.test", Password: "test-password-strong", Role: "super_admin", DepartmentID: &root.ID}, hash, admin.ID)
 	if err != nil || created.DepartmentID == nil || *created.DepartmentID != root.ID {
 		t.Fatal("administrator department", created, err)
+	}
+}
+
+// TestDepartmentLeaderUpgrade keeps legacy text unbound and verifies the
+// shared schema transition and repeated startup on all three SQLite profiles.
+func TestDepartmentLeaderUpgrade(t *testing.T) {
+	for _, profile := range []string{"web-platform", "web-standalone", "desktop"} {
+		t.Run(profile, func(t *testing.T) {
+			ctx := t.Context()
+			store, err := webdb.Open(ctx, "sqlite", "", filepath.Join(t.TempDir(), "leader.db"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer store.Close()
+			prior := catalogdata.Catalog
+			prior.Namespaces = append([]catalogdata.Namespace(nil), prior.Namespaces...)
+			for i, namespace := range prior.Namespaces {
+				if namespace.Id != "platform" {
+					continue
+				}
+				migrations := []catalogdata.Migration{}
+				for _, migration := range namespace.Migrations {
+					if migration.Version <= 6 {
+						migrations = append(migrations, migration)
+					}
+				}
+				namespace.Migrations = migrations
+				prior.Namespaces[i] = namespace
+			}
+			options := runner.Options{Dialect: store.Dialect, Profile: profile}
+			if err = runner.ApplyDescriptor(ctx, store.DB, prior, options); err != nil {
+				t.Fatal(err)
+			}
+			_, err = store.Exec(ctx, store.DB, "INSERT INTO unicore_departments(id,name,code,leader_name,created_at,updated_at) VALUES('legacy','Legacy','LEGACY','Same Name',1,1)")
+			if err != nil {
+				t.Fatal(err)
+			}
+			for i := 0; i < 2; i++ {
+				if err = runner.Apply(ctx, store.DB, options); err != nil {
+					t.Fatal("upgrade/restart", err)
+				}
+			}
+			repo := &Repository{Store: store}
+			list, err := repo.ListDepartments(ctx)
+			if err != nil || list.Total != 1 {
+				t.Fatal("legacy department lost", list, err)
+			}
+			if d := list.Items[0]; d.LeaderUserID != nil || d.Leader != nil || d.LeaderName != "Same Name" || d.Version != 1 {
+				t.Fatal("legacy responsibility changed", d)
+			}
+			// The appended reference rejects unknown accounts at the DB boundary.
+			if _, err = store.Exec(ctx, store.DB, "UPDATE unicore_departments SET leader_user_id='missing' WHERE id='legacy'"); err == nil {
+				t.Fatal("invalid leader reference accepted")
+			}
+		})
+	}
+}
+
+func exerciseDepartmentLeader(t *testing.T, ctx context.Context, store *sqlstore.Store, repo *Repository, admin contracts.User) {
+	t.Helper()
+	service := platform.New(repo)
+	owner, err := service.Create(ctx, contracts.UserCreate{Username: "leader.person", Email: "leader.person@example.test", Password: "test-password-strong", Role: "user"}, admin.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := repo.CreateDepartment(ctx, contracts.DepartmentSaveInput{Name: "Leader assignment", LeaderUserID: &owner.ID}, admin.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.Leader == nil || d.LeaderName != owner.Username {
+		t.Fatal("leader identity", d)
+	}
+	if _, err = repo.DepartmentLeaderOptions(ctx, owner.ID, "", 1); !errors.Is(err, platform.ErrForbidden) {
+		t.Fatal("unprivileged lookup", err)
+	}
+	// A display-name change is projected live rather than copied to the department.
+	if _, err = repo.UpdateUser(ctx, owner.ID, contracts.UserUpdate{Version: owner.Version, Status: "active", DisplayName: ptrString("负责人同名")}, admin.ID); err != nil {
+		t.Fatal(err)
+	}
+	fresh, err := repo.department(ctx, store.DB, d.ID)
+	if err != nil || fresh.LeaderName != "负责人同名" || fresh.Version != d.Version {
+		t.Fatal("live identity", fresh, err)
+	}
+	found, err := repo.DepartmentLeaderOptions(ctx, admin.ID, "负责人同名", 1)
+	if err != nil || found.Total != 1 || found.Items[0].ID != owner.ID {
+		t.Fatal("display-name search", found, err)
+	}
+	var stored string
+	if err = store.Row(ctx, store.DB, "SELECT leader_name FROM unicore_departments WHERE id=?", d.ID).Scan(&stored); err != nil || stored != "" {
+		t.Fatal("copied account name", stored, err)
+	}
+	// Client-supplied text cannot replace or spoof a linked identity.
+	fresh, err = repo.UpdateDepartment(ctx, d.ID, contracts.DepartmentSaveInput{Version: &d.Version, Name: d.Name, LeaderName: ptrString("spoofed")}, admin.ID)
+	if err != nil || fresh.LeaderName != "负责人同名" {
+		t.Fatal("spoofed leader name", fresh, err)
+	}
+	if _, err = repo.UpdateDepartment(ctx, d.ID, contracts.DepartmentSaveInput{Version: &d.Version, Name: d.Name, LeaderUserID: ptrString("")}, admin.ID); !errors.Is(err, platform.ErrConflict) {
+		t.Fatal("stale responsibility overwrite", err)
+	}
+	// Paging is bounded and totals count the same active candidate set.
+	for i := 0; i < 22; i++ {
+		name := fmt.Sprintf("leader.page.%02d", i)
+		if _, err = store.Exec(ctx, store.DB, "INSERT INTO unicore_users(id,username,email,password_hash,status,created_at,updated_at,last_login_at) VALUES(?,?,?,'','active',1,1,0)", name, name, name+"@example.test"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	first, err := repo.DepartmentLeaderOptions(ctx, admin.ID, "leader.page.", 1)
+	if err != nil || len(first.Items) != 20 || first.Total != 22 {
+		t.Fatal("first candidate page", first, err)
+	}
+	second, err := repo.DepartmentLeaderOptions(ctx, admin.ID, "leader.page.", 2)
+	if err != nil || len(second.Items) != 2 || second.Total != 22 || first.Items[19].ID == second.Items[0].ID {
+		t.Fatal("second candidate page", second, err)
 	}
 }

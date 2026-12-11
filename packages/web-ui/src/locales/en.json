@@ -3675,5 +3675,15 @@
   "在线": "Online",
   "忙碌": "Busy",
   "离开": "Away",
-  "离线": "Offline"
+  "离线": "Offline",
+  "账号不可用": "Account unavailable",
+  "未关联账号": "No linked account",
+  "搜索姓名或账号，选择负责人": "Search by name or username to select a leader",
+  "暂无可选账号": "No available accounts",
+  "无法读取负责人候选账号": "Unable to load leader accounts",
+  "历史负责人仅保存了姓名，尚未关联账号。可保留、清空或重新选择。": "This legacy leader has a name only, with no linked account. Keep it, clear it or select an account.",
+  "当前负责人账号已停用或不可用，可保留或重新选择。": "The current leader account is disabled or unavailable. Keep it or select another account.",
+  "未获负责人候选账号的读取授权，当前负责人只读。": "You do not have access to leader account options. The current leader is read-only.",
+  "可选本部门或其他部门的启用账号；选择负责人不会授予权限。": "Choose an active account from any department. Selecting a leader grants no permissions.",
+  "负责人账号不存在或已停用，请重新选择。": "The leader account no longer exists or is inactive. Select another account."
 }

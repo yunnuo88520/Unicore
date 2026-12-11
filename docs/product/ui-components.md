@@ -239,6 +239,6 @@ const rowSelection = useDataTableSelection(features, {
 
 共享表单按[表单交互规范](form-interaction.md)组合。新建/编辑实体默认使用 `FormDrawer` + `AppForm layout="panel"`；`AppFormBody` 独立滚动，`AppFormFooter` 固定取消/提交操作。业务页面不自行拼滚动区域、sticky footer 或抽屉宽度。默认单列；只将语义相关的短字段放入 `grid-cols-1 sm:grid-cols-2`，375px 单列；复杂表单可选 `size="lg"`。确认、查看和短临时任务使用 Modal，危险动作使用 ConfirmDialog。FormDrawer 通过 ControlLabelProvider 统一使 Input/Textarea 的 `label` 上置，不预留浮动标签空白；独立流程仍支持浮动标签。输入采用 surface 底色与细边框、字段间距 16px。普通列表不重复套 Card/CardContent。密码 Input 在 new-password 场景默认显示强度条并提供显隐；秘密配置传 `strength={false}`。SimpleSelect 默认少于 5 项平铺单选、5–20 项下拉、超过 20 项可搜索，`presentation` 可指定搜索或紧凑下拉；ref 指向当前真实可聚焦控件。
 
-`@unicore/ui/controls` 新增 RangeSlider（双端+数值同步）、TagInput（回车/IME/删除）和 Cascader（相邻层级列）。Combobox 支持 `query/onQueryChange` 交由宿主异步检索，`loading/error/onRetry/footer` 保持在锚定浮层；`translateOptions={false}` 保留业务姓名，匹配内容高亮。FileUploadDropzone 的受控 `files/onRemove` 展示真实进度；未接上传服务时仅显示等待状态，不制造进度。
+`@unicore/ui/controls` 新增 RangeSlider（双端+数值同步）、TagInput（回车/IME/删除）和 Cascader（相邻层级列）。Combobox 支持 `query/onQueryChange` 交由宿主异步检索，`loading/error/onRetry/footer` 保持在锚定浮层；`translateOptions={false}` 保留业务姓名，匹配内容高亮。`selectedOption` 保留不在当前远程结果页的选中身份；`clearOnSearch={false}` 让替换搜索在明确选中或清除前保留原值，`options[].icon` 提供候选及已选标识。FileUploadDropzone 的受控 `files/onRemove` 展示真实进度；未接上传服务时仅显示等待状态，不制造进度。
 
 `@unicore/ui/calendar` 的 BirthDatePicker 提供年/月/日三列滚动选择、闰日校正与日期范围限制，仍不附带业务资料存储。DatePicker 手输和快捷日期同步日历月份。以上组件可在开发目录的 slider、tag-group、tree-view、date-picker family 中交互检查。

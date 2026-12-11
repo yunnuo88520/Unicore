@@ -1451,6 +1451,8 @@ export interface Department {
   created_at: number;
   updated_at: number;
   version: number;
+  leader_user_id?: string;
+  leader?: DepartmentLeader;
 }
 
 export interface DepartmentList {
@@ -1467,6 +1469,7 @@ export interface DepartmentSaveInput {
   description?: string;
   leader_name?: string;
   version?: number;
+  leader_user_id?: string;
 }
 
 export interface DepartmentResponse {
@@ -2603,5 +2606,26 @@ export interface UserAccessResponse {
   code: string;
   message: string;
   data: UserAccess;
+  request_id: string;
+}
+
+export interface DepartmentLeader {
+  id: string;
+  username: string;
+  display_name: string;
+  status: string;
+}
+
+export interface DepartmentLeaderOptions {
+  items: Array<DepartmentLeader>;
+  total: number;
+  page: number;
+  page_size: number;
+}
+
+export interface DepartmentLeaderOptionsResponse {
+  code: string;
+  message: string;
+  data: DepartmentLeaderOptions;
   request_id: string;
 }

@@ -260,6 +260,26 @@
               "checksum": "a9dc7096f5522123d8e4d1fd475a08d397e501a12228eb925b34700287ec42af"
             }
           }
+        },
+        {
+          "version": 7,
+          "files": {
+            "mysql": {
+              "path": "platform/mysql/0007_department_leader.sql",
+              "bytes": 745,
+              "checksum": "5b0a9c58e4071b13dbd501de9b42b634da8c2644c13092aab67b2f86e904cb86"
+            },
+            "postgres": {
+              "path": "platform/postgres/0007_department_leader.sql",
+              "bytes": 693,
+              "checksum": "3c1214f44901ea9bf3a3208558e88e9182f4b3d79bc479700100b8a6e46ef670"
+            },
+            "sqlite": {
+              "path": "platform/sqlite/0007_department_leader.sql",
+              "bytes": 693,
+              "checksum": "3c1214f44901ea9bf3a3208558e88e9182f4b3d79bc479700100b8a6e46ef670"
+            }
+          }
         }
       ]
     }
@@ -289,9 +309,9 @@
       "levels": {
         "core": 2,
         "module.notes": 1,
-        "platform": 6
+        "platform": 7
       },
-      "schema_fingerprint": "850a41e9df118bfab8871f7bb9809ea39d0f9ce86e995a26328cf26e561c36e6"
+      "schema_fingerprint": "d965165a5b285e119100361bfd99a6c0bd9bd1d66a912beae54ec916d3b1a545"
     },
     "web-platform": {
       "dialects": [
@@ -312,9 +332,9 @@
       "levels": {
         "core": 2,
         "module.notes": 1,
-        "platform": 6
+        "platform": 7
       },
-      "schema_fingerprint": "e7fc994e1d0469a90169d5ebd711fb8857208c88879d8c0b153983f710926196"
+      "schema_fingerprint": "f39e70d5c6533d8e712d37cb450200d40b7a6e81d8006bb973759819af9cd03b"
     },
     "web-standalone": {
       "dialects": [
@@ -335,9 +355,9 @@
       "levels": {
         "core": 2,
         "module.notes": 1,
-        "platform": 6
+        "platform": 7
       },
-      "schema_fingerprint": "e7fc994e1d0469a90169d5ebd711fb8857208c88879d8c0b153983f710926196"
+      "schema_fingerprint": "f39e70d5c6533d8e712d37cb450200d40b7a6e81d8006bb973759819af9cd03b"
     }
   }
 }

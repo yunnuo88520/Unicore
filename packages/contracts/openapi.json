@@ -18872,6 +18872,78 @@
           }
         ]
       }
+    },
+    "/api/v1/admin/departments/leader-options": {
+      "get": {
+        "operationId": "departmentLeaderOptions",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DepartmentLeaderOptionsResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Stable error code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "AdministratorSession": []
+          },
+          {
+            "BearerToken": []
+          }
+        ],
+        "x-permission": "departments:write; minimal account selection only",
+        "x-unicore": {
+          "profiles": [
+            "web-platform"
+          ],
+          "access": "session",
+          "permissions": [
+            "departments:write"
+          ],
+          "permissionMode": "all",
+          "superAdmin": false,
+          "csrf": false,
+          "identityRealm": "administrator",
+          "uiPage": "departments"
+        },
+        "summary": "Search active department leader accounts",
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000000,
+              "default": 1
+            }
+          }
+        ],
+        "description": "Global minimal account directory for department governance only. Requires departments:write and an explicit operation grant; does not grant users:read or expose contacts, roles or security data. Returns active accounts, searched by username or display name, in pages of 20."
+      }
     }
   },
   "components": {
@@ -24924,8 +24996,8 @@
           },
           "leader_name": {
             "type": "string",
-            "maxLength": 64,
-            "description": "Informational leader name; empty when omitted."
+            "maxLength": 80,
+            "description": "Current linked account display name (username fallback), or the preserved unlinked legacy name."
           },
           "member_count": {
             "type": "integer",
@@ -24941,6 +25013,14 @@
             "type": "integer",
             "minimum": 1,
             "description": "Revision of editable account or organization fields. Updates must send the revision originally read; stale drafts return 409 and must be explicitly reloaded."
+          },
+          "leader_user_id": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "Linked account id; omitted when unassigned or when only a legacy name exists."
+          },
+          "leader": {
+            "$ref": "#/components/schemas/DepartmentLeader"
           }
         }
       },
@@ -25006,12 +25086,17 @@
           "leader_name": {
             "type": "string",
             "maxLength": 64,
-            "description": "Informational leader name; omit on update to keep the stored name."
+            "description": "Deprecated legacy text compatibility only, ignored for linked accounts. New clients select leader_user_id; omit to preserve an existing unlinked legacy name."
           },
           "version": {
             "type": "integer",
             "minimum": 1,
             "description": "Revision of editable account or organization fields. Updates must send the revision originally read; stale drafts return 409 and must be explicitly reloaded."
+          },
+          "leader_user_id": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "Choose an active account by id. Empty string explicitly clears the account and legacy name; omission preserves the current responsibility. Accounts may belong to another department. Responsibility grants no permissions."
           }
         },
         "description": "Creation does not require version. Updates require a positive version matching the originally read revision."
@@ -29535,6 +29620,85 @@
             "type": "string"
           }
         }
+      },
+      "DepartmentLeader": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "username",
+          "display_name",
+          "status"
+        ],
+        "description": "Minimal account identity for department responsibility; no permissions, contact details or credentials.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "username": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "display_name": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "DepartmentLeaderOptions": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DepartmentLeader"
+            }
+          },
+          "total": {
+            "type": "integer"
+          },
+          "page": {
+            "type": "integer"
+          },
+          "page_size": {
+            "type": "integer"
+          }
+        }
+      },
+      "DepartmentLeaderOptionsResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "message",
+          "data",
+          "request_id"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/DepartmentLeaderOptions"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
       }
     },
     "securitySchemes": {
@@ -29855,6 +30019,10 @@
     "MCP_OAUTH_FORBIDDEN": {
       "status": 403,
       "message": "所选角色不属于当前账号"
+    },
+    "DEPARTMENT_LEADER_INVALID": {
+      "status": 400,
+      "message": "负责人账号不存在或已停用，请重新选择。"
     }
   }
 }

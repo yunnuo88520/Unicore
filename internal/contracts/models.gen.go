@@ -1441,18 +1441,20 @@ type DictionaryItemsInput struct {
 }
 
 type Department struct {
-	ID          string  `json:"id"`
-	Code        string  `json:"code"`
-	Name        string  `json:"name"`
-	ParentID    *string `json:"parent_id,omitempty"`
-	Sort        int     `json:"sort"`
-	Enabled     bool    `json:"enabled"`
-	Description string  `json:"description"`
-	LeaderName  string  `json:"leader_name"`
-	MemberCount int     `json:"member_count"`
-	CreatedAt   int     `json:"created_at"`
-	UpdatedAt   int     `json:"updated_at"`
-	Version     int     `json:"version"`
+	ID           string            `json:"id"`
+	Code         string            `json:"code"`
+	Name         string            `json:"name"`
+	ParentID     *string           `json:"parent_id,omitempty"`
+	Sort         int               `json:"sort"`
+	Enabled      bool              `json:"enabled"`
+	Description  string            `json:"description"`
+	LeaderName   string            `json:"leader_name"`
+	MemberCount  int               `json:"member_count"`
+	CreatedAt    int               `json:"created_at"`
+	UpdatedAt    int               `json:"updated_at"`
+	Version      int               `json:"version"`
+	LeaderUserID *string           `json:"leader_user_id,omitempty"`
+	Leader       *DepartmentLeader `json:"leader,omitempty"`
 }
 
 type DepartmentList struct {
@@ -1461,14 +1463,15 @@ type DepartmentList struct {
 }
 
 type DepartmentSaveInput struct {
-	Code        *string `json:"code,omitempty"`
-	Name        string  `json:"name"`
-	ParentID    *string `json:"parent_id,omitempty"`
-	Sort        *int    `json:"sort,omitempty"`
-	Enabled     *bool   `json:"enabled,omitempty"`
-	Description *string `json:"description,omitempty"`
-	LeaderName  *string `json:"leader_name,omitempty"`
-	Version     *int    `json:"version,omitempty"`
+	Code         *string `json:"code,omitempty"`
+	Name         string  `json:"name"`
+	ParentID     *string `json:"parent_id,omitempty"`
+	Sort         *int    `json:"sort,omitempty"`
+	Enabled      *bool   `json:"enabled,omitempty"`
+	Description  *string `json:"description,omitempty"`
+	LeaderName   *string `json:"leader_name,omitempty"`
+	Version      *int    `json:"version,omitempty"`
+	LeaderUserID *string `json:"leader_user_id,omitempty"`
 }
 
 type DepartmentResponse struct {
@@ -2606,4 +2609,25 @@ type UserAccessResponse struct {
 	Message   string     `json:"message"`
 	Data      UserAccess `json:"data"`
 	RequestID string     `json:"request_id"`
+}
+
+type DepartmentLeader struct {
+	ID          string `json:"id"`
+	Username    string `json:"username"`
+	DisplayName string `json:"display_name"`
+	Status      string `json:"status"`
+}
+
+type DepartmentLeaderOptions struct {
+	Items    []DepartmentLeader `json:"items"`
+	Total    int                `json:"total"`
+	Page     int                `json:"page"`
+	PageSize int                `json:"page_size"`
+}
+
+type DepartmentLeaderOptionsResponse struct {
+	Code      string                  `json:"code"`
+	Message   string                  `json:"message"`
+	Data      DepartmentLeaderOptions `json:"data"`
+	RequestID string                  `json:"request_id"`
 }

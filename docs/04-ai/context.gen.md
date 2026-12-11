@@ -105,7 +105,7 @@
 | accessTokensPage | [packages/web-ui/src/pages/admin/access-tokens.tsx](../../packages/web-ui/src/pages/admin/access-tokens.tsx) |
 | apiAuthentication | [docs/product/api-authentication.md](../../docs/product/api-authentication.md) |
 
-OpenAPI 当前包含 293 个 operation、335 个 schema。Go/TS 模型、调用描述与离线文档从同一源生成。不要手改生成文件。
+OpenAPI 当前包含 294 个 operation、338 个 schema。Go/TS 模型、调用描述与离线文档从同一源生成。不要手改生成文件。
 
 | 任务 Skill | 用途 |
 | --- | --- |

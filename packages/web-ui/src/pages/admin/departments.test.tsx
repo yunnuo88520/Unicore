@@ -23,6 +23,7 @@ function metadata(permissions: string[]) {
 }
 
 function mount(metadata: Bootstrap, web: Record<string, unknown>) {
+  web = { departmentLeaderOptions: vi.fn().mockResolvedValue({ items: [{ id: 'qa-owner', username: 'qa.owner', display_name: '赵倩', status: 'active' }], total: 1, page: 1, page_size: 20 }), ...web };
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MessageProvider>
@@ -107,10 +108,11 @@ it('creates a child under the selected department with the demo profile fields',
   expect(within(dialog).getByText('仅支持字母、数字、中划线与下划线，且不可与同级部门重复。')).toBeVisible();
   await userEvent.type(within(dialog).getByLabelText('部门名称'), '测试组');
   await userEvent.type(within(dialog).getByLabelText('部门编码'), 'rd-qa');
-  await userEvent.type(within(dialog).getByLabelText('负责人'), '赵倩');
+  await userEvent.click(within(dialog).getByRole('combobox', { name: '负责人' }));
+  await userEvent.click(await screen.findByRole('option', { name: /赵倩/ }));
   await userEvent.click(within(dialog).getByRole('button', { name: '创建' }));
   await vi.waitFor(() => expect(createDepartment).toHaveBeenCalledWith(expect.objectContaining({
-    name: '测试组', code: 'RD-QA', parent_id: 'd1', leader_name: '赵倩', sort: 2, enabled: true,
+    name: '测试组', code: 'RD-QA', parent_id: 'd1', leader_user_id: 'qa-owner', sort: 2, enabled: true,
   })));
 });
 
@@ -149,11 +151,12 @@ it('edits the selected profile while preserving parent, sort and status', async 
   expect(name).toHaveValue('总部');
   expect(within(dialog).getByLabelText('部门编码')).toHaveValue('HQ');
   expect(within(dialog).getByLabelText('负责人')).toHaveValue('张明');
+  expect(within(dialog).getByText('历史负责人仅保存了姓名，尚未关联账号。可保留、清空或重新选择。')).toBeVisible();
   await userEvent.clear(name);
   await userEvent.type(name, '总部集团');
   await userEvent.click(within(dialog).getByRole('button', { name: '保存' }));
   await vi.waitFor(() => expect(updateDepartment).toHaveBeenCalledWith('d1', expect.objectContaining({
-    name: '总部集团', code: 'HQ', sort: 0, enabled: true, leader_name: '张明', description: '集团总部',
+    name: '总部集团', code: 'HQ', sort: 0, enabled: true, description: '集团总部',
   })));
 });
 
@@ -216,4 +219,73 @@ it('hides write actions without departments:write while the profile stays readab
   expect(within(detailPanel('总部')).queryByRole('button', { name: '编辑部门' })).toBeNull();
   expect(within(tree).queryByRole('button', { name: '新增根部门' })).toBeNull();
   expect(within(childTable()).getByRole('switch', { name: '点击停用 研发中心' })).toBeDisabled();
+});
+
+it('clears a legacy leader explicitly instead of submitting an empty name implicitly', async () => {
+  const updateDepartment = vi.fn().mockResolvedValue(departments()[0]);
+  mount(metadata(['departments:read', 'departments:write']), { listDepartments: vi.fn().mockResolvedValue({ items: departments(), total: 4 }), updateDepartment });
+  await treePanel();
+  await userEvent.click(within(detailPanel('总部')).getByRole('button', { name: '编辑部门' }));
+  const dialog = screen.getByRole('dialog', { name: '编辑部门' });
+  await userEvent.click(within(dialog).getByRole('button', { name: '清除选择' }));
+  await userEvent.click(within(dialog).getByRole('button', { name: '保存' }));
+  await vi.waitFor(() => expect(updateDepartment).toHaveBeenCalledWith('d1', expect.objectContaining({ leader_user_id: '' })));
+  expect(updateDepartment.mock.calls[0][1]).not.toHaveProperty('leader_name');
+});
+
+it('preserves the original leader if a replacement search is cancelled', async () => {
+  const leader = { id: 'owner', username: 'owner.account', display_name: 'Current Owner', status: 'active' };
+  const data = [{ ...departments()[0], leader_user_id: leader.id, leader, leader_name: leader.display_name }];
+  const updateDepartment = vi.fn().mockResolvedValue(data[0]);
+  const departmentLeaderOptions = vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, page_size: 20 });
+  mount(metadata(['departments:read', 'departments:write']), { listDepartments: vi.fn().mockResolvedValue({ items: data, total: 1 }), updateDepartment, departmentLeaderOptions });
+  await treePanel();
+  expect(departmentLeaderOptions).not.toHaveBeenCalled();
+  await userEvent.click(within(detailPanel('总部')).getByRole('button', { name: '编辑部门' }));
+  const dialog = screen.getByRole('dialog', { name: '编辑部门' });
+  const input = within(dialog).getByRole('combobox', { name: '负责人' });
+  expect(input).toHaveValue('Current Owner');
+  await userEvent.clear(input);
+  await userEvent.type(input, 'not a selected person');
+  await vi.waitFor(() => expect(departmentLeaderOptions).toHaveBeenLastCalledWith('not a selected person', 1));
+  await userEvent.keyboard('{Enter}');
+  expect(dialog).toBeVisible();
+  expect(updateDepartment).not.toHaveBeenCalled();
+  await userEvent.keyboard('{Escape}');
+  expect(dialog).toBeVisible();
+  expect(input).toHaveValue('Current Owner');
+  await userEvent.click(within(dialog).getByRole('button', { name: '保存' }));
+  await vi.waitFor(() => expect(updateDepartment).toHaveBeenCalledWith('d1', expect.objectContaining({ leader_user_id: 'owner' })));
+});
+
+it('handles lookup failures, retries and paginated candidates without granting full user access', async () => {
+  const departmentLeaderOptions = vi.fn().mockRejectedValueOnce(new Error('offline')).mockImplementation((_search, page) => Promise.resolve({ items: [{ id: `owner-${page}`, username: `owner.${page}`, display_name: `Owner ${page}`, status: 'active' }], total: 21, page, page_size: 20 }));
+  mount(metadata(['departments:read', 'departments:write']), { listDepartments: vi.fn().mockResolvedValue({ items: departments(), total: 4 }), departmentLeaderOptions });
+  await treePanel();
+  await userEvent.click(within(detailPanel('总部')).getByRole('button', { name: '编辑部门' }));
+  await userEvent.click(screen.getByRole('combobox', { name: '负责人' }));
+  expect(await screen.findByText('无法读取负责人候选账号')).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: '重试' }));
+  expect(await screen.findByRole('option', { name: /Owner 1/ })).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: '下一页' }));
+  expect(await screen.findByRole('option', { name: /Owner 2/ })).toBeVisible();
+  expect(departmentLeaderOptions).toHaveBeenLastCalledWith('', 2);
+});
+
+it('leaves the leader read-only and never requests candidates without an operation grant', async () => {
+  const bootstrap = metadata(['departments:read', 'departments:write']);
+  bootstrap.current_user!.roles = ['org-editor'];
+  bootstrap.current_user!.operation_ids = ['listDepartments', 'updateDepartment'];
+  const departmentLeaderOptions = vi.fn();
+  const updateDepartment = vi.fn().mockResolvedValue(departments()[0]);
+  mount(bootstrap, { listDepartments: vi.fn().mockResolvedValue({ items: departments(), total: 4 }), departmentLeaderOptions, updateDepartment });
+  await treePanel();
+  await userEvent.click(within(detailPanel('总部')).getByRole('button', { name: '编辑部门' }));
+  const dialog = screen.getByRole('dialog', { name: '编辑部门' });
+  expect(within(dialog).getByRole('combobox', { name: '负责人' })).toHaveAttribute('readonly');
+  await userEvent.click(within(dialog).getByRole('combobox', { name: '负责人' }));
+  expect(departmentLeaderOptions).not.toHaveBeenCalled();
+  await userEvent.click(within(dialog).getByRole('button', { name: '保存' }));
+  await vi.waitFor(() => expect(updateDepartment).toHaveBeenCalled());
+  expect(updateDepartment.mock.calls[0][1]).not.toHaveProperty('leader_user_id');
 });

@@ -56,7 +56,8 @@ func generatedDepartmentCode(id string) string {
 func scanDepartment(row interface{ Scan(...any) error }, department *contracts.Department, direct *int) error {
 	var parent sql.NullString
 	var enabled int
-	args := []any{&department.ID, &department.Version, &department.Code, &department.Name, &department.LeaderName, &department.Description, &parent, &department.Sort, &enabled, &department.CreatedAt, &department.UpdatedAt}
+	var leaderID, accountID, username, displayName, status sql.NullString
+	args := []any{&department.ID, &department.Version, &department.Code, &department.Name, &department.LeaderName, &department.Description, &parent, &department.Sort, &enabled, &department.CreatedAt, &department.UpdatedAt, &leaderID, &accountID, &username, &displayName, &status}
 	if direct != nil {
 		args = append(args, direct)
 	}
@@ -67,14 +68,25 @@ func scanDepartment(row interface{ Scan(...any) error }, department *contracts.D
 		department.ParentID = &parent.String
 	}
 	department.Enabled = enabled != 0
+	if leaderID.Valid {
+		department.LeaderUserID = &leaderID.String
+	}
+	if accountID.Valid {
+		department.Leader = &contracts.DepartmentLeader{ID: accountID.String, Username: username.String, DisplayName: displayName.String, Status: status.String}
+		department.LeaderName = strings.TrimSpace(displayName.String)
+		if department.LeaderName == "" {
+			department.LeaderName = username.String
+		}
+	}
 	return nil
 }
 
-const departmentColumns = "id,version,code,name,leader_name,description,parent_id,sort,enabled,created_at,updated_at"
+const departmentColumns = "d.id,d.version,d.code,d.name,d.leader_name,d.description,d.parent_id,d.sort,d.enabled,d.created_at,d.updated_at,d.leader_user_id,u.id,u.username,p.display_name,u.status"
+const departmentFrom = " FROM unicore_departments d LEFT JOIN unicore_users u ON u.id=d.leader_user_id LEFT JOIN unicore_personal_accounts p ON p.user_id=u.id"
 
 func (r *Repository) department(ctx context.Context, q sqlstore.Runner, id string) (contracts.Department, error) {
 	var department contracts.Department
-	err := scanDepartment(r.Store.Row(ctx, q, "SELECT "+departmentColumns+" FROM unicore_departments WHERE id=?", id), &department, nil)
+	err := scanDepartment(r.Store.Row(ctx, q, "SELECT "+departmentColumns+departmentFrom+" WHERE d.id=?", id), &department, nil)
 	if errors.Is(err, sql.ErrNoRows) {
 		return contracts.Department{}, platform.ErrInput
 	}
@@ -88,7 +100,7 @@ func (r *Repository) department(ctx context.Context, q sqlstore.Runner, id strin
 // from parent_id. Member counts aggregate the department and all descendants.
 func (r *Repository) ListDepartments(ctx context.Context) (contracts.DepartmentList, error) {
 	result := contracts.DepartmentList{Items: []contracts.Department{}}
-	rows, err := r.Store.Rows(ctx, r.Store.DB, "SELECT "+departmentColumns+",(SELECT COUNT(*) FROM unicore_users u WHERE u.department_id=unicore_departments.id) FROM unicore_departments ORDER BY sort,name,id")
+	rows, err := r.Store.Rows(ctx, r.Store.DB, "SELECT "+departmentColumns+",(SELECT COUNT(*) FROM unicore_users members WHERE members.department_id=d.id)"+departmentFrom+" ORDER BY d.sort,d.name,d.id")
 	if err != nil {
 		return result, err
 	}
@@ -269,13 +281,14 @@ func sameDepartmentParent(before *string, after *string) bool {
 }
 
 type departmentValues struct {
-	code        string
-	name        string
-	leaderName  string
-	description string
-	parent      *string
-	sort        int
-	enabled     bool
+	code         string
+	name         string
+	leaderName   string
+	leaderUserID *string
+	description  string
+	parent       *string
+	sort         int
+	enabled      bool
 }
 
 // validateDepartmentInput trims and bounds the profile, keeps omitted update
@@ -286,6 +299,10 @@ func (r *Repository) validateDepartmentInput(ctx context.Context, q sqlstore.Run
 	if current != nil {
 		values.code = current.Code
 		values.leaderName = current.LeaderName
+		values.leaderUserID = current.LeaderUserID
+		if current.LeaderUserID != nil {
+			values.leaderName = ""
+		}
 		values.description = current.Description
 		values.parent = current.ParentID
 		values.sort = current.Sort
@@ -303,11 +320,34 @@ func (r *Repository) validateDepartmentInput(ctx context.Context, q sqlstore.Run
 	if values.code == "" || len(values.code) > 64 || !departmentCodePattern.MatchString(values.code) {
 		return departmentValues{}, platform.ErrInput
 	}
-	if input.LeaderName != nil {
+	if input.LeaderName != nil && values.leaderUserID == nil {
 		values.leaderName = strings.TrimSpace(*input.LeaderName)
 	}
 	if utf8.RuneCountInString(values.leaderName) > 64 {
 		return departmentValues{}, platform.ErrInput
+	}
+	if input.LeaderUserID != nil {
+		id := strings.TrimSpace(*input.LeaderUserID)
+		values.leaderUserID = nil
+		values.leaderName = ""
+		if id != "" {
+			if len(id) > 64 {
+				return departmentValues{}, platform.ErrInput
+			}
+			// Existing responsibility may be retained after account suspension;
+			// every new assignment must reference a currently active account.
+			if current == nil || current.LeaderUserID == nil || *current.LeaderUserID != id {
+				var status string
+				err := r.Store.Row(ctx, q, "SELECT status FROM unicore_users WHERE id=?", id).Scan(&status)
+				if errors.Is(err, sql.ErrNoRows) || (err == nil && status != "active") {
+					return departmentValues{}, platform.ErrDepartmentLeaderInvalid
+				}
+				if err != nil {
+					return departmentValues{}, err
+				}
+			}
+			values.leaderUserID = &id
+		}
 	}
 	if input.Description != nil {
 		values.description = strings.TrimSpace(*input.Description)
@@ -387,10 +427,10 @@ func (r *Repository) CreateDepartment(ctx context.Context, input contracts.Depar
 		return contracts.Department{}, err
 	}
 	now := time.Now().Unix()
-	if _, err = r.Store.Exec(ctx, tx, "INSERT INTO unicore_departments(id,code,name,leader_name,description,parent_id,sort,enabled,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)", id, values.code, values.name, values.leaderName, values.description, values.parent, values.sort, departmentEnabledInt(values.enabled), now, now); err != nil {
+	if _, err = r.Store.Exec(ctx, tx, "INSERT INTO unicore_departments(id,code,name,leader_name,leader_user_id,description,parent_id,sort,enabled,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)", id, values.code, values.name, values.leaderName, values.leaderUserID, values.description, values.parent, values.sort, departmentEnabledInt(values.enabled), now, now); err != nil {
 		return contracts.Department{}, departmentError(err)
 	}
-	if err = r.audit(audit.Target(ctx, "department/"+id, "name="+values.name+"; code="+values.code+"; sort="+strconv.Itoa(values.sort)+"; enabled="+strconv.Itoa(departmentEnabledInt(values.enabled))), tx, actor, "departments.created"); err != nil {
+	if err = r.audit(audit.Target(ctx, "department/"+id, "name="+values.name+"; code="+values.code+"; leader_user_id="+departmentLeaderID(values.leaderUserID)+"; sort="+strconv.Itoa(values.sort)+"; enabled="+strconv.Itoa(departmentEnabledInt(values.enabled))), tx, actor, "departments.created"); err != nil {
 		return contracts.Department{}, err
 	}
 	department, err := r.department(ctx, tx, id)
@@ -468,7 +508,7 @@ func (r *Repository) UpdateDepartment(ctx context.Context, id string, input cont
 			}
 		}
 	}
-	result, err := r.Store.Exec(ctx, tx, "UPDATE unicore_departments SET code=?,name=?,leader_name=?,description=?,parent_id=?,sort=?,enabled=?,updated_at=?,version=version+1 WHERE id=? AND version=?", values.code, values.name, values.leaderName, values.description, values.parent, values.sort, departmentEnabledInt(values.enabled), time.Now().Unix(), id, *input.Version)
+	result, err := r.Store.Exec(ctx, tx, "UPDATE unicore_departments SET code=?,name=?,leader_name=?,leader_user_id=?,description=?,parent_id=?,sort=?,enabled=?,updated_at=?,version=version+1 WHERE id=? AND version=?", values.code, values.name, values.leaderName, values.leaderUserID, values.description, values.parent, values.sort, departmentEnabledInt(values.enabled), time.Now().Unix(), id, *input.Version)
 	if err != nil {
 		return contracts.Department{}, departmentError(err)
 	}
@@ -492,7 +532,7 @@ func (r *Repository) UpdateDepartment(ctx context.Context, id string, input cont
 			return contracts.Department{}, err
 		}
 	}
-	if err = r.audit(audit.Target(ctx, "department/"+id, "name="+values.name+"; code="+values.code+"; sort="+strconv.Itoa(values.sort)+"; enabled="+strconv.Itoa(departmentEnabledInt(values.enabled))), tx, actor, "departments.updated"); err != nil {
+	if err = r.audit(audit.Target(ctx, "department/"+id, "name="+values.name+"; code="+values.code+"; leader_user_id="+departmentLeaderID(values.leaderUserID)+"; sort="+strconv.Itoa(values.sort)+"; enabled="+strconv.Itoa(departmentEnabledInt(values.enabled))), tx, actor, "departments.updated"); err != nil {
 		return contracts.Department{}, err
 	}
 	department, err := r.department(ctx, tx, id)
@@ -591,4 +631,52 @@ func (r *Repository) DeleteDepartment(ctx context.Context, id string, actor stri
 		return contracts.Department{}, err
 	}
 	return before, tx.Commit()
+}
+
+func departmentLeaderID(id *string) string {
+	if id == nil {
+		return ""
+	}
+	return *id
+}
+
+// DepartmentLeaderOptions exposes only the identities needed for global
+// department governance, independently of the scoped full user directory.
+func (r *Repository) DepartmentLeaderOptions(ctx context.Context, actor, search string, page int) (contracts.DepartmentLeaderOptions, error) {
+	result := contracts.DepartmentLeaderOptions{Items: []contracts.DepartmentLeader{}, Page: page, PageSize: 20}
+	if page < 1 || page > 1000000 || utf8.RuneCountInString(search) > 128 {
+		return result, platform.ErrInput
+	}
+	tx, err := r.Store.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return result, err
+	}
+	defer tx.Rollback()
+	if err = r.AuthorizeAdministrator(ctx, tx, actor, "departments:write"); err != nil {
+		return result, err
+	}
+	filter := "%" + strings.ToLower(strings.TrimSpace(search)) + "%"
+	from := " FROM unicore_users u LEFT JOIN unicore_personal_accounts p ON p.user_id=u.id WHERE u.status='active' AND (LOWER(u.username) LIKE ? OR LOWER(COALESCE(p.display_name,'')) LIKE ?)"
+	if err = r.Store.Row(ctx, tx, "SELECT COUNT(*)"+from, filter, filter).Scan(&result.Total); err != nil {
+		return result, err
+	}
+	rows, err := r.Store.Rows(ctx, tx, "SELECT u.id,u.username,COALESCE(p.display_name,''),u.status"+from+" ORDER BY u.username,u.id LIMIT ? OFFSET ?", filter, filter, result.PageSize, (page-1)*result.PageSize)
+	if err != nil {
+		return result, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var user contracts.DepartmentLeader
+		if err = rows.Scan(&user.ID, &user.Username, &user.DisplayName, &user.Status); err != nil {
+			return result, err
+		}
+		result.Items = append(result.Items, user)
+	}
+	if err = rows.Err(); err != nil {
+		return result, err
+	}
+	if err = rows.Close(); err != nil {
+		return result, err
+	}
+	return result, tx.Commit()
 }

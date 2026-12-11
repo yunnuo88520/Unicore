@@ -10,7 +10,7 @@ Unicore 共享 UI 层：基于 Radix UI、原生控件与 Tailwind v4 设计令�
 | 组件 barrel | `@unicore/ui` | Alert/Breadcrumb/Button/Card/Drawer/EmptyState/Kbd/PageHeader/Popover/RadioGroup/StatCard/Input/Checkbox/Switch/Select/Tabs/Dialog/Modal/ConfirmDialog/DropdownMenu/Table/Tooltip/Message/SelectionActionBar 等 |
 | `cn` | `@unicore/ui/cn` | clsx + tailwind-merge |
 | i18n 桩 | `@unicore/ui/i18n` | `t`/`useLocale`/`useI18n`/`defineMessages`/`setTranslator` |
-| 消息 | `@unicore/ui/message` | MessageProvider/useMessage（五态、自动消失） |
+| 消息 | `@unicore/ui/message` | MessageProvider/useMessage（五态、语义色底、独立叠加、可选 `max`、自动消失） |
 | 富文本 | `@unicore/ui/editor` | Tiptap 封装（较重，刻意不入 barrel 以保持代码分割） |
 | 独立控件 | `@unicore/ui/controls` | Accordion、Combobox、CommandPalette、ContextMenu、Carousel、TreeView、InputOTP、Pagination、FileUploadDropzone，以及操作、输入、选择与反馈组件 |
 | 图表卡片 | `@unicore/ui/charts` | Area/Line/Combo、比较、条形、径向、雷达、矩阵、散点与 Sankey；数据与交互回调由宿主持有 |

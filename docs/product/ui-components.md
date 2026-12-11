@@ -48,7 +48,7 @@ setTranslator(t);
 | Tabs | `@unicore/ui` | 统一边框分段标签栏；长标签单行滚动，支持键盘；面板由页面持有 |
 | Modal / ConfirmDialog | `@unicore/ui` | 模态与确认框；`pending` 抑制 Esc 与遮罩关闭 |
 | DropdownMenu / Tooltip / Table | `@unicore/ui` | 弹出菜单、悬停提示、表格 |
-| MessageProvider / useMessage | `@unicore/ui` | 全局消息（五态、自动消失、树外静态代理） |
+| MessageProvider / useMessage | `@unicore/ui` | 全局消息（五态、语义色底、独立叠加、可选 `max` 栈深、自动消失、树外静态代理） |
 | AppField / AppForm | `@unicore/form` | 契约驱动表单层，见 [表单交互](form-interaction.md) |
 | AppFormBody / AppFormFooter | `@unicore/form` | FormDrawer 表单的独立滚动正文与固定操作区 |
 | FormDrawer | `@unicore/ui` | 新建/编辑实体的抽屉表单外壳；固定头部，`size="md"`（560）或 `size="lg"`（800） |

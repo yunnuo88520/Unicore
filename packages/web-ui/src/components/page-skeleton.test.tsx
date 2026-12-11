@@ -10,10 +10,11 @@ it.each([
   ['/note-management', 'list'],
   ['/notes', 'cards'],
   ['/site', 'form'],
-  ['/monitor-resources', 'monitor'],
-  ['/monitor-services', 'cards'],
-  ['/monitor-events', 'feed'],
+  ['/monitor-resources', 'monitor-resources'],
+  ['/monitor-services', 'monitor-services'],
+  ['/monitor-events', 'list'],
   ['/menus', 'list'],
+  ['/dictionaries', 'directory'],
   ['/files', 'catalog'],
   ['/api-docs', 'content'],
 ] as const)('registers %s with the %s skeleton', (path, variant) => {
@@ -27,6 +28,7 @@ it('normalizes page keys for the administrator entry', () => {
 
 it('shares page heading ownership with the shell', () => {
   expect(pageOwnsHeading('roles')).toBe(true);
+  expect(pageOwnsHeading('dictionaries')).toBe(true);
   expect(pageOwnsHeading('api-docs')).toBe(false);
   expect(pageOwnsHeading('site')).toBe(false);
   expect(pageOwnsHeading('notes')).toBe(false);
@@ -44,8 +46,11 @@ it.each([
   ['cards', 'card-grid'],
   ['feed', 'event-feed'],
   ['form', 'form-fields'],
-  ['monitor', 'monitor-charts'],
+  ['monitor', 'monitor-stats'],
+  ['monitor-services', 'monitor-services'],
+  ['monitor-resources', 'monitor-resources'],
   ['editor', 'editor-navigation'],
+  ['directory', 'directory-table'],
   ['catalog', 'catalog-tabs'],
   ['content', 'content-body'],
 ] as const)('renders a distinct %s page outline', (variant, region) => {

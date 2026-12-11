@@ -3,9 +3,10 @@
 // The bar is fed exclusively by router navigation events, so background polling and query refetches never trigger it.
 import { useEffect, useState } from 'react';
 import { Skeleton, Button } from '@unicore/ui';
+import { cn } from '@unicore/ui/cn';
 import { t } from '../i18n';
 
-export type PageSkeletonVariant = 'dashboard' | 'list' | 'cards' | 'feed' | 'form' | 'monitor' | 'editor' | 'catalog' | 'content';
+export type PageSkeletonVariant = 'dashboard' | 'list' | 'cards' | 'feed' | 'form' | 'monitor' | 'monitor-services' | 'monitor-resources' | 'editor' | 'catalog' | 'directory' | 'content';
 
 const PAGE_SKELETONS: Record<string, PageSkeletonVariant> = {
   overview: 'dashboard', home: 'dashboard',
@@ -16,9 +17,9 @@ const PAGE_SKELETONS: Record<string, PageSkeletonVariant> = {
   'resend-verification': 'form', 'registration-success': 'form', 'verify-email': 'form',
   'reset-password': 'form', authorize: 'form', site: 'form', 'account-policy': 'form', mail: 'form',
   'mail-templates': 'form', 'notification-channels': 'form', 'notification-templates': 'form',
-  'system-notifications': 'form', edition: 'form', storage: 'editor', dictionaries: 'editor',
+  'system-notifications': 'form', edition: 'form', storage: 'editor', dictionaries: 'directory',
   files: 'catalog',
-  monitor: 'monitor', 'monitor-services': 'cards', 'monitor-resources': 'monitor', 'monitor-events': 'feed',
+  monitor: 'monitor', 'monitor-services': 'monitor-services', 'monitor-resources': 'monitor-resources', 'monitor-events': 'list',
   'ai-access': 'form', 'ui-preview': 'content',
 };
 
@@ -222,22 +223,41 @@ function FeedSkeleton() {
   </div>;
 }
 
+function MonitorServicesSkeleton() {
+  return <div data-skeleton-region="monitor-services" className="grid gap-4 xl:grid-cols-2">
+    {Array.from({ length: 4 }, (_, index) => <div key={index} className="flex flex-col gap-4 rounded-xl border border-line p-5">
+      <Skeleton className="h-5 w-32" />
+      <div className="grid grid-cols-3 gap-4">{Array.from({ length: 3 }, (_, item) => <Skeleton key={item} className="h-12 w-full" />)}</div>
+      <Skeleton className="h-24 w-full" />
+    </div>)}
+  </div>;
+}
+
 function MonitorSkeleton() {
   return <>
-    <div data-skeleton-region="monitor-stats" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <Skeleton className="h-28 w-full rounded-xl" />
+    <div data-skeleton-region="monitor-stats" className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-4">
       {Array.from({ length: 4 }, (_, index) => <div key={index} className="flex flex-col gap-3 rounded-lg border border-line p-4">
         <Skeleton className="h-3 w-24" /><Skeleton className="h-7 w-20" />
       </div>)}
     </div>
-    <div data-skeleton-region="monitor-charts" className="grid gap-4 xl:grid-cols-2">
-      {Array.from({ length: 2 }, (_, index) => <div key={index} className="flex h-64 flex-col gap-4 rounded-lg border border-line p-4">
-        <Skeleton className="h-4 w-36" /><Skeleton className="h-full w-full" />
-      </div>)}
+    <div className="grid gap-4 lg:grid-cols-2">
+      <Skeleton className="h-44 rounded-xl" /><Skeleton className="h-44 rounded-xl" />
     </div>
-    <div data-skeleton-region="monitor-events" className="flex flex-col gap-3 rounded-lg border border-line p-4">
-      <Skeleton className="h-4 w-40" />{Array.from({ length: 3 }, (_, index) => <Skeleton key={index} className="h-8 w-full" />)}
-    </div>
+    <Skeleton className="h-32 w-full rounded-xl" />
   </>;
+}
+
+function MonitorResourcesSkeleton() {
+  return <div data-skeleton-region="monitor-resources" className="grid gap-4 xl:grid-cols-2">
+    <div className="grid grid-cols-1 gap-5 rounded-xl border border-line p-5 sm:grid-cols-2 xl:col-span-2 xl:grid-cols-4">
+      {Array.from({ length: 8 }, (_, index) => <div key={index} className="flex flex-col gap-3"><Skeleton className="h-3 w-24" /><Skeleton className="h-5 w-3/4" /></div>)}
+    </div>
+    {Array.from({ length: 4 }, (_, index) => <div key={index} className="flex flex-col gap-4 rounded-xl border border-line p-5">
+      <Skeleton className="h-5 w-32" /><Skeleton className="h-4 w-3/4" /><Skeleton className="h-40 w-full" />
+    </div>)}
+    <Skeleton className="h-56 w-full rounded-xl xl:col-span-2" />
+  </div>;
 }
 
 function EditorSkeleton() {
@@ -254,6 +274,13 @@ function EditorSkeleton() {
   </>;
 }
 
+function DirectorySkeleton() {
+  return <div data-skeleton-region="directory-table" className="grid min-w-0 grid-cols-1 items-start gap-6 lg:grid-cols-[clamp(18rem,27%,23rem)_minmax(0,1fr)]">
+    <div className="flex flex-col gap-3 rounded-lg border border-line bg-surface p-4"><div className="flex items-center justify-between gap-3"><Skeleton className="h-5 w-20" /><Skeleton className="h-7 w-20" /></div><Skeleton className="h-9 w-full" />{Array.from({ length: 3 }, (_, index) => <Skeleton key={index} className="h-12 w-full" />)}</div>
+    <div className="flex min-w-0 flex-col gap-4"><Skeleton className="h-6 w-40" /><ListSkeleton /></div>
+  </div>;
+}
+
 function ContentSkeleton() {
   return <>
     <div data-skeleton-region="content-body" className="flex max-w-4xl flex-col gap-4">
@@ -266,7 +293,7 @@ function ContentSkeleton() {
 }
 
 /** Route fallback shape is registered by page type so chunk loading preserves the destination's layout. */
-export function PageLoader({ variant = 'content', showHeading = true }: { variant?: PageSkeletonVariant; showHeading?: boolean }) {
+export function PageLoader({ variant = 'content', showHeading = true, className }: { variant?: PageSkeletonVariant; showHeading?: boolean; className?: string }) {
   const surface = {
     dashboard: <DashboardSkeleton />,
     list: <ListSkeleton />,
@@ -274,11 +301,14 @@ export function PageLoader({ variant = 'content', showHeading = true }: { varian
     feed: <FeedSkeleton />,
     form: <FormSkeleton />,
     monitor: <MonitorSkeleton />,
+    'monitor-services': <MonitorServicesSkeleton />,
+    'monitor-resources': <MonitorResourcesSkeleton />,
     editor: <EditorSkeleton />,
     catalog: <CatalogSkeleton />,
+    directory: <DirectorySkeleton />,
     content: <ContentSkeleton />,
   }[variant];
-  return <div role="status" aria-busy="true" data-page-skeleton={variant} className="flex w-full min-w-0 flex-col gap-6 py-6">
+  return <div role="status" aria-busy="true" data-page-skeleton={variant} className={cn('flex w-full min-w-0 flex-col gap-6 py-6', className)}>
     <span className="sr-only">{t('页面加载中…')}</span>
     {showHeading && <PageHeadingSkeleton />}
     {surface}

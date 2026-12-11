@@ -1511,6 +1511,7 @@
     "tests/e2e/management-tools.spec.ts",
     "tests/e2e/management.spec.ts",
     "tests/e2e/mcp-oauth.spec.ts",
+    "tests/e2e/monitor-layout.spec.ts",
     "tests/e2e/monitor.spec.ts",
     "tests/e2e/navigation-editor.spec.ts",
     "tests/e2e/navigation.spec.ts",

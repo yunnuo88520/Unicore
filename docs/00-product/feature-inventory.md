@@ -130,6 +130,8 @@ Platform 两工作台与 Standalone 两载体共用连续的顶栏/正文背景�
 | 告警（规则/检测/事件） | 已实现（T4 方案二：superAdmin 规则端点 + 后台检测 + notifycontent 通知，见 [设计 §9.3](design-runtime-monitor.md)） | 已实现（T4 方案二：内置默认规则本地告警，写入运行事件，不发外部通知；Web/GUI 等效） | 不适用（CLI 不装配） | 告警事件=运行事件缓冲（进程内，200 条）；Platform 规则=Settings 基建（`alerts.rules` 内部键）；Standalone 规则=内置常量 | `internal/monitor/alert.go`、`GET/PUT /api/v1/admin/monitor/alert-rules` |
 | 本地只读快照接口 | —（走超管接口） | 已实现（`GET /monitor`，access local + loopback（Host 与对端本机回环），只读脱敏，D19 随 D3 修订） | 不装配 | 无 | `packages/contracts/openapi.json`（monitorSnapshot） |
 
+监控界面在 Platform 四页与 Standalone 两载体的对应标签页共享细边框面板、可读指标和响应式分组。运行事件对接口最近返回的窗口提供搜索、类型/级别筛选、分页与完整详情；暂停和手动刷新同时作用于快照及事件。Platform 告警规则采用分组字段与上置标签，数据库/任务规则不显示不适用的百分比阈值，读取失败可重试、保存失败保留草稿。无新契约或持久化。
+
 ## J. 平台集成（Platform 专属）
 
 | 功能单元 | Platform | Standalone | CLI | 持久化 | 证据 |

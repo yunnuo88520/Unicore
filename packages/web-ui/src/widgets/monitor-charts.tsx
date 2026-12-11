@@ -16,7 +16,7 @@ export function TrendArea({ points, series, percent, unit, height = 200, valueFo
   valueFormatter?: (value: number) => string; ariaLabel: string; summary: string; pendingHint?: string; zeroBase?: boolean;
 }) {
   if (points.length < 2) {
-    return <div className="flex items-center justify-center rounded-lg bg-surface-alt/60 text-2xs text-subtle" style={{ height }} role="status">
+    return <div className="flex items-center justify-center rounded-lg border border-dashed border-line px-4 text-center text-sm text-muted" style={{ height }} role="status">
       {pendingHint ?? t('正在累积趋势采样（每 5 秒一个采样点）…')}
     </div>;
   }
@@ -50,7 +50,7 @@ export function TrendArea({ points, series, percent, unit, height = 200, valueFo
 }
 
 /** A tiny axis-free trend line for tiles and cards. */
-export function Sparkline({ points, series, ariaLabel, height = 36 }: { points: TrendPoint[]; series: TrendSeries; ariaLabel: string; height?: number }) {
+export function Sparkline({ points, series, ariaLabel, height = 36, percent = false }: { points: TrendPoint[]; series: TrendSeries; ariaLabel: string; height?: number; percent?: boolean }) {
   if (points.length < 2) return null;
   return <div aria-hidden="true" className="mt-1">
     <ResponsiveContainer width="100%" height={height}>
@@ -61,7 +61,7 @@ export function Sparkline({ points, series, ariaLabel, height = 36 }: { points: 
             <stop offset="100%" stopColor={series.color} stopOpacity={0.02} />
           </linearGradient>
         </defs>
-        <YAxis domain={[0, 100]} hide />
+        <YAxis domain={percent ? [0, 100] : [0, 'auto']} hide />
         <Area type="monotone" dataKey={series.key} stroke={series.color} fill={`url(#monitor-spark-${series.key})`} strokeWidth={1.5} connectNulls isAnimationActive={false} />
       </AreaChart>
     </ResponsiveContainer>
@@ -77,7 +77,7 @@ export function RingGauge({ percent, label, ariaLabel, size = 136 }: { percent: 
   const stroke = 10;
   const radius = (size - stroke) / 2;
   const circumference = 2 * Math.PI * radius;
-  return <div role="img" aria-label={`${ariaLabel} ${clamped.toFixed(1)}%`} className="relative inline-flex items-center justify-center" style={{ width: size, height: size }}>
+  return <div role="img" aria-label={`${ariaLabel} ${clamped.toFixed(1)}%`} className="relative inline-flex shrink-0 items-center justify-center" style={{ width: size, height: size }}>
     <svg width={size} height={size} aria-hidden="true" className="-rotate-90">
       <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke="var(--color-line)" strokeWidth={stroke} />
       <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke={toneFor(clamped)} strokeWidth={stroke} strokeLinecap="round"

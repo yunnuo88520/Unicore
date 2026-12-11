@@ -53,7 +53,7 @@ test('MCP draft survives reconnect without overwriting another administrator and
   await page.getByRole('menuitemradio', { name: 'English', exact: true }).click();
   const englishTimeout = page.getByLabel('Default timeout (seconds)', { exact: true });
   await expect(englishTimeout).toHaveValue('55');
-  await expect(page.getByText('Enable the MCP service and bound call frequency, size and browser origins.', { exact: true })).toBeVisible();
+  await expect(page.getByText('Enable the MCP service and limit external call frequency and size. Edits keep their original revision. After a conflict, reload to discard your draft and review the latest configuration.', { exact: true }).first()).toBeVisible();
   await page.getByRole('button', { name: 'Reload', exact: true }).click();
   await expect(englishTimeout).toHaveValue('50');
   await expect(page.getByRole('button', { name: 'Save access configuration', exact: true })).toBeDisabled();

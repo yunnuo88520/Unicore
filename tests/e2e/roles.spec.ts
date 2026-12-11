@@ -517,7 +517,7 @@ test('custom department scopes echo in the role editor and guard attached depart
   await expect(editor.getByRole('tab')).toHaveCount(0);
   await chooseOption(page, '数据范围', '自定义', editor);
   await editor.getByRole('group', { name: '自定义部门范围' }).getByRole('checkbox', { name: '前端组' }).check();
-  await editor.getByRole('button', { name: '保存', exact: true }).click();
+  await saveRoleEditor(editor, page);
   await expect(editor).toHaveCount(0);
   await page.getByRole('button', { name: '分配权限 区域记录员', exact: true }).click();
   editor = page.getByRole('dialog', { name: '分配权限：区域记录员', exact: true });

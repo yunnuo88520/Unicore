@@ -90,7 +90,7 @@ export function AdminAiAccessPage({ client }: PageProps) {
   const enabled = data ? (values.enabled !== undefined ? values.enabled === 'true' : data.enabled) : false;
   return <FormPageShell
     title={t('接入配置')}
-    description={t('启用 MCP 服务、设置调用限制与浏览器来源白名单。')}
+    description={t('启用 MCP 服务并约束外部调用的频率与体积；编辑时保留原始版本，冲突后请重新加载，丢弃草稿并核对最新配置。')}
     width="full"
     className="max-w-7xl"
     pending={config.isPending}

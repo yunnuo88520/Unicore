@@ -120,6 +120,19 @@
       "site_order": 2
     },
     {
+      "source": "docs/product/frontend-foundations.md",
+      "target": "docs/product/frontend-foundations.md",
+      "audiences": [
+        "project-template",
+        "public-wiki",
+        "public-site"
+      ],
+      "slug": "Frontend-Foundations",
+      "title": "前端页面装配基础",
+      "site_group": "frontend",
+      "site_order": 0
+    },
+    {
       "source": "docs/product/ui-components.md",
       "target": "docs/product/ui-components.md",
       "audiences": [

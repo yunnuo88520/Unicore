@@ -61,7 +61,7 @@ describe('composer', () => {
     expect(screen.getByText('No models found')).toBeInTheDocument();
     await user.click(within(providers).getByRole('button', { name: 'All providers' }));
     await user.click(screen.getByRole('button', { name: 'Local / Small' })); expect(model).toHaveBeenCalledWith('a');
-    await user.click(screen.getByRole('button', { name: 'Effort' }));
+    await user.click(screen.getByRole('button', { name: 'Effort: Quick' }));
     await user.click(screen.getByRole('button', { name: 'Thorough' })); expect(effort).toHaveBeenCalledWith('high');
   });
   it('provides full panel input and status without nesting forms', async () => {
@@ -173,11 +173,11 @@ it('renders settings sections through Modal with pending close lock', async () =
 it('switches built-in labels to Chinese without resetting drafts or translating caller content', () => {
   render(<><Composer value="retained" onChange={() => {}} models={[{ id: 'raw', label: 'Name', provider: 'Message' }]} modelId="raw" /><AgentThinking label="Thinking" /><AuthCard title="Name">Message</AuthCard></>);
   expect(screen.getByLabelText('Message')).toHaveValue('retained');
-  expect(screen.getByRole('button', { name: 'Select model' })).toHaveTextContent('Name');
+  expect(screen.getByRole('button', { name: 'Select model: Name' })).toHaveTextContent('Name');
   act(() => { setLocale('zh-CN'); });
   expect(screen.getByLabelText(compositeMessages.Message)).toHaveValue('retained');
   expect(screen.getByRole('button', { name: compositeMessages.Send })).toBeDisabled();
-  expect(screen.getByRole('button', { name: compositeMessages['Select model'] })).toHaveTextContent('Name');
+  expect(screen.getByRole('button', { name: `${compositeMessages['Select model']}: Name` })).toHaveTextContent('Name');
   expect(screen.getByRole('status')).toHaveTextContent('Thinking');
   expect(screen.getByRole('heading', { name: 'Name' })).toBeInTheDocument();
   expect(screen.getByText('Message')).toBeInTheDocument();

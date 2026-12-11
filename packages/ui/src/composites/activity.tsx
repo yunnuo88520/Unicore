@@ -62,7 +62,7 @@ export function NotificationCenter({ title, tabs, activeTabId, onTabChange, item
                   : <p className={cn(body, 'min-w-0 font-medium text-ink [overflow-wrap:anywhere]')}>{item.title}</p>}
                 <span className="flex shrink-0 items-center gap-2">
                   {item.timestamp != null && <span className="whitespace-nowrap text-sm font-medium leading-4 text-subtle">{item.timestamp}</span>}
-                  {unread && <span className="size-2 shrink-0 rounded-full bg-accent" aria-label={t('Unread')} />}
+                  {unread && <span role="img" className="size-2 shrink-0 rounded-full bg-accent" aria-label={t('Unread')} />}
                 </span>
               </div>
               {item.description != null && <div className={cn(body, 'text-muted [overflow-wrap:anywhere]')}>{item.description}</div>}

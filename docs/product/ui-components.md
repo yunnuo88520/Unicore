@@ -152,7 +152,7 @@ MeetingScheduler 的 date、timeZone、hourCycle 和 selectedSlotId 均由宿主
 
 通知中心沿用 EboxUI Notification Center 的 430px 面板、24px 外圆角、18px 标题、14px 正文、32px 按钮与浅色列表底；时间使用本地化短格式，悬停可查看完整时间。分页和加载更多通过 footer 插槽与面板保持同一外框，列表独立滚动并适应可用窗口高度。已读、分页和按钮回调由调用方控制，不在组件中模拟持久化。
 
-浮动富通知使用 `NotificationViewport` 承载一个或多个 `Notification`：支持 top-left、top-center、top-right、bottom-left、bottom-center、bottom-right 六个位置，标题/描述/status、自定义图标或头像 presence、时间戳、操作数组，以及 `autoDismissDuration` 倒计时和 `introDelay` 入场延迟。`message` 继续只负责短、轻、顶部居中的瞬时提示；需要标题、头像、操作或停留阅读的浮层使用富通知。富通知不取数、不持久化、不自动注册全局队列：通知数组、`onDismiss` 移除和去重上限都由调用方维护；站内信与历史事件仍使用 `NotificationCenter`。错误和警告状态使用 alert 语义，其余使用 status；操作按钮的权限、确认和业务副作用仍由宿主负责。
+浮动富通知使用 `NotificationViewport` 承载一个或多个 `Notification`：支持 top-left、top-center、top-right、bottom-left、bottom-center、bottom-right 六个位置，标题/描述/status、自定义图标或头像 presence、时间戳、操作数组，以及 `autoDismissDuration` 倒计时和 `introDelay` 入场延迟。`message` 继续只负责短、轻、顶部居中的瞬时提示；需要标题、头像、操作或停留阅读的浮层使用富通知。标题、描述、时间戳和操作文案按调用方传入内容渲染，组件不二次翻译业务文本；关闭按钮和 presence 等内置文案仍走目录。自动关闭在悬停或键盘焦点进入时暂停，离开后按剩余时间恢复；通知栈超过视口可用高度时在视口内滚动。富通知层使用 z-[65]，低于消息提示的 z-[70]、高于 Radix 弹层，避免同时出现时互相遮挡。`tone` 只保留旧 `Notification` API 的迁移兼容，新代码使用 `status`。富通知不取数、不持久化、不自动注册全局队列：通知数组、`onDismiss` 移除和去重上限都由调用方维护；站内信与历史事件仍使用 `NotificationCenter`。错误和警告状态使用 alert 语义，其余使用 status，操作按钮位于 live region 之外；操作按钮的权限、确认和业务副作用仍由宿主负责。
 
 AgentCreator 默认紧凑宽度并在字段上方显示资料预览；仅 `layout="split"` 显式选择较宽分栏。头像提供八种造型与六种表情，`localeSlot/voiceSlot/preferencesSlot` 只承载宿主控件，不提供对应服务。AgentProgress 可传真实 `steps/revealedIds/onRevealChange`，不会从步骤伪造百分比；非有限进度为未知态。TaskList 与 SearchActivity 支持受控详情展开，禁用状态不调用动作；来源链接拒绝可执行协议。AuthCard 无媒体时限制表单宽度，SettingsDialog 不呈现禁用分区的内容。
 

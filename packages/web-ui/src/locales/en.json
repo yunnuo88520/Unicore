@@ -2797,6 +2797,7 @@
   "警告色": "warning",
   "关闭公告": "Dismiss announcement",
   "关闭通知": "Dismiss notification",
+  "关闭通知：{{title}}": "Dismiss notification: {{title}}",
   "加载中": "Loading",
   "清除搜索": "Clear search",
   "减少数值": "Decrease value",

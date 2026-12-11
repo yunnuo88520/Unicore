@@ -1,0 +1,17 @@
+/* Author: yunnuo <ymz@ebox.vip> */
+/* Description: Pausable countdown motion for rich notifications. */
+.notification-countdown {
+  animation-name: uc-notification-countdown;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+  transform-origin: left center;
+}
+
+@keyframes uc-notification-countdown {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notification-countdown { animation: none; }
+}

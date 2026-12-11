@@ -238,7 +238,7 @@ test('XLSX import results, file export, column preferences and saved avatar surv
   await expect(center.getByRole('status')).toHaveText('头像已上传，保存后生效');
   await center.getByLabel('昵称', { exact: true }).fill('验收管理员');
   await center.getByLabel('昵称', { exact: true }).blur();
-  await expect(page.getByText('已保存', { exact: true })).toBeVisible();
+  await expect(page.getByText('已保存', { exact: true }).first()).toBeVisible();
   const profile = await api.web.accountProfile();
   expect(profile.avatar_url).toBeTruthy();
   await page.reload();

@@ -119,7 +119,8 @@ test('platform file governance uses real files, permissions and governance actio
   await expect(deleteDialog).toBeVisible();
   await deleteDialog.getByRole('button', { name: '确认删除', exact: true }).click();
   await expect(removableRow).toHaveCount(0);
-  const deletedMessage = page.getByText('文件已删除', { exact: true });
+  // Stacked messages may hold two identical deletion toasts; read the newest.
+  const deletedMessage = page.getByText('文件已删除', { exact: true }).first();
   await expect(deletedMessage).toBeVisible();
   await expect(deletedMessage).toHaveCount(0, { timeout: 5000 });
   expect((await admin.fileCatalog!.catalog({ search: 'removable-governance.txt' })).total).toBe(0);

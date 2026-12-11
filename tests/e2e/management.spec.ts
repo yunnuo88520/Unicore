@@ -53,7 +53,10 @@ test('management groups, modal creation, independent logins and avatar password 
  await add.click();await expect(dialog.getByLabel('账号',{exact:true})).toHaveValue('');
  await dialog.getByLabel('账号',{exact:true}).fill('sharedname');await dialog.getByLabel('邮箱',{exact:true}).fill('shared@example.test');await dialog.getByLabel('初始密码',{exact:true}).fill('member-password-strong');
  await page.screenshot({path:`${directory}/new-user-dialog.png`});
- await dialog.getByRole('button',{name:'创建用户',exact:true}).click();await expect(dialog).toHaveCount(0);await expect(page.getByRole('cell',{name:'sharedname',exact:true})).toBeVisible();
+ await dialog.getByRole('button',{name:'创建用户',exact:true}).click();await expect(dialog).toHaveCount(0);
+ // Mobile folds department/role/status summaries into the account cell, so
+ // anchor the rendered username inside the row instead of the cell name.
+ await expect(page.getByRole('row').filter({ hasText: 'sharedname' }).locator('[data-column="username"] strong')).toHaveText('sharedname');
  // The management alias shares global account uniqueness with the user API.
  await expect(admin.web!.createAdministrator({username:'sharedname',email:'shared@example.test',password:'administrator-password-strong',role:'super_admin'})).rejects.toMatchObject({code:'ACCOUNT_EXISTS'});
  await nav(labelOf('mail'));await expect(page.getByRole('tab')).toHaveCount(0);await expect(page.getByRole('button',{name:'发送测试',exact:true})).toBeVisible();await expect(page.getByText('投递记录',{exact:true})).toHaveCount(0);

@@ -54,7 +54,7 @@ test('announcement bell: management, popup retry, pagination, receipts, audience
   await editor.getByRole('button', { name: '预览', exact: true }).click();
   await expect(editor.locator('.announcement-preview h2')).toHaveText('测试预览');
   await editor.getByRole('button', { name: '保存', exact: true }).click();
-  await expect(page.getByText('公告已保存', { exact: true })).toBeVisible();
+  await expect(page.getByText('公告已保存', { exact: true }).first()).toBeVisible();
   const context = await browser.newContext({ viewport: page.viewportSize()! });
   try {
     expect((await context.request.post(`${instance.url}/api/v1/auth/login`, { data: { username: 'member', password: 'test-password-strong', captcha_id: '', captcha_answer: '' } })).status()).toBe(200);

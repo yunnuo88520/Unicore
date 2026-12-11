@@ -84,8 +84,15 @@ test('bulk status reports a stale account and preserves its concurrent changes',
   const stale = await api.web!.createUser({ username: 'batch-stale', email: 'stale@example.test', password: memberPassword, role_ids: ['user'] });
   await adminLogin(page, instance.url, 'admin', 'administrator-password-strong');
   await page.goto(`${instance.url}/admin/users`);
-  await page.getByRole('checkbox', { name: '选择用户 batch-first', exact: true }).check();
-  await page.getByRole('checkbox', { name: '选择用户 batch-stale', exact: true }).check();
+  // Assert each selection landed: a table re-render between checks would
+  // otherwise leave the bulk bar with a partial selection.
+  const firstBox = page.getByRole('checkbox', { name: '选择用户 batch-first', exact: true });
+  const staleBox = page.getByRole('checkbox', { name: '选择用户 batch-stale', exact: true });
+  await firstBox.check();
+  await expect(firstBox).toBeChecked();
+  await staleBox.check();
+  await expect(staleBox).toBeChecked();
+  await expect(page.getByRole('region', { name: '批量操作', exact: true })).toContainText('2');
   await api.web!.updateUser(stale.id, { version: stale.version, status: 'active', display_name: 'Concurrent name' });
   await page.getByRole('region', { name: '批量操作', exact: true }).getByRole('button', { name: '批量禁用', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: '批量禁用', exact: true });

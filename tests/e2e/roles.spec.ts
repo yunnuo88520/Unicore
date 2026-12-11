@@ -555,7 +555,9 @@ test('custom department scopes echo in the role editor and guard attached depart
   await expect(userDialog).toHaveCount(0);
   const row = page.getByRole('row').filter({ hasText: 'deptmember' });
   await expect(row).toBeVisible();
-  await expect(row.getByText('前端组', { exact: true }).or(row.getByText('前端组 · 用户', { exact: true })).filter({ visible: true })).toBeVisible();
+  // The department column folds into the account cell below sm; the cell
+  // itself stays in the DOM on every viewport.
+  await expect(row.locator('td[data-column="department"]')).toContainText('前端组');
   await loginClient(admin, 'admin', adminPassword);
   const users = await admin.web!.users('', 1);
   expect(users.items.find(item => item.username === 'deptmember')?.department_id).toBe(child!.id);

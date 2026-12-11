@@ -122,7 +122,7 @@ test('departments manage the tree, profile, child table and disabled access', as
   const disableDialog = page.getByRole('alertdialog', { name: '停用部门', exact: true });
   await expect(disableDialog).toBeVisible();
   await disableDialog.getByRole('button', { name: '确认停用', exact: true }).click();
-  await expect(page.getByText('部门状态已更新', { exact: true })).toBeVisible();
+  await expect(page.getByText('部门状态已更新', { exact: true }).first()).toBeVisible();
   await expect(bmcRow.getByRole('switch', { name: '点击启用 BMC 开发部', exact: true })).toBeVisible();
   await expect(tree.getByText('已停用', { exact: true })).toBeVisible();
 

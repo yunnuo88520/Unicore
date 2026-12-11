@@ -33,16 +33,19 @@ test.setTimeout(120_000);test('cross-tab logout/account switch, field focus and 
   await capture(page,info,'foundation-field-error');
   await page.getByLabel('账号',{exact:true}).fill('member');
   await page.getByRole('button',{name:'创建用户',exact:true}).click();
-  await expect(page.getByRole('cell',{name:'member',exact:true})).toBeVisible();
+  // Mobile folds department/role/status summaries into the account cell, so
+  // anchor the rendered username inside the row instead of the cell name.
+  const memberName = () => page.getByRole('row').filter({ hasText: 'member' }).locator('[data-column="username"] strong');
+  await expect(memberName()).toHaveText('member');
   const second=await context.newPage();await second.goto(`${instance.url}/admin/users`);
-  await expect(second.getByRole('cell',{name:'member',exact:true})).toBeVisible();
+  await expect(second.getByRole('row').filter({ hasText: 'member' }).locator('[data-column="username"] strong')).toHaveText('member');
   await second.getByRole('button',{name:'新增用户',exact:true}).click();
   await second.getByLabel('初始密码', { exact: true }).fill('private-unsent-draft');
   await page.getByRole('button',{name:'账号菜单',exact:true}).click();
   await page.getByRole('menuitem',{name:'退出登录',exact:true}).click();
   await expect(page.getByRole('heading',{name:'管理员登录 · Unicore',exact:true})).toBeVisible();
   await expect(second.getByRole('heading',{name:'管理员登录 · Unicore',exact:true})).toBeVisible();
-  await expect(second.getByRole('cell',{name:'member',exact:true})).toHaveCount(0);
+  await expect(second.getByRole('row').filter({ hasText: 'member' })).toHaveCount(0);
   await capture(second,info,'foundation-cross-tab-logout');
   await page.goto(`${instance.url}/login`);await second.goto(`${instance.url}/users`);
   await login(page,'member');

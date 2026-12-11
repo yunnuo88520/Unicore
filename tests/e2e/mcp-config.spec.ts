@@ -43,7 +43,7 @@ test('MCP draft survives reconnect without overwriting another administrator and
   const savedResponse = await saved;
   expect(savedResponse.status()).toBe(200);
   expect(savedResponse.request().postDataJSON().expected_revision).toBe(concurrent.revision);
-  await expect(page.getByText('接入配置已保存', { exact: true })).toBeVisible();
+  await expect(page.getByText('接入配置已保存', { exact: true }).first()).toBeVisible();
   await expect(page.getByRole('button', { name: '保存接入配置', exact: true })).toBeDisabled();
   expect((await remote.getMcpConfig()).limits.default_timeout_seconds).toBe(50);
 

@@ -44,14 +44,17 @@ test('page dialog keeps the route, badge controls and actions usable on narrow s
   await page.getByRole('button', { name: 'Add page', exact: true }).click();
   const english = page.getByRole('dialog', { name: /Add [Pp]age/ });
   await english.getByRole('button', { name: 'Order and display options' }).click();
-  const state = english.getByRole('switch', { name: 'Dot badge' }).locator('..').getByText('Off', { exact: true });
-  await state.scrollIntoViewIfNeeded();
-  await expect(state).toHaveCSS('white-space', 'nowrap');
-  expect(await state.evaluate(element => {
+  // The compact dot-badge switch renders no separate state text; keep the
+  // control on one line inside its label row on narrow screens.
+  const englishDot = english.getByRole('switch', { name: 'Dot badge' });
+  await englishDot.scrollIntoViewIfNeeded();
+  const dotRow = await englishDot.evaluate(element => {
     const label = element.closest('label')!.getBoundingClientRect();
-    const bounds = element.getBoundingClientRect();
-    return bounds.right <= label.right + 1;
-  })).toBe(true);
+    const box = element.getBoundingClientRect();
+    return { inline: box.right <= label.right + 1, singleLine: Math.round(label.height) === Math.round(box.height) };
+  });
+  expect(dotRow.inline).toBe(true);
+  expect(dotRow.singleLine).toBe(true);
   await page.screenshot({ path: `${directory}/add-page-en-dark.png`, animations: 'disabled' });
 });
 

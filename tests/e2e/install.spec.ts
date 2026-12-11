@@ -75,7 +75,7 @@ test('installer centers variable steps and keeps standalone an explicit choice',
   expect(port.width).toBeLessThanOrEqual(160);
   await page.getByRole('combobox', { name: '数据库类型' }).click();await page.getByRole('option', { name: DATABASE_LABELS.sqlite, exact: true }).click();
   await page.getByRole('button', { name: '测试连接', exact: true }).click();
-  await expect(page.getByText('连接测试成功', { exact: true })).toBeVisible();
+  await expect(page.getByText('连接测试成功', { exact: true }).first()).toBeVisible();
   await page.getByRole('button', { name: '下一步', exact: true }).click();
   await expect(page.getByRole('heading', { name: '确认安装', exact: true })).toBeVisible();
   await expect(page.getByLabel('管理员账号', { exact: true })).toHaveCount(0);

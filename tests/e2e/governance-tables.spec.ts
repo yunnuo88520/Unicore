@@ -92,7 +92,7 @@ test('menu handles sort safely and MCP call tables stay readable in Chinese/Engl
   }
   await expect(page.getByText('有未保存的更改', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: '保存菜单配置', exact: true }).click();
-  await expect(page.getByText('菜单配置已保存', { exact: true })).toBeVisible();
+  await expect(page.getByText('菜单配置已保存', { exact: true }).first()).toBeVisible();
   const saved = await owner.web!.menuConfig();
   expect(saved.version).toBeGreaterThan(original.version);
   const savedSource = saved.nodes.find(node => node.id === source.id)!;

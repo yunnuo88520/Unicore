@@ -111,7 +111,19 @@ export interface StorageClient {
  cleanupStorage():Promise<{success:boolean}>;
 }
 
+export type { UserAccess } from '@unicore/contracts';
+
+export type UserListFilters = {
+  roleId?: string;
+  includeDescendants?: boolean;
+  postId?: string;
+  departmentId?: string;
+  status?: 'active' | 'pending' | 'disabled';
+  loginMethod?: 'local_password' | 'enterprise_sso';
+};
+
 export interface WebClient extends InboxClient {
+ userAccess(id:string):Promise<OperationData['userAccess']>;
  personalTokens(search?:string,page?:number):Promise<PersonalTokenList>;
  createPersonalToken(input:PersonalTokenInput):Promise<PersonalTokenCreated>;
  revokePersonalToken(id:string):Promise<ActionResult>;
@@ -136,7 +148,7 @@ export interface WebClient extends InboxClient {
 
  subscribeEvents(listener:(type:string)=>void):()=>void;
  subscribeLogEvents(afterSeq:number,onLine:(line:string,seq:number)=>void,onStatus?:(status:'connected'|'disconnected')=>void):()=>void;
- exportUsers(search?:string):Promise<Blob>;
+ exportUsers(search?:string,filters?:UserListFilters):Promise<Blob>;
  usersImportTemplate():Promise<Blob>;
  importUsers(file:File):Promise<{created:number;errors:string[]}>;
  exportFiles(search?:string):Promise<Blob>;
@@ -218,7 +230,7 @@ export interface WebClient extends InboxClient {
  administrators(search:string,page:number):Promise<UserList>;
  createAdministrator(input:UserCreate):Promise<User>;
  updateAdministrator(id:string,input:UserUpdate):Promise<User>;
-  users(search: string, page: number, postId?: string): Promise<UserList>;
+  users(search: string, page: number, filters?: UserListFilters): Promise<UserList>;
   listPosts(): Promise<PostList>;
   createPost(input: PostSaveInput): Promise<Post>;
   updatePost(id: string, input: PostSaveInput): Promise<Post>;
@@ -463,12 +475,12 @@ export class HttpTransport implements AppClient, WebClient, FileClient, StorageC
       );
     });
   }
-  private workbook(id:'exportUsers'|'userImportTemplate'|'exportFiles',search?:string):Promise<Blob> {
+  private workbook(id:'exportUsers'|'userImportTemplate'|'exportFiles',search?:string,filters?:UserListFilters):Promise<Blob> {
     const operation=operations[id];
-    const query=new URLSearchParams(search?{search}:{});
+    const query=new URLSearchParams({...(search?{search}:{}),...userFilterQuery(filters)});
     return this.request(operation.path+(query.size?`?${query}`:''),{method:operation.method},60000,true);
   }
-  exportUsers(search?:string){return this.workbook('exportUsers',search);}
+  exportUsers(search?:string,filters?:UserListFilters){return this.workbook('exportUsers',search,filters);}
   usersImportTemplate(){return this.workbook('userImportTemplate');}
   exportFiles(search?:string){return this.workbook('exportFiles',search);}
   async importUsers(file:File):Promise<{created:number;errors:string[]}> {
@@ -594,7 +606,8 @@ export class HttpTransport implements AppClient, WebClient, FileClient, StorageC
  administrators(search:string,page:number){return this.call('listAdministrators',undefined,{query:{search,page}});}
  createAdministrator(input:UserCreate){return this.call('createAdministrator',input);}
  updateAdministrator(id:string,input:UserUpdate){return this.call('updateAdministrator',input,{params:{id}});}
-  users(search: string, page: number, postId?: string) { return this.call('listUsers', undefined, { query: { search, page, ...(postId ? { post_id: postId } : {}) } }); }
+  users(search: string, page: number, filters?: UserListFilters) { return this.call('listUsers', undefined, { query: { search, page, ...userFilterQuery(filters) } }); }
+  userAccess(id: string) { return this.call('userAccess',undefined,{params:{id}}); }
   listPosts() { return this.call('listPosts'); }
   createPost(input: PostSaveInput) { return this.call('createPost', input); }
   updatePost(id: string, input: PostSaveInput) { return this.call('updatePost', input, { params: { id } }); }
@@ -926,4 +939,16 @@ export class ClientTokenSession {
     this.generation++;this.pair=undefined;this.client=undefined;this.onTokens?.(undefined);
     if(refresh_token)await this.auth.call('revokeClientToken',{refresh_token});
   }
+}
+
+// Keep page and export filters identical, including explicit subtree selection.
+function userFilterQuery(filters?: UserListFilters):Record<string,string> {
+ return {
+ ...(filters?.postId?{post_id:filters.postId}:{}),
+ ...(filters?.roleId?{role_id:filters.roleId}:{}),
+ ...(filters?.departmentId?{department_id:filters.departmentId}:{}),
+ ...(filters?.includeDescendants?{include_descendants:'true'}:{}),
+ ...(filters?.status?{status:filters.status}:{}),
+ ...(filters?.loginMethod?{login_method:filters.loginMethod}:{}),
+ };
 }

@@ -61,7 +61,7 @@ it('renders catalogue role names in both account menus', { timeout: 20000 }, asy
     profile: 'web-platform',
     identity_realm: 'user',
     capabilities: { ...metadata.capabilities, authentication: true, database: true, installation: true, settings: true },
-    current_user: { id: 'u1', username: 'member', email: '', status: 'active', roles: ['role-uuid-1', 'user'], role_names: ['运营', 'user'], permissions: ['notes:access'], created_at: 1, last_login_at: 1, totp_enabled: false, menu_ids: ['overview'] },
+    current_user: { id: 'u1', username: 'member', email: '', status: 'active', roles: ['role-uuid-1', 'user'], role_names: ['运营', 'user'], permissions: ['notes:access'], created_at: 1, last_login_at: 1, version: 1, totp_enabled: false, menu_ids: ['overview'] },
     navigation: {
       version: 1,
       sections: [{ id: 'business', name: '业务', surfaces: ['user', 'administrator'], visible: true, sort: 10, show_title: true }],
@@ -93,7 +93,7 @@ it.each([undefined, '/'])('lands a zero-grant member on the terminal state even 
     identity_realm: 'user',
     workspace_home: home,
     capabilities: { ...metadata.capabilities, authentication: true, database: true, installation: true, settings: true },
-    current_user: { id: 'u2', username: 'stranger', email: '', status: 'active', roles: ['role-uuid-2'], role_names: ['访客'], permissions: [], created_at: 1, last_login_at: 1, totp_enabled: false, menu_ids: [] },
+    current_user: { id: 'u2', username: 'stranger', email: '', status: 'active', roles: ['role-uuid-2'], role_names: ['访客'], permissions: [], created_at: 1, last_login_at: 1, version: 1, totp_enabled: false, menu_ids: [] },
     navigation: {
       version: 1,
       sections: [{ id: 'business', name: '业务', surfaces: ['user', 'administrator'], visible: true, sort: 10, show_title: true }],
@@ -118,7 +118,7 @@ it.each(['/', '/?oidc=success'])('redirects %s without overview to the granted l
     profile: 'web-platform',
     identity_realm: 'administrator',
     capabilities: { ...metadata.capabilities, authentication: true, database: true, installation: true, settings: true },
-    current_user: { id: 'u3', username: 'operator', email: '', status: 'active', roles: ['ops'], role_names: ['运营管理员'], permissions: ['users:read'], created_at: 1, last_login_at: 1, totp_enabled: false, menu_ids: ['administration', 'users'] },
+    current_user: { id: 'u3', username: 'operator', email: '', status: 'active', roles: ['ops'], role_names: ['运营管理员'], permissions: ['users:read'], created_at: 1, last_login_at: 1, version: 1, totp_enabled: false, menu_ids: ['administration', 'users'] },
     workspace_home: '/users',
     admin_path: '/admin',
     navigation: {
@@ -146,7 +146,7 @@ it('keeps a page-level 403 with workspace exits for denied deep links', { timeou
     profile: 'web-platform',
     identity_realm: 'administrator',
     capabilities: { ...metadata.capabilities, authentication: true, database: true, installation: true, settings: true },
-    current_user: { id: 'u4', username: 'operator', email: '', status: 'active', roles: ['ops'], role_names: ['运营管理员'], permissions: ['users:read'], created_at: 1, last_login_at: 1, totp_enabled: false, menu_ids: ['administration', 'users'] },
+    current_user: { id: 'u4', username: 'operator', email: '', status: 'active', roles: ['ops'], role_names: ['运营管理员'], permissions: ['users:read'], created_at: 1, last_login_at: 1, version: 1, totp_enabled: false, menu_ids: ['administration', 'users'] },
     workspace_home: '/users',
     admin_path: '/admin',
     navigation: {

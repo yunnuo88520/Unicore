@@ -5703,6 +5703,28 @@ export const operations = {
     "csrf": false,
     "identityRealm": "user",
     "uiPage": "overview"
+  },
+  "userAccess": {
+    "method": "GET",
+    "path": "/api/v1/admin/users/{id}/access",
+    "requestSchema": null,
+    "responseSchema": "UserAccessResponse",
+    "binaryRequest": false,
+    "binaryResponse": false,
+    "multipartRequest": false,
+    "profiles": [
+      "web-platform"
+    ],
+    "access": "session",
+    "permissions": [
+      "users:read",
+      "roles:read"
+    ],
+    "permissionMode": "all",
+    "superAdmin": false,
+    "csrf": false,
+    "identityRealm": "administrator",
+    "uiPage": "users"
   }
 } as const;
 export type OperationId = keyof typeof operations;
@@ -5999,6 +6021,7 @@ export interface OperationInputs {
   cancelStorageMigration: undefined;
   retryFailedStorageMigration: undefined;
   notesOverview: undefined;
+  userAccess: undefined;
 }
 export interface OperationData {
   bootstrap: Models.BootstrapResponse['data'];
@@ -6293,4 +6316,5 @@ export interface OperationData {
   cancelStorageMigration: Models.ActionResultResponse['data'];
   retryFailedStorageMigration: Models.ActionResultResponse['data'];
   notesOverview: Models.NoteOverviewResponse['data'];
+  userAccess: Models.UserAccessResponse['data'];
 }

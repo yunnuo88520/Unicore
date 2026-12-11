@@ -166,7 +166,7 @@ it('enables a stopped department immediately and asks before disabling', async (
   await vi.waitFor(() => expect(updateDepartment).toHaveBeenCalledWith('d4', expect.objectContaining({ enabled: true, code: 'OPS', parent_id: 'd1' })));
   await userEvent.click(within(children).getByRole('switch', { name: '点击停用 研发中心' }));
   const dialog = screen.getByRole('alertdialog', { name: '停用部门' });
-  expect(within(dialog).getByText('停用后该部门及其下级部门的成员将无法登录，现有会话会失效；停用部门也不在选择器中展示。')).toBeVisible();
+  expect(within(dialog).getByText(/停用「研发中心」及其下级将影响 4 位成员/)).toBeVisible();
   await userEvent.click(within(dialog).getByRole('button', { name: '确认停用' }));
   await vi.waitFor(() => expect(updateDepartment).toHaveBeenCalledWith('d2', expect.objectContaining({ enabled: false, code: 'RD', parent_id: 'd1' })));
 });
@@ -181,7 +181,7 @@ it('blocks deleting departments with children or members and confirms empty leav
   expect(blocked).toHaveAttribute('title', '存在下级部门或成员，不可删除');
   await userEvent.click(within(children).getByRole('button', { name: '删除 交付与运维部' }));
   const dialog = screen.getByRole('alertdialog', { name: '删除部门' });
-  expect(within(dialog).getByText('确定删除部门「交付与运维部」？删除后不可恢复，请确认该部门下已无在职成员。')).toBeVisible();
+  expect(within(dialog).getByText('确定删除部门「交付与运维部」？部门必须没有子部门和成员。删除不可恢复，并会使全站登录会话失效。')).toBeVisible();
   await userEvent.click(within(dialog).getByRole('button', { name: '确认删除' }));
   await vi.waitFor(() => expect(deleteDepartment).toHaveBeenCalledWith('d4'));
 });

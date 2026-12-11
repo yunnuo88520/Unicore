@@ -171,10 +171,10 @@ func TestDataScopeWriteBoundary(t *testing.T) {
 	}
 
 	// Writes outside the scope are refused even for a pure status change.
-	if w = request("PATCH", "/api/v1/admin/users/"+outside.ID, contracts.UserUpdate{Status: "disabled"}, operatorCookie, operatorCSRF); w.Code != http.StatusForbidden {
+	if w = request("PATCH", "/api/v1/admin/users/"+outside.ID, contracts.UserUpdate{Version: 1, Status: "disabled"}, operatorCookie, operatorCSRF); w.Code != http.StatusForbidden {
 		t.Fatal("out-of-scope update accepted", w.Code, w.Body.String())
 	}
-	if w = request("PATCH", "/api/v1/admin/users/"+inside.ID, contracts.UserUpdate{Status: "disabled"}, operatorCookie, operatorCSRF); w.Code != http.StatusOK {
+	if w = request("PATCH", "/api/v1/admin/users/"+inside.ID, contracts.UserUpdate{Version: 1, Status: "disabled"}, operatorCookie, operatorCSRF); w.Code != http.StatusOK {
 		t.Fatal("in-scope update refused", w.Code, w.Body.String())
 	}
 	// Creation targets outside the scope are refused as well.

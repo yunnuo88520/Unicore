@@ -30,7 +30,8 @@ const nodes: NavigationNode[] = [
 ];
 
 const role = (overrides: Partial<Role> = {}): Role => ({
-  id: 'r1', name: '运营', version: 4, builtin: false, permissions: ['users:read'], user_count: 3, realm: 'administrator',
+  id: 'r1', code: 'OPS', name: '运营', version: 4, builtin: false, description: '', sort: 0, enabled: true,
+  permissions: ['users:read'], user_count: 3, realm: 'administrator', created_at: 1, updated_at: 1,
   data_scope: 'all', department_ids: [], menu_ids: ['users'], action_ids: [], operation_ids: [], ...overrides,
 });
 

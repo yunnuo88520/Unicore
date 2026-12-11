@@ -11,6 +11,7 @@ import { cn } from '@unicore/ui/cn';
 import { currentLocale, t, useLocale } from '../../i18n';
 import { buildDepartmentTree, departmentEffectiveEnabled, findDepartmentNode, flattenDepartmentTree, invalidateAfter, useDepartmentsQuery, type DepartmentNode } from '../../queries';
 import { usePermissions } from '../../permissions';
+import { canAccess } from '../../routes';
 import type { PageProps } from '../../router';
 
 export function AdminDepartmentsPage({ client, metadata }: PageProps) {
@@ -144,6 +145,7 @@ function DepartmentConsole({ web, metadata }: { web: WebClient; metadata: Bootst
     // an omitted parent would be read as a root move, and omitted text fields
     // would keep the stored values.
     mutationFn: ({ department, enabled }: { department: Department; enabled: boolean }) => web.updateDepartment(department.id, {
+      version: department.version,
       code: department.code,
       name: department.name,
       parent_id: department.parent_id,
@@ -206,7 +208,7 @@ function DepartmentConsole({ web, metadata }: { web: WebClient; metadata: Bootst
                 <Input appearance="search" leadingIcon={<Search size={14} />} aria-label={t('搜索部门名称 / 编码')} placeholder={t('搜索部门名称 / 编码')}
                   value={treeQuery} onChange={event => setTreeQuery(event.target.value)} />
               </div>
-              <div className="min-h-0 overflow-y-auto px-2 pb-2 lg:max-h-[60vh]" aria-live="polite">
+              <div className="min-h-0 max-h-[32vh] overflow-y-auto px-2 pb-2 lg:max-h-[60vh]" aria-live="polite">
                 {!rows.length
                   ? <EmptyState icon={Search} title={t('未找到匹配的部门')} description={t('尝试其他部门名称或编码。')} className="py-10" />
                   : <ul className="flex min-w-0 flex-col">
@@ -279,7 +281,10 @@ function DepartmentConsole({ web, metadata }: { web: WebClient; metadata: Bootst
                   <dl className="grid min-w-0 grid-cols-1 gap-x-5 gap-y-4 px-4 py-4 sm:grid-cols-2 sm:px-5 xl:grid-cols-4">
                     <ProfileItem label={t('部门编码')}><span className="font-mono">{selected.code || '—'}</span></ProfileItem>
                     <ProfileItem label={t('负责人')}>{selected.leader_name || '—'}</ProfileItem>
-                    <ProfileItem label={t('成员人数')}><span className="inline-flex items-center gap-1"><Users size={13} className="text-muted" aria-hidden="true" />{memberText(selected.member_count)}</span></ProfileItem>
+                    <ProfileItem label={t('成员人数')}>
+                      {can('listUsers') && canAccess('users', metadata) ? <a className="inline-flex items-center gap-1 text-accent hover:underline" href={`${metadata.admin_path || '/admin'}/users?department_id=${encodeURIComponent(selected.id)}&include_descendants=true`}><Users size={13} />{memberText(selected.member_count)}</a> : memberText(selected.member_count)}
+                      <p className="mt-1 text-xs text-muted">{t('包含下级部门成员；名单按你的查看范围显示。')}</p>
+                    </ProfileItem>
                     <ProfileItem label={t('显示排序')}>{selected.sort.toLocaleString(currentLocale())}</ProfileItem>
                     <ProfileItem label={t('上级部门')}>{parentName ?? t('顶级部门')}</ProfileItem>
                     <ProfileItem label={t('创建时间')}><time dateTime={new Date(selected.created_at * 1000).toISOString()} className="whitespace-nowrap">{timeText(selected.created_at)}</time></ProfileItem>
@@ -355,14 +360,18 @@ function DepartmentConsole({ web, metadata }: { web: WebClient; metadata: Bootst
           </div>}
     {creating && <DepartmentEditor items={items} tree={tree} parent={creating.parent}
       onClose={() => setCreating(null)} onSubmit={async input => { await create.mutateAsync(input); }} />}
-    {editing && <DepartmentEditor items={items} tree={tree} department={editing}
+    {editing && <DepartmentEditor key={`${editing.id}:${editing.version}`} onReload={async () => {
+      const fresh = (await list.refetch({ throwOnError: true })).data?.items.find(item => item.id === editing.id);
+      if (!fresh) throw new Error(t('记录已不存在或不在可见范围内'));
+      setEditing(fresh);
+    }} items={items} tree={tree} department={editing}
       onClose={() => setEditing(null)} onSubmit={async input => { await save.mutateAsync({ id: editing.id, input }); }} />}
     {removing && <ConfirmDialog danger title={t('删除部门')}
-      description={t('确定删除部门「{{name}}」？删除后不可恢复，请确认该部门下已无在职成员。', { name: removing.name })}
+      description={t('确定删除部门「{{name}}」？部门必须没有子部门和成员。删除不可恢复，并会使全站登录会话失效。', { name: removing.name })}
       confirmLabel={t('确认删除')} cancelLabel={t('取消')} pending={remove.isPending}
       onConfirm={() => remove.mutate(removing)} onCancel={() => setRemoving(null)} />}
     {disabling && <ConfirmDialog danger title={t('停用部门')}
-      description={t('停用后该部门及其下级部门的成员将无法登录，现有会话会失效；停用部门也不在选择器中展示。')}
+      description={t('停用「{{name}}」及其下级将影响 {{count}} 位成员：无法登录，现有会话和令牌失效。涉及超管仅超管可操作，且必须保留可登录的本地密码超管。', { name: disabling.name, count: disabling.member_count })}
       confirmLabel={t('确认停用')} cancelLabel={t('取消')} pending={toggle.isPending}
       onConfirm={() => toggle.mutate({ department: disabling, enabled: false })} onCancel={() => setDisabling(null)} />}
   </div>;
@@ -375,16 +384,33 @@ function ProfileItem({ label, children, className }: { label: string; children: 
   </div>;
 }
 
-function DepartmentEditor({ items, tree, parent, department, onClose, onSubmit }: {
+function DepartmentEditor({ items, tree, parent, department, onClose, onSubmit, onReload }: {
   items: readonly Department[];
   tree: readonly DepartmentNode[];
   parent?: Department | null;
   department?: Department;
   onClose: () => void;
   onSubmit: (input: DepartmentSaveInput) => Promise<void>;
+  onReload?: () => Promise<void>;
 }) {
   const locale = useLocale();
   const editing = !!department;
+  const [conflicted, setConflicted] = useState(false);
+  const [confirmReload, setConfirmReload] = useState(false);
+  const [reloadError, setReloadError] = useState<Error | null>(null);
+  const [reloading, setReloading] = useState(false);
+  const [impact, setImpact] = useState<DepartmentSaveInput | null>(null);
+  const [impactSaving, setImpactSaving] = useState(false);
+  const saveInput = async (input: DepartmentSaveInput) => {
+    if (impactSaving) return;
+    setImpactSaving(true);
+    try { await onSubmit(input); }
+    catch (error) {
+      if (error instanceof AppError && error.code === 'ENTITY_CONFLICT') setConflicted(true);
+      form.applyServerError(error);
+      setImpact(null);
+    } finally { setImpactSaving(false); }
+  };
   const parentId = department?.parent_id ?? parent?.id ?? '';
   const nextSortValue = nextSort(items, parentId);
   const blockedParents = useMemo(() => descendantIds(department ? findDepartmentNode(tree, department.id) : undefined), [department, tree]);
@@ -438,7 +464,8 @@ function DepartmentEditor({ items, tree, parent, department, onClose, onSubmit }
         return;
       }
       try {
-        await onSubmit({
+        const input: DepartmentSaveInput = {
+          ...(department ? { version: department.version } : {}),
           code,
           name,
           parent_id: destination || undefined,
@@ -446,7 +473,9 @@ function DepartmentEditor({ items, tree, parent, department, onClose, onSubmit }
           enabled: values.enabled,
           leader_name: values.leader_name.trim(),
           description: values.description.trim(),
-        });
+        };
+        if (department && ((department.enabled && !values.enabled) || (department.parent_id ?? '') !== destination)) setImpact(input);
+        else await saveInput(input);
       } catch (error) {
         if (error instanceof AppError && error.code === 'DEPARTMENT_CODE_CONFLICT') {
           form.setError('code', { type: 'server', message: t('同级部门编码已存在，请更换后重试') });
@@ -461,11 +490,23 @@ function DepartmentEditor({ items, tree, parent, department, onClose, onSubmit }
   const description = editing
     ? t('调整部门的编码、负责人、备注与状态；上级部门变更会同步校验层级循环。')
     : parent ? t('在「{{name}}」下创建下级部门。', { name: parent.name }) : t('创建一个顶级部门。');
-  return <FormDrawer title={title} description={description} pending={form.formState.isSubmitting} onClose={onClose}>
+  return <FormDrawer title={title} description={description} pending={form.formState.isSubmitting || impactSaving} onClose={onClose}>
     <AppForm form={form} layout="panel">
       <AppFormBody>
+        {conflicted && <Alert variant="danger" action={<Button variant="secondary" onClick={() => setConfirmReload(true)}>{t('重新读取')}</Button>}>{t('记录已被其他人修改，草稿仍保留。请重新读取最新内容后再确认，不能直接覆盖。')}</Alert>}
+        {reloadError && <Alert variant="danger">{t(reloadError.message)}</Alert>}
+        {confirmReload && <ConfirmDialog title={t('重新读取')} description={t('重新读取会丢弃当前草稿，是否继续？')} confirmLabel={t('重新读取')} cancelLabel={t('取消')} pending={reloading} onCancel={() => setConfirmReload(false)} onConfirm={async () => {
+          setReloading(true); setReloadError(null);
+          try { await onReload?.(); }
+          catch (error) { setReloadError(error as Error); }
+          finally { setReloading(false); setConfirmReload(false); }
+        }} />}
+        {impact && <ConfirmDialog danger title={t('确认部门变更')} description={impact.enabled === false && department?.enabled
+          ? t('停用「{{name}}」及其下级将影响 {{count}} 位成员：无法登录，现有会话和令牌失效。涉及超管仅超管可操作，且必须保留可登录的本地密码超管。', { name: department.name, count: department.member_count })
+          : t('调整部门层级会改变相关角色的数据范围，并使全站登录会话失效。请确认成员与超管的归属。')}
+          confirmLabel={t('确认保存')} cancelLabel={t('返回编辑')} pending={impactSaving} onCancel={() => setImpact(null)} onConfirm={() => void saveInput(impact)} />}
         {editing
-          ? <AppControllerField name="parent_id" label={t('上级部门')} hint={t('不能选择本部门或其下级部门作为上级；停用部门不可作为上级。')}>{field =>
+          ? <AppControllerField name="parent_id" label={t('上级部门')} hint={t('不能选择本部门或其下级部门作为上级；停用部门不可作为上级。移动部门会使全站登录会话失效。')}>{field =>
               <SimpleSelect {...field} aria-label={t('上级部门')} value={String(field.value ?? '')} onChange={field.onChange}
                 options={[{ value: '', label: t('作为根部门') }, ...parentOptions]} />}
             </AppControllerField>
@@ -491,7 +532,7 @@ function DepartmentEditor({ items, tree, parent, department, onClose, onSubmit }
       </AppFormBody>
       <AppFormFooter>
         <Button variant="secondary" disabled={form.formState.isSubmitting} onClick={onClose}>{t('取消')}</Button>
-        <Button type="submit" pending={form.formState.isSubmitting}>{editing ? t('保存') : t('创建')}</Button>
+        <Button type="submit" disabled={conflicted} pending={form.formState.isSubmitting}>{editing ? t('保存') : t('创建')}</Button>
       </AppFormFooter>
     </AppForm>
   </FormDrawer>;

@@ -156,7 +156,7 @@ test('departments manage the tree, profile, child table and disabled access', as
   const firmwareRow = childPanel(page).getByRole('row').filter({ hasText: '固件工程部' });
   await firmwareRow.getByRole('button', { name: '删除 固件工程部', exact: true }).click();
   const deleteDialog = page.getByRole('alertdialog', { name: '删除部门', exact: true });
-  await expect(deleteDialog.getByText('确定删除部门「固件工程部」？删除后不可恢复，请确认该部门下已无在职成员。', { exact: true })).toBeVisible();
+  await expect(deleteDialog.getByText('确定删除部门「固件工程部」？部门必须没有子部门和成员。删除不可恢复，并会使全站登录会话失效。', { exact: true })).toBeVisible();
   await deleteDialog.getByRole('button', { name: '确认删除', exact: true }).click();
   await expect(deleteDialog).toHaveCount(0);
   await expect(childPanel(page).getByRole('row').filter({ hasText: '固件工程部' })).toHaveCount(0);

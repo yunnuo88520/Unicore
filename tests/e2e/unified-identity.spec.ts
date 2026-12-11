@@ -29,6 +29,6 @@ test('one account uses business and management workspaces with multiple roles', 
   expect(sharedNotes.status()).toBe(200);
   expect((await sharedNotes.json()).data.items.some((item: { title: string }) => item.title === 'Shared personal note')).toBe(true);
   expect((await page.request.patch(`${instance.url}/api/v1/admin/settings`, { headers: { 'X-CSRF-Token': after.csrf_token }, data: { changes: [{ key: 'site.name', value: 'Unauthorized' }] } })).status()).toBe(403);
-  await owner.updateUser(member.id, { status: 'active', role_ids: ['user'] });
+  await owner.updateUser(member.id, { version: member.version, status: 'active', role_ids: ['user'] });
   expect((await page.request.get(`${instance.url}/api/v1/admin/users`)).status()).toBe(401);
 });

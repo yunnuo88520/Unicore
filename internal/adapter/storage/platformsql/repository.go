@@ -50,12 +50,29 @@ func (r *Repository) principalUser(ctx context.Context, q sqlstore.Runner, id st
 }
 func (r *Repository) readUser(ctx context.Context, q sqlstore.Runner, id, roleFilter string) (contracts.User, error) {
 	user := contracts.User{Roles: []string{}, Permissions: []string{}, MenuIds: &[]string{}, ActionIds: &[]string{}, OperationIds: &[]string{}, PostIds: &[]string{}}
-	query := "SELECT id,username,email,phone,status,created_at,last_login_at,department_id FROM unicore_users WHERE id=?"
+	query := "SELECT u.id,u.version,u.username,u.email,u.phone,u.password_hash,u.status,u.created_at,u.last_login_at,u.department_id,CASE WHEN EXISTS(SELECT 1 FROM unicore_external_identities e WHERE e.user_id=u.id) THEN 1 ELSE 0 END FROM unicore_users u WHERE u.id=?"
 	var department *string
-	if err := r.row(ctx, q, query, id).Scan(&user.ID, &user.Username, &user.Email, &user.Phone, &user.Status, &user.CreatedAt, &user.LastLoginAt, &department); err != nil {
+	var passwordHash string
+	var linked int
+	if err := r.row(ctx, q, query, id).Scan(&user.ID, &user.Version, &user.Username, &user.Email, &user.Phone, &passwordHash, &user.Status, &user.CreatedAt, &user.LastLoginAt, &department, &linked); err != nil {
 		return user, err
 	}
 	user.DepartmentID = department
+	if department != nil {
+		var name string
+		if err := r.row(ctx, q, "SELECT name FROM unicore_departments WHERE id=?", *department).Scan(&name); err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return user, err
+		}
+		user.DepartmentName = &name
+	}
+	loginMethods := []string{}
+	if passwordHash != "" {
+		loginMethods = append(loginMethods, "local_password")
+	}
+	if linked != 0 {
+		loginMethods = append(loginMethods, "enterprise_sso")
+	}
+	user.LoginMethods = &loginMethods
 	// The account nickname lives on the personal profile row (the same field
 	// the account settings page edits); accounts without a profile row fall
 	// back to the username at every display point.
@@ -69,24 +86,31 @@ func (r *Repository) readUser(ctx context.Context, q sqlstore.Runner, id, roleFi
 		return user, err
 	}
 	user.TotpEnabled = state.Secret != ""
-	// One namespace-tagged scan replaces the role list, catalogue names,
-	// permission points and the three independent grant tables: six statements
-	// per session resolution become one round trip. The Go side keeps the exact
+	// One namespace-tagged scan reads the role list, catalogue names,
+	// permission points, three grant tables and credential classification in
+	// one round trip. The Go side keeps the exact
 	// projection semantics — per-namespace dedup, catalogue-bounded permission
 	// points and id ordering inside each namespace — so sessions, listings and
 	// the account menu read identically.
-	grantScope := "(SELECT ur.role_id FROM unicore_user_roles ur WHERE ur.user_id=? AND (?='' OR ur.role_id=?))"
+	roleScope := "(SELECT ur.role_id FROM unicore_user_roles ur WHERE ur.user_id=? AND (?='' OR ur.role_id=?))"
+	// Disabled roles keep their stored grants for the editor but contribute no
+	// effective permission, menu, action or operation to a principal.
+	grantScope := "(SELECT ur.role_id FROM unicore_user_roles ur JOIN unicore_roles gr ON gr.id=ur.role_id AND gr.enabled=1 WHERE ur.user_id=? AND (?='' OR ur.role_id=?))"
 	merged := "SELECT 'role' AS ns, ur.role_id AS id, '' AS name FROM unicore_user_roles ur WHERE ur.user_id=? AND (?='' OR ur.role_id=?)"
-	merged += " UNION ALL SELECT 'role_name', r.id, r.name FROM unicore_roles r WHERE r.id IN " + grantScope
-	merged += " UNION ALL SELECT 'permission', rp.permission_id, '' FROM unicore_user_roles ur JOIN unicore_role_permissions rp ON rp.role_id=ur.role_id WHERE ur.user_id=? AND (?='' OR ur.role_id=?)"
+	merged += " UNION ALL SELECT 'role_name', r.id, r.name FROM unicore_roles r WHERE r.id IN " + roleScope
+	merged += " UNION ALL SELECT 'permission', rp.permission_id, '' FROM unicore_user_roles ur JOIN unicore_roles r ON r.id=ur.role_id AND r.enabled=1 JOIN unicore_role_permissions rp ON rp.role_id=ur.role_id WHERE ur.user_id=? AND (?='' OR ur.role_id=?)"
 	merged += " UNION ALL SELECT 'menu', rm.menu_id, '' FROM unicore_role_menus rm WHERE rm.role_id IN " + grantScope
 	merged += " UNION ALL SELECT 'action', ra.action_id, '' FROM unicore_role_actions ra WHERE ra.role_id IN " + grantScope
 	merged += " UNION ALL SELECT 'operation', ro.operation_id, '' FROM unicore_role_operations ro WHERE ro.role_id IN " + grantScope
+	// Credential protection follows the full account's stored assignments,
+	// including disabled roles. This classification never supplies actor grants.
+	merged += " UNION ALL SELECT 'credential', ur.role_id, COALESCE(rp.permission_id,'') FROM unicore_user_roles ur LEFT JOIN unicore_role_permissions rp ON rp.role_id=ur.role_id WHERE ur.user_id=?"
 	merged += " ORDER BY ns, id"
-	args := make([]any, 0, 18)
+	args := make([]any, 0, 19)
 	for i := 0; i < 6; i++ {
 		args = append(args, id, roleFilter, roleFilter)
 	}
+	args = append(args, id)
 	rows, err := r.rows(ctx, q, merged, args...)
 	if err != nil {
 		return user, err
@@ -97,12 +121,23 @@ func (r *Repository) readUser(ctx context.Context, q sqlstore.Runner, id, roleFi
 	seenRoles, seenPermissions := map[string]bool{}, map[string]bool{}
 	seenMenus, seenActions, seenOperations := map[string]bool{}, map[string]bool{}, map[string]bool{}
 	catalogue := map[string]string{}
+	protected := false
+	governance := map[string]bool{}
+	for _, definition := range platform.PermissionCatalog() {
+		if definition.Governance {
+			governance[definition.ID] = true
+		}
+	}
 	for rows.Next() {
 		var namespace, value, name string
 		if err = rows.Scan(&namespace, &value, &name); err != nil {
 			return user, err
 		}
 		switch namespace {
+		case "credential":
+			if value == "super_admin" || governance[name] {
+				protected = true
+			}
 		case "role":
 			if !seenRoles[value] {
 				seenRoles[value] = true
@@ -138,8 +173,17 @@ func (r *Repository) readUser(ctx context.Context, q sqlstore.Runner, id, roleFi
 	// User-realm roles are data: echo the assigned user_roles rows so custom
 	// roles surface in listings and sessions instead of the hardcoded builtin.
 	user.Roles = roles
-	if roleFilter != "" && len(user.Roles) != 1 {
-		return user, platform.ErrCredentials
+	if roleFilter != "" {
+		if len(user.Roles) != 1 {
+			return user, platform.ErrCredentials
+		}
+		var enabled int
+		if err = r.row(ctx, q, "SELECT enabled FROM unicore_roles WHERE id=?", roleFilter).Scan(&enabled); err != nil {
+			return user, err
+		}
+		if enabled == 0 {
+			return user, platform.ErrCredentials
+		}
 	}
 	// Display names ride parallel to the role ids so listings and the account
 	// menu render catalogue names without a roles:read grant; a missing row
@@ -152,6 +196,7 @@ func (r *Repository) readUser(ctx context.Context, q sqlstore.Runner, id, roleFi
 		}
 	}
 	user.RoleNames = &roleNames
+	user.CredentialsProtected = &protected
 	user.Permissions = permissions
 	user.MenuIds, user.ActionIds, user.OperationIds = &menuIDs, &actionIDs, &operationIDs
 	// The session projection reads stored authorization only: the permission
@@ -166,6 +211,15 @@ func (r *Repository) readUser(ctx context.Context, q sqlstore.Runner, id, roleFi
 		return user, err
 	}
 	user.PostIds = &posts
+	postNames := []string{}
+	for _, postID := range posts {
+		var name string
+		if err := r.row(ctx, q, "SELECT name FROM unicore_posts WHERE id=?", postID).Scan(&name); err != nil {
+			return user, err
+		}
+		postNames = append(postNames, name)
+	}
+	user.PostNames = &postNames
 	return user, nil
 }
 
@@ -193,8 +247,12 @@ func (r *Repository) FindAccount(ctx context.Context, login string) (platform.Ac
 
 // Seed only runs inside the install transaction, before the unique installation marker is committed.
 func (r *Repository) Seed(ctx context.Context, tx *sql.Tx, input contracts.UserCreate, hash string) (contracts.User, error) {
-	for _, role := range []struct{ id, name, realm string }{{"super_admin", "super_admin", "administrator"}, {"user", "user", "user"}} {
-		if _, err := r.exec(ctx, tx, "INSERT INTO unicore_roles(id,name,realm) SELECT ?,?,? WHERE NOT EXISTS (SELECT 1 FROM unicore_roles WHERE id=?)", role.id, role.name, role.realm, role.id); err != nil {
+	now := time.Now().Unix()
+	for _, role := range []struct {
+		id, name, realm, code string
+		sort                  int
+	}{{"super_admin", "super_admin", "administrator", "SUPER_ADMIN", 0}, {"user", "user", "user", "USER", 1}} {
+		if _, err := r.exec(ctx, tx, "INSERT INTO unicore_roles(id,code,name,realm,sort,enabled,created_at,updated_at) SELECT ?,?,?,?,?,1,?,? WHERE NOT EXISTS (SELECT 1 FROM unicore_roles WHERE id=?)", role.id, role.code, role.name, role.realm, role.sort, now, now, role.id); err != nil {
 			return contracts.User{}, err
 		}
 	}
@@ -342,7 +400,7 @@ func (r *Repository) UpdateUser(ctx context.Context, id string, input contracts.
 	if input.Role != nil {
 		role = *input.Role
 	}
-	if input.Status != "active" && input.Status != "disabled" && input.Status != "pending" {
+	if input.Version <= 0 || (input.Status != "active" && input.Status != "disabled" && input.Status != "pending") {
 		return contracts.User{}, platform.ErrInput
 	}
 	tx, err := r.Store.DB.BeginTx(ctx, nil)
@@ -370,12 +428,6 @@ func (r *Repository) UpdateUser(ctx context.Context, id string, input contracts.
 	if input.Status == "pending" && before.Status != "pending" {
 		return contracts.User{}, platform.ErrInput
 	}
-	isAdmin := false
-	for _, member := range before.Roles {
-		if member == "super_admin" {
-			isAdmin = true
-		}
-	}
 	current, err := r.principalUser(ctx, tx, actor)
 	if err != nil {
 		return contracts.User{}, err
@@ -389,6 +441,9 @@ func (r *Repository) UpdateUser(ctx context.Context, id string, input contracts.
 	}
 	if !scope.Contains(id) {
 		return contracts.User{}, platform.ErrForbidden
+	}
+	if before.Version != input.Version {
+		return contracts.User{}, platform.ErrConflict
 	}
 	if input.DepartmentID != nil && *input.DepartmentID != text(before.DepartmentID) {
 		if actor == id && !platform.IsSuper(current) {
@@ -409,35 +464,9 @@ func (r *Repository) UpdateUser(ctx context.Context, id string, input contracts.
 	if err != nil {
 		return contracts.User{}, err
 	}
-	effectiveSuper := false
-	for _, assigned := range roles {
-		if assigned == "super_admin" {
-			effectiveSuper = true
-		}
-	}
-	if isAdmin && before.Status == "active" && (!effectiveSuper || input.Status != "active") {
-		// Only active super_admin members satisfy the recovery guard.
-		identityTable := "unicore_users"
-		membership := "unicore_user_roles ur ON ur.user_id=u.id"
-		var count int
-		if err = r.Store.Row(ctx, tx, "SELECT COUNT(*) FROM "+identityTable+" u JOIN "+membership+" WHERE ur.role_id='super_admin' AND u.status='active'").Scan(&count); err != nil {
-			return contracts.User{}, err
-		}
-		if count <= 1 {
-			return contracts.User{}, platform.ErrLastAdmin
-		}
-		var passwordHash string
-		if err = r.Store.Row(ctx, tx, "SELECT password_hash FROM "+identityTable+" WHERE id=?", id).Scan(&passwordHash); err != nil {
-			return contracts.User{}, err
-		}
-		if passwordHash != "" {
-			if err = r.Store.Row(ctx, tx, "SELECT COUNT(*) FROM "+identityTable+" u JOIN "+membership+" WHERE ur.role_id='super_admin' AND u.status='active' AND u.password_hash<>''").Scan(&count); err != nil {
-				return contracts.User{}, err
-			}
-			if count <= 1 {
-				return contracts.User{}, platform.ErrLastAdmin
-			}
-		}
+	recovery, err := r.recoveryAdmins(ctx, tx)
+	if err != nil {
+		return contracts.User{}, err
 	}
 	// The email is a login credential: omitted keeps the address, a
 	// replacement must parse and stay unique across every account.
@@ -465,8 +494,14 @@ func (r *Repository) UpdateUser(ctx context.Context, id string, input contracts.
 			emailChanged = true
 		}
 	}
-	if _, err = r.exec(ctx, tx, "UPDATE unicore_users SET status=?,email=?,updated_at=? WHERE id=?", input.Status, email, time.Now().Unix(), id); err != nil {
+	result, err := r.exec(ctx, tx, "UPDATE unicore_users SET status=?,email=?,updated_at=?,version=version+1 WHERE id=? AND version=?", input.Status, email, time.Now().Unix(), id, input.Version)
+	if err != nil {
 		return contracts.User{}, accountError(err)
+	}
+	if count, err := result.RowsAffected(); err != nil {
+		return contracts.User{}, err
+	} else if count != 1 {
+		return contracts.User{}, platform.ErrConflict
 	}
 	// The nickname rides the personal profile row: omitted retains it, an
 	// empty string clears it back to the username fallback.
@@ -531,6 +566,9 @@ func (r *Repository) UpdateUser(ctx context.Context, id string, input contracts.
 	if input.DisplayName != nil {
 		detail += "; display_name=updated"
 	}
+	if err = r.preserveRecoveryAdmins(ctx, tx, recovery); err != nil {
+		return contracts.User{}, err
+	}
 	if err = r.audit(audit.Target(ctx, r.roleID()+"/"+id, detail), tx, actor, action); err != nil {
 		return contracts.User{}, err
 	}
@@ -553,7 +591,7 @@ func (r *Repository) credentialActor(ctx context.Context, tx *sql.Tx, actor stri
 	if err != nil {
 		return contracts.User{}, err
 	}
-	if platform.HasManagementAccess(target) && !platform.IsSuper(current) {
+	if !platform.IsSuper(current) && (target.CredentialsProtected == nil || *target.CredentialsProtected) {
 		return contracts.User{}, platform.ErrForbidden
 	}
 	scope, err := r.dataScope(ctx, tx, current, "users:credentials:write")
@@ -616,31 +654,90 @@ func (r *Repository) ResetUserPassword(ctx context.Context, id, hash, actor stri
 	return user, tx.Commit()
 }
 
-// ListUsers lists the identity realm's users with the shared search filter; a
-// non-empty optional post id restricts the page to that post's members.
-func (r *Repository) ListUsers(ctx context.Context, search string, page, size int, postID ...string) (contracts.UserList, error) {
-	result := contracts.UserList{Items: []contracts.User{}, Page: page, PageSize: size}
-	filter := "%" + strings.ToLower(search) + "%"
-	post := ""
-	if len(postID) > 0 {
-		post = postID[0]
+func (r *Repository) prepareUserListQuery(ctx context.Context, q platform.UserListQuery) (platform.UserListQuery, error) {
+	if len(q.Search) > 128 || len(q.RoleID) > 64 || len(q.PostID) > 64 || len(q.DepartmentID) > 64 {
+		return q, platform.ErrInput
 	}
-	postJoin := ""
-	postWhere := ""
-	if post != "" {
-		postJoin = " JOIN unicore_user_posts up ON up.user_id=u.id AND up.post_id=?"
-		postWhere = " AND EXISTS (SELECT 1 FROM unicore_user_posts f WHERE f.user_id=u.id AND f.post_id=?)"
+	if q.IncludeDescendants && q.DepartmentID != "" {
+		ids, err := r.subtreeDepartments(ctx, q.DepartmentID)
+		if err != nil {
+			return q, err
+		}
+		q.DepartmentIDs = ids
 	}
-	// Placeholder order follows the SQL text: the join parameter comes first,
-	// then the search filters, then the EXISTS probe.
-	countArgs := []any{filter, filter}
-	if post != "" {
-		countArgs = []any{post, filter, filter, post}
+	return q, validateUserListQuery(q)
+}
+
+func validateUserListQuery(q platform.UserListQuery) error {
+	if q.Page < 1 || q.Size < 1 || q.Size > 50 {
+		return platform.ErrInput
 	}
-	if err := r.row(ctx, r.Store.DB, "SELECT COUNT(*) FROM unicore_users u"+postJoin+" WHERE (u.username LIKE ? OR u.email LIKE ?)"+postWhere, countArgs...).Scan(&result.Total); err != nil {
+	switch q.Status {
+	case "", "active", "pending", "disabled":
+	default:
+		return platform.ErrInput
+	}
+	switch q.LoginMethod {
+	case "", "local_password", "enterprise_sso":
+	default:
+		return platform.ErrInput
+	}
+	return nil
+}
+
+// userListConditions keeps count, pages and scoped batches on the same filter
+// semantics. Login methods describe currently usable credential paths; a
+// dual-path account matches both single-value filters.
+func userListConditions(q platform.UserListQuery) ([]string, []any) {
+	filter := "%" + strings.ToLower(q.Search) + "%"
+	conditions := []string{"(u.username LIKE ? OR u.email LIKE ?)"}
+	args := []any{filter, filter}
+	if q.PostID != "" {
+		conditions = append(conditions, "EXISTS (SELECT 1 FROM unicore_user_posts p WHERE p.user_id=u.id AND p.post_id=?)")
+		args = append(args, q.PostID)
+	}
+	if q.RoleID != "" {
+		conditions = append(conditions, "EXISTS (SELECT 1 FROM unicore_user_roles ur WHERE ur.user_id=u.id AND ur.role_id=?)")
+		args = append(args, q.RoleID)
+	}
+	if len(q.DepartmentIDs) > 0 {
+		conditions = append(conditions, "u.department_id IN (?"+strings.Repeat(",?", len(q.DepartmentIDs)-1)+")")
+		for _, id := range q.DepartmentIDs {
+			args = append(args, id)
+		}
+	} else if q.DepartmentID != "" {
+		conditions = append(conditions, "u.department_id=?")
+		args = append(args, q.DepartmentID)
+	}
+	if q.Status != "" {
+		conditions = append(conditions, "u.status=?")
+		args = append(args, q.Status)
+	}
+	switch q.LoginMethod {
+	case "local_password":
+		conditions = append(conditions, "u.password_hash<>''")
+	case "enterprise_sso":
+		conditions = append(conditions, "EXISTS (SELECT 1 FROM unicore_external_identities e WHERE e.user_id=u.id)")
+	}
+	return conditions, args
+}
+
+// ListUsers lists the identity realm's users with the shared search and
+// catalog filters.
+func (r *Repository) ListUsers(ctx context.Context, q platform.UserListQuery) (contracts.UserList, error) {
+	result := contracts.UserList{Items: []contracts.User{}, Page: q.Page, PageSize: q.Size}
+	var filterErr error
+	q, filterErr = r.prepareUserListQuery(ctx, q)
+	if filterErr != nil {
+		return result, filterErr
+	}
+	conditions, args := userListConditions(q)
+	where := " WHERE " + strings.Join(conditions, " AND ")
+	if err := r.row(ctx, r.Store.DB, "SELECT COUNT(*) FROM unicore_users u"+where, args...).Scan(&result.Total); err != nil {
 		return result, err
 	}
-	rows, err := r.rows(ctx, r.Store.DB, "SELECT u.id FROM unicore_users u"+postJoin+" WHERE (u.username LIKE ? OR u.email LIKE ?)"+postWhere+" ORDER BY u.created_at DESC,u.id LIMIT ? OFFSET ?", append(countArgs, size, (page-1)*size)...)
+	pageArgs := append(append([]any{}, args...), q.Size, (q.Page-1)*q.Size)
+	rows, err := r.rows(ctx, r.Store.DB, "SELECT u.id FROM unicore_users u"+where+" ORDER BY u.created_at DESC,u.id LIMIT ? OFFSET ?", pageArgs...)
 	if err != nil {
 		return result, err
 	}
@@ -778,47 +875,52 @@ func (r *Repository) assignment(ctx context.Context, tx *sql.Tx, single string, 
 			return nil, platform.ErrInput
 		}
 		seen[id] = true
-		if _, err := r.role(ctx, tx, id); err != nil {
+		role, err := r.role(ctx, tx, id)
+		if err != nil {
 			return nil, err
+		}
+		// A disabled role cannot be added; retaining an existing assignment is
+		// allowed so editors can clear it or keep the historical link.
+		if !role.Enabled && !old[id] {
+			return nil, platform.ErrInput
 		}
 	}
 	return roles, nil
 }
 
 // ListUsersScoped applies the actor's users:read scope before pagination/export.
-func (r *Repository) ListUsersScoped(ctx context.Context, actor contracts.User, search string, page, size int, postID ...string) (contracts.UserList, error) {
+func (r *Repository) ListUsersScoped(ctx context.Context, actor contracts.User, q platform.UserListQuery) (contracts.UserList, error) {
 	scope, err := r.DataScope(ctx, actor, "users:read")
 	if err != nil {
 		return contracts.UserList{}, err
 	}
 	if scope.All {
-		return r.ListUsers(ctx, search, page, size, postID...)
+		return r.ListUsers(ctx, q)
 	}
-	result := contracts.UserList{Items: []contracts.User{}, Page: page, PageSize: size}
-	if page < 1 || size < 1 || size > 50 {
-		return result, platform.ErrInput
+	result := contracts.UserList{Items: []contracts.User{}, Page: q.Page, PageSize: q.Size}
+	var filterErr error
+	q, filterErr = r.prepareUserListQuery(ctx, q)
+	if filterErr != nil {
+		return result, filterErr
 	}
+	conditions, filters := userListConditions(q)
+	where := strings.Join(conditions, " AND ")
 	type entry struct {
 		id      string
 		created int
 	}
 	entries := []entry{}
-	filter := "%" + strings.ToLower(search) + "%"
 	for start := 0; start < len(scope.UserIDs); start += platform.MaxScopeUserIDs {
 		end := start + platform.MaxScopeUserIDs
 		if end > len(scope.UserIDs) {
 			end = len(scope.UserIDs)
 		}
 		batch := scope.UserIDs[start:end]
-		args := []any{filter, filter}
+		args := append([]any{}, filters...)
 		for _, id := range batch {
 			args = append(args, id)
 		}
-		query := "SELECT id,created_at FROM unicore_users WHERE (username LIKE ? OR email LIKE ?) AND id IN (?" + strings.Repeat(",?", len(batch)-1) + ")"
-		if len(postID) > 0 && postID[0] != "" {
-			query += " AND EXISTS (SELECT 1 FROM unicore_user_posts p WHERE p.user_id=unicore_users.id AND p.post_id=?)"
-			args = append(args, postID[0])
-		}
+		query := "SELECT u.id,u.created_at FROM unicore_users u WHERE " + where + " AND u.id IN (?" + strings.Repeat(",?", len(batch)-1) + ")"
 		rows, e := r.rows(ctx, r.Store.DB, query, args...)
 		if e != nil {
 			return result, e
@@ -844,12 +946,12 @@ func (r *Repository) ListUsersScoped(ctx context.Context, actor contracts.User, 
 		return entries[i].id < entries[j].id
 	})
 	result.Total = len(entries)
-	start := (page - 1) * size
-	end := start + size
+	start := (q.Page - 1) * q.Size
+	end := start + q.Size
 	if end > len(entries) {
 		end = len(entries)
 	}
-	for i := start; i < end; i++ {
+	for i := start; i < end && i >= 0; i++ {
 		user, e := r.user(ctx, r.Store.DB, entries[i].id)
 		if e != nil {
 			return result, e

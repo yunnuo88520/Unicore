@@ -124,7 +124,7 @@ func exerciseRoleHTTP(t *testing.T, manager *install.Manager, request func(strin
 		t.Fatal("member not listed")
 		return nil
 	}
-	if w = request("PATCH", "/api/v1/admin/users/"+memberID, contracts.UserUpdate{Role: rolePtr(roleID), Status: "active"}, admin, adminCSRF); w.Code != 200 {
+	if w = request("PATCH", "/api/v1/admin/users/"+memberID, contracts.UserUpdate{Version: 1, Role: rolePtr(roleID), Status: "active"}, admin, adminCSRF); w.Code != 200 {
 		t.Fatal("role assignment", w.Code, w.Body.String())
 	}
 	// The derived union repairs legacy rows; a healthy role keeps its exact
@@ -167,7 +167,7 @@ func exerciseRoleHTTP(t *testing.T, manager *install.Manager, request func(strin
 		t.Fatal("administrator role options", w.Code, w.Body.String(), err)
 	}
 	// Restore the builtin role, then delete the custom one.
-	if w = request("PATCH", "/api/v1/admin/users/"+memberID, contracts.UserUpdate{Role: rolePtr("user"), Status: "active"}, admin, adminCSRF); w.Code != 200 {
+	if w = request("PATCH", "/api/v1/admin/users/"+memberID, contracts.UserUpdate{Version: 2, Role: rolePtr("user"), Status: "active"}, admin, adminCSRF); w.Code != 200 {
 		t.Fatal("role restore", w.Code, w.Body.String())
 	}
 	if w = request("DELETE", "/api/v1/admin/roles/"+roleID, nil, admin, adminCSRF); w.Code != 200 {
@@ -327,7 +327,7 @@ func TestRestrictedAdministrator(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &member); err != nil || member.Data.ID == "" {
 		t.Fatal("member payload", w.Body.String(), err)
 	}
-	w = request("PATCH", "/api/v1/admin/users/"+member.Data.ID, contracts.UserUpdate{Status: "disabled"}, restrictedCookie, restrictedCSRF)
+	w = request("PATCH", "/api/v1/admin/users/"+member.Data.ID, contracts.UserUpdate{Version: 1, Status: "disabled"}, restrictedCookie, restrictedCSRF)
 	if w.Code != 200 {
 		t.Fatal("restricted user update", w.Code, w.Body.String())
 	}
@@ -368,7 +368,7 @@ func TestRestrictedAdministrator(t *testing.T) {
 
 	// The last active super_admin keeps its guard; the restricted
 	// administrator does not count toward it.
-	if w = request("PATCH", "/api/v1/admin/administrators/"+superID, contracts.UserUpdate{Status: "disabled"}, adminCookie, csrf); w.Code != 409 {
+	if w = request("PATCH", "/api/v1/admin/administrators/"+superID, contracts.UserUpdate{Version: 1, Status: "disabled"}, adminCookie, csrf); w.Code != 409 {
 		t.Fatal("last super admin disable", w.Code, w.Body.String())
 	}
 

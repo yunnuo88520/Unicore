@@ -189,10 +189,10 @@ func exerciseDepartments(t *testing.T, ctx context.Context, store *sqlstore.Stor
 		t.Fatal("unknown parent accepted", err)
 	}
 	// Cycle guards: a department can never move under itself or a descendant.
-	if _, err = repository.UpdateDepartment(ctx, root.ID, contracts.DepartmentSaveInput{Name: "研发部", ParentID: &root.ID}, admin.ID); !errors.Is(err, platform.ErrInput) {
+	if _, err = repository.UpdateDepartment(ctx, root.ID, contracts.DepartmentSaveInput{Version: ptrInt(identityFixtureVersion(t, repository, ctx, "departments", root.ID)), Name: "研发部", ParentID: &root.ID}, admin.ID); !errors.Is(err, platform.ErrInput) {
 		t.Fatal("self parent accepted", err)
 	}
-	if _, err = repository.UpdateDepartment(ctx, root.ID, contracts.DepartmentSaveInput{Name: "研发部", ParentID: &grandchild.ID}, admin.ID); !errors.Is(err, platform.ErrInput) {
+	if _, err = repository.UpdateDepartment(ctx, root.ID, contracts.DepartmentSaveInput{Version: ptrInt(identityFixtureVersion(t, repository, ctx, "departments", root.ID)), Name: "研发部", ParentID: &grandchild.ID}, admin.ID); !errors.Is(err, platform.ErrInput) {
 		t.Fatal("descendant parent accepted", err)
 	}
 	// The earlier same-name fixture under 市场部 must go first: it occupies the
@@ -200,7 +200,7 @@ func exerciseDepartments(t *testing.T, ctx context.Context, store *sqlstore.Stor
 	if _, err = repository.DeleteDepartment(ctx, duplicated.ID, admin.ID); err != nil {
 		t.Fatal("delete leaf", err)
 	}
-	if _, err = repository.UpdateDepartment(ctx, child.ID, contracts.DepartmentSaveInput{Name: "后端组", ParentID: &other.ID, Sort: ptrInt(5)}, admin.ID); err != nil {
+	if _, err = repository.UpdateDepartment(ctx, child.ID, contracts.DepartmentSaveInput{Version: ptrInt(identityFixtureVersion(t, repository, ctx, "departments", child.ID)), Name: "后端组", ParentID: &other.ID, Sort: ptrInt(5)}, admin.ID); err != nil {
 		t.Fatal("move under other root", err)
 	}
 	list, err := repository.ListDepartments(ctx)
@@ -316,7 +316,7 @@ func exerciseDepartmentProfile(t *testing.T, ctx context.Context, store *sqlstor
 	}
 	// Disabling the root cascades to the subtree: member sessions die, login and
 	// new assignments/child creation are refused, while the row stays editable.
-	disabled, err := repository.UpdateDepartment(ctx, root.ID, contracts.DepartmentSaveInput{Name: "总部", Enabled: ptrBool(false)}, admin.ID)
+	disabled, err := repository.UpdateDepartment(ctx, root.ID, contracts.DepartmentSaveInput{Version: ptrInt(identityFixtureVersion(t, repository, ctx, "departments", root.ID)), Name: "总部", Enabled: ptrBool(false)}, admin.ID)
 	if err != nil || disabled.Enabled {
 		t.Fatal("disable root", disabled, err)
 	}
@@ -338,14 +338,14 @@ func exerciseDepartmentProfile(t *testing.T, ctx context.Context, store *sqlstor
 	if _, err = repository.CreateDepartment(ctx, contracts.DepartmentSaveInput{Name: "停用下级", ParentID: &child.ID}, admin.ID); !errors.Is(err, platform.ErrDepartmentDisabled) {
 		t.Fatal("disabled parent accepted", err)
 	}
-	if _, err = repository.UpdateDepartment(ctx, otherRoot.ID, contracts.DepartmentSaveInput{Name: "分部", ParentID: &root.ID}, admin.ID); !errors.Is(err, platform.ErrDepartmentDisabled) {
+	if _, err = repository.UpdateDepartment(ctx, otherRoot.ID, contracts.DepartmentSaveInput{Version: ptrInt(identityFixtureVersion(t, repository, ctx, "departments", otherRoot.ID)), Name: "分部", ParentID: &root.ID}, admin.ID); !errors.Is(err, platform.ErrDepartmentDisabled) {
 		t.Fatal("move into disabled parent accepted", err)
 	}
-	if _, err = repository.UpdateDepartment(ctx, child.ID, contracts.DepartmentSaveInput{Name: "研发中心改名", Code: ptrString("rd"), ParentID: &root.ID, Enabled: ptrBool(true)}, admin.ID); err != nil {
+	if _, err = repository.UpdateDepartment(ctx, child.ID, contracts.DepartmentSaveInput{Version: ptrInt(identityFixtureVersion(t, repository, ctx, "departments", child.ID)), Name: "研发中心改名", Code: ptrString("rd"), ParentID: &root.ID, Enabled: ptrBool(true)}, admin.ID); err != nil {
 		t.Fatal("edit inside disabled subtree", err)
 	}
 	// Re-enabling restores assignment and login; revoked sessions stay revoked.
-	if _, err = repository.UpdateDepartment(ctx, root.ID, contracts.DepartmentSaveInput{Name: "总部", Enabled: ptrBool(true)}, admin.ID); err != nil {
+	if _, err = repository.UpdateDepartment(ctx, root.ID, contracts.DepartmentSaveInput{Version: ptrInt(identityFixtureVersion(t, repository, ctx, "departments", root.ID)), Name: "总部", Enabled: ptrBool(true)}, admin.ID); err != nil {
 		t.Fatal("re-enable root", err)
 	}
 	if _, err = repository.CreateDepartment(ctx, contracts.DepartmentSaveInput{Name: "恢复下级", ParentID: &child.ID}, admin.ID); err != nil {
@@ -431,7 +431,7 @@ func exerciseDataScopes(t *testing.T, ctx context.Context, store *sqlstore.Store
 	}
 	holder := func(name string, department *string, roleID string) contracts.User {
 		user := newUser(name, department)
-		if _, err = repository.UpdateUser(ctx, user.ID, contracts.UserUpdate{Role: &roleID, Status: "active"}, admin.ID); err != nil {
+		if _, err = repository.UpdateUser(ctx, user.ID, contracts.UserUpdate{Version: identityFixtureVersion(t, repository, ctx, "users", user.ID), Role: &roleID, Status: "active"}, admin.ID); err != nil {
 			t.Fatal(name, err)
 		}
 		return mustUser(t, ctx, repository, user.ID)
@@ -583,7 +583,7 @@ func exerciseDataScopes(t *testing.T, ctx context.Context, store *sqlstore.Store
 
 	// Multi-role union: all swallows every restriction, custom adds members.
 	both := holder("scopeunion", &deptB.ID, roleSelf.ID)
-	if _, err = repository.UpdateUser(ctx, both.ID, contracts.UserUpdate{Role: &roleCustom.ID, Status: "active"}, admin.ID); err != nil {
+	if _, err = repository.UpdateUser(ctx, both.ID, contracts.UserUpdate{Version: identityFixtureVersion(t, repository, ctx, "users", both.ID), Role: &roleCustom.ID, Status: "active"}, admin.ID); err != nil {
 		t.Fatal(err)
 	}
 	filter = resolve(mustUser(t, ctx, repository, both.ID))
@@ -657,24 +657,24 @@ func exerciseUserDepartments(t *testing.T, ctx context.Context, repository *Repo
 		t.Fatal("unknown department accepted", err)
 	}
 	// Omit keeps, empty clears, another id moves.
-	if _, err = repository.UpdateUser(ctx, user.ID, contracts.UserUpdate{Status: "active"}, admin.ID); err != nil {
+	if _, err = repository.UpdateUser(ctx, user.ID, contracts.UserUpdate{Version: identityFixtureVersion(t, repository, ctx, "users", user.ID), Status: "active"}, admin.ID); err != nil {
 		t.Fatal(err)
 	}
 	kept := mustUser(t, ctx, repository, user.ID)
 	if kept.DepartmentID == nil || *kept.DepartmentID != root.ID {
 		t.Fatal("department not kept", kept)
 	}
-	if _, err = repository.UpdateUser(ctx, user.ID, contracts.UserUpdate{Status: "active", DepartmentID: &other.ID}, admin.ID); err != nil {
+	if _, err = repository.UpdateUser(ctx, user.ID, contracts.UserUpdate{Version: identityFixtureVersion(t, repository, ctx, "users", user.ID), Status: "active", DepartmentID: &other.ID}, admin.ID); err != nil {
 		t.Fatal("move department", err)
 	}
-	if _, err = repository.UpdateUser(ctx, user.ID, contracts.UserUpdate{Status: "active", DepartmentID: ptrString("")}, admin.ID); err != nil {
+	if _, err = repository.UpdateUser(ctx, user.ID, contracts.UserUpdate{Version: identityFixtureVersion(t, repository, ctx, "users", user.ID), Status: "active", DepartmentID: ptrString("")}, admin.ID); err != nil {
 		t.Fatal("clear department", err)
 	}
 	cleared := mustUser(t, ctx, repository, user.ID)
 	if cleared.DepartmentID != nil {
 		t.Fatal("department not cleared", cleared)
 	}
-	list, err := repository.ListUsers(ctx, "deptuser", 1, 20)
+	list, err := repository.ListUsers(ctx, platform.UserListQuery{Search: "deptuser", Page: 1, Size: 20})
 	if err != nil || list.Total != 1 || list.Items[0].DepartmentID != nil {
 		t.Fatal("list projection", list, err)
 	}

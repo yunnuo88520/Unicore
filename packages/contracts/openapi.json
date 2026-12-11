@@ -618,6 +618,16 @@
         "x-permission": "users:read; administrator only",
         "parameters": [
           {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            },
+            "description": "Search account or email."
+          },
+          {
             "name": "post_id",
             "in": "query",
             "required": false,
@@ -625,7 +635,81 @@
               "type": "string",
               "maxLength": 64
             },
-            "description": "Filter users assigned to this post."
+            "description": "Filter by assigned post."
+          },
+          {
+            "name": "role_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "description": "Filter by assigned role, including disabled roles."
+          },
+          {
+            "name": "department_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "description": "Filter by assigned department."
+          },
+          {
+            "name": "include_descendants",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "Include descendants of department_id; the actor data scope still applies."
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "active",
+                "pending",
+                "disabled"
+              ]
+            },
+            "description": "Filter by account status."
+          },
+          {
+            "name": "login_method",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "local_password",
+                "enterprise_sso"
+              ]
+            },
+            "description": "Filter by currently available credential path."
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            }
           }
         ]
       },
@@ -13395,8 +13479,75 @@
             "required": false,
             "schema": {
               "type": "string",
-              "maxLength": 255
-            }
+              "maxLength": 128
+            },
+            "description": "Search account or email."
+          },
+          {
+            "name": "post_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "description": "Filter by assigned post."
+          },
+          {
+            "name": "role_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "description": "Filter by assigned role, including disabled roles."
+          },
+          {
+            "name": "department_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "description": "Filter by assigned department."
+          },
+          {
+            "name": "include_descendants",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "Include descendants of department_id; the actor data scope still applies."
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "active",
+                "pending",
+                "disabled"
+              ]
+            },
+            "description": "Filter by account status."
+          },
+          {
+            "name": "login_method",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "local_password",
+                "enterprise_sso"
+              ]
+            },
+            "description": "Filter by currently available credential path."
           }
         ],
         "description": "Export matching records (maximum 10000). Exceeding the limit returns INVALID_INPUT; no partial workbook is returned."
@@ -18658,6 +18809,69 @@
         ],
         "description": "Owner-only summary of undeleted notes, independent of department grants. Snapshot totals include all personal notes. Daily series count notes by creation and latest edit timestamps in UTC; edits require version > 1 and count distinct surviving notes, including edits within the creation second, not an edit history. Recent entries are the latest five open notes and exclude body and attachments."
       }
+    },
+    "/api/v1/admin/users/{id}/access": {
+      "get": {
+        "operationId": "userAccess",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserAccessResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Stable error code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "AdministratorSession": []
+          },
+          {
+            "BearerToken": []
+          }
+        ],
+        "x-permission": "users:read + roles:read; scoped account",
+        "x-unicore": {
+          "profiles": [
+            "web-platform"
+          ],
+          "access": "session",
+          "permissions": [
+            "users:read",
+            "roles:read"
+          ],
+          "permissionMode": "all",
+          "superAdmin": false,
+          "csrf": false,
+          "identityRealm": "administrator",
+          "uiPage": "users"
+        },
+        "summary": "Explain effective account grants and scope",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -19165,7 +19379,8 @@
           "permissions",
           "created_at",
           "last_login_at",
-          "totp_enabled"
+          "totp_enabled",
+          "version"
         ],
         "properties": {
           "id": {
@@ -19199,7 +19414,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "description": "Assigned role ids: the administrator realm is fixed to super_admin; user accounts hold the builtin user role and/or custom roles."
+              "description": "Assigned role id; disabled assigned roles remain listed but do not contribute grants."
             }
           },
           "permissions": {
@@ -19218,10 +19433,14 @@
             "type": "boolean",
             "description": "Read-only authenticator enrollment status; no keys or recovery codes are exposed."
           },
+          "credentials_protected": {
+            "type": "boolean",
+            "description": "Read-only account-level credential protection derived from all assigned roles, including disabled roles and roles outside a PAT principal. True for super_admin or any assigned governance permission: only a super administrator may reset this account's password or change its login email through management APIs. Disabled grants remain ineffective. Consumers must treat an absent value as protected."
+          },
           "department_id": {
             "type": "string",
             "maxLength": 64,
-            "description": "Department the user belongs to; empty when unassigned. Administrator accounts never carry one."
+            "description": "Shared account department; empty when unassigned."
           },
           "menu_ids": {
             "type": "array",
@@ -19250,6 +19469,18 @@
             "maxItems": 2048,
             "uniqueItems": true
           },
+          "login_methods": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "local_password",
+                "enterprise_sso"
+              ]
+            },
+            "uniqueItems": true,
+            "description": "Credential paths the account can currently use: a stored local password and/or a linked enterprise identity. This is not the account provisioning origin."
+          },
           "post_ids": {
             "type": "array",
             "items": {
@@ -19258,6 +19489,22 @@
             },
             "maxItems": 2048,
             "uniqueItems": true
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Revision of editable account or organization fields. Updates must send the revision originally read; stale drafts return 409 and must be explicitly reloaded."
+          },
+          "department_name": {
+            "type": "string",
+            "description": "Read-only name of the assigned department, available with the scoped user resource without access to the department directory."
+          },
+          "post_names": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Read-only catalogue names parallel to post_ids."
           }
         }
       },
@@ -19362,7 +19609,8 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
-          "status"
+          "status",
+          "version"
         ],
         "properties": {
           "role": {
@@ -19408,7 +19656,12 @@
             "minItems": 1,
             "maxItems": 64,
             "uniqueItems": true,
-            "description": "Complete role assignment. Omit on update to retain existing roles. Role assignment requires roles:write."
+            "description": "Complete role assignment. Omit to preserve. Changing assignments requires super_admin."
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Revision of editable account or organization fields. Updates must send the revision originally read; stale drafts return 409 and must be explicitly reloaded."
           }
         }
       },
@@ -20512,8 +20765,12 @@
         "additionalProperties": false,
         "required": [
           "id",
+          "code",
           "name",
           "builtin",
+          "description",
+          "sort",
+          "enabled",
           "permissions",
           "user_count",
           "realm",
@@ -20522,7 +20779,9 @@
           "menu_ids",
           "action_ids",
           "operation_ids",
-          "version"
+          "version",
+          "created_at",
+          "updated_at"
         ],
         "properties": {
           "id": {
@@ -20530,11 +20789,31 @@
             "maxLength": 64,
             "description": "Builtin super_admin/user or a custom role id."
           },
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[A-Z0-9][A-Z0-9_-]*$",
+            "description": "Stable role code, normalized to uppercase and unique across both realms."
+          },
           "name": {
             "type": "string"
           },
           "builtin": {
             "type": "boolean"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Role responsibilities or scope; empty when omitted."
+          },
+          "sort": {
+            "type": "integer",
+            "description": "Stable display order after the builtin roles."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Disabled roles keep their grants and members but contribute no permissions; new assignments reject them. Builtin roles stay enabled."
           },
           "permissions": {
             "type": "array",
@@ -20603,6 +20882,12 @@
             "type": "integer",
             "minimum": 1,
             "description": "Revision of editable role fields and grants; required on updates. Membership counts do not advance this revision."
+          },
+          "created_at": {
+            "type": "integer"
+          },
+          "updated_at": {
+            "type": "integer"
           }
         }
       },
@@ -24214,6 +24499,27 @@
             "type": "string",
             "maxLength": 80
           },
+          "code": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^\\s*([A-Za-z0-9][A-Za-z0-9_-]*)?\\s*$",
+            "description": "Role code; the server normalizes it to uppercase and requires it to stay unique across both realms. Omit or leave empty on create to generate one from the id; omit or leave empty on update to keep the stored code. Builtin codes are fixed."
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Role responsibilities or scope; defaults to empty on create and keeps the stored remark on update when omitted."
+          },
+          "sort": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647,
+            "description": "Display order after the builtin roles; defaults to 0 on create and keeps the stored value on update when omitted."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Role status; defaults to enabled on create and keeps the stored value on update when omitted. Disabling revokes member sessions. Builtin roles cannot be disabled."
+          },
           "permissions": {
             "type": "array",
             "items": {
@@ -24578,7 +24884,8 @@
           "leader_name",
           "member_count",
           "created_at",
-          "updated_at"
+          "updated_at",
+          "version"
         ],
         "properties": {
           "id": {
@@ -24629,6 +24936,11 @@
           },
           "updated_at": {
             "type": "integer"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Revision of editable account or organization fields. Updates must send the revision originally read; stale drafts return 409 and must be explicitly reloaded."
           }
         }
       },
@@ -24695,8 +25007,14 @@
             "type": "string",
             "maxLength": 64,
             "description": "Informational leader name; omit on update to keep the stored name."
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Revision of editable account or organization fields. Updates must send the revision originally read; stale drafts return 409 and must be explicitly reloaded."
           }
-        }
+        },
+        "description": "Creation does not require version. Updates require a positive version matching the originally read revision."
       },
       "DepartmentResponse": {
         "type": "object",
@@ -25689,7 +26007,8 @@
           "description",
           "created_at",
           "updated_at",
-          "member_count"
+          "member_count",
+          "version"
         ],
         "properties": {
           "id": {
@@ -25723,6 +26042,11 @@
           "member_count": {
             "type": "integer",
             "description": "Number of users holding this post; computed from user_posts."
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Revision of editable account or organization fields. Updates must send the revision originally read; stale drafts return 409 and must be explicitly reloaded."
           }
         }
       },
@@ -25775,8 +26099,14 @@
           "description": {
             "type": "string",
             "maxLength": 500
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Revision of editable account or organization fields. Updates must send the revision originally read; stale drafts return 409 and must be explicitly reloaded."
           }
-        }
+        },
+        "description": "Creation does not require version. Updates require a positive version matching the originally read revision."
       },
       "PostResponse": {
         "type": "object",
@@ -29119,6 +29449,92 @@
             "type": "string"
           }
         }
+      },
+      "UserAccessScope": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "permission",
+          "all",
+          "department_ids"
+        ],
+        "properties": {
+          "permission": {
+            "type": "string"
+          },
+          "all": {
+            "type": "boolean"
+          },
+          "department_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "UserAccess": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "user",
+          "roles",
+          "scopes",
+          "login_allowed",
+          "user_navigation",
+          "administrator_navigation"
+        ],
+        "properties": {
+          "user": {
+            "$ref": "#/components/schemas/User"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Role"
+            }
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UserAccessScope"
+            }
+          },
+          "login_allowed": {
+            "type": "boolean",
+            "description": "Active account in an effectively enabled department; additional credential/MFA rules still apply."
+          },
+          "user_navigation": {
+            "$ref": "#/components/schemas/Navigation"
+          },
+          "administrator_navigation": {
+            "$ref": "#/components/schemas/Navigation"
+          }
+        }
+      },
+      "UserAccessResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "message",
+          "data",
+          "request_id"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/UserAccess"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
       }
     },
     "securitySchemes": {
@@ -29395,6 +29811,10 @@
     "POST_IN_USE": {
       "status": 409,
       "message": "岗位仍有成员引用，请先调整成员归属"
+    },
+    "ROLE_CODE_CONFLICT": {
+      "status": 409,
+      "message": "角色编码已被使用，请改用其他编码"
     },
     "TASK_BUILTIN_IMMUTABLE": {
       "status": 409,

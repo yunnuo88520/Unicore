@@ -251,7 +251,7 @@ function pruneFeatureSurfaces(root) {
     .replace('\t"github.com/yunnuo/unicore/internal/edition"\n', '')
     .replace('\n\t\tif !edition.Notes && (strings.Contains(key, "/notes")) {\n\t\t\tcontinue\n\t\t}\n', '\n'));
   replace(root, 'migrations/README.md', [
-    ['当前包含 core 的 @1–@2、platform 的 @1–@3 与 module.notes 的 @1，共十八份三方言 SQL；', '当前包含 core 的 @1–@2 与 platform 的 @1–@3，共十五份三方言 SQL；'],
+    ['当前包含 core 的 @1–@2、platform 的 @1–@6 与 module.notes 的 @1，共二十七份三方言 SQL；', '当前包含 core 的 @1–@2 与 platform 的 @1–@6，共二十四份三方言 SQL；'],
     ['| module.notes | web-platform / web-standalone / desktop（Notes edition 开启时） | 1 |\n', ''],
     ['pnpm test:migrations\n', ''],
   ]);

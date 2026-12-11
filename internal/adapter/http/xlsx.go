@@ -95,9 +95,15 @@ func mountXlsx(api chi.Router, config Config) {
 			webError(w, err)
 			return
 		}
+		query, err := userListQuery(r, 1, 50)
+		if err != nil {
+			webError(w, err)
+			return
+		}
 		count := 0
 		for page := 1; ; page++ {
-			list, err := identity.Store.ListUsersScoped(r.Context(), actor.User, r.URL.Query().Get("search"), page, 50)
+			query.Page = page
+			list, err := identity.Store.ListUsersScoped(r.Context(), actor.User, query)
 			if err != nil {
 				webError(w, err)
 				return

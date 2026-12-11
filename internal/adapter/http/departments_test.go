@@ -59,7 +59,7 @@ func TestDepartmentProfileHTTPBoundary(t *testing.T) {
 
 	// Disabling the parent makes the subtree unavailable for new children and
 	// members; the HTTP layer carries the dedicated disabled-department code.
-	w = request("PUT", "/api/v1/admin/departments/"+root.ID, map[string]any{
+	w = request("PUT", "/api/v1/admin/departments/"+root.ID, map[string]any{"version": 1,
 		"name": "总部", "code": "HQ", "enabled": false,
 	}, adminCookie, adminCSRF)
 	if w.Code != http.StatusOK {

@@ -21,7 +21,7 @@ func (r *Repository) ChangePassword(ctx context.Context, id, expected, next stri
 	if status != "active" || !platform.Equal(hash, expected) {
 		return platform.ErrCredentials
 	}
-	if _, err = r.exec(ctx, tx, "UPDATE unicore_users SET password_hash=?,updated_at=? WHERE id=?", next, time.Now().Unix(), id); err != nil {
+	if _, err = r.exec(ctx, tx, "UPDATE unicore_users SET password_hash=?,updated_at=?,version=version+1 WHERE id=?", next, time.Now().Unix(), id); err != nil {
 		return err
 	}
 	if _, err = r.exec(ctx, tx, "DELETE FROM unicore_sessions WHERE user_id=?", id); err != nil {

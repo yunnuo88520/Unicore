@@ -61,14 +61,14 @@ test('builtin user scope is read-only while its copy can select a custom scope',
   await page.getByRole('button', { name: '编辑角色 用户', exact: true }).click();
   const editor = page.getByRole('dialog', { name: '编辑角色', exact: true });
   await expect(editor.getByLabel('角色名称', { exact: true })).toBeDisabled();
-  await expect(editor.getByRole('combobox', { name: '数据范围', exact: true })).toBeDisabled();
-  await expect(editor.getByRole('combobox', { name: '数据范围', exact: true })).toContainText('仅本人');
+  await expect(editor.getByRole('radio', { name: '仅本人', exact: true })).toBeDisabled();
+  await expect(editor.getByRole('radio', { name: '仅本人', exact: true })).toBeChecked();
   await expect(editor.getByText('内置用户角色的数据范围固定为仅本人；复制为自定义角色后可调整。', { exact: true })).toBeVisible();
   await page.screenshot({ path: info.outputPath('builtin-user-scope.png'), fullPage: true });
   await editor.getByRole('button', { name: '取消', exact: true }).click();
   await page.getByRole('button', { name: '复制角色 用户', exact: true }).click();
   const copy = page.getByRole('dialog', { name: '新建角色', exact: true });
-  await expect(copy.getByRole('combobox', { name: '数据范围', exact: true })).toBeEnabled();
+  await expect(copy.getByRole('radio', { name: '全部', exact: true })).toBeEnabled();
   await copy.getByLabel('角色名称', { exact: true }).fill('Custom user copy');
   await chooseOption(page, '数据范围', '全部', copy);
   await copy.getByRole('button', { name: '保存', exact: true }).click();
@@ -108,7 +108,7 @@ for (const kind of ['management', 'api-only'] as const) {
       await expect(dialog.getByRole('checkbox', { name: 'listUsers', exact: true })).toBeChecked();
       await expect(dialog.getByRole('checkbox', { name: 'createUser', exact: true })).not.toBeChecked();
     } else {
-      await dialog.getByRole('button', { name: /^高级/ }).click();
+      await dialog.getByRole('tab', { name: /^高级/ }).click();
       await dialog.getByRole('textbox', { name: '按名称筛选', exact: true }).fill('listFiles');
       await dialog.getByRole('checkbox', { name: 'listFiles', exact: true }).check();
       await expect(dialog.getByRole('checkbox', { name: '读取文件', exact: true })).toBeChecked();

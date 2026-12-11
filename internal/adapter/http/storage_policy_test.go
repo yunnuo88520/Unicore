@@ -86,7 +86,7 @@ func TestFileAccessAndRoleOmittedUpdate(t *testing.T) {
 	if viewerID == "" {
 		t.Fatal("viewer role missing", role.Data)
 	}
-	if w := request("PATCH", "/api/v1/admin/users/"+member.ID, contracts.UserUpdate{Role: rolePtr(viewerID), Status: "active"}, adminCookie, adminCSRF); w.Code != 200 {
+	if w := request("PATCH", "/api/v1/admin/users/"+member.ID, contracts.UserUpdate{Version: 1, Role: rolePtr(viewerID), Status: "active"}, adminCookie, adminCSRF); w.Code != 200 {
 		t.Fatal("role assignment", w.Code, w.Body.String())
 	}
 	// The assignment revoked the member session issued before the change.
@@ -108,7 +108,7 @@ func TestFileAccessAndRoleOmittedUpdate(t *testing.T) {
 	}
 	// The status-only update (role omitted) keeps the assignments; the list
 	// echoes the real role ids and the refusal persists.
-	if w := request("PATCH", "/api/v1/admin/users/"+member.ID, map[string]any{"status": "active"}, adminCookie, adminCSRF); w.Code != 200 {
+	if w := request("PATCH", "/api/v1/admin/users/"+member.ID, map[string]any{"version": 2, "status": "active"}, adminCookie, adminCSRF); w.Code != 200 {
 		t.Fatal("role omitted update", w.Code, w.Body.String())
 	}
 	w := request("GET", "/api/v1/admin/users?search=member", nil, adminCookie, "")
@@ -130,7 +130,7 @@ func TestFileAccessAndRoleOmittedUpdate(t *testing.T) {
 		t.Fatal("files:access restored unexpectedly", w.Code, w.Body.String())
 	}
 	// Restoring the builtin role reopens the user file surface.
-	if w := request("PATCH", "/api/v1/admin/users/"+member.ID, contracts.UserUpdate{Role: rolePtr("user"), Status: "active"}, adminCookie, adminCSRF); w.Code != 200 {
+	if w := request("PATCH", "/api/v1/admin/users/"+member.ID, contracts.UserUpdate{Version: 3, Role: rolePtr("user"), Status: "active"}, adminCookie, adminCSRF); w.Code != 200 {
 		t.Fatal("role restore", w.Code, w.Body.String())
 	}
 	memberCookie, _ = session(false, member)

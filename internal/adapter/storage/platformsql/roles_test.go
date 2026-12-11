@@ -98,7 +98,7 @@ func exerciseUserRoles(t *testing.T, ctx context.Context, store *sqlstore.Store,
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = r.UpdateUser(ctx, member.ID, contracts.UserUpdate{Role: rolePtr(role.ID), Status: "active"}, admin.ID); err != nil {
+	if _, err = r.UpdateUser(ctx, member.ID, contracts.UserUpdate{Version: identityFixtureVersion(t, r, ctx, "users", member.ID), Role: rolePtr(role.ID), Status: "active"}, admin.ID); err != nil {
 		t.Fatal("custom role assignment", err)
 	}
 	account, err = r.FindAccount(ctx, member.Username)
@@ -119,7 +119,7 @@ func exerciseUserRoles(t *testing.T, ctx context.Context, store *sqlstore.Store,
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = r.UpdateUser(ctx, member.ID, contracts.UserUpdate{Status: "disabled"}, admin.ID); err != nil {
+	if _, err = r.UpdateUser(ctx, member.ID, contracts.UserUpdate{Version: identityFixtureVersion(t, r, ctx, "users", member.ID), Status: "disabled"}, admin.ID); err != nil {
 		t.Fatal("role omitted disable", err)
 	}
 	if _, err = identity.Session(ctx, token); !errors.Is(err, platform.ErrCredentials) {
@@ -129,7 +129,7 @@ func exerciseUserRoles(t *testing.T, ctx context.Context, store *sqlstore.Store,
 	if err != nil || account.User.Status != "disabled" || len(account.User.Roles) != 2 {
 		t.Fatal("role omitted update lost assignments", account.User.Roles, err)
 	}
-	if _, err = r.UpdateUser(ctx, member.ID, contracts.UserUpdate{Status: "active"}, admin.ID); err != nil {
+	if _, err = r.UpdateUser(ctx, member.ID, contracts.UserUpdate{Version: identityFixtureVersion(t, r, ctx, "users", member.ID), Status: "active"}, admin.ID); err != nil {
 		t.Fatal(err)
 	}
 	account, err = r.FindAccount(ctx, member.Username)
@@ -142,10 +142,10 @@ func exerciseUserRoles(t *testing.T, ctx context.Context, store *sqlstore.Store,
 	if err != nil || len(adminAccount.User.Roles) != 1 || adminAccount.User.Roles[0] != "super_admin" {
 		t.Fatal("administrator role echo", adminAccount.User.Roles, err)
 	}
-	if _, err = admins.UpdateUser(ctx, admin.ID, contracts.UserUpdate{Status: "active"}, admin.ID); err != nil {
+	if _, err = admins.UpdateUser(ctx, admin.ID, contracts.UserUpdate{Version: identityFixtureVersion(t, admins, ctx, "users", admin.ID), Status: "active"}, admin.ID); err != nil {
 		t.Fatal("administrator role omitted update", err)
 	}
-	if _, err = admins.UpdateUser(ctx, admin.ID, contracts.UserUpdate{Role: rolePtr("user"), Status: "active"}, admin.ID); !errors.Is(err, platform.ErrLastAdmin) {
+	if _, err = admins.UpdateUser(ctx, admin.ID, contracts.UserUpdate{Version: identityFixtureVersion(t, admins, ctx, "users", admin.ID), Role: rolePtr("user"), Status: "active"}, admin.ID); !errors.Is(err, platform.ErrLastAdmin) {
 		t.Fatal("last super administrator demoted", err)
 	}
 }
@@ -214,7 +214,7 @@ func exerciseAdministratorRoles(t *testing.T, ctx context.Context, store *sqlsto
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = admins.UpdateUser(ctx, account.ID, contracts.UserUpdate{Role: rolePtr(second.ID), Status: "active"}, admin.ID); err != nil {
+	if _, err = admins.UpdateUser(ctx, account.ID, contracts.UserUpdate{Version: identityFixtureVersion(t, admins, ctx, "users", account.ID), Role: rolePtr(second.ID), Status: "active"}, admin.ID); err != nil {
 		t.Fatal("role replacement", err)
 	}
 	replaced, err := admins.FindAccount(ctx, "restricted")
@@ -266,15 +266,15 @@ func exerciseAdministratorRoles(t *testing.T, ctx context.Context, store *sqlsto
 
 	// The last active super_admin stays protected while restricted
 	// administrators exist: they never count toward the guard.
-	if _, err = admins.UpdateUser(ctx, admin.ID, contracts.UserUpdate{Status: "disabled"}, admin.ID); !errors.Is(err, platform.ErrLastAdmin) {
+	if _, err = admins.UpdateUser(ctx, admin.ID, contracts.UserUpdate{Version: identityFixtureVersion(t, admins, ctx, "users", admin.ID), Status: "disabled"}, admin.ID); !errors.Is(err, platform.ErrLastAdmin) {
 		t.Fatal("restricted administrators must not satisfy the guard", err)
 	}
-	if _, err = admins.UpdateUser(ctx, admin.ID, contracts.UserUpdate{Role: rolePtr(restricted.ID), Status: "active"}, admin.ID); !errors.Is(err, platform.ErrLastAdmin) {
+	if _, err = admins.UpdateUser(ctx, admin.ID, contracts.UserUpdate{Version: identityFixtureVersion(t, admins, ctx, "users", admin.ID), Role: rolePtr(restricted.ID), Status: "active"}, admin.ID); !errors.Is(err, platform.ErrLastAdmin) {
 		t.Fatal("last super admin role conversion", err)
 	}
 
 	// A restricted administrator is disposable; the last active super_admin is not.
-	if _, err = admins.UpdateUser(ctx, account.ID, contracts.UserUpdate{Status: "disabled"}, admin.ID); err != nil {
+	if _, err = admins.UpdateUser(ctx, account.ID, contracts.UserUpdate{Version: identityFixtureVersion(t, admins, ctx, "users", account.ID), Status: "disabled"}, admin.ID); err != nil {
 		t.Fatal("restricted disable", err)
 	}
 }

@@ -124,7 +124,7 @@ export async function installStandalone(instance: Instance) {
 // Bootstrap from the browser's own session: page.request shares the page's
 // cookie jar, so its CSRF token matches the requests made through it.
 export async function pageBoot(page: Page, url: string) {
-  return (await (await page.request.get(`${url}/api/v1/admin/bootstrap`, { headers: {} })).json()).data as { csrf_token: string; current_user: { id: string } };
+  return (await (await page.request.get(`${url}/api/v1/admin/bootstrap`, { headers: {} })).json()).data as { csrf_token: string; current_user: { id: string; version: number } };
 }
 
 export function captchaAnswer(image: string) {

@@ -124,7 +124,7 @@ func (r *Repository) resolveDataScope(ctx context.Context, q sqlstore.Runner, us
 	own, below := false, false
 	for _, roleID := range user.Roles {
 		var scope string
-		err := r.Store.Row(ctx, q, "SELECT data_scope FROM unicore_roles WHERE id=? AND EXISTS (SELECT 1 FROM unicore_role_permissions WHERE role_id=? AND permission_id=?)", roleID, roleID, permission).Scan(&scope)
+		err := r.Store.Row(ctx, q, "SELECT data_scope FROM unicore_roles WHERE id=? AND enabled=1 AND EXISTS (SELECT 1 FROM unicore_role_permissions WHERE role_id=? AND permission_id=?)", roleID, roleID, permission).Scan(&scope)
 		if err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
 				continue
@@ -328,7 +328,7 @@ func (r *Repository) checkDestination(ctx context.Context, q sqlstore.Runner, ac
 	}
 	for _, role := range actor.Roles {
 		var scope string
-		err := r.Store.Row(ctx, q, "SELECT data_scope FROM unicore_roles WHERE id=? AND EXISTS (SELECT 1 FROM unicore_role_permissions WHERE role_id=? AND permission_id=?)", role, role, permission).Scan(&scope)
+		err := r.Store.Row(ctx, q, "SELECT data_scope FROM unicore_roles WHERE id=? AND enabled=1 AND EXISTS (SELECT 1 FROM unicore_role_permissions WHERE role_id=? AND permission_id=?)", role, role, permission).Scan(&scope)
 		if errors.Is(err, sql.ErrNoRows) {
 			continue
 		}

@@ -132,6 +132,8 @@ func webError(w http.ResponseWriter, err error) {
 		code = "ENTITY_CONFLICT"
 	case errors.Is(err, platform.ErrPostConflict):
 		code = "POST_CONFLICT"
+	case errors.Is(err, platform.ErrRoleConflict):
+		code = "ROLE_CODE_CONFLICT"
 	case errors.Is(err, platform.ErrDepartmentInUse):
 		code = "DEPARTMENT_IN_USE"
 	case errors.Is(err, platform.ErrDepartmentConflict):
@@ -482,6 +484,12 @@ func super(user contracts.User) bool {
 	return platform.IsSuper(user)
 }
 
+func validUserListFilters(status, loginMethod string) bool {
+	statusOK := status == "" || status == "active" || status == "pending" || status == "disabled"
+	loginOK := loginMethod == "" || loginMethod == "local_password" || loginMethod == "enterprise_sso"
+	return statusOK && loginOK
+}
+
 func mountWeb(api chi.Router, config Config) {
 	mountBranding(api, config)
 	mountStorage(api, config)
@@ -576,13 +584,13 @@ func mountWeb(api chi.Router, config Config) {
 			if size < 1 || size > 50 {
 				size = 20
 			}
-			search := r.URL.Query().Get("search")
-			if len(search) > 128 {
-				webError(w, platform.ErrInput)
+			query, err := userListQuery(r, page, size)
+			if err != nil {
+				webError(w, err)
 				return
 			}
 			identity := manager.Identity(administrators)
-			data, err := identity.Store.ListUsersScoped(r.Context(), actor.User, search, page, size, r.URL.Query().Get("post_id"))
+			data, err := identity.Store.ListUsersScoped(r.Context(), actor.User, query)
 			if err != nil {
 				webError(w, err)
 				return
@@ -633,6 +641,19 @@ func mountWeb(api chi.Router, config Config) {
 		// contract declares it for /admin/users only, so the administrator
 		// alias never mounts it and an undeclared route would fail closed.
 		if !administrators {
+			api.Get(path+"/{id}/access", func(w http.ResponseWriter, r *http.Request) {
+				actor, ok := require(manager, w, r, "users:read")
+				if !ok {
+					return
+				}
+				identity := manager.Identity(false)
+				data, err := identity.Store.UserAccess(r.Context(), chi.URLParam(r, "id"), actor.User.ID)
+				if err != nil {
+					webError(w, err)
+					return
+				}
+				success(w, data)
+			})
 			api.Post(path+"/{id}/password", func(w http.ResponseWriter, r *http.Request) {
 				actor, ok := require(manager, w, r, "users:credentials:write")
 				if !ok {
@@ -715,4 +736,21 @@ func mountWeb(api chi.Router, config Config) {
 			success(w, data)
 		})
 	}
+}
+
+// userListQuery is shared by account pages and XLSX exports. Both paths retain
+// the same data-scope filtering in ListUsersScoped.
+func userListQuery(r *http.Request, page, size int) (platform.UserListQuery, error) {
+	values := r.URL.Query()
+	query := platform.UserListQuery{Search: values.Get("search"), Page: page, Size: size, RoleID: values.Get("role_id"), PostID: values.Get("post_id"), DepartmentID: values.Get("department_id"), Status: values.Get("status"), LoginMethod: values.Get("login_method")}
+	if value := values.Get("include_descendants"); value != "" {
+		if value != "true" && value != "false" {
+			return query, platform.ErrInput
+		}
+		query.IncludeDescendants = value == "true"
+	}
+	if len(query.Search) > 128 || len(query.RoleID) > 64 || len(query.PostID) > 64 || len(query.DepartmentID) > 64 || !validUserListFilters(query.Status, query.LoginMethod) {
+		return query, platform.ErrInput
+	}
+	return query, nil
 }

@@ -35,7 +35,7 @@ func exercisePersonal(t *testing.T, ctx context.Context, store *sqlstore.Store, 
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err = r.UpdateUser(ctx, user.ID, contracts.UserUpdate{Role: &role.ID, Status: "active"}, admin.ID); err != nil {
+			if _, err = r.UpdateUser(ctx, user.ID, contracts.UserUpdate{Version: identityFixtureVersion(t, r, ctx, "users", user.ID), Role: &role.ID, Status: "active"}, admin.ID); err != nil {
 				t.Fatal(err)
 			}
 		}

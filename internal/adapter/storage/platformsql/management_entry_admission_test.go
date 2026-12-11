@@ -69,7 +69,7 @@ func TestManagementEmailAndOIDCAdmission(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = repo.UpdateUser(ctx, member.ID, contracts.UserUpdate{Role: rolePtr(role.ID), Status: "active"}, owner.ID); err != nil {
+	if _, err = repo.UpdateUser(ctx, member.ID, contracts.UserUpdate{Version: identityFixtureVersion(t, repo, ctx, "users", member.ID), Role: rolePtr(role.ID), Status: "active"}, owner.ID); err != nil {
 		t.Fatal(err)
 	}
 	allowedChallenge := platform.EmailChallenge{ID: platform.Token(), Purpose: "login", Digest: platform.Hash("654321"), Payload: "sealed", Created: now + 61, Expires: now + 661}

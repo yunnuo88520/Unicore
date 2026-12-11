@@ -40,6 +40,8 @@ var (
 	ErrPostInUse = errors.New("post still has members")
 	// ErrPostConflict marks a duplicate post code distinct from account conflicts.
 	ErrPostConflict = errors.New("post code already exists")
+	// ErrRoleConflict marks a duplicate role code distinct from account conflicts.
+	ErrRoleConflict = errors.New("role code already exists")
 	// ErrMenuRolePermissionMissing refuses a menu role assignment for a role
 	// that does not hold the page's permission point: menu edits configure
 	// visibility only and never widen authorization (ADR-0050).

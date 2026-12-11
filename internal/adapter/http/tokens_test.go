@@ -267,12 +267,12 @@ func TestTokensFollowAccountLifecycle(t *testing.T) {
 				}
 			case "disabled":
 				status := "disabled"
-				if _, err := f.identity.Store.UpdateUser(ctx, f.user.ID, contracts.UserUpdate{Status: status}, f.admin.ID); err != nil {
+				if _, err := f.identity.Store.UpdateUser(ctx, f.user.ID, contracts.UserUpdate{Version: 1, Status: status}, f.admin.ID); err != nil {
 					t.Fatal(err)
 				}
 			case "role":
 				roles := []string{"user"}
-				if _, err := f.identity.Store.UpdateUser(ctx, f.user.ID, contracts.UserUpdate{Status: "active", RoleIds: &roles}, f.admin.ID); err != nil {
+				if _, err := f.identity.Store.UpdateUser(ctx, f.user.ID, contracts.UserUpdate{Version: 1, Status: "active", RoleIds: &roles}, f.admin.ID); err != nil {
 					t.Fatal(err)
 				}
 			case "device":
@@ -462,7 +462,7 @@ func TestPersonalTokenSingleRoleAndBrowserOnlyAdministration(t *testing.T) {
 		t.Fatal(err)
 	}
 	roles := []string{"user", read.ID}
-	user, err := f.identity.Store.UpdateUser(ctx, f.user.ID, contracts.UserUpdate{Status: "active", RoleIds: &roles}, f.admin.ID)
+	user, err := f.identity.Store.UpdateUser(ctx, f.user.ID, contracts.UserUpdate{Version: 1, Status: "active", RoleIds: &roles}, f.admin.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -508,7 +508,7 @@ func TestExpiredPersonalTokenRenewalKeepsSecurityAnchor(t *testing.T) {
 	tokenData[any](t, f.request("POST", "/account/tokens/"+pat.Credential.ID+"/renew", contracts.PersonalTokenRenewInput{ExpiresInDays: 1}, "", f.userRaw, true), 200)
 	tokenData[any](t, f.request("GET", "/notes", nil, pat.Token, "", false), 200)
 	status := "disabled"
-	if _, err := f.identity.Store.UpdateUser(ctx, f.user.ID, contracts.UserUpdate{Status: status}, f.admin.ID); err != nil {
+	if _, err := f.identity.Store.UpdateUser(ctx, f.user.ID, contracts.UserUpdate{Version: 1, Status: status}, f.admin.ID); err != nil {
 		t.Fatal(err)
 	}
 	// A super administrator can still revoke retained records of a disabled owner.
@@ -546,8 +546,8 @@ func TestPersonalTokenAdministrativeDataScope(t *testing.T) {
 	if full.Total < 3 {
 		t.Fatal("cookie lost multi-role scope", full)
 	}
-	tokenData[any](t, f.request("PATCH", "/admin/users/"+f.user.ID, contracts.UserUpdate{Status: "active"}, pat.Token, "", false), 403)
-	tokenData[any](t, f.request("PATCH", "/admin/users/"+f.user.ID, contracts.UserUpdate{Status: "active"}, "", raw, true), 200)
+	tokenData[any](t, f.request("PATCH", "/admin/users/"+f.user.ID, contracts.UserUpdate{Version: 1, Status: "active"}, pat.Token, "", false), 403)
+	tokenData[any](t, f.request("PATCH", "/admin/users/"+f.user.ID, contracts.UserUpdate{Version: 1, Status: "active"}, "", raw, true), 200)
 	tokenData[any](t, f.request("POST", "/admin/users", contracts.UserCreate{Username: "forbidden", Email: "forbidden@example.test", Password: "test-password-strong", Role: "user"}, pat.Token, "", false), 403)
 }
 

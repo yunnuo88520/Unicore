@@ -24,7 +24,7 @@ func (r *Repository) RecoverPassword(ctx context.Context, username, next string)
 	if err = r.row(ctx, tx, "SELECT id FROM unicore_users WHERE username=?", username).Scan(&id); err != nil {
 		return errors.New("administrator not found")
 	}
-	if _, err = r.exec(ctx, tx, "UPDATE unicore_users SET password_hash=?,updated_at=? WHERE id=?", next, time.Now().Unix(), id); err != nil {
+	if _, err = r.exec(ctx, tx, "UPDATE unicore_users SET password_hash=?,updated_at=?,version=version+1 WHERE id=?", next, time.Now().Unix(), id); err != nil {
 		return err
 	}
 	if _, err = r.exec(ctx, tx, "DELETE FROM unicore_session_details WHERE user_id=?", id); err != nil {

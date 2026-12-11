@@ -25,10 +25,11 @@ const permissions = [
 
 const rolesPayload = () => ({
   items: [
-    { id: 'super_admin', name: '超级管理员', version: 4, builtin: true, permissions: ['roles:write'], user_count: 1, realm: 'administrator', data_scope: 'all', menu_ids: [], action_ids: [], operation_ids: [], authorization_initialized: true },
-    { id: 'ops-admin', name: '内容运营', version: 4, builtin: false, permissions: ['users:read'], user_count: 2, realm: 'administrator', data_scope: 'self', menu_ids: ['n-users'], action_ids: [], operation_ids: ['listUsers'], authorization_initialized: true },
-    { id: 'user', name: '用户', version: 4, builtin: true, permissions: ['files:access'], user_count: 5, realm: 'user', data_scope: 'self', menu_ids: [], action_ids: [], operation_ids: [], authorization_initialized: true },
-    { id: 'recorder', name: '记录员', version: 4, builtin: false, permissions: ['notes:access'], user_count: 3, realm: 'user', data_scope: 'custom', department_ids: ['d1'], menu_ids: ['n-notes'], action_ids: ['n-act-notes'], operation_ids: ['listNotes'], authorization_initialized: true },
+    { id: 'super_admin', code: 'SUPER_ADMIN', name: '超级管理员', description: '系统内置超级管理员', sort: 0, enabled: true, version: 4, builtin: true, permissions: ['roles:write'], user_count: 1, realm: 'administrator', data_scope: 'all', menu_ids: [], action_ids: [], operation_ids: [], created_at: 1, updated_at: 1, authorization_initialized: true },
+    { id: 'ops-admin', code: 'OPS_ADMIN', name: '内容运营', description: '内容运营与用户查看', sort: 2, enabled: true, version: 4, builtin: false, permissions: ['users:read'], user_count: 2, realm: 'administrator', data_scope: 'self', menu_ids: ['n-users'], action_ids: [], operation_ids: ['listUsers'], created_at: 2, updated_at: 2, authorization_initialized: true },
+    { id: 'user', code: 'USER', name: '用户', description: '', sort: 1, enabled: true, version: 4, builtin: true, permissions: ['files:access'], user_count: 5, realm: 'user', data_scope: 'self', menu_ids: [], action_ids: [], operation_ids: [], created_at: 1, updated_at: 1, authorization_initialized: true },
+    { id: 'recorder', code: 'RECORDER', name: '记录员', description: '记录与导出笔记', sort: 3, enabled: true, version: 4, builtin: false, permissions: ['notes:access'], user_count: 3, realm: 'user', data_scope: 'custom', department_ids: ['d1'], menu_ids: ['n-notes'], action_ids: ['n-act-notes'], operation_ids: ['listNotes'], created_at: 3, updated_at: 3, authorization_initialized: true },
+    { id: 'archived', code: 'ARCHIVED', name: '归档角色', description: '暂停使用', sort: 4, enabled: false, version: 2, builtin: false, permissions: [], user_count: 0, realm: 'user', data_scope: 'self', menu_ids: [], action_ids: [], operation_ids: [], created_at: 4, updated_at: 4, authorization_initialized: true },
   ],
   permissions,
 });
@@ -91,9 +92,9 @@ async function submitEditor(dialog: HTMLElement) {
   if (confirm) await userEvent.click(confirm);
 }
 
-// The advanced permission-point catalogue stays collapsed below the tree.
+// The advanced authorization tab carries raw API and permission-point grants.
 async function openAdvanced(dialog: HTMLElement) {
-  await userEvent.click(within(dialog).getByRole('button', { name: /高级/ }));
+  await userEvent.click(within(dialog).getByRole('tab', { name: '高级授权' }));
   return within(dialog).getByRole('group', { name: '权限点' });
 }
 
@@ -364,11 +365,10 @@ it('exposes the five user data scopes with a department tree for the custom scop
   const dialog = await openEditor('新建角色');
   const scope = within(dialog).getByLabelText('数据范围');
   expect(scope).toHaveTextContent('仅本人');
-  await userEvent.click(scope);
-  expect(screen.getAllByRole('option').map(option => option.textContent)).toEqual(['仅本人', '本部门', '本部门及以下', '自定义', '全部']);
+  expect(within(dialog).getAllByRole('radio').map(radio => radio.getAttribute('aria-label'))).toEqual(['全部', '本部门及以下', '本部门', '仅本人', '自定义']);
   // The department tree only opens for the custom scope.
   expect(within(dialog).queryByRole('group', { name: '自定义部门范围' })).toBeNull();
-  await userEvent.click(screen.getByRole('option', { name: '自定义' }));
+  await userEvent.click(within(dialog).getByRole('radio', { name: '自定义' }));
   const tree = within(dialog).getByRole('group', { name: '自定义部门范围' });
   await userEvent.click(within(tree).getByRole('checkbox', { name: '前端组' }));
   expect(within(tree).getByRole('checkbox', { name: '研发部' })).not.toBeChecked();
@@ -404,8 +404,7 @@ it('echoes a saved custom scope with its department selection when editing', asy
   expect(within(dialog).getByLabelText('数据范围')).toHaveTextContent('自定义');
   expect(within(dialog).getByRole('checkbox', { name: '前端组' })).toBeChecked();
   // Switching away from custom empties the department selection in the payload.
-  await userEvent.click(within(dialog).getByLabelText('数据范围'));
-  await userEvent.click(screen.getByRole('option', { name: '仅本人' }));
+  await userEvent.click(within(dialog).getByRole('radio', { name: '仅本人' }));
   await submitEditor(dialog);
   await vi.waitFor(() => expect(updateRole).toHaveBeenCalledWith('recorder', expect.objectContaining({ data_scope: 'self', department_ids: [] })));
 });
@@ -484,12 +483,12 @@ it('locks builtin user scope but leaves copies editable and omits create version
   mount(metadata(['roles:read', 'roles:write']), baseWeb({ createRole }));
   await userEvent.click(await screen.findByRole('button', { name: '编辑角色 用户' }));
   const edit = screen.getByRole('dialog', { name: '编辑角色' });
-  expect(within(edit).getByLabelText('数据范围')).toBeDisabled();
+  expect(within(edit).getByRole('radio', { name: '仅本人' })).toBeDisabled();
   expect(within(edit).getByLabelText('数据范围')).toHaveTextContent('仅本人');
   await userEvent.click(within(edit).getByRole('button', { name: '取消' }));
   await userEvent.click(screen.getByRole('button', { name: '复制角色 用户' }));
   const copy = screen.getByRole('dialog', { name: '新建角色' });
-  expect(within(copy).getByLabelText('数据范围')).toBeEnabled();
+  expect(within(copy).getByRole('radio', { name: '全部' })).toBeEnabled();
   await submitEditor(copy);
   await vi.waitFor(() => expect(createRole).toHaveBeenCalled());
   expect(createRole.mock.calls[0][0]).not.toHaveProperty('version');
@@ -558,4 +557,63 @@ it('asks for confirmation before saving a role without page grants and keeps the
   await userEvent.click(within(dialog).getByRole('button', { name: '保存' }));
   await userEvent.click(within(document.body).getByRole('button', { name: '仍然保存' }));
   await vi.waitFor(() => expect(createRole).toHaveBeenCalled());
+});
+
+it('confirms a role disable and missing pages once each before saving', async () => {
+  const payload = rolesPayload();
+  payload.items = payload.items.map(role => role.id === 'recorder' ? { ...role, menu_ids: [], action_ids: [], operation_ids: [] } : role);
+  const updateRole = vi.fn().mockResolvedValue({});
+  mount(metadata(['roles:read', 'roles:write']), baseWeb({ roles: vi.fn().mockResolvedValue(payload), updateRole }));
+  const editor = await openEditor('编辑角色 记录员');
+  await userEvent.click(within(editor).getByRole('switch', { name: '角色状态' }));
+  await userEvent.click(within(editor).getByRole('button', { name: '保存' }));
+  const disable = screen.getByRole('alertdialog', { name: '停用角色' });
+  expect(updateRole).not.toHaveBeenCalled();
+  await userEvent.click(within(disable).getByRole('button', { name: '确认停用' }));
+  const noPages = screen.getByRole('alertdialog', { name: '保存无页面授权的角色？' });
+  expect(updateRole).not.toHaveBeenCalled();
+  await userEvent.click(within(noPages).getByRole('button', { name: '仍然保存' }));
+  await vi.waitFor(() => expect(updateRole).toHaveBeenCalledExactlyOnceWith('recorder', expect.objectContaining({ enabled: false, version: 4 })));
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+});
+
+it('filters the role catalogue by name/code/description and status', async () => {
+  mount(metadata(['roles:read', 'roles:write']), baseWeb());
+  await screen.findByText('记录员');
+  const search = screen.getByPlaceholderText('搜索角色名称 / 编码');
+  await userEvent.type(search, 'ARCHIVED');
+  expect(screen.queryByText('记录员')).toBeNull();
+  expect(screen.getByText('归档角色')).toBeVisible();
+  await userEvent.clear(search);
+  await userEvent.click(screen.getByLabelText('筛选角色状态'));
+  await userEvent.click(screen.getByRole('option', { name: '已停用' }));
+  expect(screen.getByText('归档角色')).toBeVisible();
+  expect(screen.queryByText('记录员')).toBeNull();
+});
+
+it('edits catalog metadata and confirms a versioned disable from the row', async () => {
+  const updateRole = vi.fn().mockImplementation((id: string, input: Record<string, unknown>) => Promise.resolve({ ...input, id, builtin: false }));
+  mount(metadata(['roles:read', 'roles:write']), baseWeb({ updateRole }));
+  await screen.findByText('记录员');
+  const dialog = await openEditor('编辑角色 记录员');
+  expect(within(dialog).getByLabelText('角色编码')).toHaveValue('RECORDER');
+  expect(within(dialog).getByLabelText('角色说明')).toHaveValue('记录与导出笔记');
+  await userEvent.clear(within(dialog).getByLabelText('角色编码'));
+  await userEvent.type(within(dialog).getByLabelText('角色编码'), 'recorder2');
+  await userEvent.clear(within(dialog).getByLabelText('角色说明'));
+  await userEvent.type(within(dialog).getByLabelText('角色说明'), '审计记录');
+  await userEvent.clear(within(dialog).getByLabelText('排序'));
+  await userEvent.type(within(dialog).getByLabelText('排序'), '9');
+  await submitEditor(dialog);
+  await vi.waitFor(() => expect(updateRole).toHaveBeenCalledWith('recorder', expect.objectContaining({
+    code: 'RECORDER2', description: '审计记录', sort: 9, enabled: true, version: 4,
+  })));
+  const row = screen.getByRole('row', { name: /记录员/ });
+  await userEvent.click(within(row).getByRole('switch', { name: '点击停用角色 记录员' }));
+  const confirm = await screen.findByRole('alertdialog', { name: '停用角色' });
+  expect(within(confirm).getByText('停用角色「记录员」后，该角色不再提供权限，3 位成员的登录会话将失效；角色配置与成员关系会保留。')).toBeVisible();
+  await userEvent.click(within(confirm).getByRole('button', { name: '确认停用' }));
+  await vi.waitFor(() => expect(updateRole).toHaveBeenLastCalledWith('recorder', expect.objectContaining({
+    enabled: false, code: 'RECORDER', version: 4, permissions: ['notes:access'],
+  })));
 });

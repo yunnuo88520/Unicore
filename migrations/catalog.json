@@ -149,6 +149,22 @@
             "postgres": "platform/postgres/0004_department_profile.sql",
             "mysql": "platform/mysql/0004_department_profile.sql"
           }
+        },
+        {
+          "version": 5,
+          "files": {
+            "sqlite": "platform/sqlite/0005_role_catalog.sql",
+            "postgres": "platform/postgres/0005_role_catalog.sql",
+            "mysql": "platform/mysql/0005_role_catalog.sql"
+          }
+        },
+        {
+          "version": 6,
+          "files": {
+            "sqlite": "platform/sqlite/0006_identity_revisions.sql",
+            "postgres": "platform/postgres/0006_identity_revisions.sql",
+            "mysql": "platform/mysql/0006_identity_revisions.sql"
+          }
         }
       ]
     },

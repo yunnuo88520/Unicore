@@ -41,20 +41,24 @@ test('editing a user rewrites nickname and roles, and the reset password flow is
   expect(session.user.display_name).toBe('编辑甲');
   expect(session.user.roles).toContain(role.id);
 
-  // Row-level reset: the generated temporary password echoes once in the
-  // toast, the old credential dies and the new one signs in.
+  // The generated replacement stays visible until the operator closes it;
+  // the old credential dies and the new one signs in.
   await renamed.getByRole('button', { name: '操作', exact: true }).click();
   await page.getByRole('menuitem', { name: '重置密码', exact: true }).click();
   const resetDialog = page.getByRole('dialog', { name: '重置密码' });
-  await resetDialog.getByRole('radio', { name: '生成临时密码' }).check();
+  await resetDialog.getByRole('radio', { name: '生成随机新密码' }).check();
   await resetDialog.getByRole('button', { name: '重置密码', exact: true }).click();
-  const toast = await page.getByRole('status').filter({ hasText: '新密码：' }).textContent({ timeout: 5000 });
-  const temporary = toast!.match(/新密码：(\S+)/)![1];
-  expect(temporary.length).toBeGreaterThanOrEqual(12);
+  const result = resetDialog.getByRole('textbox', { name: '新密码', exact: true });
+  await expect(result).toBeVisible();
+  const replacement = await result.inputValue();
+  expect(replacement.length).toBeGreaterThanOrEqual(12);
+  await expect(resetDialog.getByRole('button', { name: '复制新密码', exact: true })).toBeVisible();
+  await resetDialog.getByRole('button', { name: '关闭', exact: true }).click();
+  await expect(resetDialog).toHaveCount(0);
   const staleCaptcha = await memberClient.captcha();
   await expect(memberClient.login({ username: 'editable', password: memberPassword, captcha_id: staleCaptcha.id, captcha_answer: captchaAnswer(staleCaptcha.image) })).rejects.toThrow();
   const fresh = sdkClient(instance.url, 'user');
-  await loginClient(fresh, 'editable', temporary);
+  await loginClient(fresh, 'editable', replacement);
 
   // A member session can never reach the management reset endpoint.
   await expect(fresh.web!.resetUserPassword(member.id, {})).rejects.toThrow();

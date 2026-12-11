@@ -72,10 +72,10 @@ func TestDialectMigrationsAndIdentity(t *testing.T) {
 			if platform.Has(member, "users:read") || !platform.Has(admin, "users:read") {
 				t.Fatal("RBAC grants incorrect")
 			}
-			if _, err = admins.UpdateUser(ctx, admin.ID, contracts.UserUpdate{Role: rolePtr("user"), Status: "active"}, admin.ID); err != platform.ErrLastAdmin {
+			if _, err = admins.UpdateUser(ctx, admin.ID, contracts.UserUpdate{Version: identityFixtureVersion(t, admins, ctx, "users", admin.ID), Role: rolePtr("user"), Status: "active"}, admin.ID); err != platform.ErrLastAdmin {
 				t.Fatal("last super administrator demoted", err)
 			}
-			if _, err = admins.UpdateUser(ctx, admin.ID, contracts.UserUpdate{Role: rolePtr("super_admin"), Status: "disabled"}, admin.ID); err != platform.ErrLastAdmin {
+			if _, err = admins.UpdateUser(ctx, admin.ID, contracts.UserUpdate{Version: identityFixtureVersion(t, admins, ctx, "users", admin.ID), Role: rolePtr("super_admin"), Status: "disabled"}, admin.ID); err != platform.ErrLastAdmin {
 				t.Fatal("last admin disabled", err)
 			}
 			session, token, err := service.Login(ctx, contracts.LoginInput{Username: "member", Password: "test-password-strong"}, "local", false, false, 1)
@@ -88,7 +88,7 @@ func TestDialectMigrationsAndIdentity(t *testing.T) {
 			if _, err = service.Session(ctx, token); err != nil {
 				t.Fatal(err)
 			}
-			if _, err = repository.UpdateUser(ctx, member.ID, contracts.UserUpdate{Role: rolePtr("user"), Status: "disabled"}, admin.ID); err != nil {
+			if _, err = repository.UpdateUser(ctx, member.ID, contracts.UserUpdate{Version: identityFixtureVersion(t, repository, ctx, "users", member.ID), Role: rolePtr("user"), Status: "disabled"}, admin.ID); err != nil {
 				t.Fatal(err)
 			}
 			if _, err = service.Session(ctx, token); err == nil {
@@ -108,7 +108,7 @@ func TestDialectMigrationsAndIdentity(t *testing.T) {
 			if err != nil || dashboard.TotalUsers != 2 || dashboard.ActiveUsers7d != 1 {
 				t.Fatalf("dashboard: %+v %v", dashboard, err)
 			}
-			list, err := repository.ListUsers(ctx, "member", 1, 20)
+			list, err := repository.ListUsers(ctx, platform.UserListQuery{Search: "member", Page: 1, Size: 20})
 			if err != nil || list.Total != 1 {
 				t.Fatalf("search: %+v %v", list, err)
 			}

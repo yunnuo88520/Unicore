@@ -272,6 +272,13 @@ func (r *Repository) CreatePersonalToken(ctx context.Context, source string, c p
 	if !found {
 		return c, platform.ErrForbidden
 	}
+	var roleEnabled int
+	if err = r.row(ctx, tx, "SELECT enabled FROM unicore_roles WHERE id=?", c.RoleID).Scan(&roleEnabled); err != nil {
+		return c, err
+	}
+	if roleEnabled == 0 {
+		return c, platform.ErrForbidden
+	}
 	var count int
 	if err = r.row(ctx, tx, "SELECT COUNT(*) FROM unicore_api_credentials c JOIN unicore_sessions s ON s.token_hash=c.session_hash WHERE c.user_id=? AND c.kind='pat' AND c.revoked=0 AND (c.expires_at=0 OR c.expires_at>?)", c.UserID, time.Now().Unix()).Scan(&count); err != nil {
 		return c, err
@@ -296,7 +303,28 @@ func (r *Repository) PersonalTokenRoles(ctx context.Context, source, target stri
 	if err != nil {
 		return result, err
 	}
+	rows, err := r.rows(ctx, r.Store.DB, "SELECT id FROM unicore_roles WHERE enabled=1")
+	if err != nil {
+		return result, err
+	}
+	enabled := map[string]bool{}
+	for rows.Next() {
+		var id string
+		if err = rows.Scan(&id); err != nil {
+			rows.Close()
+			return result, err
+		}
+		enabled[id] = true
+	}
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
+		return result, err
+	}
 	for i, id := range owner.Roles {
+		if !enabled[id] {
+			continue
+		}
 		name := id
 		if owner.RoleNames != nil && i < len(*owner.RoleNames) {
 			name = (*owner.RoleNames)[i]
@@ -314,7 +342,7 @@ func (r *Repository) PersonalTokenUsers(ctx context.Context, source, search stri
 	if search == "" {
 		return contracts.UserList{Items: []contracts.User{}, Page: page, PageSize: size}, nil
 	}
-	return r.ListUsersScoped(ctx, s.User, search, page, size)
+	return r.ListUsersScoped(ctx, s.User, platform.UserListQuery{Search: search, Page: page, Size: size})
 }
 func (r *Repository) PersonalTokens(ctx context.Context, source string, manage bool, search string, page, size int) ([]platform.APICredential, int, error) {
 	s, err := r.tokenActor(ctx, r.Store.DB, source, manage)
@@ -339,7 +367,7 @@ func (r *Repository) PersonalTokens(ctx context.Context, source string, manage b
 		return nil, 0, err
 	}
 	args = append(args, size, (page-1)*size)
-	rows, err := r.rows(ctx, r.Store.DB, "SELECT c.id,c.user_id,u.username,c.name,c.role_id,COALESCE(r.name,c.role_id),c.remark,c.created_at,c.expires_at,c.last_used_at,c.revoked,CASE WHEN EXISTS(SELECT 1 FROM unicore_sessions s WHERE s.token_hash=c.session_hash AND s.user_id=c.user_id) AND EXISTS(SELECT 1 FROM unicore_user_roles ur WHERE ur.user_id=c.user_id AND ur.role_id=c.role_id) AND u.status='active' THEN 1 ELSE 0 END"+from+" ORDER BY c.created_at DESC,c.id LIMIT ? OFFSET ?", args...)
+	rows, err := r.rows(ctx, r.Store.DB, "SELECT c.id,c.user_id,u.username,c.name,c.role_id,COALESCE(r.name,c.role_id),c.remark,c.created_at,c.expires_at,c.last_used_at,c.revoked,CASE WHEN EXISTS(SELECT 1 FROM unicore_sessions s WHERE s.token_hash=c.session_hash AND s.user_id=c.user_id) AND EXISTS(SELECT 1 FROM unicore_user_roles ur WHERE ur.user_id=c.user_id AND ur.role_id=c.role_id) AND EXISTS(SELECT 1 FROM unicore_roles er WHERE er.id=c.role_id AND er.enabled=1) AND u.status='active' THEN 1 ELSE 0 END"+from+" ORDER BY c.created_at DESC,c.id LIMIT ? OFFSET ?", args...)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -387,7 +415,7 @@ func (r *Repository) changePersonalToken(ctx context.Context, source, id string,
 			return err
 		}
 		var live int
-		if err = r.row(ctx, tx, "SELECT COUNT(*) FROM unicore_sessions s WHERE s.token_hash=? AND s.user_id=? AND EXISTS(SELECT 1 FROM unicore_user_roles ur WHERE ur.user_id=s.user_id AND ur.role_id=?)", anchor, owner, role).Scan(&live); err != nil {
+		if err = r.row(ctx, tx, "SELECT COUNT(*) FROM unicore_sessions s WHERE s.token_hash=? AND s.user_id=? AND EXISTS(SELECT 1 FROM unicore_user_roles ur WHERE ur.user_id=s.user_id AND ur.role_id=?) AND EXISTS(SELECT 1 FROM unicore_roles er WHERE er.id=? AND er.enabled=1)", anchor, owner, role, role).Scan(&live); err != nil {
 			return err
 		}
 		if revoked != 0 || live != 1 {

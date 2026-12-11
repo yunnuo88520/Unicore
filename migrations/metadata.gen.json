@@ -220,6 +220,46 @@
               "checksum": "c4c4d9f78a0650b6e3ec616c6081c3c91b14c3a09c9bfb542a21bb77993ffea1"
             }
           }
+        },
+        {
+          "version": 5,
+          "files": {
+            "mysql": {
+              "path": "platform/mysql/0005_role_catalog.sql",
+              "bytes": 1242,
+              "checksum": "707d5c891d63aee2718cba90a48f8f3be2440b6994691c25e616286aa2f5dfb5"
+            },
+            "postgres": {
+              "path": "platform/postgres/0005_role_catalog.sql",
+              "bytes": 1403,
+              "checksum": "0ad8f9cf87236a1306223bda16ac1cc19a42ee737261b6b9113846e589b020bb"
+            },
+            "sqlite": {
+              "path": "platform/sqlite/0005_role_catalog.sql",
+              "bytes": 1330,
+              "checksum": "e06e79aba7e08a82bd264692c6939d76c3d9cf0f9ff911f802fb5e50f68be6fd"
+            }
+          }
+        },
+        {
+          "version": 6,
+          "files": {
+            "mysql": {
+              "path": "platform/mysql/0006_identity_revisions.sql",
+              "bytes": 343,
+              "checksum": "a9dc7096f5522123d8e4d1fd475a08d397e501a12228eb925b34700287ec42af"
+            },
+            "postgres": {
+              "path": "platform/postgres/0006_identity_revisions.sql",
+              "bytes": 343,
+              "checksum": "a9dc7096f5522123d8e4d1fd475a08d397e501a12228eb925b34700287ec42af"
+            },
+            "sqlite": {
+              "path": "platform/sqlite/0006_identity_revisions.sql",
+              "bytes": 343,
+              "checksum": "a9dc7096f5522123d8e4d1fd475a08d397e501a12228eb925b34700287ec42af"
+            }
+          }
         }
       ]
     }
@@ -249,9 +289,9 @@
       "levels": {
         "core": 2,
         "module.notes": 1,
-        "platform": 4
+        "platform": 6
       },
-      "schema_fingerprint": "adfa5da094f541d7383a6cab1e75e88aefdc7a4dae325911b2220d15cdd07625"
+      "schema_fingerprint": "850a41e9df118bfab8871f7bb9809ea39d0f9ce86e995a26328cf26e561c36e6"
     },
     "web-platform": {
       "dialects": [
@@ -272,9 +312,9 @@
       "levels": {
         "core": 2,
         "module.notes": 1,
-        "platform": 4
+        "platform": 6
       },
-      "schema_fingerprint": "12d876ffd05e69d10054a8a6ecfb3a2da57d00609cbfb9f1bd2419234c7724af"
+      "schema_fingerprint": "e7fc994e1d0469a90169d5ebd711fb8857208c88879d8c0b153983f710926196"
     },
     "web-standalone": {
       "dialects": [
@@ -295,9 +335,9 @@
       "levels": {
         "core": 2,
         "module.notes": 1,
-        "platform": 4
+        "platform": 6
       },
-      "schema_fingerprint": "12d876ffd05e69d10054a8a6ecfb3a2da57d00609cbfb9f1bd2419234c7724af"
+      "schema_fingerprint": "e7fc994e1d0469a90169d5ebd711fb8857208c88879d8c0b153983f710926196"
     }
   }
 }

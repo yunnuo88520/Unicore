@@ -56,7 +56,7 @@ func generatedDepartmentCode(id string) string {
 func scanDepartment(row interface{ Scan(...any) error }, department *contracts.Department, direct *int) error {
 	var parent sql.NullString
 	var enabled int
-	args := []any{&department.ID, &department.Code, &department.Name, &department.LeaderName, &department.Description, &parent, &department.Sort, &enabled, &department.CreatedAt, &department.UpdatedAt}
+	args := []any{&department.ID, &department.Version, &department.Code, &department.Name, &department.LeaderName, &department.Description, &parent, &department.Sort, &enabled, &department.CreatedAt, &department.UpdatedAt}
 	if direct != nil {
 		args = append(args, direct)
 	}
@@ -70,7 +70,7 @@ func scanDepartment(row interface{ Scan(...any) error }, department *contracts.D
 	return nil
 }
 
-const departmentColumns = "id,code,name,leader_name,description,parent_id,sort,enabled,created_at,updated_at"
+const departmentColumns = "id,version,code,name,leader_name,description,parent_id,sort,enabled,created_at,updated_at"
 
 func (r *Repository) department(ctx context.Context, q sqlstore.Runner, id string) (contracts.Department, error) {
 	var department contracts.Department
@@ -422,6 +422,16 @@ func (r *Repository) UpdateDepartment(ctx context.Context, id string, input cont
 	if err != nil {
 		return contracts.Department{}, err
 	}
+	if input.Version == nil || *input.Version <= 0 {
+		return contracts.Department{}, platform.ErrInput
+	}
+	if *input.Version != before.Version {
+		return contracts.Department{}, platform.ErrConflict
+	}
+	recovery, err := r.recoveryAdmins(ctx, tx)
+	if err != nil {
+		return contracts.Department{}, err
+	}
 	values, err := r.validateDepartmentInput(ctx, tx, input, &before, "")
 	if err != nil {
 		return contracts.Department{}, err
@@ -447,8 +457,28 @@ func (r *Repository) UpdateDepartment(ctx context.Context, id string, input cont
 			cursor = next.String
 		}
 	}
-	if _, err = r.Store.Exec(ctx, tx, "UPDATE unicore_departments SET code=?,name=?,leader_name=?,description=?,parent_id=?,sort=?,enabled=?,updated_at=? WHERE id=?", values.code, values.name, values.leaderName, values.description, values.parent, values.sort, departmentEnabledInt(values.enabled), time.Now().Unix(), id); err != nil {
+	if before.Enabled && !values.enabled {
+		current, err := r.principalUser(ctx, tx, actor)
+		if err != nil {
+			return contracts.Department{}, err
+		}
+		if !platform.IsSuper(current) {
+			if err = r.protectDepartmentAdmins(ctx, tx, id); err != nil {
+				return contracts.Department{}, err
+			}
+		}
+	}
+	result, err := r.Store.Exec(ctx, tx, "UPDATE unicore_departments SET code=?,name=?,leader_name=?,description=?,parent_id=?,sort=?,enabled=?,updated_at=?,version=version+1 WHERE id=? AND version=?", values.code, values.name, values.leaderName, values.description, values.parent, values.sort, departmentEnabledInt(values.enabled), time.Now().Unix(), id, *input.Version)
+	if err != nil {
 		return contracts.Department{}, departmentError(err)
+	}
+	if count, err := result.RowsAffected(); err != nil {
+		return contracts.Department{}, err
+	} else if count != 1 {
+		return contracts.Department{}, platform.ErrConflict
+	}
+	if err = r.preserveRecoveryAdmins(ctx, tx, recovery); err != nil {
+		return contracts.Department{}, err
 	}
 	if !sameDepartmentParent(before.ParentID, values.parent) {
 		// A move affects both old and new ancestor scopes, including custom role

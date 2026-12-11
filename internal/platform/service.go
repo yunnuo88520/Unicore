@@ -19,13 +19,31 @@ type Account struct {
 	User         contracts.User
 	PasswordHash string
 }
+
+// UserListQuery is the shared account-list filter. Empty fields mean no
+// restriction; login_method filters currently usable credential paths rather
+// than the account provisioning origin.
+type UserListQuery struct {
+	Search             string
+	Page               int
+	Size               int
+	RoleID             string
+	IncludeDescendants bool
+	DepartmentIDs      []string // Internal expansion; never decoded from the transport.
+	PostID             string
+	DepartmentID       string
+	Status             string
+	LoginMethod        string
+}
+
 type Store interface {
 	FindAccount(context.Context, string) (Account, error)
 	CreateUser(context.Context, contracts.UserCreate, string, string) (contracts.User, error)
 	UpdateUser(context.Context, string, contracts.UserUpdate, string) (contracts.User, error)
 	ResetUserPassword(context.Context, string, string, string) (contracts.User, error)
-	ListUsers(context.Context, string, int, int, ...string) (contracts.UserList, error)
-	ListUsersScoped(context.Context, contracts.User, string, int, int, ...string) (contracts.UserList, error)
+	ListUsers(context.Context, UserListQuery) (contracts.UserList, error)
+	ListUsersScoped(context.Context, contracts.User, UserListQuery) (contracts.UserList, error)
+	UserAccess(context.Context, string, string) (contracts.UserAccess, error)
 	CreateSession(context.Context, string, string, int, string, bool) error
 	Session(context.Context, string) (contracts.User, int, error)
 	DeleteSession(context.Context, string) error

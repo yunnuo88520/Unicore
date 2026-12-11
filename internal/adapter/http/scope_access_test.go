@@ -138,7 +138,7 @@ func TestUserRealmScopeReadsAndSigns(t *testing.T) {
 	if scopeAll == "" {
 		t.Fatal("scope-all role missing")
 	}
-	if w := request("PATCH", "/api/v1/admin/users/"+member.ID, contracts.UserUpdate{Role: rolePtr(scopeAll), Status: "active"}, adminCookie, adminCSRF); w.Code != 200 {
+	if w := request("PATCH", "/api/v1/admin/users/"+member.ID, contracts.UserUpdate{Version: 1, Role: rolePtr(scopeAll), Status: "active"}, adminCookie, adminCSRF); w.Code != 200 {
 		t.Fatal("role assign", w.Code, w.Body.String())
 	}
 	memberCookie, memberCSRF = session(false, member)
@@ -200,7 +200,7 @@ func TestUserRealmScopeReadsAndSigns(t *testing.T) {
 	}
 	// Narrowing the role back to self restores personal visibility on the
 	// next request without reusing the widened grant.
-	if w := request("PATCH", "/api/v1/admin/users/"+member.ID, contracts.UserUpdate{Role: rolePtr("user"), Status: "active"}, adminCookie, adminCSRF); w.Code != 200 {
+	if w := request("PATCH", "/api/v1/admin/users/"+member.ID, contracts.UserUpdate{Version: 2, Role: rolePtr("user"), Status: "active"}, adminCookie, adminCSRF); w.Code != 200 {
 		t.Fatal("role narrow", w.Code, w.Body.String())
 	}
 	memberCookie, memberCSRF = session(false, member)

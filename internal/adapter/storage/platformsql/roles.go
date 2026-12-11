@@ -7,7 +7,11 @@ import (
 	"database/sql"
 	"errors"
 	"reflect"
+	"regexp"
+	"strconv"
 	"strings"
+	"time"
+	"unicode/utf8"
 
 	"github.com/yunnuo/unicore/internal/adapter/storage/sqlstore"
 	"github.com/yunnuo/unicore/internal/audit"
@@ -15,22 +19,51 @@ import (
 	"github.com/yunnuo/unicore/internal/platform"
 )
 
+var roleCodePattern = regexp.MustCompile(`^[A-Z0-9][A-Z0-9_-]*$`)
+
+// roleError normalizes driver uniqueness failures. Role codes carry a
+// dedicated conflict code; other catalog collisions stay generic conflicts.
+func roleError(err error) error {
+	if err != nil {
+		message := strings.ToLower(err.Error())
+		if strings.Contains(message, "duplicate") || strings.Contains(message, "unique") || strings.Contains(message, "duplicate key") {
+			if strings.Contains(message, "code") {
+				return platform.ErrRoleConflict
+			}
+			return platform.ErrConflict
+		}
+	}
+	return err
+}
+
+// generatedRoleCode supplies a stable create fallback: the raw id is already
+// unique, so a shortened uppercase form cannot collide across rows without
+// also sharing the same id.
+func generatedRoleCode(id string) string {
+	value := id
+	if len(value) > 20 {
+		value = value[:20]
+	}
+	return "ROLE-" + strings.ToUpper(value)
+}
+
 // role reads one row of unicore_roles. super_admin keeps the catalogue-wide grant
 // set; every other role resolves permissions from unicore_role_permissions.
 // Every workspace uses the same membership relation.
 func (r *Repository) role(ctx context.Context, q sqlstore.Runner, id string) (contracts.Role, error) {
-	var name, realm, scope string
-	var version int
-	err := r.Store.Row(ctx, q, "SELECT name, realm, data_scope, version FROM unicore_roles WHERE id=?", id).Scan(&name, &realm, &scope, &version)
+	var name, realm, scope, code, description string
+	var sort, enabled, version, createdAt, updatedAt int
+	err := r.Store.Row(ctx, q, "SELECT name, realm, data_scope, version, code, description, sort, enabled, created_at, updated_at FROM unicore_roles WHERE id=?", id).
+		Scan(&name, &realm, &scope, &version, &code, &description, &sort, &enabled, &createdAt, &updatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return contracts.Role{}, platform.ErrInput
 	}
 	if err != nil {
 		return contracts.Role{}, err
 	}
-	result := contracts.Role{ID: id, Version: version, Name: name, Realm: realm, Builtin: platform.BuiltinRole(id), Permissions: []string{}, DataScope: scope, DepartmentIds: []string{}}
+	result := contracts.Role{ID: id, Code: code, Version: version, Name: name, Realm: realm, Builtin: platform.BuiltinRole(id), Description: description, Sort: sort, Enabled: enabled != 0, CreatedAt: createdAt, UpdatedAt: updatedAt, Permissions: []string{}, DataScope: scope, DepartmentIds: []string{}}
 	if id == "super_admin" {
-		result.DataScope = platform.ScopeSelf
+		result.DataScope = platform.ScopeAll
 		result.MenuIds, result.ActionIds, result.OperationIds = []string{}, []string{}, []string{}
 		result.Permissions = append(result.Permissions, platform.Permissions()...)
 		if err := r.Store.Row(ctx, q, "SELECT COUNT(*) FROM unicore_user_roles WHERE role_id='super_admin'").Scan(&result.UserCount); err != nil {
@@ -185,7 +218,7 @@ func (r *Repository) roleDepartments(ctx context.Context, q sqlstore.Runner, rol
 
 func (r *Repository) ListRoles(ctx context.Context) (contracts.RoleList, error) {
 	result := contracts.RoleList{Items: []contracts.Role{}, Permissions: platform.PermissionCatalog()}
-	rows, err := r.Store.Rows(ctx, r.Store.DB, "SELECT id FROM unicore_roles ORDER BY CASE WHEN id IN ('super_admin','user') THEN 0 ELSE 1 END, name, id")
+	rows, err := r.Store.Rows(ctx, r.Store.DB, "SELECT id FROM unicore_roles ORDER BY CASE WHEN id='super_admin' THEN 0 WHEN id='user' THEN 1 ELSE 2 END, sort, name, id")
 	if err != nil {
 		return result, err
 	}
@@ -225,6 +258,9 @@ func (r *Repository) actor(ctx context.Context, tx *sql.Tx, id, permission strin
 	if user.Status != "active" || !platform.Has(user, permission) || (platform.SuperOnlyPermission(permission) && !platform.IsSuper(user)) {
 		return user, platform.ErrForbidden
 	}
+	if err = r.authDepartmentAllowed(ctx, tx, user); err != nil {
+		return user, err
+	}
 	return user, nil
 }
 
@@ -255,7 +291,7 @@ func (r *Repository) RoleOptions(ctx context.Context, actorID string) (contracts
 	}
 	for _, role := range roles.Items {
 
-		result.Items = append(result.Items, contracts.RoleOption{ID: role.ID, Name: role.Name, Assignable: platform.IsSuper(actor) || role.ID == "user"})
+		result.Items = append(result.Items, contracts.RoleOption{ID: role.ID, Name: role.Name, Assignable: role.Enabled && (platform.IsSuper(actor) || role.ID == "user")})
 	}
 	return result, nil
 }
@@ -321,10 +357,59 @@ func (r *Repository) validateScopeDepartments(ctx context.Context, q sqlstore.Ru
 // backward compatibility). Grant checks run in the usecase layer and are
 // re-defended here. A new role starts with exactly the submitted grants: empty
 // stays empty, never "all".
+func (r *Repository) roleCodeTaken(ctx context.Context, q sqlstore.Runner, code, exclude string) (bool, error) {
+	query, args := "SELECT COUNT(*) FROM unicore_roles WHERE code=?", []any{code}
+	if exclude != "" {
+		query += " AND id<>?"
+		args = append(args, exclude)
+	}
+	var count int
+	if err := r.Store.Row(ctx, q, query, args...).Scan(&count); err != nil {
+		return false, err
+	}
+	return count != 0, nil
+}
+
+func normalizeRoleCode(value string) string {
+	return strings.ToUpper(strings.TrimSpace(value))
+}
+
+func validateRoleCode(code string) error {
+	if code == "" || len(code) > 64 || !roleCodePattern.MatchString(code) {
+		return platform.ErrInput
+	}
+	return nil
+}
+
 func (r *Repository) CreateRole(ctx context.Context, input contracts.RoleSaveInput, actor string) (contracts.Role, error) {
 	name := strings.TrimSpace(input.Name)
 	if name == "" {
 		return contracts.Role{}, platform.ErrInput
+	}
+	description := ""
+	if input.Description != nil {
+		description = strings.TrimSpace(*input.Description)
+	}
+	if utf8.RuneCountInString(description) > 500 {
+		return contracts.Role{}, platform.ErrInput
+	}
+	sort := 0
+	if input.Sort != nil {
+		sort = *input.Sort
+	}
+	if sort < 0 || int64(sort) > 2147483647 {
+		return contracts.Role{}, platform.ErrInput
+	}
+	enabled := true
+	if input.Enabled != nil {
+		enabled = *input.Enabled
+	}
+	providedCode := ""
+	if input.Code != nil && strings.TrimSpace(*input.Code) != "" {
+		providedCode = normalizeRoleCode(*input.Code)
+		if err := validateRoleCode(providedCode); err != nil {
+			return contracts.Role{}, err
+		}
 	}
 	if err := r.initializeNavigation(ctx); err != nil {
 		return contracts.Role{}, err
@@ -363,8 +448,23 @@ func (r *Repository) CreateRole(ctx context.Context, input contracts.RoleSaveInp
 		return contracts.Role{}, err
 	}
 	id := sqlstore.ID()
-	if _, err = r.Store.Exec(ctx, tx, "INSERT INTO unicore_roles(id,name,realm,data_scope) VALUES(?,?,?,?)", id, name, realm, scope); err != nil {
-		return contracts.Role{}, accountError(err)
+	code := providedCode
+	if code == "" {
+		code = generatedRoleCode(id)
+	}
+	if err = validateRoleCode(code); err != nil {
+		return contracts.Role{}, err
+	}
+	taken, err := r.roleCodeTaken(ctx, tx, code, "")
+	if err != nil {
+		return contracts.Role{}, err
+	}
+	if taken {
+		return contracts.Role{}, platform.ErrRoleConflict
+	}
+	now := time.Now().Unix()
+	if _, err = r.Store.Exec(ctx, tx, "INSERT INTO unicore_roles(id,code,name,realm,data_scope,description,sort,enabled,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)", id, code, name, realm, scope, description, sort, boolInt(enabled), now, now); err != nil {
+		return contracts.Role{}, roleError(err)
 	}
 	if err = r.writeRolePermissions(ctx, tx, id, input.Permissions); err != nil {
 		return contracts.Role{}, err
@@ -392,7 +492,7 @@ func (r *Repository) CreateRole(ctx context.Context, input contracts.RoleSaveInp
 	if err = r.saveRoleAuthorization(ctx, tx, id, realm, input.Permissions, menuIds, actionIds, operationIds, nav); err != nil {
 		return contracts.Role{}, err
 	}
-	if err = r.audit(audit.Target(ctx, "role/"+id, "realm="+realm+"; name="+name+"; permissions="+strings.Join(input.Permissions, ",")+"; data_scope="+scope), tx, actor, "roles.created"); err != nil {
+	if err = r.audit(audit.Target(ctx, "role/"+id, "realm="+realm+"; name="+name+"; code="+code+"; enabled="+strconv.Itoa(boolInt(enabled))+"; permissions="+strings.Join(input.Permissions, ",")+"; data_scope="+scope), tx, actor, "roles.created"); err != nil {
 		return contracts.Role{}, err
 	}
 	role, err := r.role(ctx, tx, id)
@@ -442,6 +542,50 @@ func (r *Repository) UpdateRole(ctx context.Context, id string, input contracts.
 	if before.Version != *input.Version {
 		return contracts.Role{}, platform.ErrConflict
 	}
+	code := before.Code
+	if input.Code != nil && strings.TrimSpace(*input.Code) != "" {
+		proposed := normalizeRoleCode(*input.Code)
+		if err := validateRoleCode(proposed); err != nil {
+			return contracts.Role{}, err
+		}
+		if before.Builtin && proposed != before.Code {
+			return contracts.Role{}, platform.ErrForbidden
+		}
+		code = proposed
+	}
+	if code == "" {
+		code = generatedRoleCode(id)
+	}
+	if code != before.Code {
+		taken, err := r.roleCodeTaken(ctx, tx, code, id)
+		if err != nil {
+			return contracts.Role{}, err
+		}
+		if taken {
+			return contracts.Role{}, platform.ErrRoleConflict
+		}
+	}
+	description := before.Description
+	if input.Description != nil {
+		description = strings.TrimSpace(*input.Description)
+	}
+	if utf8.RuneCountInString(description) > 500 {
+		return contracts.Role{}, platform.ErrInput
+	}
+	sort := before.Sort
+	if input.Sort != nil {
+		sort = *input.Sort
+	}
+	if sort < 0 || int64(sort) > 2147483647 {
+		return contracts.Role{}, platform.ErrInput
+	}
+	enabled := before.Enabled
+	if input.Enabled != nil {
+		if before.Builtin && !*input.Enabled {
+			return contracts.Role{}, platform.ErrForbidden
+		}
+		enabled = *input.Enabled
+	}
 	// Public registration always uses user; its grants must remain business-only.
 	if id == "user" {
 		for _, permission := range input.Permissions {
@@ -477,9 +621,9 @@ func (r *Repository) UpdateRole(ctx context.Context, id string, input contracts.
 	if before.Builtin {
 		name = before.Name
 	}
-	result, err := r.Store.Exec(ctx, tx, "UPDATE unicore_roles SET name=?,data_scope=?,version=version+1 WHERE id=? AND version=?", name, scope, id, *input.Version)
+	result, err := r.Store.Exec(ctx, tx, "UPDATE unicore_roles SET code=?,name=?,data_scope=?,description=?,sort=?,enabled=?,updated_at=?,version=version+1 WHERE id=? AND version=?", code, name, scope, description, sort, boolInt(enabled), time.Now().Unix(), id, *input.Version)
 	if err != nil {
-		return contracts.Role{}, accountError(err)
+		return contracts.Role{}, roleError(err)
 	}
 	affected, err := result.RowsAffected()
 	if err != nil {
@@ -558,7 +702,7 @@ func (r *Repository) UpdateRole(ctx context.Context, id string, input contracts.
 	if _, err = r.Store.Exec(ctx, tx, "DELETE FROM unicore_sessions WHERE user_id IN (SELECT user_id FROM unicore_user_roles WHERE role_id=?)", id); err != nil {
 		return contracts.Role{}, err
 	}
-	if err = r.audit(audit.Target(ctx, "role/"+id, "sessions=revoked; permissions="+strings.Join(input.Permissions, ",")+"; data_scope="+scope), tx, actor, "roles.updated"); err != nil {
+	if err = r.audit(audit.Target(ctx, "role/"+id, "sessions=revoked; code="+code+"; enabled="+strconv.Itoa(boolInt(enabled))+"; permissions="+strings.Join(input.Permissions, ",")+"; data_scope="+scope), tx, actor, "roles.updated"); err != nil {
 		return contracts.Role{}, err
 	}
 	role, err := r.role(ctx, tx, id)

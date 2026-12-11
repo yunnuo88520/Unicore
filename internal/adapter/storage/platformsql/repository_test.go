@@ -6,6 +6,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -19,6 +20,45 @@ import (
 	"github.com/yunnuo/unicore/migrations/runner"
 )
 
+// dropAllObjects empties a shared dialect-test database after the test so the
+// empty-database guards pass regardless of file execution order: CI runs the
+// package once against one shared PostgreSQL and one shared MySQL database.
+func dropAllObjects(ctx context.Context, t *testing.T, store *sqlstore.Store) {
+	t.Cleanup(func() {
+		// The owning test must not defer store.Close(): defers run before
+		// cleanups and would hand the drop a closed pool.
+		defer store.Close()
+		switch store.Dialect {
+		case "postgres":
+			if _, err := store.DB.ExecContext(ctx, "DROP SCHEMA public CASCADE; CREATE SCHEMA public"); err != nil {
+				t.Logf("cleanup drop schema: %v", err)
+			}
+		case "mysql":
+			if _, err := store.DB.ExecContext(ctx, "SET FOREIGN_KEY_CHECKS=0"); err != nil {
+				return
+			}
+			defer func() { _, _ = store.DB.ExecContext(context.Background(), "SET FOREIGN_KEY_CHECKS=1") }()
+			rows, err := store.DB.QueryContext(ctx, "SELECT TABLE_NAME FROM information_schema.tables WHERE table_schema=DATABASE() AND TABLE_TYPE='BASE TABLE'")
+			if err != nil {
+				return
+			}
+			names := []string{}
+			for rows.Next() {
+				var name string
+				if rows.Scan(&name) == nil {
+					names = append(names, "`"+strings.ReplaceAll(name, "`", "``")+"`")
+				}
+			}
+			rows.Close()
+			for _, name := range names {
+				if _, err := store.DB.ExecContext(ctx, "DROP TABLE IF EXISTS "+name); err != nil {
+					t.Logf("cleanup drop %s: %v", name, err)
+				}
+			}
+		}
+	})
+}
+
 func TestDialectMigrationsAndIdentity(t *testing.T) {
 	for _, dialect := range []string{"sqlite", "postgres", "mysql"} {
 		t.Run(dialect, func(t *testing.T) {
@@ -31,10 +71,10 @@ func TestDialectMigrationsAndIdentity(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer store.Close()
 			if count, err := store.TableCount(ctx); err != nil || count != 0 {
 				t.Fatalf("test database must be empty: %d %v", count, err)
 			}
+			dropAllObjects(ctx, t, store)
 			if err = runner.Apply(ctx, store.DB, runner.Options{Dialect: store.Dialect, Profile: "web-platform"}); err != nil {
 				t.Fatal(err)
 			}

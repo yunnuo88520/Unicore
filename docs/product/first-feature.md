@@ -99,3 +99,58 @@ make build-web build-cli build-ops
 真实产品升级前停服并 [备份](backup.md)，在隔离副本走一遍上述旧数据到新列流程。此例追加迁移会改变 Catalog 指纹，因此 OTA 自动安装拒绝这个版本是预期行为；人工部署后启动 runner 应用缺失尾部。回退必须恢复旧快照和旧程序，不能只删除 tag 字段或换旧二进制。
 
 完成后为自己的产品更新功能清单、支持范围与变更记录。更大模块沿用 [应用开发指南](development.md)，框架合并与冲突处理见 [跟进上游](framework-upgrade.md)。
+
+## 进阶：新建一个业务列表页
+
+上面的练习修改了现有页面；当业务需要**独立的新页面**时，前端装配走固定路径（契约与后端步骤与上文第 1–3 步相同，先在 openapi.json 声明 list 操作并 `pnpm generate`）。假设已为标签生成 `listNoteTags`，按 [前端页面装配基础](frontend-foundations.md) 装配：
+
+1. 在 `packages/web-ui/src/modules/notes/index.ts` 登记路由（notes 模块已在 `routes.ts` 汇入，新路由随模块自动生效；后端模块的 `NavigationPage` 用相同 ID 与 `Surfaces: ['user']`）：
+
+```ts
+const routes = defineMessages({
+  // …既有 notes / note-management …
+  'note-tags': { label: '笔记标签', title: '笔记标签', description: '查看各标签及笔记数量。', permission: 'notes:access', icon: NotebookPen, database: true, local: true },
+});
+```
+
+2. 新建页面文件，列表页一律用 `ListPageShell`，不手写表格、工具栏或分页：
+
+```tsx
+// Author: yunnuo <ymz@ebox.vip>
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { createColumnHelper, createPaginatedRowModel, rowPaginationFeature, tableFeatures, useTable, type PaginationState } from '@tanstack/react-table';
+import { Tags } from 'lucide-react';
+import { DataTable, DataTablePagination } from '../../components/data-table';
+import { ListPageShell } from '../../components/page-shells';
+import { t } from '../../i18n';
+import type { PageProps } from '../../router';
+
+const features = tableFeatures({ rowPaginationFeature, paginatedRowModel: createPaginatedRowModel() });
+const helper = createColumnHelper<typeof features, NoteTagEntry>();
+const columns = helper.columns([
+  helper.accessor('name', { header: () => t('标签名'), cell: info => <span className="font-medium">{info.getValue()}</span> }),
+  helper.accessor('note_count', { header: () => t('笔记数') }),
+]);
+
+export default function NoteTagsPage({ client }: PageProps) {
+  const [search, setSearch] = useState('');
+  const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 20 });
+  const list = useQuery({ queryKey: ['note-tags', search, pagination],
+    queryFn: () => client.web!.listNoteTags({ search: search.trim(), page: pagination.pageIndex + 1, page_size: pagination.pageSize }),
+    enabled: !!client.web, placeholderData: keepPreviousData });
+  const table = useTable({ features, columns, data: list.data?.items ?? [], getRowId: row => row.id,
+    state: { pagination }, onPaginationChange: setPagination, manualPagination: true,
+    pageCount: list.data ? Math.max(1, Math.ceil(list.data.total / list.data.page_size)) : 1 });
+  return <ListPageShell
+    title={t('笔记标签')} description={t('查看各标签及笔记数量。')}
+    toolbar={{ search: { label: t('搜索标签'), placeholder: t('搜索'), value: search, maxLength: 64,
+      onChange: value => { setSearch(value); setPagination(current => ({ ...current, pageIndex: 0 })); } } }}
+    table={{ table, pending: list.isPending, busy: list.isFetching, error: list.error,
+      onRetry: () => void list.refetch(), empty: { icon: Tags, title: t('没有匹配的标签') } }}
+    pagination={{ table, total: list.data?.total ?? 0, disabled: list.isFetching }} />;
+}
+```
+
+3. 在 `packages/web-ui/src/locales/en.json` 登记 `"笔记标签": "Note tags"`、`"标签名": "Tag"`、`"笔记数": "Notes"`、`"搜索标签": "Search tags"`、`"没有匹配的标签": "No matching tags"`；组件行为细节见 [UI 组件](ui-components.md)。
+4. 验证：`pnpm typecheck`、`pnpm check:i18n`、`make docs`、`make test`；带数据的 375px 视口检查无横向溢出。Web 与桌面无需任何额外适配——载体差异由共享层处理。

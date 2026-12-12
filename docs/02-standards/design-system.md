@@ -5,7 +5,7 @@
 
 只换主题色时修改 `brand.accent`，使用六位十六进制颜色；无需逐页修改。浅深模式的 primary/soft/border、按钮 hover/focus、banner、Logo、favicon、邮件配色均自动派生。状态色、文字、表面和边框可在 modes 中独立调整。主题提供三态 light/dark/system，系统模式实时响应设备变化；浏览器 theme-color 同步更新。
 
-字体入口是 typography.sans/mono；typography.scale 全局缩放字号。shape.scale 缩放组件圆角，spacing.scale 缩放间距，icons.strokeWidth 统一 Lucide 线宽，motion 管理速度并尊重 reduced-motion，layout 管理布局宽度。响应式断点和组件结构属于布局实现，新增交互仍需 375px 验证。邮件客户端有独立排版约束，其品牌/语义配色和字体共享源，邮件专用结构保持 table/内联样式。
+字体入口是 typography.sans/mono；typography.scale 全局缩放字号。数据表正文采用语义 `type-body`（默认 14px），表头 13px/600 与主文字色；辅助说明 12px，不把整行数据弱化为灰色。遗留 `text-sm`/`text-base` 的 12px/13px 映射继续保留，新表格不依赖该映射承载正文。shape.scale 缩放组件圆角，spacing.scale 缩放间距，icons.strokeWidth 统一 Lucide 线宽，motion 管理速度并尊重 reduced-motion，layout 管理布局宽度。响应式断点和组件结构属于布局实现，新增交互仍需 375px 验证。邮件客户端有独立排版约束，其品牌/语义配色和字体共享源，邮件专用结构保持 table/内联样式。
 
 运行 `pnpm design:generate` 生成全套资源；`pnpm build`、Web/Desktop 的 build/dev、`make build-desktop`/`make dev-desktop` 都自动执行。生成不依赖浏览器或网络，Resvg 随 pnpm 依赖安装。原生包须重建后才会更新 OS 图标。
 
@@ -42,7 +42,7 @@ M3b 运行时图片使用 [实例品牌规范](../00-product/feature-branding.md
 
 - 正文页首统一使用 PageHeader，默认 h1；标题、description 与 actions 由页面提供并翻译。顶栏面包屑/标题承担导航上下文，不能因此省去正文标题。分节可用 `as="h2"/"h3"`，组件无表面外壳，放置到容器或 Card 内由调用方决定。
 - WorkspaceLayout 是工作区壳层与占位的唯一所有者；业务页和 Sidebar 组合件不添加第二套固定侧栏、内容偏移或方向开关。
-- 工作区顶栏与正文统一使用 `workspace` 背景，所有布局均无顶栏底线或独立色带。Card 默认采用 16px 基础圆角、`surface-soft` 表面，无可见边框和阴影；`outlined` 变体用于需要边界的独立区域。通用 StatCard 默认使用 `variant="soft"` 的纵向图标与指标布局；概览由 WorkspaceLayout 的 `overview` 画布变体使用独立的 `overview-canvas`（浅色冷灰）与 `overview-border` 令牌，数据卡片采用 `outlined`、12px 圆角和 `elevation-overview` 极轻阴影。图表与交互继承当前品牌/设备主色（浅深主题统一派生），不覆盖为固定蓝色；KPI 的轻图标与有语义的趋势胶囊复用相同规范，具体呈现见[功能呈现规范](../00-product/feature-presentation.md)。表面由共享主题映射，页面不写浅深色分支。
+- 工作区顶栏与正文统一使用 `workspace` 背景，工作台概览与其他页面一致，所有布局均无顶栏底线或独立色带，macOS 原生标题栏也继承同一底色。Card 默认采用 16px 基础圆角、`surface-soft` 表面，无可见边框和阴影；`outlined` 变体用于需要边界的独立区域。通用 StatCard 默认使用 `variant="soft"` 的纵向图标与指标布局；概览数据卡片采用 `outlined`、`overview-border` 细边框、12px 圆角和 `elevation-overview` 极轻阴影区分层次，不单独覆盖页面底色。图表与交互继承当前品牌/设备主色（浅深主题统一派生），不覆盖为固定蓝色；KPI 的轻图标与有语义的趋势胶囊复用相同规范，具体呈现见[功能呈现规范](../00-product/feature-presentation.md)。表面由共享主题映射，页面不写浅深色分支。
 - 标准侧栏为带外侧留白的圆角面板，导航行高 36px、图标 18px，选中项使用实色主按钮令牌；品牌区与导航折叠按钮在同一行，收起后为 60px 图标栏。语言、明暗切换及主题设置继续位于顶栏。共享下拉菜单使用圆角浮层、36px 操作行和语义悬停/危险态；两处账号菜单复用同一身份摘要与操作分组，侧栏账号菜单向上展开。导航搜索只筛选已有授权树，匹配子项时保留并展开祖先，清空后恢复目录折叠状态。
 - 表单原语使用 `field` 柔和填充、10px 基础圆角，静态不加阴影，悬停/聚焦/错误才强调边界；输入、文本域、选择器、标签输入与验证码共用这一层次，浮动标签及帮助/校验契约不变。Dialog/Modal/ConfirmDialog 采用 20px 基础圆角、24px 内边距与轻浮层阴影，正文保持对称留白并在容器内滚动；Select/Popover/Combobox 的候选浮层采用 16px 圆角。设备圆角/密度偏好继续生效。
 - 页面操作复用 Button，文本/数值/颜色编辑复用 Input；少量互斥选项使用 RadioGroup，布尔编辑使用 Switch/Checkbox。primary 变体使用 accent 派生的 180° 双色渐变（悬停经伪元素淡入、按压轻微缩放），其余变体保持平面令牌。表格表头为无底色 hairline，行悬停使用 `surface-hover`，选中态保留 `primary-soft`。品牌、监控、安装和通知等页面不得另写一套控制面；上传区保留虚线边界与真实进度，隐藏文件输入不直接呈现。富文本编辑器、问卷和生日滚动列沿用同一表面与焦点规则；设备外观与语言入口维持原有位置及功能。

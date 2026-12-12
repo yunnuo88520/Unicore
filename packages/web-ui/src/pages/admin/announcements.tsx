@@ -11,7 +11,7 @@ import { currentLocale, defineMessages, t, useI18n } from '../../i18n';
 import { AppField, AppForm, AppFormBody, AppFormFooter, useAppForm } from '@unicore/form';
 import { Badge, Button, Card, CardContent, Checkbox, ConfirmDialog, FormDrawer, Input, Label, Modal, SimpleSelect, PageHeader, Switch, Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow, Textarea, useMessage, selectOptions } from '@unicore/ui';
 import { RichTextEditor } from '@unicore/ui/editor';
-import { DataTable, DataTablePagination, DataTableToolbar } from '../../components/data-table';
+import { DataTable, DataTablePagination, DataTableToolbar, selectionDeleteAction, useDataTableSelection } from '../../components/data-table';
 import { RichContent } from '../../rich-content';
 import { AnnouncementType, announcementTypes } from '../../announcement-center';
 import type { PageProps } from '../../router';
@@ -30,29 +30,13 @@ const localDate = (seconds: number) => {
 };
 
 type AnnouncementTableMeta = {
-  allChecked: boolean;
- can:(operation:OperationId)=>boolean;
-  isSelected: (id: string) => boolean;
-  onSelectAll: (checked: boolean) => void;
-  onToggle: (item: AnnouncementEntry, checked: boolean) => void;
+  can: (operation: OperationId) => boolean;
   onEdit: (item: AnnouncementEntry) => void;
   onRemove: (item: AnnouncementEntry) => void;
- onReaders: (item:AnnouncementEntry)=>void;
+  onReaders: (item: AnnouncementEntry) => void;
 };
 
 const columns = helper.columns([
-  helper.display({
-    id: 'selected',
-    header: ({ table }) => {
-      const meta = table.options.meta as AnnouncementTableMeta;
-      return <Checkbox aria-label={t('选择本页公告')} checked={meta.allChecked} onChange={meta.onSelectAll} />;
-    },
-    cell: info => {
-      const meta = info.table.options.meta as AnnouncementTableMeta;
-      const item = info.row.original;
-      return <Checkbox aria-label={t('选择公告 {{id}}', { id: item.id.slice(0, 8) })} checked={meta.isSelected(item.id)} onChange={value => meta.onToggle(item, value)} />;
-    },
-  }),
   helper.display({
     id: 'content',
     header: () => t('公告标题'),
@@ -90,7 +74,7 @@ const columns = helper.columns([
     cell: info => {
       const meta = info.table.options.meta as AnnouncementTableMeta;
       const item = info.row.original;
-      return <div className="flex items-center justify-end gap-1.5">
+      return <div className="flex items-center gap-1.5">
         {meta.can('announcementReadStatus') && <Button variant="secondary" size="icon" aria-label={t('阅读情况')} onClick={() => meta.onReaders(item)}><Eye size={14} /></Button>}
         {meta.can('updateAnnouncement') && <Button variant="secondary" size="icon" aria-label={t('编辑公告')} onClick={() => meta.onEdit(item)}><Pencil size={14} /></Button>}
         {meta.can('deleteAnnouncements') && <Button variant="secondary" size="icon" aria-label={t('删除公告')} onClick={() => meta.onRemove(item)}><Trash2 size={14} /></Button>}
@@ -114,15 +98,24 @@ function AnnouncementPanel({ web, metadata }: { web: WebClient; metadata: Bootst
   const [query, setQuery] = useState<AnnouncementQuery>({ search: '', status: '', page: 1, page_size: PAGE_SIZE });
   const [readers,setReaders]=useState<AnnouncementEntry|null>(null);
  const [editor, setEditor] = useState<AnnouncementEntry | 'new' | null>(null);
-  const [selection, setSelection] = useState<AnnouncementSelection[]>([]);
   const [removing, setRemoving] = useState<AnnouncementSelection[] | null>(null);
   const list = useQuery({
     queryKey: ['admin-announcements', query],
     queryFn: () => web.adminAnnouncements(query),
     placeholderData: keepPreviousData,
   });
+  const items = list.data?.items ?? EMPTY_ITEMS;
+  const canDelete = can('deleteAnnouncements');
+  const rowSelection = useDataTableSelection(features, {
+    rows: items,
+    getKey: item => item.id,
+    labels: {
+      selectAll: t('选择本页公告'),
+      selectRow: item => t('选择公告 {{id}}', { id: item.id.slice(0, 8) }),
+    },
+  });
   const refresh = () => {
-    setSelection([]);
+    rowSelection.clear();
     void cache.invalidateQueries({ queryKey: ['admin-announcements'] });
     void cache.invalidateQueries({ queryKey: ['announcements'] });
   };
@@ -147,27 +140,28 @@ function AnnouncementPanel({ web, metadata }: { web: WebClient; metadata: Bootst
   });
   const setFilter = (patch: Partial<AnnouncementQuery>) => {
     setQuery(current => ({ ...current, ...patch, page: 1 }));
-    setSelection([]);
+    rowSelection.clear();
   };
-  const items = list.data?.items ?? EMPTY_ITEMS;
-  const selected = (id: string) => selection.some(item => item.id === id);
-  const all = items.length > 0 && items.every(item => selected(item.id));
   const pages = Math.max(1, Math.ceil((list.data?.total ?? 0) / query.page_size));
-  const meta: AnnouncementTableMeta = { can,
-    allChecked: all,
-    isSelected: selected,
-    onSelectAll: checked => setSelection(checked ? items.map(({ id, version }) => ({ id, version })) : []),
-    onToggle: (item, checked) => setSelection(current => checked
-      ? [...current, { id: item.id, version: item.version }]
-      : current.filter(entry => entry.id !== item.id)),
+  const meta: AnnouncementTableMeta = {
+    can,
     onEdit: item => setEditor(item),
- onReaders:item=>setReaders(item),
+    onReaders: item => setReaders(item),
     onRemove: item => setRemoving([{ id: item.id, version: item.version }]),
   };
+  const tableSelection = canDelete ? {
+    ...rowSelection.selection,
+    actions: [selectionDeleteAction({
+      label: t('批量删除'),
+      disabled: remove.isPending,
+      onSelect: () => setRemoving(rowSelection.selected.map(({ id, version }) => ({ id, version }))),
+    })],
+  } : undefined;
+  const tableColumns = canDelete ? [rowSelection.column, ...columns] : columns;
   const pagination: PaginationState = { pageIndex: query.page - 1, pageSize: query.page_size };
   const table = useTable({
     features,
-    columns,
+    columns: tableColumns,
     data: items,
     meta,
     getRowId: row => row.id,
@@ -177,7 +171,7 @@ function AnnouncementPanel({ web, metadata }: { web: WebClient; metadata: Bootst
     onPaginationChange: updater => {
       const next = typeof updater === 'function' ? updater(pagination) : updater;
       setQuery(current => ({ ...current, page: next.pageIndex + 1, page_size: next.pageSize }));
-      setSelection([]);
+      rowSelection.clear();
     },
   } as TableOptions<typeof features, AnnouncementEntry>);
   return <div className="flex min-w-0 flex-col gap-6">
@@ -198,22 +192,18 @@ function AnnouncementPanel({ web, metadata }: { web: WebClient; metadata: Bootst
     </Card>
     <div className="flex min-w-0 flex-col gap-4">
         <DataTableToolbar
-          summary={{ label: t('公告总数'), value: t('共 {{count}} 条', { count: list.data?.total ?? 0 }) }}
           search={{ label: t('搜索公告'), placeholder: t('搜索公告标题、内容或备注…'), value: search, maxLength: 128,
-            onChange: value => setSearch(value), onSubmit: () => setFilter({ search }) }}
-          actions={can('deleteAnnouncements') && <Button variant="secondary" disabled={!selection.length} onClick={() => setRemoving(selection)}>
-            <Trash2 size={14} />{t('批量删除')}{selection.length > 0 && <span className="rounded-full bg-danger-soft px-1.5 text-2xs text-danger">{selection.length}</span>}
-          </Button>}>
+            onChange: value => setSearch(value), onSubmit: () => setFilter({ search }) }}>
           <SimpleSelect aria-label={t('公告状态')} className="h-9 w-auto border-line bg-surface" value={query.status} disabled={list.isFetching}
             onChange={event => setFilter({ status: event as AnnouncementQuery['status'] })} options={selectOptions(<>
             <option value="">{t('全部状态')}</option>
             {Object.entries(statuses).map(([id, label]) => <option key={id} value={id}>{t(label)}</option>)}
           </>)} />
         </DataTableToolbar>
-        <DataTable table={table} pending={list.isPending} busy={list.isFetching} error={list.error} onRetry={() => void list.refetch()}
+        <DataTable table={table} pending={list.isPending} busy={list.isFetching} error={list.error} onRetry={() => void list.refetch()} selection={tableSelection}
           empty={{ icon: Megaphone, title: query.search || query.status ? t('没有匹配的公告') : t('暂无公告'), hint: t('新增公告，向用户传递平台消息。') }} />
-        <DataTablePagination page={query.page} pageSize={query.page_size} total={list.data?.total ?? 0}
-          onPageChange={page => { setQuery(current => ({ ...current, page })); setSelection([]); }} disabled={list.isFetching} />
+        <DataTablePagination pageSizeOptions={[10, 20, 50]} page={query.page} pageSize={query.page_size} total={list.data?.total ?? 0}
+          onPageChange={page => { setQuery(current => ({ ...current, page })); rowSelection.clear(); }} onPageSizeChange={page_size => setFilter({ page_size })} disabled={list.isFetching} />
     </div>
     {readers && <AnnouncementReaders web={web} entry={readers} onClose={()=>setReaders(null)}/>}
     {editor && <AnnouncementEditor key={editor === 'new' ? 'new' : editor.id} web={web} entry={editor === 'new' ? undefined : editor}

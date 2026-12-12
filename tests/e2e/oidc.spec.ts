@@ -36,7 +36,7 @@ test('enterprise settings, real JIT, explicit binding and password fallback', as
   await page.getByLabel('Issuer 地址',{exact:true}).fill('http://127.0.0.1:1');
   await page.getByLabel('Client ID',{exact:true}).fill('unicore-test-client');
   await page.getByLabel('Client Secret',{exact:true}).fill('isolated-test-secret');
-  await page.getByRole('button',{name:'保存设置',exact:true}).click(); await expect(page.getByText('设置已保存',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'保存设置',exact:true}).click(); await expect(page.getByText('设置已保存',{exact:true}).first()).toBeVisible();
   await page.getByRole('button',{name:'检查已保存的连接',exact:true}).click();
   await expect(page.getByRole('alert')).toContainText('暂时无法连接企业身份服务'); await capture(page,info,'oidc-connection-error');
   await page.getByRole('tab', { name: '企业登录', exact: true }).click();
@@ -44,7 +44,7 @@ test('enterprise settings, real JIT, explicit binding and password fallback', as
   await page.getByRole('switch',{name:'企业登录',exact:true}).check();
   await expect(page.getByRole('switch',{name:'首次登录创建普通账号',exact:true})).not.toBeChecked();
   await page.getByRole('switch',{name:'首次登录创建普通账号',exact:true}).check();
-  await page.getByRole('button',{name:'保存设置',exact:true}).click(); await expect(page.getByText('设置已保存',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'保存设置',exact:true}).click(); await expect(page.getByText('设置已保存',{exact:true}).first()).toBeVisible();
   await expect(page.getByLabel('Client Secret',{exact:true})).toHaveValue('');
   await expect(page.getByLabel('Client Secret',{exact:true})).toHaveAccessibleDescription('已配置 · 留空保留');
   await page.getByRole('button',{name:'检查已保存的连接',exact:true}).click(); await expect(page.getByText('发现文档及端点检查通过，请继续验证实际登录。')).toBeVisible();

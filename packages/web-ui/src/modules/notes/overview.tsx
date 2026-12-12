@@ -130,7 +130,7 @@ function PersonalDetails({ client, local, canCreate, query, setQuery, search, se
   const columns = helper.columns([
     helper.display({ id: 'title', header: () => t('笔记标题'), cell: info => <div className="min-w-0"><Link className="block max-w-96 truncate font-medium text-ink hover:text-primary max-sm:max-w-40" to="/notes" search={{ search: info.row.original.title, create: '' }}>{info.row.original.title}</Link><time className="mt-1 block text-xs tabular-nums text-muted sm:hidden">{timeText(info.row.original.updated_at)}</time></div> }),
     helper.display({ id: 'status', header: () => t('状态'), cell: info => <Badge variant={info.row.original.status === 'done' ? 'success' : 'subtle'}>{info.row.original.status === 'done' ? t('已完成') : t('进行中')}</Badge> }),
-    helper.display({ id: 'updated', header: () => t('最近更新'), cell: info => <time className="block whitespace-nowrap text-right tabular-nums text-muted">{timeText(info.row.original.updated_at)}</time> }),
+    helper.display({ id: 'updated', header: () => t('最近更新'), cell: info => <time className="block whitespace-nowrap tabular-nums text-muted">{timeText(info.row.original.updated_at)}</time> }),
   ]);
   const table = useTable({ features, columns, data: list.data?.items ?? emptyNotes, getRowId: row => row.id });
   return <Panel title={t('笔记明细')} hint={local ? t('全部本地笔记，独立于上方统计范围；按最近更新排序。') : t('全部个人笔记，独立于上方统计范围；按最近更新排序。')}>
@@ -138,7 +138,7 @@ function PersonalDetails({ client, local, canCreate, query, setQuery, search, se
       <DataTableToolbar search={{ label: t('搜索笔记标题'), placeholder: t('搜索笔记标题'), value: search, maxLength: 128, onChange: setSearch, onSubmit: () => setQuery(current => ({ ...current, search, page: 1 })) }}>
         <SimpleSelect label={t('笔记状态')} className="w-36" value={query.status} onChange={status => setQuery(current => ({ ...current, status: status as NoteQuery['status'], page: 1 }))} options={[{ value: '', label: t('全部状态') }, { value: 'open', label: t('进行中') }, { value: 'done', label: t('已完成') }]} />
       </DataTableToolbar>
-      <DataTable compactHiddenColumns={['updated']} table={table} pending={list.isPending} busy={list.isFetching} error={list.error} onRetry={() => void list.refetch()} wrapperClassName="rounded-xl border-overview-line/80" className="[&_th]:h-10 [&_td]:py-3 [&_th:last-child]:text-right"
+      <DataTable compactHiddenColumns={['updated']} columnClassNames={{ updated: 'whitespace-nowrap text-start' }} table={table} pending={list.isPending} busy={list.isFetching} error={list.error} onRetry={() => void list.refetch()} wrapperClassName="rounded-xl border-overview-line/80" className="[&_th]:h-10 [&_td]:py-3"
         empty={{ icon: NotebookPen, title: filtered ? t('没有匹配的笔记') : t('还没有笔记'), hint: filtered ? t('试试其他关键词或状态。') : t('新建一篇笔记，让下一件事有个开始。'),
           action: filtered ? <Button variant="secondary" size="sm" onClick={() => { setSearch(''); setQuery(initialQuery); }}>{t('清除筛选')}</Button> : canCreate ? <NewNoteLink /> : undefined }} />
       <DataTablePagination page={query.page} pageSize={list.data?.page_size ?? 20} total={list.data?.total ?? 0} disabled={list.isFetching} onPageChange={page => setQuery(current => ({ ...current, page }))} />

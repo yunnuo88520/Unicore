@@ -19,7 +19,6 @@ function SampleList() {
     description="管理镜像资产"
     actions={<Button>上传镜像</Button>}
     toolbar={{
-      summary: { label: '镜像总数', value: '1 个镜像' },
       search: { label: '搜索镜像', placeholder: '搜索', value: '', onChange: () => {} },
     }}
     table={{ table }}
@@ -27,13 +26,14 @@ function SampleList() {
   />;
 }
 
-it('renders ListPageShell with PageHeader, toolbar, table, and single-page summary', () => {
+it('renders ListPageShell with a count only in the persistent pagination footer', () => {
   render(<SampleList />);
   expect(screen.getByRole('heading', { level: 1, name: '镜像库' })).toBeInTheDocument();
-  expect(screen.getByText('1 个镜像')).toBeInTheDocument();
+  expect(screen.queryByText('镜像总数')).not.toBeInTheDocument();
   expect(screen.getByRole('cell', { name: 'node-1' })).toBeInTheDocument();
   expect(screen.getByText('共 1 条')).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: '上一页' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: '上一页' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: '下一页' })).toBeDisabled();
 });
 
 it('renders FormPageShell loading, error retry, and bounded form submit states', async () => {

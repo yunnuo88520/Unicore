@@ -45,9 +45,10 @@ it('dispatches the menu console listing the default registered pages', async () 
 it('dispatches the dictionary console with its empty state and create entry', async () => {
   const web = { dictionaries: vi.fn().mockResolvedValue({ items: [] }) };
   mount(<AdministrationPage {...adminProps('dictionaries', web)} />);
-  expect(await screen.findByRole('heading', { name: '字典类型' })).toBeVisible();
+  expect(await screen.findByRole('heading', { name: '数据字典', level: 1 })).toBeVisible();
   expect(await screen.findByText('暂无字典类型，先新建一个。')).toBeVisible();
-  expect(screen.getByRole('button', { name: '新建' })).toBeEnabled();
+  expect(screen.getByRole('navigation', { name: '字典类型' })).toBeVisible();
+  expect(screen.getByRole('button', { name: '新增类型' })).toBeEnabled();
   expect(screen.getByText('尚未选择字典类型')).toBeVisible();
   expect(web.dictionaries).toHaveBeenCalledTimes(1);
 });

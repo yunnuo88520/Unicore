@@ -249,7 +249,19 @@ func mountTokens(api chi.Router, config Config) {
 			if !ok {
 				return
 			}
-			if err := t.Store.RevokePersonalToken(r.Context(), platform.Hash(rawSession(r)), chi.URLParam(r, "id"), manage); err != nil {
+			remove := false
+			if values, present := r.URL.Query()["delete_record"]; present {
+				if len(values) != 1 || (values[0] != "true" && values[0] != "false") {
+					webError(w, platform.ErrInput)
+					return
+				}
+				remove = values[0] == "true"
+			}
+			change := t.Store.RevokePersonalToken
+			if remove {
+				change = t.Store.DeletePersonalToken
+			}
+			if err := change(r.Context(), platform.Hash(rawSession(r)), chi.URLParam(r, "id"), manage); err != nil {
 				webError(w, err)
 				return
 			}

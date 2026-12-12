@@ -71,7 +71,7 @@ test('SMTP settings validate saved secrets, delivery and mail-flow controls', as
     await page.getByLabel('发件人别名', { exact: true }).fill('Unicore Notices');
     await page.getByLabel('SMTP 密钥', { exact: true }).fill('synthetic-smtp-secret');
     await page.getByRole('button', { name: '保存设置' }).click();
-    await expect(page.getByText('设置已保存', { exact: true })).toBeVisible();
+    await expect(page.getByText('设置已保存', { exact: true }).first()).toBeVisible();
     await expect(page.getByLabel('SMTP 密钥', { exact: true })).toHaveValue('');
     await expect(page.getByLabel('SMTP 密钥', { exact: true })).toHaveAccessibleDescription('已配置 · 留空保留');
     await page.getByRole('button', { name: '发送测试', exact: true }).click();

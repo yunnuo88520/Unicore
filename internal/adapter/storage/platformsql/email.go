@@ -39,7 +39,7 @@ func (r *Repository) RegisterEmailChallenge(ctx context.Context, input contracts
 	if err != nil {
 		return err
 	}
-	if _, err = r.exec(ctx, tx, "UPDATE unicore_users SET status='pending' WHERE id=?", user.ID); err != nil {
+	if _, err = r.exec(ctx, tx, "UPDATE unicore_users SET status='pending',version=version+1 WHERE id=?", user.ID); err != nil {
 		return err
 	}
 	if err = r.codeAndMail(ctx, tx, user.ID, c); err != nil {
@@ -116,9 +116,9 @@ func (r *Repository) ConsumeEmailChallenge(ctx context.Context, id, purpose, dig
 	}
 	switch purpose {
 	case "verify":
-		_, err = r.exec(ctx, tx, "UPDATE unicore_users SET status='active',updated_at=? WHERE id=?", now, user)
+		_, err = r.exec(ctx, tx, "UPDATE unicore_users SET status='active',updated_at=?,version=version+1 WHERE id=?", now, user)
 	case "reset":
-		_, err = r.exec(ctx, tx, "UPDATE unicore_users SET password_hash=?,updated_at=? WHERE id=?", passwordHash, now, user)
+		_, err = r.exec(ctx, tx, "UPDATE unicore_users SET password_hash=?,updated_at=?,version=version+1 WHERE id=?", passwordHash, now, user)
 		if err == nil {
 			_, err = r.exec(ctx, tx, "DELETE FROM unicore_sessions WHERE user_id=?", user)
 		}

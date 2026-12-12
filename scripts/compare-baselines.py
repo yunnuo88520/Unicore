@@ -43,11 +43,13 @@ for combo in ['sqlite-web-platform', 'sqlite-web-standalone', 'sqlite-desktop', 
         for table in ('unicore_users',):
             columns = {c['name'] for c in after[table]['columns']}
             assert 'phone' in columns, (combo, 'phone column missing', table)
+        assert 'leader_user_id' in {c['name'] for c in after['unicore_departments']['columns']}, (combo, 'department leader reference missing')
+        assert json.loads((output / ('actual-append-' + combo + '.json')).read_text())['legacy_leader_name_preserved_unbound'], (combo, 'legacy leader not preserved')
         columns = {c['name'] for c in after['unicore_platform_announcements']['columns']}
         assert {'title', 'notify_mode', 'ends_at', 'audience'} <= columns, (combo, 'announcement columns missing')
     intentional = [dict(kind='ledger_shape', table='schema_migrations', columns=['namespace', 'version', 'checksum', 'applied_at'])]
     if dialect == 'sqlite':
-        intentional.append(dict(kind='sqlite_no_foreign_key_clauses', reason='baselines define no FK clauses; the runtime opens foreign_keys=ON while referential integrity lives in the usecase layer'))
+        intentional.append(dict(kind='sqlite_baseline_foreign_keys', reason='baseline tables have no FK clauses; platform@7 adds the optional department leader reference with ON DELETE SET NULL'))
     sql_data = new['sql_only_data']
     sql_seed_rows = {'unicore_storage_locations': 2 if has_platform else 1, 'unicore_navigation_state': 1,
                      'unicore_mcp_control': 1 if has_platform else 0}

@@ -40,7 +40,7 @@ func TestManagementLoginAdmission(t *testing.T) {
 		t.Fatal(err)
 	}
 	roles := []string{"user", role.ID}
-	if _, err := repo.UpdateUser(ctx, member.ID, contracts.UserUpdate{Status: "active", RoleIds: &roles}, owner.ID); err != nil {
+	if _, err := repo.UpdateUser(ctx, member.ID, contracts.UserUpdate{Version: identityFixtureVersion(t, repo, ctx, "users", member.ID), Status: "active", RoleIds: &roles}, owner.ID); err != nil {
 		t.Fatal(err)
 	}
 	session, token, err := service.LoginForWorkspace(ctx, input, "custom-admin", false, false, 1, true)
@@ -51,7 +51,7 @@ func TestManagementLoginAdmission(t *testing.T) {
 		t.Fatalf("management login did not share identity: %+v %v", shared, err)
 	}
 	roles = []string{"user"}
-	if _, err := repo.UpdateUser(ctx, member.ID, contracts.UserUpdate{Status: "active", RoleIds: &roles}, owner.ID); err != nil {
+	if _, err := repo.UpdateUser(ctx, member.ID, contracts.UserUpdate{Version: identityFixtureVersion(t, repo, ctx, "users", member.ID), Status: "active", RoleIds: &roles}, owner.ID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := service.Session(ctx, token); err == nil {

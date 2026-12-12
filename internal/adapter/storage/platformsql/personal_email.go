@@ -129,7 +129,7 @@ func (r *Repository) VerifyEmailChange(ctx context.Context, hash, id, digest str
 		if err = r.validCurrentEmail(ctx, tx, parent, hash, s.User.ID, original, int(time.Now().Unix())); err != nil {
 			return err
 		}
-		if _, err = r.exec(ctx, tx, "UPDATE unicore_users SET email=?,updated_at=? WHERE id=?", target, time.Now().Unix(), s.User.ID); err != nil {
+		if _, err = r.exec(ctx, tx, "UPDATE unicore_users SET email=?,updated_at=?,version=version+1 WHERE id=?", target, time.Now().Unix(), s.User.ID); err != nil {
 			return accountError(err)
 		}
 		if err = r.revokeOthers(ctx, tx, s.User.ID, hash); err != nil {

@@ -4,7 +4,7 @@
 // posts refuse new members, at 375px and in English as well.
 import type { Page, TestInfo } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
-import { test, expect, installPlatform, adminLogin, sdkClient, loginClient, memberPassword } from './fixtures';
+import { openUserEditor, test, expect, toggleMultiOption, installPlatform, adminLogin, sdkClient, loginClient, memberPassword } from './fixtures';
 
 const adminPassword = 'administrator-password-strong';
 
@@ -65,11 +65,11 @@ test('posts manage the directory and guard membership boundaries', async ({ page
   await userDialog.getByLabel('账号', { exact: true }).fill('postmember');
   await userDialog.getByLabel('邮箱', { exact: true }).fill('postmember@example.test');
   await userDialog.getByLabel('初始密码', { exact: true }).fill(memberPassword);
-  const postGroup = userDialog.getByRole('group', { name: '岗位', exact: true });
-  const engineerBox = postGroup.getByLabel('工程师', { exact: true });
-  await engineerBox.check();
-  await expect(engineerBox).toBeChecked();
-  await expect(postGroup.getByLabel('设计师', { exact: true })).toHaveCount(0);
+  await userDialog.getByRole('combobox', { name: '岗位', exact: true }).click();
+  await page.getByRole('option', { name: /工程师/ }).click();
+  await expect(page.getByRole('option', { name: /工程师/ })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('option', { name: /设计师/ })).toHaveCount(0);
+  await page.keyboard.press('Escape');
   await userDialog.getByRole('button', { name: '创建用户', exact: true }).click();
   await expect(userDialog).toHaveCount(0);
   const memberRow = page.getByRole('row').filter({ hasText: 'postmember' });
@@ -79,22 +79,22 @@ test('posts manage the directory and guard membership boundaries', async ({ page
 
   // The edit dialog lists disabled posts but refuses new assignments on them.
   const openEdit = async () => {
-    await memberRow.getByRole('button', { name: '操作', exact: true }).click();
-    await page.getByRole('menuitem', { name: '编辑', exact: true }).click();
+    await openUserEditor(page, memberRow);
     return page.getByRole('dialog', { name: '编辑postmember', exact: true });
   };
   let edit = await openEdit();
-  const editPosts = edit.getByRole('group', { name: '岗位', exact: true });
-  await expect(editPosts.getByLabel('工程师', { exact: true })).toBeChecked();
-  const designerCheckbox = editPosts.getByLabel('设计师', { exact: true });
-  await expect(designerCheckbox).toBeDisabled();
-  // Clearing the assignment keeps the post directory untouched.
-  await editPosts.getByLabel('工程师', { exact: true }).uncheck();
+  await edit.getByRole('combobox', { name: '岗位', exact: true }).click();
+  await expect(page.getByRole('option', { name: /工程师/ })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('option', { name: /设计师/ })).toHaveAttribute('aria-disabled', 'true');
+  await page.getByRole('option', { name: /工程师/ }).click();
+  await page.keyboard.press('Escape');
   await edit.getByRole('button', { name: '保存', exact: true }).click();
   await expect(edit).toHaveCount(0);
   await expect(memberRow).not.toContainText('工程师');
   edit = await openEdit();
-  await expect(edit.getByRole('group', { name: '岗位', exact: true }).getByLabel('设计师', { exact: true })).toBeDisabled();
+  await edit.getByRole('combobox', { name: '岗位', exact: true }).click();
+  await expect(page.getByRole('option', { name: /设计师/ })).toHaveAttribute('aria-disabled', 'true');
+  await page.keyboard.press('Escape');
   await edit.getByRole('button', { name: '取消', exact: true }).click();
   await expect(edit).toHaveCount(0);
 
@@ -111,18 +111,17 @@ test('posts manage the directory and guard membership boundaries', async ({ page
   await secondDialog.getByLabel('账号', { exact: true }).fill('dualpost');
   await secondDialog.getByLabel('邮箱', { exact: true }).fill('dualpost@example.test');
   await secondDialog.getByLabel('初始密码', { exact: true }).fill(memberPassword);
-  await secondDialog.getByRole('group', { name: '岗位', exact: true }).getByLabel('工程师', { exact: true }).check();
-  await secondDialog.getByRole('group', { name: '岗位', exact: true }).getByLabel('设计师', { exact: true }).check();
+  await toggleMultiOption(page, '岗位', '工程师');
+  await toggleMultiOption(page, '岗位', '设计师');
   await secondDialog.getByRole('button', { name: '创建用户', exact: true }).click();
   await expect(secondDialog).toHaveCount(0);
   const dualRow = page.getByRole('row').filter({ hasText: 'dualpost' });
   await expect(dualRow).toContainText('工程师');
   await expect(dualRow).toContainText('设计师');
   // Editing one assignment off keeps the other.
-  await dualRow.getByRole('button', { name: '操作', exact: true }).click();
-  await page.getByRole('menuitem', { name: '编辑', exact: true }).click();
+  await openUserEditor(page, dualRow);
   const dualEdit = page.getByRole('dialog', { name: '编辑dualpost', exact: true });
-  await dualEdit.getByRole('group', { name: '岗位', exact: true }).getByLabel('设计师', { exact: true }).uncheck();
+  await toggleMultiOption(page, '岗位', '设计师');
   await dualEdit.getByRole('button', { name: '保存', exact: true }).click();
   await expect(dualEdit).toHaveCount(0);
   await expect(dualRow).toContainText('工程师');

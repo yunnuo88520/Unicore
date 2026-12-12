@@ -9,23 +9,30 @@ import { cn } from '../cn';
 import { useControlI18n } from './messages';
 import { assignRef, useControllable } from './utils';
 
-export interface ComboboxOption { value: string; label: string; description?: string; disabled?: boolean }
+export interface ComboboxOption { value: string; label: string; description?: string; disabled?: boolean; icon?: ReactNode }
 export type ComboboxProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'defaultValue' | 'onChange' | 'onSelect' | 'role'> & {
   label: string; options: readonly ComboboxOption[]; value?: string; defaultValue?: string; onValueChange?: (value: string) => void;
   open?: boolean; defaultOpen?: boolean; onOpenChange?: (open: boolean) => void; emptyLabel?: string;
   /** Supplying query/onQueryChange delegates filtering to the host, including asynchronous search. */
   query?: string; onQueryChange?: (query: string) => void; minQueryLength?: number;
   loading?: boolean; error?: string; onRetry?: () => void; footer?: ReactNode; translateOptions?: boolean; clearable?: boolean;
+  /** Preserve a committed choice while searching for its replacement. */
+  clearOnSearch?: boolean;
+  /** Identity retained outside the currently loaded remote results. */
+  selectedOption?: ComboboxOption;
 };
-export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Combobox({ label, options, value, defaultValue = '', onValueChange, open, defaultOpen = false, onOpenChange, emptyLabel = 'No results', query: remoteQuery, onQueryChange, minQueryLength = 0, loading, error, onRetry, footer, translateOptions = true, clearable = true, disabled, readOnly, onKeyDown, onFocus, onBlur, className, id, ...props }, ref) {
+export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Combobox({ label, options, value, defaultValue = '', onValueChange, open, defaultOpen = false, onOpenChange, emptyLabel = 'No results', query: remoteQuery, onQueryChange, minQueryLength = 0, loading, error, onRetry, footer, translateOptions = true, clearable = true, clearOnSearch = true, selectedOption, disabled, readOnly, onKeyDown, onFocus, onBlur, className, id, ...props }, ref) {
   const { t, locale } = useControlI18n();
   const generated = useId();
   const base = id ?? generated;
   const input = useRef<HTMLInputElement>(null);
+  const popup = useRef<HTMLDivElement>(null);
   const [selected, setSelected] = useControllable(value, defaultValue, onValueChange);
   const [isOpen, setOpen] = useControllable(open, defaultOpen, onOpenChange);
   const text = (value: string) => translateOptions ? t(value) : value;
-  const selectedLabel = text(options.find(option => option.value === selected)?.label ?? '');
+  const selection = options.find(option => option.value === selected) ?? (selectedOption?.value === selected ? selectedOption : undefined);
+  const selectedLabel = text(selection?.label ?? '');
+  const selectedIcon = selection?.icon;
   const [localQuery, setLocalQuery] = useState(selectedLabel);
   const query = remoteQuery ?? localQuery;
   const setQuery = (next: string) => { setLocalQuery(next); onQueryChange?.(next); };
@@ -46,12 +53,12 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Com
     if (disabled || readOnly || option.disabled) return;
     setSelected(option.value); setQuery(text(option.label)); setFiltering(false); setOpen(false); setActive(undefined); input.current?.focus();
   };
-  const dismiss = () => { setOpen(false); setFiltering(false); if (remoteQuery === undefined || selected) setQuery(selectedLabel); setActive(undefined); };
+  const dismiss = () => { setOpen(false); setFiltering(false); if (remoteQuery === undefined || selected || !clearOnSearch) setQuery(selectedLabel); setActive(undefined); };
   return <Popover open={expanded} onOpenChange={next => { if (!next) dismiss(); else if (!disabled && !readOnly) setOpen(true); }}>
-    <PopoverAnchor asChild><div className="relative min-w-0 pt-2"><Input ref={node => { input.current = node; assignRef(ref, node); }} id={base} role="combobox" aria-label={t(label)} aria-autocomplete="list" aria-expanded={expanded} aria-controls={expanded ? `${base}-list` : undefined} aria-activedescendant={expanded && activeOption ? optionId(activeOption.value) : undefined} value={filtering || remoteQuery !== undefined && !selected ? query : selectedLabel} disabled={disabled} readOnly={readOnly} className={cn('pe-10', className)} {...props}
+    <PopoverAnchor asChild><div className="relative min-w-0 pt-2">{selectedIcon && !filtering && <span aria-hidden="true" className="pointer-events-none absolute start-3 top-3.5 z-10">{selectedIcon}</span>}<Input ref={node => { input.current = node; assignRef(ref, node); }} id={base} role="combobox" aria-label={t(label)} aria-autocomplete="list" aria-expanded={expanded} aria-controls={expanded ? `${base}-list` : undefined} aria-activedescendant={expanded && activeOption ? optionId(activeOption.value) : undefined} value={filtering || remoteQuery !== undefined && !selected ? query : selectedLabel} disabled={disabled} readOnly={readOnly} className={cn('pe-10', selectedIcon && !filtering && 'ps-11', className)} {...props}
       onFocus={event => { onFocus?.(event); if (!event.defaultPrevented && !disabled && !readOnly) setOpen(true); }}
-      onBlur={event => { onBlur?.(event); if (!event.defaultPrevented) dismiss(); }}
-      onChange={event => { setQuery(event.target.value); setFiltering(true); setOpen(true); setActive(undefined); if (selected && remoteQuery !== undefined) setSelected(''); }}
+      onBlur={event => { onBlur?.(event); if (!event.defaultPrevented && !(event.relatedTarget instanceof Node && popup.current?.contains(event.relatedTarget))) dismiss(); }}
+      onChange={event => { setQuery(event.target.value); setFiltering(true); setOpen(true); setActive(undefined); if (selected && remoteQuery !== undefined && clearOnSearch) setSelected(''); }}
       onKeyDown={event => {
         onKeyDown?.(event); if (event.defaultPrevented || disabled || readOnly || event.nativeEvent.isComposing || event.keyCode === 229) return;
         if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -60,18 +67,18 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Com
           const next = event.key === 'ArrowDown' ? (index + 1) % enabled.length : (index < 0 ? enabled.length - 1 : (index - 1 + enabled.length) % enabled.length);
           setActive(enabled[next]?.value);
         } else if (expanded && (event.key === 'Home' || event.key === 'End')) { event.preventDefault(); setActive((event.key === 'Home' ? enabled[0] : enabled.at(-1))?.value); }
-        else if (event.key === 'Enter' && expanded && activeOption) { event.preventDefault(); choose(activeOption); }
+        else if (event.key === 'Enter' && expanded) { event.preventDefault(); if (activeOption) choose(activeOption); }
         else if (event.key === 'Escape' && expanded) { event.preventDefault(); event.stopPropagation(); dismiss(); }
         else if (event.key === 'Tab') dismiss();
-      }} />{clearable && !readOnly && (query || selected) && <button type="button" tabIndex={-1} disabled={disabled} aria-label={t('Clear selection')} className="absolute end-1 top-3 flex size-9 items-center justify-center rounded-md text-muted outline-none hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-focus" onPointerDown={event => event.preventDefault()} onClick={() => { setSelected(''); setQuery(''); setFiltering(true); setOpen(false); input.current?.focus(); }}><X size={16} aria-hidden="true" /></button>}</div></PopoverAnchor>
-    <PopoverContent className="w-[var(--radix-popover-trigger-width)] min-w-48 p-2"
+      }} />{clearable && !readOnly && (query || selected) && <button type="button" tabIndex={clearOnSearch ? -1 : 0} disabled={disabled} aria-label={t('Clear selection')} className="absolute end-1 top-3 flex size-9 items-center justify-center rounded-md text-muted outline-none hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-focus" onPointerDown={event => event.preventDefault()} onClick={() => { setSelected(''); setQuery(''); setFiltering(true); setOpen(false); input.current?.focus(); }}><X size={16} aria-hidden="true" /></button>}</div></PopoverAnchor>
+    <PopoverContent ref={popup} onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); input.current?.focus(); dismiss(); } }} className="w-[var(--radix-popover-trigger-width)] min-w-48 p-2"
       onPointerDown={event => { if ((event.target as HTMLElement).closest('button')) event.preventDefault(); }}
       onOpenAutoFocus={event => event.preventDefault()} onCloseAutoFocus={event => event.preventDefault()}
       onInteractOutside={event => { if (event.target === input.current) event.preventDefault(); }}>
       <div role="listbox" id={`${base}-list`} aria-label={t(label)} aria-busy={loading || undefined} className="max-h-56 overflow-y-auto overscroll-contain">
         {!loading && !error && shown.map(option => <div key={option.value} id={optionId(option.value)} role="option" aria-selected={selected === option.value} aria-disabled={option.disabled || undefined}
           className={cn('flex min-h-9 cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2 text-base text-ink hover:bg-surface-hover', active === option.value && 'bg-surface-hover', option.disabled && 'cursor-not-allowed opacity-55')}
-          onPointerMove={() => { if (!option.disabled) setActive(option.value); }} onPointerDown={event => event.preventDefault()} onClick={() => choose(option)}><span className="min-w-0"><span className="block break-words"><MatchText text={text(option.label)} query={filtering ? query : ''} /></span>{option.description && <span className="mt-1 block break-all text-xs text-muted"><MatchText text={text(option.description)} query={filtering ? query : ''} /></span>}</span>{selected === option.value && <Check size={16} className="shrink-0 text-accent" aria-hidden="true" />}</div>)}
+          onPointerMove={() => { if (!option.disabled) setActive(option.value); }} onPointerDown={event => event.preventDefault()} onClick={() => choose(option)}><span className="flex min-w-0 items-center gap-2">{option.icon && <span aria-hidden="true" className="shrink-0">{option.icon}</span>}<span className="min-w-0"><span className="block break-words"><MatchText text={text(option.label)} query={filtering ? query : ''} /></span>{option.description && <span className="mt-1 block break-all text-xs text-muted"><MatchText text={text(option.description)} query={filtering ? query : ''} /></span>}</span></span>{selected === option.value && <Check size={16} className="shrink-0 text-accent" aria-hidden="true" />}</div>)}
       </div>
       {loading ? <div role="status" className="flex items-center gap-2 p-3 text-sm text-muted"><LoaderCircle size={16} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />{t('Searching…')}</div> : error ? <div role="alert" className="p-3 text-sm text-danger">{error}{onRetry && <Button variant="link" size="sm" onClick={onRetry}>{t('Retry')}</Button>}</div> : !shown.length && <div role="status" className="p-3 text-sm text-muted">{t(emptyLabel)}</div>}
       {!loading && !error && footer}

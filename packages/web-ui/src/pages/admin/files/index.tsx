@@ -3,18 +3,18 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { Upload, X } from 'lucide-react';
+import { Upload } from 'lucide-react';
 import type { FileCatalogEntry } from '@unicore/sdk';
 import { Button, ConfirmDialog, PageHeader, TabsPrimitive, useMessage } from '@unicore/ui';
 import { canAction } from '../../../permissions';
 import { defineMessages, t, useLocale } from '../../../i18n';
-import { DataTablePagination, DataTableToolbar } from '../../../components/data-table';
+import { DataTablePagination, DataTableToolbar, selectionDeleteAction, useDataTableSelection } from '../../../components/data-table';
 import { FileUploadDialog } from '../../../file-upload-dialog';
 import { useRouteSearch, type PageProps } from '../../../router';
 import { FileDetailDrawer } from './file-detail-drawer';
 import { FilePreviewModal } from './file-preview-modal';
 import { FilesGrid } from './files-grid';
-import { FilesTable } from './files-table';
+import { FilesTable, fileTableFeatures } from './files-table';
 import { FilesFilters, FilesViewSwitch } from './files-toolbar';
 import { MigrationPanel } from './migration-panel';
 
@@ -75,7 +75,7 @@ function FileCatalogPanel({ client, metadata }: Pick<PageProps, 'client' | 'meta
   const [purpose, setPurpose] = useState('');
   const [type, setType] = useState('');
   const [view, setView] = useState<'table' | 'grid'>('table');
-  const [selected, setSelected] = useState<string[]>([]);
+  const [bulkDelete, setBulkDelete] = useState<FileCatalogEntry[] | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<FileCatalogEntry | null>(null);
   const [preview, setPreview] = useState<{ entry: FileCatalogEntry; url?: string } | null>(null);
   const [detail, setDetail] = useState<FileCatalogEntry | null>(null);
@@ -84,6 +84,17 @@ function FileCatalogPanel({ client, metadata }: Pick<PageProps, 'client' | 'meta
   const list = useQuery({
     queryKey: ['file-catalog', { search: search.trim(), page, locationID: listLocation, purpose, type }],
     queryFn: () => catalog.catalog({ search: search.trim() || undefined, page, location_id: listLocation, purpose: purpose || undefined, type: type || undefined }),
+  });
+  const entries = list.data?.items ?? [];
+  const canModify = canAction(metadata, 'deleteCatalogFile');
+  const rowSelection = useDataTableSelection(fileTableFeatures, {
+    rows: entries,
+    getKey: entry => entry.file.file_id,
+    isSelectable: entry => entry.file.capabilities.delete,
+    labels: {
+      selectAll: t('选择本页可删除文件'),
+      selectRow: entry => t('选择文件 {{name}}', { name: entry.file.original_name }),
+    },
   });
   const previewLink = useQuery({
     queryKey: ['file-preview-link', preview?.entry.file.file_id, preview?.entry.etag],
@@ -106,7 +117,7 @@ function FileCatalogPanel({ client, metadata }: Pick<PageProps, 'client' | 'meta
   });
   const remove = useMutation({
     mutationFn: async (entry: FileCatalogEntry) => catalog.deleteFile(entry.file.file_id),
-    onSuccess: () => { message.success(t('文件已删除')); setConfirmDelete(null); refresh(); },
+    onSuccess: (_data, entry) => { message.success(t('文件已删除')); setConfirmDelete(null); rowSelection.remove(entry.file.file_id); refresh(); },
   });
   const removeMany = useMutation({
     mutationFn: async (ids: string[]) => {
@@ -116,10 +127,12 @@ function FileCatalogPanel({ client, metadata }: Pick<PageProps, 'client' | 'meta
       }
       return failures;
     },
-    onSuccess: failures => {
+    onSuccess: (failures, ids) => {
       if (failures.length) message.open({ type: 'warning', content: t('删除完成，{{count}} 个文件失败', { count: failures.length }), duration: 6000 });
       else message.success(t('文件已删除'));
-      setSelected([]);
+      const failed = new Set(failures);
+      rowSelection.removeMany(ids.filter(id => !failed.has(id)));
+      setBulkDelete(null);
       refresh();
     },
   });
@@ -127,36 +140,32 @@ function FileCatalogPanel({ client, metadata }: Pick<PageProps, 'client' | 'meta
     void cache.invalidateQueries({ queryKey: ['file-catalog'] });
     void cache.invalidateQueries({ queryKey: ['migration-summary'] });
   };
-  const entries = list.data?.items ?? [];
-  const deletable = entries.filter(item => item.file.capabilities.delete).map(item => item.file.file_id);
-  const toggle = (id: string, checked: boolean) => setSelected(current => checked ? [...new Set([...current, id])] : current.filter(value => value !== id));
-  const toggleAll = (checked: boolean) => setSelected(current => checked ? [...new Set([...current, ...deletable])] : current.filter(id => !deletable.includes(id)));
   const openPreview = (entry: FileCatalogEntry) => setPreview({ entry });
-  const canModify = canAction(metadata, 'deleteCatalogFile');
   const locations_ = locations.data?.items;
-  const resetPage = (apply: (value: string) => void) => (value: string) => { apply(value); setPage(1); setSelected([]); };
+  const bulkActions = canModify ? [selectionDeleteAction({
+    label: t('批量删除'),
+    disabled: removeMany.isPending,
+    onSelect: () => setBulkDelete([...rowSelection.selected]),
+  })] : [];
+  const tableSelection = canModify ? { ...rowSelection.selection, actions: bulkActions } : undefined;
+  const resetPage = (apply: (value: string) => void) => (value: string) => { apply(value); setPage(1); rowSelection.clear(); };
   return <div className="flex min-w-0 flex-col gap-4">
     <DataTableToolbar
-      summary={{ label: t('文件总数'), value: list.data?.total ?? 0 }}
-      search={{ label: t('搜索文件'), placeholder: t('文件名、文件 ID 或上传者'), value: search, maxLength: 200, onChange: value => { setSearch(value); setPage(1); setSelected([]); } }}
-      actions={<FilesViewSwitch view={view} onView={setView} />}>
+      search={{ label: t('搜索文件'), placeholder: t('文件名、文件 ID 或上传者'), value: search, maxLength: 200, onChange: value => { setSearch(value); setPage(1); rowSelection.clear(); } }}
+      actions={<FilesViewSwitch view={view} onView={next => { setView(next); rowSelection.clear(); }} />}>
       <FilesFilters locationID={locationID} onLocation={resetPage(setLocationID)}
         purpose={purpose} onPurpose={resetPage(setPurpose)}
         type={type} onType={resetPage(setType)} locations={locations_} />
     </DataTableToolbar>
-    {selected.length > 0 && <div className="flex min-w-0 flex-wrap items-center gap-2 rounded-lg border border-line bg-surface-alt px-3 py-2 text-sm" role="status">
-      <span className="text-muted">{t('已选 {{count}} 项', { count: selected.length })}</span>
-      <Button variant="dangerSoft" size="sm" disabled={removeMany.isPending} pending={removeMany.isPending} onClick={() => removeMany.mutate(selected)}>{t('批量删除')}</Button>
-      <Button variant="ghost" size="sm" disabled={removeMany.isPending} onClick={() => setSelected([])}><X size={13} />{t('取消选择')}</Button>
-    </div>}
     {view === 'table'
       ? <FilesTable entries={entries} locations={locations_} catalog={catalog} pending={list.isPending} busy={list.isFetching} error={list.error ? { message: list.error.message } : null}
-          onRetry={() => void list.refetch()} selected={selected} onToggle={toggle} onToggleAll={toggleAll}
+          onRetry={() => void list.refetch()} selectionColumn={canModify ? rowSelection.column : undefined} selection={tableSelection}
           onPreview={openPreview} onDetail={setDetail} onDelete={setConfirmDelete} onDownload={entry => download.mutate(entry)} />
       : <FilesGrid entries={entries} catalog={catalog} onPreview={openPreview} onDetail={setDetail} onDelete={setConfirmDelete} onDownload={entry => download.mutate(entry)} />}
     <DataTablePagination page={page} pageSize={list.data?.page_size ?? 20} total={list.data?.total ?? 0} onPageChange={setPage} disabled={list.isFetching || removeMany.isPending} />
     {preview && <FilePreviewModal entry={preview.entry} url={previewLink.data?.url} onClose={() => setPreview(null)} onDownload={entry => download.mutate(entry)} />}
     {detail && <FileDetailDrawer entry={detail} locations={locations_} catalog={catalog} onClose={() => setDetail(null)} onPreview={openPreview} onDownload={entry => download.mutate(entry)} onDelete={setConfirmDelete} />}
     {confirmDelete && <ConfirmDialog danger title={t('删除文件')} description={t('确定删除文件“{{name}}”？删除后无法恢复。', { name: confirmDelete.file.original_name })} confirmLabel={t('确认删除')} cancelLabel={t('取消')} pending={remove.isPending} onConfirm={() => remove.mutate(confirmDelete)} onCancel={() => setConfirmDelete(null)} />}
+    {bulkDelete && <ConfirmDialog danger title={t('删除文件')} description={t('确定删除选中的 {{count}} 个文件？删除后无法恢复。', { count: bulkDelete.length })} confirmLabel={t('确认删除')} cancelLabel={t('取消')} pending={removeMany.isPending} onConfirm={() => removeMany.mutate(bulkDelete.map(entry => entry.file.file_id))} onCancel={() => setBulkDelete(null)} />}
   </div>;
 }

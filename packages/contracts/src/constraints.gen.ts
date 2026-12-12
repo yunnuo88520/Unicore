@@ -491,7 +491,8 @@ export const constraints = {
       "permissions",
       "created_at",
       "last_login_at",
-      "totp_enabled"
+      "totp_enabled",
+      "version"
     ],
     "properties": {
       "id": {
@@ -539,6 +540,9 @@ export const constraints = {
       "totp_enabled": {
         "type": "boolean"
       },
+      "credentials_protected": {
+        "type": "boolean"
+      },
       "department_id": {
         "type": "string",
         "maxLength": 64
@@ -570,6 +574,17 @@ export const constraints = {
         "maxItems": 2048,
         "uniqueItems": true
       },
+      "login_methods": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "enum": [
+            "local_password",
+            "enterprise_sso"
+          ]
+        },
+        "uniqueItems": true
+      },
       "post_ids": {
         "type": "array",
         "items": {
@@ -578,6 +593,19 @@ export const constraints = {
         },
         "maxItems": 2048,
         "uniqueItems": true
+      },
+      "version": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "department_name": {
+        "type": "string"
+      },
+      "post_names": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
       }
     }
   },
@@ -676,7 +704,8 @@ export const constraints = {
     "type": "object",
     "additionalProperties": false,
     "required": [
-      "status"
+      "status",
+      "version"
     ],
     "properties": {
       "role": {
@@ -718,6 +747,10 @@ export const constraints = {
         "minItems": 1,
         "maxItems": 64,
         "uniqueItems": true
+      },
+      "version": {
+        "type": "integer",
+        "minimum": 1
       }
     }
   },
@@ -1802,8 +1835,12 @@ export const constraints = {
     "additionalProperties": false,
     "required": [
       "id",
+      "code",
       "name",
       "builtin",
+      "description",
+      "sort",
+      "enabled",
       "permissions",
       "user_count",
       "realm",
@@ -1812,17 +1849,35 @@ export const constraints = {
       "menu_ids",
       "action_ids",
       "operation_ids",
-      "version"
+      "version",
+      "created_at",
+      "updated_at"
     ],
     "properties": {
       "id": {
         "type": "string",
         "maxLength": 64
       },
+      "code": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "pattern": "^[A-Z0-9][A-Z0-9_-]*$"
+      },
       "name": {
         "type": "string"
       },
       "builtin": {
+        "type": "boolean"
+      },
+      "description": {
+        "type": "string",
+        "maxLength": 500
+      },
+      "sort": {
+        "type": "integer"
+      },
+      "enabled": {
         "type": "boolean"
       },
       "permissions": {
@@ -1888,6 +1943,12 @@ export const constraints = {
       "version": {
         "type": "integer",
         "minimum": 1
+      },
+      "created_at": {
+        "type": "integer"
+      },
+      "updated_at": {
+        "type": "integer"
       }
     }
   },
@@ -5476,6 +5537,23 @@ export const constraints = {
         "type": "string",
         "maxLength": 80
       },
+      "code": {
+        "type": "string",
+        "maxLength": 64,
+        "pattern": "^\\s*([A-Za-z0-9][A-Za-z0-9_-]*)?\\s*$"
+      },
+      "description": {
+        "type": "string",
+        "maxLength": 500
+      },
+      "sort": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 2147483647
+      },
+      "enabled": {
+        "type": "boolean"
+      },
       "permissions": {
         "type": "array",
         "items": {
@@ -5709,22 +5787,30 @@ export const constraints = {
       },
       "value": {
         "type": "string",
-        "maxLength": 128
+        "maxLength": 128,
+        "minLength": 1
       },
       "label": {
         "type": "string",
-        "maxLength": 80
+        "maxLength": 80,
+        "minLength": 1
       },
       "remark": {
         "type": "string",
         "maxLength": 200
       },
       "sort": {
-        "type": "integer"
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 2147483647
       },
       "status": {
         "type": "string",
-        "maxLength": 16
+        "maxLength": 16,
+        "enum": [
+          "active",
+          "disabled"
+        ]
       }
     }
   },
@@ -5736,7 +5822,8 @@ export const constraints = {
       "code",
       "name",
       "description",
-      "items"
+      "items",
+      "revision"
     ],
     "properties": {
       "id": {
@@ -5760,6 +5847,11 @@ export const constraints = {
         "items": {
           "$ref": "#/components/schemas/DictionaryItemEntry"
         }
+      },
+      "revision": {
+        "type": "string",
+        "minLength": 64,
+        "maxLength": 64
       }
     }
   },
@@ -5780,7 +5872,8 @@ export const constraints = {
       },
       "name": {
         "type": "string",
-        "maxLength": 80
+        "maxLength": 80,
+        "minLength": 1
       },
       "description": {
         "type": "string",
@@ -5798,7 +5891,8 @@ export const constraints = {
     "properties": {
       "name": {
         "type": "string",
-        "maxLength": 80
+        "maxLength": 80,
+        "minLength": 1
       },
       "description": {
         "type": "string",
@@ -5819,6 +5913,12 @@ export const constraints = {
           "$ref": "#/components/schemas/DictionaryItemEntry"
         },
         "maxItems": 512
+      },
+      "expected_revision": {
+        "type": "string",
+        "minLength": 64,
+        "maxLength": 64,
+        "pattern": "^[a-f0-9]{64}$"
       }
     }
   },
@@ -5827,15 +5927,27 @@ export const constraints = {
     "additionalProperties": false,
     "required": [
       "id",
+      "code",
       "name",
       "sort",
+      "enabled",
+      "description",
+      "leader_name",
+      "member_count",
       "created_at",
-      "updated_at"
+      "updated_at",
+      "version"
     ],
     "properties": {
       "id": {
         "type": "string",
         "maxLength": 64
+      },
+      "code": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "pattern": "^[A-Z0-9][A-Z0-9_-]*$"
       },
       "name": {
         "type": "string",
@@ -5848,11 +5960,36 @@ export const constraints = {
       "sort": {
         "type": "integer"
       },
+      "enabled": {
+        "type": "boolean"
+      },
+      "description": {
+        "type": "string",
+        "maxLength": 500
+      },
+      "leader_name": {
+        "type": "string",
+        "maxLength": 80
+      },
+      "member_count": {
+        "type": "integer"
+      },
       "created_at": {
         "type": "integer"
       },
       "updated_at": {
         "type": "integer"
+      },
+      "version": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "leader_user_id": {
+        "type": "string",
+        "maxLength": 64
+      },
+      "leader": {
+        "$ref": "#/components/schemas/DepartmentLeader"
       }
     }
   },
@@ -5882,6 +6019,12 @@ export const constraints = {
       "name"
     ],
     "properties": {
+      "code": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+      },
       "name": {
         "type": "string",
         "minLength": 1,
@@ -5892,7 +6035,28 @@ export const constraints = {
         "maxLength": 64
       },
       "sort": {
-        "type": "integer"
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 2147483647
+      },
+      "enabled": {
+        "type": "boolean"
+      },
+      "description": {
+        "type": "string",
+        "maxLength": 500
+      },
+      "leader_name": {
+        "type": "string",
+        "maxLength": 64
+      },
+      "version": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "leader_user_id": {
+        "type": "string",
+        "maxLength": 64
       }
     }
   },
@@ -6887,7 +7051,8 @@ export const constraints = {
       "description",
       "created_at",
       "updated_at",
-      "member_count"
+      "member_count",
+      "version"
     ],
     "properties": {
       "id": {
@@ -6920,6 +7085,10 @@ export const constraints = {
       },
       "member_count": {
         "type": "integer"
+      },
+      "version": {
+        "type": "integer",
+        "minimum": 1
       }
     }
   },
@@ -6972,6 +7141,10 @@ export const constraints = {
       "description": {
         "type": "string",
         "maxLength": 500
+      },
+      "version": {
+        "type": "integer",
+        "minimum": 1
       }
     }
   },
@@ -10268,6 +10441,169 @@ export const constraints = {
       },
       "data": {
         "$ref": "#/components/schemas/NoteOverview"
+      },
+      "request_id": {
+        "type": "string"
+      }
+    }
+  },
+  "UserAccessScope": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "permission",
+      "all",
+      "department_ids"
+    ],
+    "properties": {
+      "permission": {
+        "type": "string"
+      },
+      "all": {
+        "type": "boolean"
+      },
+      "department_ids": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "UserAccess": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "user",
+      "roles",
+      "scopes",
+      "login_allowed",
+      "user_navigation",
+      "administrator_navigation"
+    ],
+    "properties": {
+      "user": {
+        "$ref": "#/components/schemas/User"
+      },
+      "roles": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/Role"
+        }
+      },
+      "scopes": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/UserAccessScope"
+        }
+      },
+      "login_allowed": {
+        "type": "boolean"
+      },
+      "user_navigation": {
+        "$ref": "#/components/schemas/Navigation"
+      },
+      "administrator_navigation": {
+        "$ref": "#/components/schemas/Navigation"
+      }
+    }
+  },
+  "UserAccessResponse": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "code",
+      "message",
+      "data",
+      "request_id"
+    ],
+    "properties": {
+      "code": {
+        "type": "string"
+      },
+      "message": {
+        "type": "string"
+      },
+      "data": {
+        "$ref": "#/components/schemas/UserAccess"
+      },
+      "request_id": {
+        "type": "string"
+      }
+    }
+  },
+  "DepartmentLeader": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "id",
+      "username",
+      "display_name",
+      "status"
+    ],
+    "properties": {
+      "id": {
+        "type": "string",
+        "maxLength": 64
+      },
+      "username": {
+        "type": "string",
+        "maxLength": 64
+      },
+      "display_name": {
+        "type": "string",
+        "maxLength": 80
+      },
+      "status": {
+        "type": "string"
+      }
+    }
+  },
+  "DepartmentLeaderOptions": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "items",
+      "total",
+      "page",
+      "page_size"
+    ],
+    "properties": {
+      "items": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/DepartmentLeader"
+        }
+      },
+      "total": {
+        "type": "integer"
+      },
+      "page": {
+        "type": "integer"
+      },
+      "page_size": {
+        "type": "integer"
+      }
+    }
+  },
+  "DepartmentLeaderOptionsResponse": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "code",
+      "message",
+      "data",
+      "request_id"
+    ],
+    "properties": {
+      "code": {
+        "type": "string"
+      },
+      "message": {
+        "type": "string"
+      },
+      "data": {
+        "$ref": "#/components/schemas/DepartmentLeaderOptions"
       },
       "request_id": {
         "type": "string"

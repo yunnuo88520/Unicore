@@ -13,8 +13,12 @@ test('account security is a separate management page with independent realm sett
  await page.getByLabel('登录失败封禁次数',{exact:true}).fill('3');await page.getByLabel('强制用户两步验证',{exact:true}).check();const saved=page.waitForResponse(r=>r.request().method()==='PATCH'&&r.url().includes('/admin/settings')&&r.status()===200);await page.getByRole('button',{name:'保存设置',exact:true}).click();await saved;await expect(page.getByRole('button',{name:'保存设置',exact:true})).toBeDisabled();await page.reload();
  await expect(page.getByLabel('强制用户两步验证',{exact:true})).toBeChecked();await expect(page.getByLabel('强制管理员两步验证',{exact:true})).not.toBeChecked();
  const dir=`build/acceptance/account-policy/${info.project.name}`;await mkdir(dir,{recursive:true});await page.screenshot({path:`${dir}/security-zh.png`,fullPage:true});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
- await navigate(page,'用户列表');await expect(page.getByRole('columnheader',{name:'双因素认证',exact:true})).toBeVisible();await expect(page.getByRole('cell',{name:'未开启',exact:true})).toBeVisible();
- await expect(page.getByRole('columnheader',{name:'手机号',exact:true})).toBeVisible();
+ await navigate(page,'用户列表');await page.getByRole('button',{name:'列设置',exact:true}).click();await page.getByRole('checkbox',{name:'双因素认证',exact:true}).check();await page.getByRole('checkbox',{name:'手机号',exact:true}).check();await page.keyboard.press('Escape');
+ if(info.project.name==='mobile'){
+  await page.getByRole('row').filter({hasText:'admin'}).getByRole('button',{name:'操作',exact:true}).click();await page.getByRole('menuitem',{name:'查看详情',exact:true}).click();const details=page.getByRole('dialog',{name:'用户详情',exact:true});await expect(details.getByText('双因素认证',{exact:true})).toBeVisible();await expect(details.getByText('未开启',{exact:true})).toBeVisible();await expect(details.getByText('手机号',{exact:true})).toBeVisible();await details.getByRole('button',{name:'关闭',exact:true}).click();
+ }else{
+  await expect(page.getByRole('columnheader',{name:'双因素认证',exact:true})).toBeVisible();await expect(page.getByRole('cell',{name:'未开启',exact:true})).toBeVisible();await expect(page.getByRole('columnheader',{name:'手机号',exact:true})).toBeVisible();
+ }
  await page.evaluate(()=>{const key='unicore.preferences.v1';const prefs=JSON.parse(localStorage.getItem(key)||'{}');localStorage.setItem(key,JSON.stringify({...prefs,locale:'en',theme:'dark'}));});await page.goto(`${instance.url}/admin/account-policy`);await expect(page.getByLabel('Require user two-factor authentication',{exact:true})).toBeChecked();await page.screenshot({path:`${dir}/security-en-dark.png`,fullPage:true});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
 

@@ -79,6 +79,69 @@ func TestDashboardAggregationAndFilters(t *testing.T) {
 	}
 }
 
+func TestAuditActorNamesAndSearch(t *testing.T) {
+	ctx := context.Background()
+	store, repo, admin := navigationFixture(t, ctx)
+	const action = "test.dashboard.actors"
+	const currentName = "current-operator%_!"
+	if _, err := store.Exec(ctx, store.DB, "UPDATE unicore_users SET username=? WHERE id=?", currentName, admin.ID); err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		id, actor, snapshot, want string
+		metadata                  bool
+	}{
+		{"legacy", admin.ID, "", currentName, false},
+		{"empty-snapshot", admin.ID, "", currentName, true},
+		{"renamed", admin.ID, "recorded-operator", "recorded-operator", true},
+		{"deleted", "removed-account", "former-operator", "former-operator", true},
+		{"unknown", "orphaned-account", "", "", false},
+	}
+	want := map[string]string{}
+	for _, tc := range cases {
+		want[tc.id] = tc.want
+		if _, err := store.Exec(ctx, store.DB, "INSERT INTO unicore_audit_logs(id,actor_id,action,created_at) VALUES(?,?,?,?)", tc.id, tc.actor, action, time.Now().Unix()); err != nil {
+			t.Fatal(err)
+		}
+		if tc.metadata {
+			if _, err := store.Exec(ctx, store.DB, "INSERT INTO unicore_audit_metadata(audit_id,actor_name,realm,target,detail,ip_address) VALUES(?,?,'administrator','','','')", tc.id, tc.snapshot); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	check := func(entries []contracts.AuditEntry) {
+		t.Helper()
+		if len(entries) != len(cases) {
+			t.Fatalf("got %d audit rows, want %d", len(entries), len(cases))
+		}
+		for _, entry := range entries {
+			if name, ok := want[entry.ID]; !ok || entry.ActorName != name {
+				t.Fatalf("actor snapshot/fallback: %+v", entry)
+			}
+		}
+	}
+	dashboard, err := repo.Dashboard(ctx, contracts.DashboardQuery{Days: 7, Page: 1, Search: action})
+	if err != nil {
+		t.Fatal(err)
+	}
+	check(dashboard.Audit)
+	logs, err := repo.SystemLogs(ctx, contracts.AuditLogQuery{Action: action, Page: 1, PageSize: 20})
+	if err != nil {
+		t.Fatal(err)
+	}
+	check(logs.Items)
+	for search, count := range map[string]int{currentName: 2, "%_!": 2, "recorded-operator": 1, "former-operator": 1, admin.ID: 3, "missing-operator": 0} {
+		dashboard, err = repo.Dashboard(ctx, contracts.DashboardQuery{Days: 7, Page: 1, Search: search})
+		if err != nil || dashboard.AuditTotal != count || len(dashboard.Audit) != count {
+			t.Fatalf("dashboard actor search %q: %+v %v", search, dashboard, err)
+		}
+		logs, err = repo.SystemLogs(ctx, contracts.AuditLogQuery{Action: action, Page: 1, PageSize: 20, Search: search})
+		if err != nil || logs.Total != count || len(logs.Items) != count {
+			t.Fatalf("system log actor search %q: %+v %v", search, logs, err)
+		}
+	}
+}
+
 func TestNoteOverviewOwnershipPeriodsAndLatestEdit(t *testing.T) {
 	if !edition.Notes {
 		t.Skip("notes omitted")

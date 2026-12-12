@@ -18,8 +18,8 @@ it('supports five semantic styles, dismisses after three seconds and resets a re
     fireEvent.click(screen.getByRole('button', { name: type }));
     expect(screen.getByText(`${type} 提示`).parentElement).toHaveAttribute('data-message-type', type);
   }
-  // The stack is bounded while each type is independently available.
-  expect(document.querySelectorAll('.message')).toHaveLength(4);
+  // Each type stacks independently; the default has no hard cap.
+  expect(document.querySelectorAll('.message')).toHaveLength(types.length);
   act(() => vi.advanceTimersByTime(2999));
   expect(screen.getByText('error 提示')).toBeVisible();
   act(() => vi.advanceTimersByTime(1));

@@ -10,13 +10,13 @@ import (
 	"time"
 
 	"github.com/yunnuo/unicore/internal/adapter/storage/filesql"
-	"github.com/yunnuo/unicore/internal/modules/notes/storage/notessql"
 	"github.com/yunnuo/unicore/internal/adapter/storage/sqlstore"
 	"github.com/yunnuo/unicore/internal/adapter/storage/webdb"
 	"github.com/yunnuo/unicore/internal/contracts"
 	"github.com/yunnuo/unicore/internal/files"
-	"github.com/yunnuo/unicore/internal/platform"
+	"github.com/yunnuo/unicore/internal/modules/notes/storage/notessql"
 	notesusecase "github.com/yunnuo/unicore/internal/modules/notes/usecase"
+	"github.com/yunnuo/unicore/internal/platform"
 	"github.com/yunnuo/unicore/migrations/runner"
 )
 
@@ -170,7 +170,7 @@ func TestDepartmentRejectsCorruptAndDeepParents(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if _, err = repository.UpdateDepartment(ctx, target.ID, contracts.DepartmentSaveInput{Name: "target", ParentID: &parent}, admin.ID); err == nil {
+			if _, err = repository.UpdateDepartment(ctx, target.ID, contracts.DepartmentSaveInput{Version: ptrInt(identityFixtureVersion(t, repository, ctx, "departments", target.ID)), Name: "target", ParentID: &parent}, admin.ID); err == nil {
 				t.Fatal("corrupt/deep parent accepted")
 			}
 		})
@@ -203,7 +203,7 @@ func TestDepartmentChangesRevokeUserSessions(t *testing.T) {
 		}
 	}
 	issue()
-	if _, err = repository.UpdateDepartment(ctx, leaf.ID, contracts.DepartmentSaveInput{Name: "leaf"}, admin.ID); err != nil {
+	if _, err = repository.UpdateDepartment(ctx, leaf.ID, contracts.DepartmentSaveInput{Version: ptrInt(identityFixtureVersion(t, repository, ctx, "departments", leaf.ID)), Name: "leaf"}, admin.ID); err != nil {
 		t.Fatal(err)
 	}
 	check()

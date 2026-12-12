@@ -3,7 +3,9 @@
 package httpadapter
 
 import (
+	"github.com/yunnuo/unicore/internal/platform"
 	"net/http"
+	"strconv"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/yunnuo/unicore/internal/contracts"
@@ -17,6 +19,28 @@ func mountDepartments(api chi.Router, config Config) {
 		}
 		_, _, identity, _ := manager.Services()
 		data, err := identity.Store.ListDepartments(r.Context())
+		if err != nil {
+			webError(w, err)
+			return
+		}
+		success(w, data)
+	})
+	api.Get("/admin/departments/leader-options", func(w http.ResponseWriter, r *http.Request) {
+		actor, ok := require(manager, w, r, "departments:write")
+		if !ok {
+			return
+		}
+		page := 1
+		if raw := r.URL.Query().Get("page"); raw != "" {
+			value, err := strconv.Atoi(raw)
+			if err != nil {
+				webError(w, platform.ErrInput)
+				return
+			}
+			page = value
+		}
+		_, _, identity, _ := manager.Services()
+		data, err := identity.Store.DepartmentLeaderOptions(r.Context(), actor.User.ID, r.URL.Query().Get("search"), page)
 		if err != nil {
 			webError(w, err)
 			return

@@ -1,7 +1,7 @@
 /** Author: yunnuo <ymz@ebox.vip>
  * Description: The editor covers the one shared tree table: region root rows over nested node rows (directories, pages and links only — action rows never render but ride along in the draft and payload), one per-row ⋯ more-actions menu (every directory, page and link can add sub-menus), dialog CRUD with type choice and non-action parent picking, full tree drag & drop (same-list reorder, re-parent, cross-region subtree section rewrites including action descendants, and refused self-descendant or depth-overflow landings), the registered icon grid, search filtering, expand/collapse all, subtree copy, order/visibility, route-derived surfaces on save, the version CAS payload and the whole-tree reset.
  */
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { expect, it, vi } from 'vitest';
@@ -30,7 +30,8 @@ const nodes: NavigationNode[] = [
 ];
 
 const role = (overrides: Partial<Role> = {}): Role => ({
-  id: 'r1', name: '运营', version: 4, builtin: false, permissions: ['users:read'], user_count: 3, realm: 'administrator',
+  id: 'r1', code: 'OPS', name: '运营', version: 4, builtin: false, description: '', sort: 0, enabled: true,
+  permissions: ['users:read'], user_count: 3, realm: 'administrator', created_at: 1, updated_at: 1,
   data_scope: 'all', department_ids: [], menu_ids: ['users'], action_ids: [], operation_ids: [], ...overrides,
 });
 
@@ -76,6 +77,19 @@ async function submitEditor(scope: HTMLElement | typeof screen, label = '保存'
   const confirm = within(document.body).queryByRole('button', { name: '仍然保存' });
   if (confirm) await userEvent.click(confirm);
 }
+
+it('keeps the tree-table layout while loading and enables editing after the response', async () => {
+  let resolve!: (value: MenuList) => void;
+  mountWeb({ menuConfig: () => new Promise<MenuList>(done => { resolve = done; }) }, meta(['menus:write'], ['operator']));
+  const loading = screen.getByRole('status', { name: '正在读取菜单配置…' });
+  expect(within(loading).getByRole('columnheader', { name: '允许显示' })).toBeVisible();
+  expect(within(loading).getAllByRole('row')).toHaveLength(7);
+  for (const name of ['保存菜单配置', '恢复默认', '添加区域', '添加页面']) expect(screen.getByRole('button', { name })).toBeDisabled();
+  await act(async () => resolve(menuList()));
+  expect(await screen.findByRole('button', { name: '保存菜单配置' })).toBeEnabled();
+  expect(screen.queryByRole('status', { name: '正在读取菜单配置…' })).toBeNull();
+  expect(screen.getAllByRole('table')).toHaveLength(1);
+});
 
 it('distinguishes configured display from saved sidebar state and lists simultaneous causes', async () => {
   const config = menuList();
@@ -165,10 +179,10 @@ const dragOnto = (sourceId: string, target: HTMLElement, zone: DropZone) => {
     if (clientY !== undefined) Object.defineProperty(event, 'clientY', { value: clientY });
     return event;
   };
-  fireEvent(source!, dragEvent('dragstart'));
+  fireEvent(source!.querySelector('[draggable=true]')!, dragEvent('dragstart'));
   fireEvent(target, dragEvent('dragover', zone === 'before' ? 3 : zone === 'inside' ? 15 : 27));
   fireEvent(target, dragEvent('drop'));
-  fireEvent(source!, dragEvent('dragend'));
+  fireEvent(source!.querySelector('[draggable=true]')!, dragEvent('dragend'));
 };
 
 it('renders one tree table: region root rows over nested node rows and never workspace concepts', async () => {
@@ -516,7 +530,7 @@ it('derives surfaces from the route registry on save: pages follow their group, 
   expect(payload.nodes.find(item => item.id === 'action:demo')?.surfaces).toEqual(['administrator']);
 });
 
-it('moves a node across regions and reorders siblings with the sort arrows', async () => {
+it('moves a node across regions and reorders siblings with the row menu', async () => {
   const { saveMenuConfig } = harness();
   await screen.findByRole('row', { name: '业务' });
   const overviewMenu = await openRowMenu(rowOf('overview')!, '工作台概览');
@@ -527,9 +541,9 @@ it('moves a node across regions and reorders siblings with the sort arrows', asy
   await userEvent.click(within(dialog).getByRole('button', { name: '移动' }));
   expect(screen.queryByRole('dialog', { name: '移动节点' })).toBeNull();
   expect(rowOf('overview')?.getAttribute('data-section')).toBe('system');
-  // Sort arrows renumber siblings inside the same list; action rows never
-  // render, so the arrows live on the page/link/directory rows only.
-  await userEvent.click(within(rowOf('overview')!).getByRole('button', { name: '上移 工作台概览' }));
+  // Row move actions renumber siblings in the same list; action nodes remain page-bound.
+  await openRowMenu(rowOf('overview')!, '工作台概览');
+  await userEvent.click(screen.getByRole('menuitem', { name: '上移 工作台概览' }));
   expect(screen.getByText('有未保存的更改')).toBeVisible();
   await submitEditor(screen, '保存菜单配置');
   await vi.waitFor(() => expect(saveMenuConfig).toHaveBeenCalledTimes(1));
@@ -848,4 +862,47 @@ it('patches one menu role membership using its observed role set and navigation 
   await submitEditor(dialog);
   await vi.waitFor(() => expect(assignMenuRoles).toHaveBeenCalledWith('overview', { version: 7, expected_role_ids: [], role_ids: ['r1'] }));
   expect(saveMenuConfig).not.toHaveBeenCalled();
+});
+
+it('reorders with the focused handle arrow keys without making interactive rows draggable', async () => {
+  harness();
+  await screen.findByRole('row', { name: '业务' });
+  const handle = within(rowOf('overview')!).getByRole('button', { name: '拖动 工作台概览' });
+  expect(rowOf('overview')).not.toHaveAttribute('draggable', 'true');
+  handle.focus();
+  await userEvent.keyboard('{ArrowDown}');
+  expect(nodeOrder().indexOf('overview')).toBeGreaterThan(nodeOrder().indexOf('announcements'));
+  expect(handle).toHaveFocus();
+  await userEvent.click(screen.getByRole('button', { name: '保存菜单配置' }));
+});
+
+it('leaves sibling boundaries unchanged instead of shifting across regions, levels or hidden actions', async () => {
+  harness();
+  await screen.findByRole('row', { name: '业务' });
+  await userEvent.click(screen.getByRole('button', { name: '展开全部' }));
+  for (const [id, key] of [['overview', '{ArrowUp}'], ['users', '{ArrowDown}'], ['link:help', '{ArrowDown}']]) {
+    within(rowOf(id)!).getByRole('button', { name: /^拖动 / }).focus();
+    await userEvent.keyboard(key);
+  }
+  expect(screen.queryByText('有未保存的更改')).toBeNull();
+  expect(nodeOrder()).toEqual(['overview', 'announcements', 'link:help', 'administration', 'users']);
+});
+
+it('reorders nested siblings while preserving every other region, parent and authorization action', async () => {
+  const config = menuListWithNestedAction();
+  config.nodes.push(node({ id: 'link:team', section_id: 'system', parent_id: 'administration', surfaces: ['administrator'], type: 'link', label: 'Team', sort: 30, url: 'https://example.test/team' }));
+  const { saveMenuConfig } = harness(config);
+  await screen.findByRole('row', { name: '业务' });
+  await userEvent.click(screen.getByRole('button', { name: '展开全部' }));
+  within(rowOf('users')!).getByRole('button', { name: /^拖动 / }).focus();
+  await userEvent.keyboard('{ArrowDown}');
+  expect(nodeOrder().indexOf('users')).toBeGreaterThan(nodeOrder().indexOf('link:team'));
+  await submitEditor(screen, '保存菜单配置');
+  await vi.waitFor(() => expect(saveMenuConfig).toHaveBeenCalledTimes(1));
+  const saved = saveMenuConfig.mock.calls[0][0] as MenuSaveInput;
+  expect(saved.nodes.find(item => item.id === 'users')).toMatchObject({ parent_id: 'administration', sort: 20 });
+  expect(saved.nodes.find(item => item.id === 'link:team')).toMatchObject({ parent_id: 'administration', sort: 10 });
+  for (const original of config.nodes.filter(item => !['users', 'link:team'].includes(item.id))) {
+    expect(saved.nodes.find(item => item.id === original.id)).toMatchObject({ section_id: original.section_id, parent_id: original.parent_id, sort: original.sort, operation_ids: original.operation_ids });
+  }
 });

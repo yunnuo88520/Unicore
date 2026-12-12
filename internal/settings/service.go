@@ -103,7 +103,7 @@ var Definitions = append([]SettingDefinition{
 	{"site.name", "string", "site", "站点名称", theme.Current.Brand.Name, false, false, func(v string) bool {
 		return strings.TrimSpace(v) != "" && !strings.ContainsAny(v, "\r\n") && text(64)(v)
 	}},
-	{"site.description", "string", "site", "站点描述", "一份核心，无限可能", false, false, text(240)},
+	{"site.description", "string", "site", "站点描述", "面向团队协作、个人本地工作与命令行工具的可扩展应用框架。选择合适的形态，构建自己的业务。", false, false, text(240)},
 	{"site.home_enabled", "boolean", "site", "启用产品首页", "true", true, false, oneOf("true", "false")},
 	{"site.base_url", "string", "site", "站点地址", "", true, false, func(v string) bool { return v == "" || (text(2048)(v) && ValidBaseURL(v)) }},
 	{"site.admin_email", "string", "site", "管理员邮箱", "", true, false, func(v string) bool { return v == "" || ValidEmail(v) }},

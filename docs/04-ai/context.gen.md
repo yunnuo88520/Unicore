@@ -31,6 +31,7 @@
 | uiCalendar | [packages/ui/src/calendar/index.ts](../../packages/ui/src/calendar/index.ts) |
 | uiComposites | [packages/ui/src/composites/index.ts](../../packages/ui/src/composites/index.ts) |
 | uiDataGrid | [packages/ui/src/data-grid/index.ts](../../packages/ui/src/data-grid/index.ts) |
+| uiDataTable | [packages/web-ui/src/components/data-table/index.ts](../../packages/web-ui/src/components/data-table/index.ts) |
 | formLayer | [packages/form/src/form.tsx](../../packages/form/src/form.tsx) |
 | session | [packages/web-ui/src/session.tsx](../../packages/web-ui/src/session.tsx) |
 | migrations | [migrations](../../migrations) |
@@ -104,7 +105,7 @@
 | accessTokensPage | [packages/web-ui/src/pages/admin/access-tokens.tsx](../../packages/web-ui/src/pages/admin/access-tokens.tsx) |
 | apiAuthentication | [docs/product/api-authentication.md](../../docs/product/api-authentication.md) |
 
-OpenAPI 当前包含 292 个 operation、332 个 schema。Go/TS 模型、调用描述与离线文档从同一源生成。不要手改生成文件。
+OpenAPI 当前包含 294 个 operation、338 个 schema。Go/TS 模型、调用描述与离线文档从同一源生成。不要手改生成文件。
 
 | 任务 Skill | 用途 |
 | --- | --- |

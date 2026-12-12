@@ -30,37 +30,42 @@ function StatusBadge({ call }: { call: McpCall }) {
     internal_error: { text: t('服务错误'), variant: 'danger' },
   };
   const view = labels[call.status] ?? { text: call.status, variant: 'subtle' as const };
-  return <Badge variant={view.variant} title={call.error_code || undefined}>{view.text}</Badge>;
+  return <Badge size="md" variant={view.variant} title={call.error_code || undefined}>{view.text}</Badge>;
 }
 
 export function AdminAiCallsPage({ client }: PageProps) {
   useLocale();
   const web = client.web!;
   const [filters, setFilters] = useState({ name: '', status: '', actor_id: '' });
+  const [pageSize, setPageSize] = useState(PAGE_SIZE);
   const [page, setPage] = useState(1);
   const [detail, setDetail] = useState<McpCall | null>(null);
   // keepPreviousData: page and filter switches keep the previous rows visible
   // with a busy marker instead of flashing the empty state.
   const list = useQuery({
-    queryKey: ['mcp-calls', filters, page],
-    queryFn: () => web.listMcpCalls!({ page, page_size: PAGE_SIZE, name: filters.name || undefined, status: filters.status || undefined, actor_id: filters.actor_id || undefined }),
+    queryKey: ['mcp-calls', filters, page, pageSize],
+    queryFn: () => web.listMcpCalls!({ page, page_size: pageSize, name: filters.name || undefined, status: filters.status || undefined, actor_id: filters.actor_id || undefined }),
     placeholderData: keepPreviousData,
   });
   const items = list.data?.items ?? [];
   const total = list.data?.total ?? 0;
-  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const pages = Math.max(1, Math.ceil(total / pageSize));
   const features = tableFeatures({ rowPaginationFeature, paginatedRowModel: createPaginatedRowModel() });
   const helper = createColumnHelper<typeof features, McpCall>();
   const columns = helper.columns([
     helper.display({ id: 'started_at', header: () => t('开始时间'), cell: info => <time className="whitespace-nowrap text-muted">{timeText(info.row.original.started_at)}</time> }),
-    helper.display({ id: 'actor', header: () => t('操作者'), cell: info => <span className="font-medium text-ink">{info.row.original.actor_name || info.row.original.actor_id}</span> }),
-    helper.display({ id: 'credential', header: () => t('凭证'), cell: info => <span className="text-muted">{info.row.original.credential_name || (info.row.original.credential_deleted ? t('已删除') : '—')}</span> }),
-    helper.display({ id: 'name', header: () => t('能力'), cell: info => <code className="font-mono text-xs text-muted">{info.row.original.name}</code> }),
+    helper.display({ id: 'actor', header: () => t('操作者'), cell: info => <span className="block truncate font-medium text-ink" title={info.row.original.actor_name || info.row.original.actor_id}>{info.row.original.actor_name || info.row.original.actor_id}</span> }),
+    helper.display({ id: 'credential', header: () => t('凭证'), cell: info => <span className="block truncate text-muted" title={info.row.original.credential_name}>{info.row.original.credential_name || (info.row.original.credential_deleted ? t('已删除') : '—')}</span> }),
+    helper.display({ id: 'name', header: () => t('能力'), cell: info => <span className="flex min-w-0 flex-col gap-1">
+      <code className="block truncate font-mono text-sm text-ink" title={info.row.original.name}>{info.row.original.name}</code>
+      <span className="truncate text-xs text-muted sm:hidden">{info.row.original.actor_name || info.row.original.actor_id} · {info.row.original.credential_name || (info.row.original.credential_deleted ? t('已删除') : '—')}</span>
+      <time className="text-xs text-muted sm:hidden">{timeText(info.row.original.started_at)}</time>
+    </span> }),
     helper.display({ id: 'duration', header: () => t('耗时'), cell: info => <span className="tabular-nums text-muted">{info.row.original.duration_ms} ms</span> }),
     helper.display({ id: 'status', header: () => t('状态'), cell: info => <StatusBadge call={info.row.original} /> }),
     helper.display({ id: 'actions', header: () => t('详情'), cell: info => <Button variant="link" size="sm" className="h-auto p-0" onClick={() => setDetail(info.row.original)}>{t('详情')}</Button> }),
   ]);
-  const pagination: PaginationState = { pageIndex: page - 1, pageSize: PAGE_SIZE };
+  const pagination: PaginationState = { pageIndex: page - 1, pageSize };
   const table = useTable({
     features, columns, data: items, getRowId: row => row.request_id,
     manualPagination: true, pageCount: pages,
@@ -71,6 +76,7 @@ export function AdminAiCallsPage({ client }: PageProps) {
     },
   } as TableOptions<typeof features, McpCall>);
   const rowDetail = (call: McpCall) => [
+    { label: t('操作者'), value: call.actor_name || call.actor_id || '—' },
     { label: t('凭证'), value: call.credential_name || (call.credential_deleted ? t('已删除') : '—') },
     { label: t('角色'), value: call.role_id || '—' },
     { label: t('认证方式'), value: call.auth_method },
@@ -85,7 +91,6 @@ export function AdminAiCallsPage({ client }: PageProps) {
     title={t('调用记录')}
     description={t('仅记录调用元数据；原始参数、结果与令牌不入库，客户端自报信息仅供参考。')}
     toolbar={{
-      summary: { label: t('调用记录'), value: total },
       search: {
         label: t('按能力筛选'),
         placeholder: t('按能力筛选'),
@@ -93,12 +98,12 @@ export function AdminAiCallsPage({ client }: PageProps) {
         maxLength: 128,
         onChange: value => { setFilters(current => ({ ...current, name: value })); setPage(1); },
       },
-      filters: <div className="flex flex-wrap items-center gap-2">
+      filters: <>
         <SimpleSelect label={t('按状态筛选')} value={filters.status} onChange={value => { setFilters(current => ({ ...current, status: value })); setPage(1); }} aria-label={t('按状态筛选')}
           options={selectOptions(<>{<option value="">{t('全部状态')}</option>}{statuses.map(status => <option key={status} value={status}>{status === 'succeeded' ? t('成功') : status === 'failed' ? t('失败') : status === 'denied' ? t('已拒绝') : status === 'rate_limited' ? t('限流') : status === 'cancelled' ? t('已取消') : status === 'timed_out' ? t('超时') : status === 'input_invalid' ? t('参数无效') : t('服务错误')}</option>)}</>)} />
-        <Input className="w-56 font-mono text-xs" label={t('按操作者筛选')} placeholder={t('按操作者筛选')} maxLength={64} autoComplete="off"
+        <Input className="h-9 w-full sm:w-52" placeholder={t('按操作者筛选')} maxLength={64} autoComplete="off"
           aria-label={t('按操作者筛选')} value={filters.actor_id} onChange={event => { setFilters(current => ({ ...current, actor_id: event.target.value.trim() })); setPage(1); }} />
-      </div>,
+      </>,
     }}
     table={{
       table,
@@ -107,12 +112,14 @@ export function AdminAiCallsPage({ client }: PageProps) {
       error: list.isError ? { message: list.error.message } : null,
       onRetry: () => void list.refetch(),
       empty: { icon: ScrollText, title: t('暂无调用记录'), hint: t('外部客户端通过 /mcp 调用能力后，元数据会出现在这里。') },
-      className: 'min-w-[900px]',
+      className: 'table-fixed',
+      compactHiddenColumns: ['started_at', 'actor', 'credential', 'duration'],
+      columnClassNames: { started_at: 'w-44', actor: 'w-36', credential: 'w-40', name: 'sm:w-auto', duration: 'w-24', status: 'w-24 max-sm:w-20', actions: 'w-16' },
     }}
-    pagination={{ page, pageSize: PAGE_SIZE, total, onPageChange: next => setPage(next), disabled: list.isFetching }}
+    pagination={{ page, pageSize, total, onPageChange: next => setPage(next), onPageSizeChange: size => { setPageSize(size); setPage(1); }, disabled: list.isFetching }}
     overlays={detail && <Modal title={t('调用详情')} onClose={() => setDetail(null)}>
       <div className="flex flex-col gap-3 text-sm">
-        <p className="flex items-center gap-2"><StatusBadge call={detail} /><code className="font-mono text-xs text-muted">{detail.name}</code></p>
+        <p className="flex min-w-0 flex-wrap items-center gap-2"><StatusBadge call={detail} /><code className="min-w-0 break-all font-mono text-xs text-muted">{detail.name}</code></p>
         <p className="text-muted">{timeText(detail.started_at)} · {detail.duration_ms} ms</p>
         <dl className="grid gap-2 text-xs leading-relaxed">
           {rowDetail(detail).map(row => <div key={row.label} className="flex gap-2">

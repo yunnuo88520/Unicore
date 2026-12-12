@@ -111,7 +111,7 @@ func TestPolicyBlocksUndelegatedOperations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if w := request("PATCH", "/api/v1/admin/users/"+member.ID, contracts.UserUpdate{Role: rolePtr(created.Data.ID), Status: "active"}, adminCookie, adminCSRF); w.Code != http.StatusOK {
+	if w := request("PATCH", "/api/v1/admin/users/"+member.ID, contracts.UserUpdate{Version: 1, Role: rolePtr(created.Data.ID), Status: "active"}, adminCookie, adminCSRF); w.Code != http.StatusOK {
 		t.Fatal("role assignment", w.Code, w.Body.String())
 	}
 	memberCookie, _ := issueSession(t, manager, false, member)

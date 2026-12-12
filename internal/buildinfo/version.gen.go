@@ -3,4 +3,4 @@
 
 package buildinfo
 
-const sourceVersion = "0.2.2"
+const sourceVersion = "0.2.3"

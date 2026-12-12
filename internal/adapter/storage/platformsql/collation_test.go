@@ -29,7 +29,7 @@ func TestMySQLPersonalKeyCollationsUpgrade(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer store.Close()
+	dropAllObjects(ctx, t, store)
 	if count, err := store.TableCount(ctx); err != nil || count != 0 {
 		t.Fatalf("test database must be empty: %d %v", count, err)
 	}
@@ -47,10 +47,21 @@ func TestMySQLPersonalKeyCollationsUpgrade(t *testing.T) {
 	if err := json.Unmarshal(raw, &previous); err != nil {
 		t.Fatal(err)
 	}
+	// Reproduce the inherited unicode-collation defect: the personal-key
+	// collation fix (platform@2) and the inbox dedup (@3) stay unapplied while
+	// every column the live repository writes exists (@1 plus the profile
+	// columns from @4–@7), so seeding runs the shipped code paths unchanged.
 	for i := range previous.Namespaces {
 		n := &previous.Namespaces[i]
 		if n.Id == "platform" {
-			n.Migrations = n.Migrations[:1]
+			kept := n.Migrations[:0]
+			for _, migration := range n.Migrations {
+				if migration.Version == 2 || migration.Version == 3 {
+					continue
+				}
+				kept = append(kept, migration)
+			}
+			n.Migrations = kept
 		}
 	}
 	opts := runner.Options{Dialect: "mysql", Profile: "web-platform"}

@@ -98,7 +98,7 @@ test('settings audit: site identity, ICP, ICO and compile-time update capabiliti
   await icon.locator('input[type="file"]').setInputFiles({ name: 'favicon.ico', mimeType: 'image/x-icon', buffer: await readFile('apps/web/static/favicon.ico') });
   await expect(icon.getByText('待保存预览，点击保存后生效。')).toBeVisible();
   await icon.getByRole('button', { name: '保存站点图标' }).click();
-  await expect(page.getByText('图片已保存', { exact: true })).toBeVisible();
+  await expect(page.getByText('图片已保存', { exact: true }).first()).toBeVisible();
   await expect(page.locator('link[rel="icon"]').first()).toHaveAttribute('href', /^\/brand-assets\/[a-f0-9]+\.png$/);
   await expect(page.getByRole('tablist')).toHaveCount(1);
   await capture(page, info, 'settings-brand-tabs');

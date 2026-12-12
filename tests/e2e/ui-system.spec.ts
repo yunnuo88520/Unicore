@@ -1,6 +1,7 @@
 // Author: yunnuo <ymz@ebox.vip>
-// Description: Real DEV catalog flows at desktop/375px; screenshots are evidence, not visual baselines.
+// Description: Real DEV catalog flows and structural axe scans at desktop/375px; screenshots are evidence, not visual baselines.
 import type { Page, TestInfo } from '@playwright/test';
+import { AxeBuilder } from '@axe-core/playwright';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { baseIds, chartIds, compositeIds } from '../../packages/web-ui/src/pages/ui-preview/catalog';
@@ -69,6 +70,19 @@ for (const locale of ['en', 'zh-CN'] as const) {
         }
       }
     }
+
+    await category(page, 'composite');
+    const selectionSample = page.locator('[data-catalog-id="selection-bar"]');
+    await selectionSample.scrollIntoViewIfNeeded();
+    await selectionSample.getByRole('button', { name: locale === 'en' ? 'Simulate selection' : '模拟选择', exact: true }).click();
+    const selectionBar = page.getByRole('region', { name: locale === 'en' ? 'Bulk actions' : '批量操作', exact: true });
+    await expect(selectionBar).toBeVisible();
+    await expect(selectionBar.getByRole('status')).toContainText('3');
+    await expect(selectionBar.getByRole('button', { name: locale === 'en' ? 'Delete selected' : '删除选中项', exact: true })).toBeVisible();
+    await noPageOverflow(page);
+    await evidence(page, info, locale, 'dark', 'selection-bar');
+    await selectionBar.getByRole('button', { name: locale === 'en' ? 'Clear selection' : '取消选择', exact: true }).click();
+    await expect(selectionBar).toHaveCount(0);
 
     await category(page, 'base');
     const input = page.locator('[data-catalog-id="input"]').getByRole('textbox', { name: locale === 'en' ? 'Account' : '账号', exact: true });
@@ -166,4 +180,54 @@ test('shared form controls support slot editing, ranges, tags and cascading choi
   await cascade.getByRole('option', { name: 'Option three', exact: true }).click();
   await expect(cascade).toHaveCount(0);
   await noPageOverflow(page);
+});
+
+test('rich notifications expose named controls, pause on hover and pass an axe scan', async ({ page, uiSystem }) => {
+  await page.addInitScript(() => localStorage.setItem('unicore.preferences.v1', JSON.stringify({ locale: 'en', theme: 'light' })));
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
+  await page.goto(`${uiSystem.devURL}/ui-preview`);
+  await category(page, 'base');
+  const sample = page.locator('[data-catalog-id="notification-viewport"]');
+  await sample.scrollIntoViewIfNeeded();
+  for (const name of ['Information notification', 'Success notification', 'Error notification', 'Notification with actions']) {
+    await sample.getByRole('button', { name, exact: true }).click();
+  }
+  const region = page.locator('[data-notification-position]');
+  await expect(region.getByRole('group')).toHaveCount(4);
+  await expect(region.getByRole('alert')).toHaveCount(1);
+  await expect(region.getByRole('alert').getByRole('button')).toHaveCount(0);
+  const closeButtons = region.getByRole('button', { name: /^Dismiss notification:/ });
+  await expect(closeButtons).toHaveCount(4);
+  expect(new Set(await closeButtons.evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label')))).size).toBe(4);
+  const first = region.getByRole('group').first();
+  const countdown = first.locator('[data-notification-countdown]');
+  await first.hover();
+  await expect(countdown).toHaveCSS('animation-play-state', 'paused');
+  await page.mouse.move(10, 10);
+  await expect(countdown).toHaveCSS('animation-play-state', 'running');
+  await first.getByRole('button', { name: /^Dismiss notification:/ }).focus();
+  await expect(countdown).toHaveCSS('animation-play-state', 'paused');
+  await sample.getByRole('button', { name: 'Information notification', exact: true }).focus();
+  await expect(countdown).toHaveCSS('animation-play-state', 'running');
+  const results = await new AxeBuilder({ page })
+    .include('[data-catalog-id="notification-viewport"]')
+    .include('[data-notification-position]')
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze();
+  expect(results.violations.map(violation => violation.id)).toEqual([]);
+  await region.getByRole('button', { name: 'Dismiss notification: New version available', exact: true }).click();
+  await expect(region.getByRole('group')).toHaveCount(3);
+});
+
+test('catalog component surfaces pass structural axe scans', async ({ page, uiSystem }) => {
+  await page.addInitScript(() => localStorage.setItem('unicore.preferences.v1', JSON.stringify({ locale: 'en', theme: 'light' })));
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+  await page.goto(`${uiSystem.devURL}/ui-preview`);
+  for (const id of categories) {
+    await category(page, id);
+    // Existing shared palette contrast is a separate design-token remediation;
+    // this gate covers component roles, names, ARIA relationships and semantics.
+    const results = await new AxeBuilder({ page }).include('[data-catalog-id]').disableRules(['color-contrast']).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+    expect(results.violations.map(violation => ({ id: violation.id, targets: violation.nodes.map(node => node.target) })), `axe violations on ${id}`).toEqual([]);
+  }
 });

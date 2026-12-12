@@ -16,7 +16,7 @@ Web installations choose a profile in the installation wizard; it cannot change 
 
 ## Prepare your environment
 
-Install Go 1.26.11+, Node.js 22.22.2+ (other supported versions are listed in the root `package.json` engines), pnpm 11.25.0, Git, Make, and ripgrep. Windows developers can use WSL2 for Web and CLI; native desktop development requires the target OS and [Wails dependencies](https://wails.io/docs/gettingstarted/installation).
+Install Go 1.26.12+, Node.js 22.22.2+ (other supported versions are listed in the root `package.json` engines), pnpm 11.25.0, Git, Make, and ripgrep. Windows developers can use WSL2 for Web and CLI; native desktop development requires the target OS and [Wails dependencies](https://wails.io/docs/gettingstarted/installation).
 
 ```sh
 git clone https://github.com/yunnuo88520/Unicore.git

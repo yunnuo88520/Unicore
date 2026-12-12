@@ -32,7 +32,7 @@ var basePermissionCatalog = []contracts.PermissionDefinition{
 	{Governance: true, ID: "users:update", Name: "管理用户身份", Description: "启停普通用户账号", Group: "用户管理"},
 	{Governance: true, ID: "users:credentials:write", Name: "管理用户凭据", Description: "重置业务账号密码与修改登录邮箱；管理账号凭据仅超级管理员可修改", Group: "用户管理"},
 	{Governance: true, ID: "departments:read", Name: "查看部门", Description: "查看部门组织树与用户归属", Group: "用户管理"},
-	{Governance: true, ID: "departments:write", Name: "管理部门", Description: "创建、编辑与删除部门", Group: "用户管理"},
+	{Governance: true, ID: "departments:write", Name: "管理部门", Description: "创建、编辑、停用与删除部门", Group: "用户管理"},
 	{Governance: true, ID: "settings:read", Name: "查看基础设置", Description: "查看站点、品牌、安全和邮件配置", Group: "系统管理"},
 	{Governance: true, ID: "settings:write", Name: "修改基础设置", Description: "修改品牌、安全、SMTP 与账号策略", Group: "系统管理"},
 	{Governance: true, ID: "roles:read", Name: "查看角色权限", Description: "查看角色清单与权限配置", Group: "角色权限"},

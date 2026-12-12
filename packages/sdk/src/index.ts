@@ -4,14 +4,14 @@
 import {fileFingerprint,retryDelay} from './upload';
 import type { FileCatalogList, StorageMigrationCreateInput, StorageMigrationCurrent, StorageMigrationJob, StorageMigrationList, StorageMigrationSummary } from '@unicore/contracts';
 export type { FileCatalogEntry, FileCatalogList, StorageMigrationCreateInput, StorageMigrationCurrent, StorageMigrationFailure, StorageMigrationJob, StorageMigrationList, StorageMigrationSummary, StorageMigrationSummaryItem } from '@unicore/contracts';
-import type { NoteOverview, NoteOverviewResponse, DashboardQuery, InboxListResponse, MultipartUploadInput, PersonalTokenInput, PersonalToken, PersonalTokenList, PersonalTokenCreated, AdminPersonalTokenInput, PersonalTokenRenewInput, ClientTokenPair, ClientTokenLogin, NotifyConfiguration, NotifyTemplate, NotifyPreview, NotifyTest, AccountProfile, ProfileInput, TOTPSetup, RecoveryCodes, LoginDevices, UploadPolicy, MultipartUpload, AnnouncementReadStatus, AnnouncementEntry, AnnouncementPublic, AnnouncementInput, AnnouncementUpdate, AnnouncementQuery, AnnouncementList, AnnouncementFeed, AnnouncementSelection, AuditLogQuery, AuditLogExport, MailTemplate, MailTemplateInput, MailTemplateTestInput, UpdateOverview, UpdateJob, UpdateApplyInput, UpdateOverviewResponse, UpdateJobResponse, NoteEntry, LogTailList, NoteInput, NoteUpdate, NoteQuery, NoteList, NoteResponse, NoteListResponse, NoteVersion, ActionResultResponse, StorageLocation, StorageLocationInput, StorageLocationList, FileEntry, FileList, FileAccess, FileListResponse, FileEntryResponse, UploadPolicyResponse, MultipartUploadResponse, Branding, BrandingInput, BrandingResponse, Bootstrap, BootstrapResponse, ExecuteInput, ExecuteOutput, ExecuteResponse, InstallStatus, InstallInput, InstallResult, DatabaseInput, DatabaseCheck, LoginInput, Session, Captcha, Dashboard, User, UserList, UserCreate, UserUpdate, AdminPasswordResetInput, AdminPasswordReset, Settings, SettingsResponse, SettingPatch, AuthPolicy, RegisterInput, EmailRequest, ResetInput, MailJobList, EmailChallenge, EmailCodeInput, MailTemplateList, Role, RoleList, RoleOptions, PermissionDefinition, RoleSaveInput, MenuList, MenuSaveInput, MenuRoleAssignmentInput, NavigationSection, NavigationNode, NavigationPage, NavigationRoleAssignment, Navigation, APIOperation, APIOperationList, Post, PostList, PostSaveInput, NoteCapabilities, FileCapabilities, DictionarySummary, DictionaryList, DictionaryItemEntry, DictionaryDetail, DictionaryCreateInput, DictionaryUpdateInput, DictionaryItemsInput, Department, DepartmentList, DepartmentSaveInput, OIDCInfo, OIDCStart, OIDCBindLoginInput, OIDCCheckInfo, AuditLogList, ChangePasswordInput, TaskList, TaskEntry, TaskUpdateInput, TaskTrigger, TaskCreateInput, TaskEditInput, TaskRunList, ActionResult, InboxList, FileUploadInput, FileUploadGrant, MonitorSnapshot, MonitorSnapshotResponse, MonitorEventList, MonitorEvent, MonitorEventListResponse, MonitorAlertRules, MonitorAlertRule, MonitorAlertRulesResponse, McpConfig, McpConfigPatch, McpLimits, McpTool, McpToolList, McpPolicy, McpPolicyPatch, McpCall, McpCallList, McpAccessInfo, McpOauthAuthorizeView, McpOauthConsentInput, McpOauthConsentResult, McpOauthGrantList, McpOauthClient, McpOauthClientList, McpOauthClientCreateInput, McpOauthClientCreated, McpOauthClientUpdateInput, McpOauthClientSecret, McpOauthAdminGrantList } from '@unicore/contracts';
+import type { NoteOverview, NoteOverviewResponse, DashboardQuery, InboxListResponse, MultipartUploadInput, PersonalTokenInput, PersonalToken, PersonalTokenList, PersonalTokenCreated, AdminPersonalTokenInput, PersonalTokenRenewInput, ClientTokenPair, ClientTokenLogin, NotifyConfiguration, NotifyTemplate, NotifyPreview, NotifyTest, AccountProfile, ProfileInput, TOTPSetup, RecoveryCodes, LoginDevices, UploadPolicy, MultipartUpload, AnnouncementReadStatus, AnnouncementEntry, AnnouncementPublic, AnnouncementInput, AnnouncementUpdate, AnnouncementQuery, AnnouncementList, AnnouncementFeed, AnnouncementSelection, AuditLogQuery, AuditLogExport, MailTemplate, MailTemplateInput, MailTemplateTestInput, UpdateOverview, UpdateJob, UpdateApplyInput, UpdateOverviewResponse, UpdateJobResponse, NoteEntry, LogTailList, NoteInput, NoteUpdate, NoteQuery, NoteList, NoteResponse, NoteListResponse, NoteVersion, ActionResultResponse, StorageLocation, StorageLocationInput, StorageLocationList, FileEntry, FileList, FileAccess, FileListResponse, FileEntryResponse, UploadPolicyResponse, MultipartUploadResponse, Branding, BrandingInput, BrandingResponse, Bootstrap, BootstrapResponse, ExecuteInput, ExecuteOutput, ExecuteResponse, InstallStatus, InstallInput, InstallResult, DatabaseInput, DatabaseCheck, LoginInput, Session, Captcha, Dashboard, User, UserList, UserCreate, UserUpdate, AdminPasswordResetInput, AdminPasswordReset, Settings, SettingsResponse, SettingPatch, AuthPolicy, RegisterInput, EmailRequest, ResetInput, MailJobList, EmailChallenge, EmailCodeInput, MailTemplateList, Role, RoleList, RoleOptions, PermissionDefinition, RoleSaveInput, MenuList, MenuSaveInput, MenuRoleAssignmentInput, NavigationSection, NavigationNode, NavigationPage, NavigationRoleAssignment, Navigation, APIOperation, APIOperationList, Post, PostList, PostSaveInput, NoteCapabilities, FileCapabilities, DictionarySummary, DictionaryList, DictionaryItemEntry, DictionaryDetail, DictionaryCreateInput, DictionaryUpdateInput, DictionaryItemsInput, Department, DepartmentList, DepartmentSaveInput, DepartmentLeader, DepartmentLeaderOptions, OIDCInfo, OIDCStart, OIDCBindLoginInput, OIDCCheckInfo, AuditLogList, ChangePasswordInput, TaskList, TaskEntry, TaskUpdateInput, TaskTrigger, TaskCreateInput, TaskEditInput, TaskRunList, ActionResult, InboxList, FileUploadInput, FileUploadGrant, MonitorSnapshot, MonitorSnapshotResponse, MonitorEventList, MonitorEvent, MonitorEventListResponse, MonitorAlertRules, MonitorAlertRule, MonitorAlertRulesResponse, McpConfig, McpConfigPatch, McpLimits, McpTool, McpToolList, McpPolicy, McpPolicyPatch, McpCall, McpCallList, McpAccessInfo, McpOauthAuthorizeView, McpOauthConsentInput, McpOauthConsentResult, McpOauthGrantList, McpOauthClient, McpOauthClientList, McpOauthClientCreateInput, McpOauthClientCreated, McpOauthClientUpdateInput, McpOauthClientSecret, McpOauthAdminGrantList } from '@unicore/contracts';
 import { operations, type OperationId, type OperationInputs, type OperationData } from '@unicore/contracts/operations';
 import { validate, type SchemaName } from '@unicore/contracts/validate';
 export { validate, constraints, type SchemaName } from '@unicore/contracts/validate';
 export { constraintsToZod, zodFieldErrors } from '@unicore/contracts/zod';
 export { operations, type OperationId } from '@unicore/contracts/operations';
 
-export type { NoteOverview, NoteOverviewDay, NoteOverviewRecent, DashboardQuery, DashboardActivity, DashboardAction, PersonalTokenInput, PersonalToken, PersonalTokenList, PersonalTokenCreated, AdminPersonalTokenInput, PersonalTokenRenewInput, ClientTokenPair, ClientTokenLogin, NotifyConfiguration, NotifyTemplate, NotifyPreview, NotifyTest, AccountProfile, TOTPSetup, RecoveryCodes, LoginDevices, UploadPolicy, MultipartUpload, AnnouncementReadStatus, AnnouncementEntry, AnnouncementPublic, AnnouncementInput, AnnouncementUpdate, AnnouncementQuery, AnnouncementList, AnnouncementFeed, AnnouncementSelection, AuditLogQuery, AuditLogExport, MailTemplate, MailTemplateInput, MailTemplateTestInput, UpdateOverview, UpdateJob, UpdateApplyInput, UpdateRelease, NoteEntry, LogTailList, NoteInput, NoteUpdate, NoteQuery, NoteList, StorageLocation, StorageLocationInput, StorageLocationList, FileEntry, FileList, FileAccess, Branding, BrandingInput, Bootstrap, ExecuteInput, ExecuteOutput, Profile, InstallStatus, InstallInput, InstallResult, DatabaseInput, DatabaseCheck, LoginInput, Session, Captcha, Dashboard, User, UserList, UserCreate, UserUpdate, AdminPasswordResetInput, AdminPasswordReset, Settings, SettingPatch, AuthPolicy, RegisterInput, EmailRequest, ResetInput, MailJobList, EmailChallenge, EmailCodeInput, MailTemplateList, Role, RoleList, RoleOptions, PermissionDefinition, DictionaryItemsInput, DictionaryUpdateInput, DictionaryCreateInput, DictionaryDetail, DictionaryItemEntry, DictionaryList, DictionarySummary, MenuSaveInput, MenuRoleAssignmentInput, MenuList, RoleSaveInput, NavigationSection, NavigationNode, NavigationPage, NavigationRoleAssignment, Navigation, APIOperation, APIOperationList, Post, PostList, PostSaveInput, NoteCapabilities, FileCapabilities, Department, DepartmentList, DepartmentSaveInput, OIDCInfo, OIDCStart, OIDCBindLoginInput, OIDCCheckInfo, AuditLogList, ChangePasswordInput, TaskList, TaskEntry, TaskUpdateInput, TaskTrigger, TaskCreateInput, TaskEditInput, TaskRunList, ActionResult, InboxList, InboxEntry, FileUploadInput, FileUploadGrant, MonitorSnapshot, MonitorHttpService, MonitorDatabase, MonitorStorageService, MonitorTasksSummary, MonitorTaskHealth, MonitorEventList, MonitorEvent, MonitorAlertRules, MonitorAlertRule, McpConfig, McpConfigPatch, McpLimits, McpTool, McpToolList, McpPolicy, McpPolicyPatch, McpCall, McpCallList, McpAccessInfo, McpOauthAuthorizeView, McpOauthConsentInput, McpOauthConsentResult, McpOauthGrantList, McpOauthClient, McpOauthClientList, McpOauthClientCreateInput, McpOauthClientCreated, McpOauthClientUpdateInput, McpOauthClientSecret, McpOauthAdminGrantList } from '@unicore/contracts';
+export type { NoteOverview, NoteOverviewDay, NoteOverviewRecent, DashboardQuery, DashboardActivity, DashboardAction, PersonalTokenInput, PersonalToken, PersonalTokenList, PersonalTokenCreated, AdminPersonalTokenInput, PersonalTokenRenewInput, ClientTokenPair, ClientTokenLogin, NotifyConfiguration, NotifyTemplate, NotifyPreview, NotifyTest, AccountProfile, TOTPSetup, RecoveryCodes, LoginDevices, UploadPolicy, MultipartUpload, AnnouncementReadStatus, AnnouncementEntry, AnnouncementPublic, AnnouncementInput, AnnouncementUpdate, AnnouncementQuery, AnnouncementList, AnnouncementFeed, AnnouncementSelection, AuditLogQuery, AuditLogExport, MailTemplate, MailTemplateInput, MailTemplateTestInput, UpdateOverview, UpdateJob, UpdateApplyInput, UpdateRelease, NoteEntry, LogTailList, NoteInput, NoteUpdate, NoteQuery, NoteList, StorageLocation, StorageLocationInput, StorageLocationList, FileEntry, FileList, FileAccess, Branding, BrandingInput, Bootstrap, ExecuteInput, ExecuteOutput, Profile, InstallStatus, InstallInput, InstallResult, DatabaseInput, DatabaseCheck, LoginInput, Session, Captcha, Dashboard, User, UserList, UserCreate, UserUpdate, AdminPasswordResetInput, AdminPasswordReset, Settings, SettingPatch, AuthPolicy, RegisterInput, EmailRequest, ResetInput, MailJobList, EmailChallenge, EmailCodeInput, MailTemplateList, Role, RoleList, RoleOptions, PermissionDefinition, DictionaryItemsInput, DictionaryUpdateInput, DictionaryCreateInput, DictionaryDetail, DictionaryItemEntry, DictionaryList, DictionarySummary, MenuSaveInput, MenuRoleAssignmentInput, MenuList, RoleSaveInput, NavigationSection, NavigationNode, NavigationPage, NavigationRoleAssignment, Navigation, APIOperation, APIOperationList, Post, PostList, PostSaveInput, NoteCapabilities, FileCapabilities, Department, DepartmentList, DepartmentSaveInput, DepartmentLeader, DepartmentLeaderOptions, OIDCInfo, OIDCStart, OIDCBindLoginInput, OIDCCheckInfo, AuditLogList, ChangePasswordInput, TaskList, TaskEntry, TaskUpdateInput, TaskTrigger, TaskCreateInput, TaskEditInput, TaskRunList, ActionResult, InboxList, InboxEntry, FileUploadInput, FileUploadGrant, MonitorSnapshot, MonitorHttpService, MonitorDatabase, MonitorStorageService, MonitorTasksSummary, MonitorTaskHealth, MonitorEventList, MonitorEvent, MonitorAlertRules, MonitorAlertRule, McpConfig, McpConfigPatch, McpLimits, McpTool, McpToolList, McpPolicy, McpPolicyPatch, McpCall, McpCallList, McpAccessInfo, McpOauthAuthorizeView, McpOauthConsentInput, McpOauthConsentResult, McpOauthGrantList, McpOauthClient, McpOauthClientList, McpOauthClientCreateInput, McpOauthClientCreated, McpOauthClientUpdateInput, McpOauthClientSecret, McpOauthAdminGrantList } from '@unicore/contracts';
 export type { ManagedNoteDetail, ManagedNoteEditInput, NoteManagementEntry, NoteManagementStatusInput } from '@unicore/contracts';
 
 export class AppError extends Error {
@@ -111,15 +111,27 @@ export interface StorageClient {
  cleanupStorage():Promise<{success:boolean}>;
 }
 
+export type { UserAccess } from '@unicore/contracts';
+
+export type UserListFilters = {
+  roleId?: string;
+  includeDescendants?: boolean;
+  postId?: string;
+  departmentId?: string;
+  status?: 'active' | 'pending' | 'disabled';
+  loginMethod?: 'local_password' | 'enterprise_sso';
+};
+
 export interface WebClient extends InboxClient {
+ userAccess(id:string):Promise<OperationData['userAccess']>;
  personalTokens(search?:string,page?:number):Promise<PersonalTokenList>;
  createPersonalToken(input:PersonalTokenInput):Promise<PersonalTokenCreated>;
- revokePersonalToken(id:string):Promise<ActionResult>;
+ revokePersonalToken(id:string,deleteRecord?:boolean):Promise<ActionResult>;
  personalTokenRoles():Promise<RoleOptions>;
  renewPersonalToken(id:string,input:PersonalTokenRenewInput):Promise<ActionResult>;
  adminPersonalTokens(search?:string,page?:number):Promise<PersonalTokenList>;
  adminCreatePersonalToken(input:AdminPersonalTokenInput):Promise<PersonalTokenCreated>;
- adminRevokePersonalToken(id:string):Promise<ActionResult>;
+ adminRevokePersonalToken(id:string,deleteRecord?:boolean):Promise<ActionResult>;
  adminRenewPersonalToken(id:string,input:PersonalTokenRenewInput):Promise<ActionResult>;
  personalTokenUsers(search:string,page:number):Promise<UserList>;
  adminPersonalTokenRoles(id:string):Promise<RoleOptions>;
@@ -136,7 +148,7 @@ export interface WebClient extends InboxClient {
 
  subscribeEvents(listener:(type:string)=>void):()=>void;
  subscribeLogEvents(afterSeq:number,onLine:(line:string,seq:number)=>void,onStatus?:(status:'connected'|'disconnected')=>void):()=>void;
- exportUsers(search?:string):Promise<Blob>;
+ exportUsers(search?:string,filters?:UserListFilters):Promise<Blob>;
  usersImportTemplate():Promise<Blob>;
  importUsers(file:File):Promise<{created:number;errors:string[]}>;
  exportFiles(search?:string):Promise<Blob>;
@@ -215,10 +227,10 @@ export interface WebClient extends InboxClient {
   logTail(query?:{before_seq?:number;limit?:number}): Promise<LogTailList>;
  exportSystemLogs(query:AuditLogQuery):Promise<AuditLogExport>;
  changePassword(input:ChangePasswordInput):Promise<{success:boolean}>;
- administrators(search:string,page:number):Promise<UserList>;
+ administrators(search:string,page:number,pageSize?:number):Promise<UserList>;
  createAdministrator(input:UserCreate):Promise<User>;
  updateAdministrator(id:string,input:UserUpdate):Promise<User>;
-  users(search: string, page: number, postId?: string): Promise<UserList>;
+  users(search: string, page: number, filters?: UserListFilters, pageSize?: number): Promise<UserList>;
   listPosts(): Promise<PostList>;
   createPost(input: PostSaveInput): Promise<Post>;
   updatePost(id: string, input: PostSaveInput): Promise<Post>;
@@ -227,6 +239,7 @@ export interface WebClient extends InboxClient {
   createUser(input: UserCreate): Promise<User>;
   updateUser(id: string, input: UserUpdate): Promise<User>;
   resetUserPassword(id: string, input: AdminPasswordResetInput): Promise<AdminPasswordReset>;
+  departmentLeaderOptions(search: string, page: number): Promise<DepartmentLeaderOptions>;
   listDepartments(): Promise<DepartmentList>;
   createDepartment(input: DepartmentSaveInput): Promise<Department>;
   updateDepartment(id: string, input: DepartmentSaveInput): Promise<Department>;
@@ -463,12 +476,12 @@ export class HttpTransport implements AppClient, WebClient, FileClient, StorageC
       );
     });
   }
-  private workbook(id:'exportUsers'|'userImportTemplate'|'exportFiles',search?:string):Promise<Blob> {
+  private workbook(id:'exportUsers'|'userImportTemplate'|'exportFiles',search?:string,filters?:UserListFilters):Promise<Blob> {
     const operation=operations[id];
-    const query=new URLSearchParams(search?{search}:{});
+    const query=new URLSearchParams({...(search?{search}:{}),...userFilterQuery(filters)});
     return this.request(operation.path+(query.size?`?${query}`:''),{method:operation.method},60000,true);
   }
-  exportUsers(search?:string){return this.workbook('exportUsers',search);}
+  exportUsers(search?:string,filters?:UserListFilters){return this.workbook('exportUsers',search,filters);}
   usersImportTemplate(){return this.workbook('userImportTemplate');}
   exportFiles(search?:string){return this.workbook('exportFiles',search);}
   async importUsers(file:File):Promise<{created:number;errors:string[]}> {
@@ -591,10 +604,11 @@ export class HttpTransport implements AppClient, WebClient, FileClient, StorageC
   logTail(query?:{before_seq?:number;limit?:number}){return this.call('logTail',undefined,{query:query?{...query}:undefined});}
  exportSystemLogs(query:AuditLogQuery){return this.call('exportSystemLogs',undefined,{query:{...query}});}
  async changePassword(input:ChangePasswordInput){const result=await this.call('changePassword',input);this.csrf='';this.identity='';this.authenticated=false;this.sessionChanged('password-changed');return result;}
- administrators(search:string,page:number){return this.call('listAdministrators',undefined,{query:{search,page}});}
+ administrators(search:string,page:number,pageSize?:number){return this.call('listAdministrators',undefined,{query:{search,page,...(pageSize == null ? {} : {page_size:pageSize})}});}
  createAdministrator(input:UserCreate){return this.call('createAdministrator',input);}
  updateAdministrator(id:string,input:UserUpdate){return this.call('updateAdministrator',input,{params:{id}});}
-  users(search: string, page: number, postId?: string) { return this.call('listUsers', undefined, { query: { search, page, ...(postId ? { post_id: postId } : {}) } }); }
+  users(search: string, page: number, filters?: UserListFilters, pageSize?: number) { return this.call('listUsers', undefined, { query: { search, page, ...(pageSize == null ? {} : { page_size: pageSize }), ...userFilterQuery(filters) } }); }
+  userAccess(id: string) { return this.call('userAccess',undefined,{params:{id}}); }
   listPosts() { return this.call('listPosts'); }
   createPost(input: PostSaveInput) { return this.call('createPost', input); }
   updatePost(id: string, input: PostSaveInput) { return this.call('updatePost', input, { params: { id } }); }
@@ -604,6 +618,7 @@ export class HttpTransport implements AppClient, WebClient, FileClient, StorageC
   updateUser(id: string, input: UserUpdate) { return this.call('updateUser', input, { params: { id } }); }
   resetUserPassword(id: string, input: AdminPasswordResetInput) { return this.call('resetUserPassword', input, { params: { id } }); }
   listDepartments() { return this.call('listDepartments'); }
+  departmentLeaderOptions(search: string, page: number) { return this.call('departmentLeaderOptions', undefined, { query: { search, page } }); }
   createDepartment(input: DepartmentSaveInput) { return this.call('createDepartment', input); }
   updateDepartment(id: string, input: DepartmentSaveInput) { return this.call('updateDepartment', input, { params: { id } }); }
   deleteDepartment(id: string) { return this.call('deleteDepartment', undefined, { params: { id } }); }
@@ -724,12 +739,12 @@ export class HttpTransport implements AppClient, WebClient, FileClient, StorageC
   settings() { return this.call(this.platform ? 'adminSettings' : 'localSettings'); }
   personalTokens(search='',page=1){return this.call('personalTokens',undefined,{query:{search,page}});}
   createPersonalToken(input:PersonalTokenInput){return this.call('createPersonalToken',input);}
-  revokePersonalToken(id:string){return this.call('revokePersonalToken',undefined,{params:{id}});}
+  revokePersonalToken(id:string,deleteRecord?:boolean){return this.call('revokePersonalToken',undefined,{params:{id},query:deleteRecord===undefined?{}:{delete_record:deleteRecord}});}
   personalTokenRoles(){return this.call('personalTokenRoles');}
   renewPersonalToken(id:string,input:PersonalTokenRenewInput){return this.call('renewPersonalToken',input,{params:{id}});}
   adminPersonalTokens(search='',page=1){return this.call('adminPersonalTokens',undefined,{query:{search,page}});}
   adminCreatePersonalToken(input:AdminPersonalTokenInput){return this.call('adminCreatePersonalToken',input);}
-  adminRevokePersonalToken(id:string){return this.call('adminRevokePersonalToken',undefined,{params:{id}});}
+  adminRevokePersonalToken(id:string,deleteRecord?:boolean){return this.call('adminRevokePersonalToken',undefined,{params:{id},query:deleteRecord===undefined?{}:{delete_record:deleteRecord}});}
   adminRenewPersonalToken(id:string,input:PersonalTokenRenewInput){return this.call('adminRenewPersonalToken',input,{params:{id}});}
   personalTokenUsers(search:string,page:number){return this.call('personalTokenUsers',undefined,{query:{search,page}});}
   adminPersonalTokenRoles(id:string){return this.call('adminPersonalTokenRoles',undefined,{params:{id}});}
@@ -926,4 +941,16 @@ export class ClientTokenSession {
     this.generation++;this.pair=undefined;this.client=undefined;this.onTokens?.(undefined);
     if(refresh_token)await this.auth.call('revokeClientToken',{refresh_token});
   }
+}
+
+// Keep page and export filters identical, including explicit subtree selection.
+function userFilterQuery(filters?: UserListFilters):Record<string,string> {
+ return {
+ ...(filters?.postId?{post_id:filters.postId}:{}),
+ ...(filters?.roleId?{role_id:filters.roleId}:{}),
+ ...(filters?.departmentId?{department_id:filters.departmentId}:{}),
+ ...(filters?.includeDescendants?{include_descendants:'true'}:{}),
+ ...(filters?.status?{status:filters.status}:{}),
+ ...(filters?.loginMethod?{login_method:filters.loginMethod}:{}),
+ };
 }

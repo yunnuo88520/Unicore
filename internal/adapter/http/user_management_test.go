@@ -50,7 +50,7 @@ func TestUserFullFieldEditingAndNickname(t *testing.T) {
 	}
 
 	// Email and nickname ride the shared update endpoint; roles stay omitted.
-	w = request("PATCH", "/api/v1/admin/users/"+created.Data.ID, contracts.UserUpdate{
+	w = request("PATCH", "/api/v1/admin/users/"+created.Data.ID, contracts.UserUpdate{Version: 1,
 		Status: "active", Email: strPtr("chen@example.test"), DisplayName: strPtr("陈小二"),
 	}, adminCookie, adminCSRF)
 	if w.Code != 200 {
@@ -66,17 +66,17 @@ func TestUserFullFieldEditingAndNickname(t *testing.T) {
 
 	// A replacement address colliding with another account is a conflict, and
 	// a malformed one is invalid input.
-	w = request("PATCH", "/api/v1/admin/users/"+created.Data.ID, contracts.UserUpdate{Status: "active", Email: strPtr("admin@example.test")}, adminCookie, adminCSRF)
+	w = request("PATCH", "/api/v1/admin/users/"+created.Data.ID, contracts.UserUpdate{Version: updated.Data.Version, Status: "active", Email: strPtr("admin@example.test")}, adminCookie, adminCSRF)
 	if w.Code != 409 {
 		t.Fatal("duplicate email accepted", w.Code, w.Body.String())
 	}
-	w = request("PATCH", "/api/v1/admin/users/"+created.Data.ID, contracts.UserUpdate{Status: "active", Email: strPtr("not-an-email")}, adminCookie, adminCSRF)
+	w = request("PATCH", "/api/v1/admin/users/"+created.Data.ID, contracts.UserUpdate{Version: updated.Data.Version, Status: "active", Email: strPtr("not-an-email")}, adminCookie, adminCSRF)
 	if w.Code != 400 {
 		t.Fatal("invalid email accepted", w.Code, w.Body.String())
 	}
 
 	// Clearing the nickname falls back to the username at every display point.
-	w = request("PATCH", "/api/v1/admin/users/"+created.Data.ID, contracts.UserUpdate{Status: "active", DisplayName: strPtr("")}, adminCookie, adminCSRF)
+	w = request("PATCH", "/api/v1/admin/users/"+created.Data.ID, contracts.UserUpdate{Version: updated.Data.Version, Status: "active", DisplayName: strPtr("")}, adminCookie, adminCSRF)
 	if w.Code != 200 {
 		t.Fatal("nickname clear", w.Code, w.Body.String())
 	}
@@ -217,14 +217,14 @@ func TestManagementCredentialHTTPBoundary(t *testing.T) {
 	// Authentication, explicit delegation and browser CSRF remain required.
 	tokenData[any](t, f.request("POST", path+"/password", map[string]any{}, "", "", false), 401)
 	tokenData[any](t, f.request("POST", path+"/password", map[string]any{}, "", legacy, true), 403)
-	tokenData[any](t, f.request("PATCH", path, contracts.UserUpdate{Status: "active", Email: &email}, "", legacy, true), 403)
+	tokenData[any](t, f.request("PATCH", path, contracts.UserUpdate{Version: 1, Status: "active", Email: &email}, "", legacy, true), 403)
 	tokenData[any](t, f.request("POST", path+"/password", map[string]any{}, "", raw, false), 403)
 	// The PAT carries both grants and all scope, but cannot reset any password
 	// or actually replace a login email, including its own complete account.
 	for _, target := range []contracts.User{f.user, operator} {
 		p := "/admin/users/" + target.ID
 		tokenData[any](t, f.request("POST", p+"/password", map[string]any{}, pat.Token, "", false), 403)
-		tokenData[any](t, f.request("PATCH", p, contracts.UserUpdate{Status: "disabled", Email: &email}, pat.Token, "", false), 403)
+		tokenData[any](t, f.request("PATCH", p, contracts.UserUpdate{Version: 1, Status: "disabled", Email: &email}, pat.Token, "", false), 403)
 	}
 	// Denials neither revoke either browser/PAT nor alter the member credential.
 	tokenData[any](t, f.request("GET", "/auth/session", nil, "", f.userRaw, false), 200)
@@ -236,16 +236,16 @@ func TestManagementCredentialHTTPBoundary(t *testing.T) {
 	// A separate identity-only edit, with no actual normalized email change,
 	// remains available to a PAT; do not revoke its own anchor in this test.
 	unchanged := "TOKENMEMBER@EXAMPLE.TEST"
-	tokenData[any](t, f.request("PATCH", path, contracts.UserUpdate{Status: "active", Email: &unchanged}, pat.Token, "", false), 200)
+	tokenData[any](t, f.request("PATCH", path, contracts.UserUpdate{Version: 1, Status: "active", Email: &unchanged}, pat.Token, "", false), 200)
 	// Credentials-only delegation is sufficient for passwords, not email edits.
-	tokenData[any](t, f.request("PATCH", path, contracts.UserUpdate{Status: "active", Email: &email}, "", credentialOnly, true), 403)
+	tokenData[any](t, f.request("PATCH", path, contracts.UserUpdate{Version: 1, Status: "active", Email: &email}, "", credentialOnly, true), 403)
 	tokenData[contracts.AdminPasswordReset](t, f.request("POST", path+"/password", map[string]any{"password": "delegated-password-strong"}, "", credentialOnly, true), 200)
-	tokenData[any](t, f.request("PATCH", path, contracts.UserUpdate{Status: "active", Email: &email}, "", raw, true), 200)
+	tokenData[any](t, f.request("PATCH", path, contracts.UserUpdate{Version: 2, Status: "active", Email: &email}, "", raw, true), 200)
 	// Management targets are protected even for a delegate holding both grants.
 	for _, target := range []contracts.User{operator, f.admin} {
 		p := "/admin/users/" + target.ID
 		tokenData[any](t, f.request("POST", p+"/password", map[string]any{}, "", raw, true), 403)
-		tokenData[any](t, f.request("PATCH", p, contracts.UserUpdate{Status: "active", Email: &email}, "", raw, true), 403)
+		tokenData[any](t, f.request("PATCH", p, contracts.UserUpdate{Version: 1, Status: "active", Email: &email}, "", raw, true), 403)
 	}
 	if !auditContains(t, f.manager, "users.password.reset", "sessions=revoked") || !auditContains(t, f.manager, "users.updated", "email=updated") {
 		t.Fatal("credential mutation audit missing")

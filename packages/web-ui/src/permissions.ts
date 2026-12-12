@@ -1,6 +1,5 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Contract-bound UI authorization; backend API policy remains authoritative.
-import { useQuery } from '@tanstack/react-query';
 import type { Bootstrap } from '@unicore/sdk';
 import { useMemo } from 'react';
 import { operations, type OperationId } from '@unicore/sdk';
@@ -91,14 +90,4 @@ export function hasPermissionPoint(metadata: Bootstrap | undefined, permission: 
   if (!metadata) return false;
   if (metadata.profile !== 'web-platform') return true;
   return !!metadata.current_user?.permissions.includes(permission);
-}
-
-// useDictionary loads one business dictionary (active items) for form selects.
-export function useDictionary(client: { dictionaryByCode(code: string): Promise<unknown> }, code: string | undefined, enabled = true) {
-  return useQuery({
-    queryKey: ['dictionary', code],
-    enabled: enabled && !!code,
-    queryFn: () => client.dictionaryByCode(code!),
-    staleTime: 5 * 60 * 1000,
-  });
 }

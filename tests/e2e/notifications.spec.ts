@@ -15,7 +15,7 @@ test('notification channels, drafts, routing and restart', async ({page,instance
  await page.getByLabel('签名密钥（可选）',{exact:true}).fill('synthetic-secret');
  await page.getByRole('switch',{name:'启用通知渠道',exact:true}).check();
  await page.getByRole('button',{name:'保存设置',exact:true}).click();
- await expect(page.getByText('通知设置已保存',{exact:true})).toBeVisible();
+ await expect(page.getByText('通知设置已保存',{exact:true}).first()).toBeVisible();
  await expect(page.getByLabel('回调地址',{exact:true})).toHaveValue('');
  await page.screenshot({path:`${directory}/channels.png`,fullPage:true});
  await page.getByRole('button',{name:'测试发送',exact:true}).click();
@@ -42,7 +42,7 @@ test('notification channels, drafts, routing and restart', async ({page,instance
  await page.screenshot({path:`${directory}/template-preview.png`,fullPage:true});
  await page.keyboard.press('Escape');
  await page.getByRole('button',{name:'保存设置',exact:true}).click();
- await expect(page.getByText('通知设置已保存',{exact:true})).toBeVisible();
+ await expect(page.getByText('通知设置已保存',{exact:true}).first()).toBeVisible();
  await page.screenshot({path:`${directory}/templates.png`,fullPage:true});
  await page.goto(`${instance.url}/admin/system-notifications`);
  await expect(page.getByRole('switch',{name:'启用系统通知',exact:true})).not.toBeChecked();
@@ -50,7 +50,7 @@ test('notification channels, drafts, routing and restart', async ({page,instance
  await page.getByRole('tab',{name:'管理员通知',exact:true}).click();
  await page.getByRole('switch',{name:'登录成功 · 通知渠道',exact:true}).check();
  await page.getByRole('button',{name:'保存设置',exact:true}).click();
- await expect(page.getByText('通知设置已保存',{exact:true})).toBeVisible();
+ await expect(page.getByText('通知设置已保存',{exact:true}).first()).toBeVisible();
  await page.screenshot({path:`${directory}/system.png`,fullPage:true});
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await instance.restart();await page.reload();

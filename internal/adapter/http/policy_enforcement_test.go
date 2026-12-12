@@ -86,9 +86,58 @@ func TestPolicyCoversEveryRegistration(t *testing.T) {
 		{"POST", "/api/v1/admin/storage/locations"},
 		{"PUT", "/api/v1/admin/storage/locations/primary"},
 	} {
-		if w := bearer(caseItem[0], caseItem[1]); w.Code != http.StatusForbidden {
+		w := bearer(caseItem[0], caseItem[1])
+		var denied struct {
+			Code string `json:"code"`
+		}
+		_ = json.Unmarshal(w.Body.Bytes(), &denied)
+		if w.Code != http.StatusForbidden || denied.Code != "TOKEN_SCOPE_DENIED" {
 			t.Fatal("personal token bypass accepted", caseItem, w.Code, w.Body.String())
 		}
+	}
+}
+
+// TestPolicyNamesTokenScopeRefusals separates the two PAT denial classes: a
+// super_admin-reserved operation answers TOKEN_SCOPE_DENIED because no role
+// can delegate it, while a delegable operation outside the bound role's
+// permission set keeps the ordinary PERMISSION_DENIED.
+func TestPolicyNamesTokenScopeRefusals(t *testing.T) {
+	manager, router, request := enforcementRouter(t)
+	adminCookie, adminCSRF := actionInstall(t, request)
+	_, _, identity, _ := manager.Services()
+	member, err := identity.Create(t.Context(), contracts.UserCreate{Username: "member", Email: "member@example.test", Password: "test-password-strong", Role: "user"}, adminUser(t, manager).ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := request("POST", "/api/v1/admin/access-tokens", contracts.AdminPersonalTokenInput{Name: "member-ops", RoleID: "user", ExpiresInDays: 7, UserID: member.ID}, adminCookie, adminCSRF)
+	if w.Code != http.StatusOK {
+		t.Fatal("member personal token create", w.Code, w.Body.String())
+	}
+	var created struct {
+		Data contracts.PersonalTokenCreated
+	}
+	if err = json.Unmarshal(w.Body.Bytes(), &created); err != nil {
+		t.Fatal(err)
+	}
+	bearer := func(method, path string) (int, string) {
+		t.Helper()
+		r := httptest.NewRequest(method, "http://localhost"+path, nil)
+		r.Header.Set("Authorization", "Bearer "+created.Data.Token)
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, r)
+		var body struct {
+			Code string `json:"code"`
+		}
+		_ = json.Unmarshal(rec.Body.Bytes(), &body)
+		return rec.Code, body.Code
+	}
+	// Reserved to interactive super admins: no role can delegate it.
+	if code, errorCode := bearer("GET", "/api/v1/admin/dashboard"); code != http.StatusForbidden || errorCode != "TOKEN_SCOPE_DENIED" {
+		t.Fatal("reserved operation", code, errorCode)
+	}
+	// Delegable but outside the bound user role's permission points.
+	if code, errorCode := bearer("GET", "/api/v1/admin/users"); code != http.StatusForbidden || errorCode != "PERMISSION_DENIED" {
+		t.Fatal("role-level denial", code, errorCode)
 	}
 }
 

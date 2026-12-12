@@ -23,6 +23,10 @@ var (
 	ErrInput       = errors.New("invalid account input")
 	ErrCredentials = errors.New("invalid credentials")
 	ErrForbidden   = errors.New("permission denied")
+	// ErrTokenScope marks operations a personal token can never hold —
+	// governance, credential and authentication surfaces stay interactive —
+	// distinct from an ordinary role-level permission denial.
+	ErrTokenScope  = errors.New("operation outside personal token scope")
 	ErrConflict    = errors.New("account already exists")
 	ErrLastAdmin   = errors.New("cannot disable or demote the last super administrator")
 	ErrRateLimited = errors.New("too many attempts")

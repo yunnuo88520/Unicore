@@ -42,6 +42,7 @@ var ErrorCatalog = map[string]ErrorDefinition{
 	"OIDC_UNAVAILABLE":                     {Status: 502, Message: "暂时无法连接企业身份服务，请检查已保存的配置或稍后重试"},
 	"ORIGIN_REJECTED":                      {Status: 403, Message: "请求来源不受信任"},
 	"PERMISSION_DENIED":                    {Status: 403, Message: "你没有执行此操作的权限"},
+	"TOKEN_SCOPE_DENIED":                   {Status: 403, Message: "访问令牌不可调用系统治理类接口，请改用管理员登录或选择可委托操作"},
 	"RATE_LIMITED":                         {Status: 429, Message: "尝试过于频繁，请稍后重试"},
 	"TOKEN_INVALID":                        {Status: 400, Message: "链接无效、已过期或已经使用，请重新申请"},
 	"UNSUPPORTED_MEDIA_TYPE":               {Status: 415, Message: "请使用 application/json"},

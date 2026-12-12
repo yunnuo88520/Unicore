@@ -277,7 +277,11 @@ func policyHandler(config Config) func(http.Handler) http.Handler {
 					}
 					if b, ok := bearerFrom(r); ok && !b.Allows(operation.ID, r.URL.Path) {
 						recordDenial(config.Install, r, &session, "authz.denied", "operation="+operation.ID+"; reason=bearer_scope")
-						webError(w, platform.ErrForbidden)
+						if b.ScopeRefusal(operation.ID, r.URL.Path) {
+							webError(w, platform.ErrTokenScope)
+						} else {
+							webError(w, platform.ErrForbidden)
+						}
 						return
 					}
 					r = r.WithContext(context.WithValue(r.Context(), policySessionKey{}, session))
@@ -314,7 +318,11 @@ func policyHandler(config Config) func(http.Handler) http.Handler {
 			}
 			if bearer, present := bearerFrom(r); present && !bearer.Allows(operation.ID, r.URL.Path) {
 				recordDenial(config.Install, r, &session, "authz.denied", "operation="+operation.ID+"; reason=bearer_scope")
-				webError(w, platform.ErrForbidden)
+				if bearer.ScopeRefusal(operation.ID, r.URL.Path) {
+					webError(w, platform.ErrTokenScope)
+				} else {
+					webError(w, platform.ErrForbidden)
+				}
 				return
 			}
 			_, _, _, profile := config.Install.Services()

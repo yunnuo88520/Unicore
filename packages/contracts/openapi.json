@@ -27513,6 +27513,10 @@
       "status": 403,
       "message": "你没有执行此操作的权限"
     },
+    "TOKEN_SCOPE_DENIED": {
+      "status": 403,
+      "message": "访问令牌不可调用系统治理类接口，请改用管理员登录或选择可委托操作"
+    },
     "RATE_LIMITED": {
       "status": 429,
       "message": "尝试过于频繁，请稍后重试"

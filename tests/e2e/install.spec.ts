@@ -109,7 +109,7 @@ for (const driver of ['sqlite','mysql','postgres'] as const) test(`installer ${d
     await page.getByRole('button',{name:'测试连接'}).click();await expect(page.getByRole('alert')).toContainText('无法连接');await expect(page.getByRole('button',{name:'下一步'})).toBeDisabled();
     await page.getByLabel('数据库密码',{exact:true}).fill(process.env.UNICORE_INSTALL_TEST_PASSWORD!);
   }
-  await page.getByRole('button',{name:'测试连接'}).click();await expect(page.getByText('连接测试成功',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'测试连接'}).click();await expect(page.getByText('连接测试成功',{exact:true}).first()).toBeVisible();
   if(driver!=='sqlite'){
     await expect(page.getByText('检测到 2 个表或视图。完成安装将删除这些对象及其数据，此操作无法撤销；请先备份。',{exact:true})).toBeVisible();
     await expect(page.getByRole('button',{name:'下一步'})).toBeDisabled();

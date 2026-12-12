@@ -18,7 +18,7 @@ test('first-install platform wizard connects the database and enters the workspa
   await expect(databaseType).toContainText(/SQLite/);
   await capture(page, info, 'install-database');
   await page.getByRole('button', { name: '测试连接' }).click();
-  await expect(page.getByText('连接测试成功')).toBeVisible();
+  await expect(page.getByText('连接测试成功').first()).toBeVisible();
   await page.getByRole('button', { name: '下一步' }).click();
   await capture(page, info, 'install-admin');
   await page.getByLabel('管理员账号').fill('admin');
@@ -64,7 +64,7 @@ test('site settings survive logout and captcha login', async ({ page, instance }
   await capture(page, info, 'site-settings');
   await page.getByLabel('站点名称', { exact: true }).fill('My Unicore');
   await page.getByRole('button', { name: '保存设置' }).click();
-  await expect(page.getByText('设置已保存')).toBeVisible();
+  await expect(page.getByText('设置已保存').first()).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole('button',{name:'账号菜单',exact:true}).click();
   await page.getByRole('menuitem',{name:'退出登录',exact:true}).click();

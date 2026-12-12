@@ -220,10 +220,10 @@ func TestRoleProfileBackfillsLegacyRows(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer store.Close()
 			if count, err := store.TableCount(ctx); err != nil || count != 0 {
 				t.Fatalf("test database must be empty: %d %v", count, err)
 			}
+			dropAllObjects(ctx, t, store)
 			legacy := catalogdata.Catalog
 			legacy.Namespaces = append([]catalogdata.Namespace(nil), legacy.Namespaces...)
 			for i := range legacy.Namespaces {

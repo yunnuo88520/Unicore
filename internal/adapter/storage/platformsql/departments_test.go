@@ -45,10 +45,10 @@ func TestDepartmentProfileBackfillsLegacyRows(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer store.Close()
 			if count, err := store.TableCount(ctx); err != nil || count != 0 {
 				t.Fatalf("test database must be empty: %d %v", count, err)
 			}
+			dropAllObjects(ctx, t, store)
 			// Apply the previous catalog generation to create the legacy table,
 			// then write departments with only the pre-profile columns.
 			legacy := catalogdata.Catalog

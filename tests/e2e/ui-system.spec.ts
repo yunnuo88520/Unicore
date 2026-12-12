@@ -27,6 +27,15 @@ async function evidence(page: Page, info: TestInfo, locale: Locale, theme: strin
   await info.attach(`${locale}-${theme}-${name}`, { path, contentType: 'image/png' });
 }
 
+test('the development catalog opens directly without a business menu entry', async ({ page, uiSystem }, info) => {
+  await page.goto(`${uiSystem.devURL}/ui-preview`);
+  await expect(page.getByRole('heading', { level: 1, name: '组件预览', exact: true })).toBeVisible();
+  if (info.project.name === 'mobile') await page.getByRole('button', { name: '打开导航', exact: true }).click();
+  const sidebar = page.locator('.sidebar');
+  await expect(sidebar.getByRole('button', { name: '工作台概览', exact: true })).toBeVisible();
+  await expect(sidebar.getByText('组件预览', { exact: true })).toHaveCount(0);
+});
+
 for (const locale of ['en', 'zh-CN'] as const) {
   test(`catalog navigation and accessible local flows (${locale})`, async ({ page, uiSystem }, info) => {
     await page.addInitScript(({ locale }) => {

@@ -102,8 +102,8 @@ export function defaultNavigation(_surface: NavigationSection['surfaces'], profi
     nodes.push({ ...newNavigationNode('ai-management', 'system', 'directory', groupSurfaces('ai')), label: titles.ai, icon: 'Bot', sort: 30 });
   }
   for (const id of Object.keys(routes).filter(isRegisteredPage)) {
-    if (id === 'administrators') continue;
     const route = routes[id];
+    if ('defaultMenu' in route && route.defaultMenu === false) continue;
     const group = 'group' in route ? String(route.group) : '';
     // Standalone and desktop collapse the monitor group into the single
     // tabbed console page; every other platform-only group stays hidden.

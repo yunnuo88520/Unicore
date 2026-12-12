@@ -3,7 +3,31 @@
 import { execFileSync } from 'node:child_process';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFeatures } from './build-features.mjs';
+import { createServer } from 'vite';
+import { featureBuild, readFeatures } from './build-features.mjs';
+
+// Vitest intentionally omits the catalog route. Load the actual DEV registry
+// without a listening port so a missing route cannot make the menu test pass.
+test('the development catalog stays addressable but out of local business menus', async t => {
+  const vite = await createServer({
+    configFile: false,
+    define: { ...featureBuild().define, 'import.meta.env.DEV': 'true', 'import.meta.env.VITEST': 'false' },
+    server: { middlewareMode: true, watch: null, hmr: false },
+    optimizeDeps: { noDiscovery: true },
+  });
+  t.after(() => vite.close());
+  const { buildNavigation, flattenNavigation, isRegisteredPage } =
+    await vite.ssrLoadModule('/packages/web-ui/src/navigation.ts');
+  assert.equal(isRegisteredPage('ui-preview'), true);
+  for (const profile of ['web-standalone', 'desktop']) {
+    await t.test(profile, () => {
+      const menu = buildNavigation({ profile, capabilities: { database: true, updater: true } });
+      const pages = menu.sections.flatMap(section => flattenNavigation(section.entries).map(({ node }) => node.routeId));
+      assert.ok(pages.includes('overview'));
+      assert.ok(!pages.includes('ui-preview'));
+    });
+  }
+});
 
 test('notes remain enabled by default including direct Go builds', () => {
  const {features,tags}=readFeatures({});

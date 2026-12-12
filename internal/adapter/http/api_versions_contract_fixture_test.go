@@ -111,7 +111,7 @@ func TestRegisteredAPIRootContractFixture(t *testing.T) {
 		{"origin", "POST", "/api/v2/probe", memberRaw, "", "https://foreign.example", true, 403, "ORIGIN_REJECTED"},
 		{"PAT operation", "GET", "/api/v2/probe", "", pat.Token, "", false, 200, "user"},
 		{"PAT no operation", "GET", "/api/v2/admin/probe", "", pat.Token, "", false, 403, "PERMISSION_DENIED"},
-		{"PAT credential path", "GET", "/api/v2/account/tokens", "", pat.Token, "", false, 403, "PERMISSION_DENIED"},
+		{"PAT credential path", "GET", "/api/v2/account/tokens", "", pat.Token, "", false, 403, "TOKEN_SCOPE_DENIED"},
 		{"profile", "GET", "/api/v2/standalone", "", "", "", false, 404, "NOT_FOUND"},
 		{"unknown version", "GET", "/api/v3/probe", "", "", "", false, 404, "NOT_FOUND"},
 		{"unknown path", "GET", "/api/v2/missing", "", "", "", false, 404, "NOT_FOUND"},

@@ -3,15 +3,18 @@
 package install
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
 
+	"github.com/yunnuo/unicore/internal/adapter/storage/webdb"
 	"github.com/yunnuo/unicore/internal/contracts"
 	"github.com/yunnuo/unicore/internal/platform"
 )
@@ -184,6 +187,57 @@ func TestFailedMigrationDoesNotCreatePartialAdministrator(t *testing.T) {
 	defer recovered.Close()
 	if recovered.Installed() {
 		t.Fatal("failed install became installed after restart")
+	}
+}
+
+func TestCompleteSurfacesDatabaseCause(t *testing.T) {
+	ctx := context.Background()
+	m, _, token := testManager(t)
+	input := standaloneInput()
+	input.Profile = "web-platform"
+	input.AdminUsername = "admin"
+	input.AdminEmail = "admin@example.test"
+	input.AdminPassword = platform.Token()
+	dsn, _, err := webdb.Resolve(input.Database)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = m.Verify(ctx, token, input.Database); err != nil {
+		t.Fatal(err)
+	}
+	store, err := m.connect(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Force a schema failure with a conflicting pre-existing object.
+	if _, err = store.DB.Exec("CREATE VIEW users AS SELECT 1 AS id"); err != nil {
+		t.Fatal(err)
+	}
+	_ = store.Close()
+	// The interrupted attempt owns the conflicting schema, so Complete resumes into the failing migration.
+	m.config.State = "INSTALL_FAILED"
+	m.config.Profile = "web-platform"
+	m.config.OwnsSchema = true
+	m.config.Driver = "sqlite"
+	m.config.DSN = m.secret.Seal(dsn)
+	var logs bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+	defer slog.SetDefault(previous)
+	_, _, err = m.Complete(ctx, token, input)
+	// The stable sentinel stays the external identity; the underlying cause
+	// must survive in the returned chain and in the install.complete_failed log.
+	if !errors.Is(err, ErrDatabase) {
+		t.Fatal(err)
+	}
+	if strings.HasSuffix(err.Error(), ErrDatabase.Error()) {
+		t.Fatal("underlying cause was dropped", err)
+	}
+	if !strings.Contains(logs.String(), "event=install.complete_failed") {
+		t.Fatal("log lacks the stable event", logs.String())
+	}
+	if strings.Contains(logs.String(), ErrDatabase.Error()+"\"") {
+		t.Fatal("log lacks the actionable cause", logs.String())
 	}
 }
 

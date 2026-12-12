@@ -121,6 +121,8 @@ func webError(w http.ResponseWriter, err error) {
 		code = "INVALID_INPUT"
 	case errors.Is(err, platform.ErrCredentials):
 		code = "INVALID_CREDENTIALS"
+	case errors.Is(err, platform.ErrTokenScope):
+		code = "TOKEN_SCOPE_DENIED"
 	case errors.Is(err, platform.ErrForbidden):
 		code = "PERMISSION_DENIED"
 	case errors.Is(err, platform.ErrMenuRolePermissionMissing):

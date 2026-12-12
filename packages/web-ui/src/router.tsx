@@ -165,7 +165,21 @@ export function createWorkspaceRouter(options: { history: () => RouterHistory; b
   // the skeleton instead of a blank content area. Cached navigations resolve
   // within microtasks, before the pending offer can paint, so they never
   // flash the skeleton; the top progress bar keeps its own reveal delay.
-  const router = createRouter({ routeTree: tree, history: options.history(), basepath: options.basepath || '/', defaultPreload: false, defaultErrorComponent: ServerErrorPage, defaultPendingComponent: PageLoader, defaultPendingMs: 0 });
+  // The function-form scrollRestoration takes the built-in commit handler's
+  // early return: the boolean form only disables position restoration while
+  // the handler still re-asserts the top offset after the first render.
+  const router = createRouter({ routeTree: tree, history: options.history(), basepath: options.basepath || '/', defaultPreload: false, defaultErrorComponent: ServerErrorPage, defaultPendingComponent: PageLoader, defaultPendingMs: 0, scrollRestoration: () => false });
+  // The app owns viewport resets: the built-in handler re-asserted the top
+  // offset on every commit, so a delayed initial redirect commit (slow
+  // devices, loaded CI runners) snapped the page back after the user already
+  // scrolled. The first resolved commit only records the entry path; later
+  // page changes start at the top; same-path commits keep the position.
+  let lastPathname: string | null = null;
+  router.subscribe('onResolved', () => {
+    const pathname = router.state.location.pathname;
+    if (lastPathname !== null && pathname !== lastPathname) window.scrollTo(0, 0);
+    lastPathname = pathname;
+  });
   // The navigation progress bar rides navigation only: the history
   // subscription is the earliest signal (it covers the route resolution and
   // the page module download inside the route loader), while background

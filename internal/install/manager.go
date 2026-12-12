@@ -485,7 +485,7 @@ func (m *Manager) Verify(ctx context.Context, token string, input contracts.Data
 	result.DatabaseName = name
 	result.TableCount, err = store.TableCount(ctx)
 	if err != nil {
-		return result, ErrDatabase
+		return result, fmt.Errorf("%w: %v", ErrDatabase, err)
 	}
 	initialized, own, inspectErr := m.inspectTarget(ctx, store, input.Driver, dsn)
 	if inspectErr != nil {
@@ -496,6 +496,16 @@ func (m *Manager) Verify(ctx context.Context, token string, input contracts.Data
 	result.ResetAllowed = &allowed
 	result.Success = true
 	return result, nil
+}
+
+// completeFailed keeps the stable ErrDatabase as the external identity while
+// the log carries the actionable cause, mirroring the recover() path: runner
+// and driver messages name the failing namespace or statement without
+// credentials, so operators can tell a wrong password from a permission gap.
+func completeFailed(cause error) error {
+	wrapped := fmt.Errorf("%w: %v", ErrDatabase, cause)
+	slog.Warn("install complete failed", "event", "install.complete_failed", "error", wrapped.Error())
+	return wrapped
 }
 
 func (m *Manager) Complete(ctx context.Context, token string, input contracts.InstallInput) (contracts.InstallResult, contracts.User, error) {
@@ -553,7 +563,7 @@ func (m *Manager) Complete(ctx context.Context, token string, input contracts.In
 	if err != nil {
 		m.config.State = "INSTALL_FAILED"
 		_ = m.save()
-		return result, user, ErrDatabase
+		return result, user, completeFailed(err)
 	}
 	success := false
 	defer func() {
@@ -564,7 +574,7 @@ func (m *Manager) Complete(ctx context.Context, token string, input contracts.In
 		}
 	}()
 	if err = store.InstallationScope(ctx); err != nil {
-		return result, user, ErrDatabase
+		return result, user, completeFailed(err)
 	}
 	initialized, own, inspectErr := m.inspectTarget(ctx, store, input.Database.Driver, dsn)
 	if inspectErr != nil {
@@ -576,7 +586,7 @@ func (m *Manager) Complete(ctx context.Context, token string, input contracts.In
 	if !resume {
 		count, countErr := store.TableCount(ctx)
 		if countErr != nil {
-			return result, user, ErrDatabase
+			return result, user, completeFailed(countErr)
 		}
 		if count != 0 {
 			if m.config.Reinstall != nil && !own {
@@ -588,7 +598,7 @@ func (m *Manager) Complete(ctx context.Context, token string, input contracts.In
 			// OwnsSchema remains false until reset succeeds. A crash/partial MySQL
 			// reset must require another explicit installer confirmation on retry.
 			if err = store.Reset(ctx); err != nil {
-				return result, user, ErrDatabase
+				return result, user, completeFailed(err)
 			}
 		}
 	}
@@ -597,16 +607,16 @@ func (m *Manager) Complete(ctx context.Context, token string, input contracts.In
 		return result, user, err
 	}
 	if err = runner.Apply(ctx, store.DB, runner.Options{Dialect: store.Dialect, Profile: string(input.Profile)}); err != nil {
-		return result, user, ErrDatabase
+		return result, user, completeFailed(err)
 	}
 	if _, _, err = store.Installation(ctx); err == nil {
 		return result, user, ErrTaken
 	} else if !errors.Is(err, sql.ErrNoRows) {
-		return result, user, ErrDatabase
+		return result, user, completeFailed(err)
 	}
 	tx, err := store.DB.BeginTx(ctx, nil)
 	if err != nil {
-		return result, user, ErrDatabase
+		return result, user, completeFailed(err)
 	}
 	defer tx.Rollback()
 	if _, err = store.Exec(ctx, tx, "INSERT INTO unicore_install_state(id,profile,instance_id,installed_at) VALUES(1,?,?,?)", string(input.Profile), m.config.Instance, time.Now().Unix()); err != nil {
@@ -623,27 +633,27 @@ func (m *Manager) Complete(ctx context.Context, token string, input contracts.In
 			value = input.AdminEmail
 		}
 		if _, err = store.Exec(ctx, tx, "INSERT INTO unicore_system_settings(setting_key,setting_value) VALUES(?,?)", key, value); err != nil {
-			return result, user, ErrDatabase
+			return result, user, completeFailed(err)
 		}
 	}
 	if input.Profile == runtime.WebPlatform {
 		repository := platformsql.Repository{Store: store, Administrators: true}
 		user, err = repository.Seed(ctx, tx, contracts.UserCreate{Username: input.AdminUsername, Email: input.AdminEmail, Role: "super_admin"}, hash)
 		if err != nil {
-			return result, user, ErrDatabase
+			return result, user, completeFailed(err)
 		}
 	}
 	if err = store.Audit(ctx, tx, "bootstrap", "install.completed"); err != nil {
-		return result, user, ErrDatabase
+		return result, user, completeFailed(err)
 	}
 	if err = tx.Commit(); err != nil {
-		return result, user, ErrDatabase
+		return result, user, completeFailed(err)
 	}
 	success = true
 	m.config.State = "INSTALLED"
 	m.config.TokenHash = ""
 	if err = m.attach(store); err != nil {
-		return result, user, ErrDatabase
+		return result, user, completeFailed(err)
 	}
 	// Fresh installs seed the catalogue grants; the one-time navigation
 	// materialization still runs here so every role starts with explicit
@@ -651,7 +661,7 @@ func (m *Manager) Complete(ctx context.Context, token string, input contracts.In
 	if input.Profile == runtime.WebPlatform {
 		if repo, ok := m.identity.Store.(*platformsql.Repository); ok {
 			if err = repo.EnsureNavigation(ctx); err != nil {
-				return result, user, ErrDatabase
+				return result, user, completeFailed(err)
 			}
 		}
 	}

@@ -222,6 +222,22 @@ func (b BearerIdentity) Allows(operationID, path string) bool {
 	return OperationAllowed(b.Session.User, operationID) && PermissionsAllow(b.Session.User.Permissions, op.Permissions, op.PermissionMode)
 }
 
+// ScopeRefusal classifies a refusal already reported by Allows: true means the
+// credential kind can never hold the operation — governance, credential and
+// authentication surfaces stay interactive — so the client deserves the
+// dedicated TOKEN_SCOPE_DENIED code instead of a generic permission denial.
+// Role-level gaps on delegable operations keep PERMISSION_DENIED.
+func (b BearerIdentity) ScopeRefusal(operationID, path string) bool {
+	if b.Credential.Kind != "pat" {
+		return false
+	}
+	if strings.Contains(path, "/auth/") || strings.Contains(path, "/account/tokens") || strings.Contains(path, "/account/token-roles") {
+		return true
+	}
+	op, ok := Operation(operationID)
+	return !ok || !op.Grantable || op.SuperAdmin
+}
+
 // TokenExpiry uses zero for permanent credentials and computes a deadline from now.
 func TokenExpiry(days int) (int, error) {
 	switch days {

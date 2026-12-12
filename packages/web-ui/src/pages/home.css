@@ -1,55 +1,34 @@
 /* Author: yunnuo <ymz@ebox.vip>
- * Description: Bounded entrance motion, hero glow and terminal styling for the public homepage.
+ * Description: Public page section rhythm and accessible deployment comparison.
  */
-@keyframes home-enter {
-  from { opacity: 0; transform: translateY(12px); }
+.public-home .home-section {
+  max-width: 72rem;
+  margin-inline: auto;
+  padding: 4rem 2rem;
+}
+.public-home section[id] { scroll-margin-top: 5rem; }
+.public-home .home-form-tab {
+  min-width: 0;
+  padding: 1rem .5rem;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+  font-size: var(--font-14);
+  white-space: normal;
+}
+.public-home .home-form-tab:first-child { border-start-start-radius: var(--radius-20); }
+.public-home .home-form-tab:last-child { border-start-end-radius: var(--radius-20); }
+.public-home .home-form-tab[data-state="active"] {
+  border-color: var(--brand-accent);
+  background: var(--primary-soft);
+}
+@media (width < 768px) {
+  .public-home .home-section { padding: 2.5rem 1rem; }
+  .public-home .home-form-tab { flex-direction: column; font-size: var(--font-12); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .public-home .home-panel[data-state="active"] { animation: home-reveal var(--motion-normal) var(--motion-ease-enter); }
+}
+@keyframes home-reveal {
+  from { opacity: .4; transform: translateY(4px); }
   to { opacity: 1; transform: translateY(0); }
-}
-@keyframes home-caret {
-  0%, 100% { opacity: 0; }
-  50% { opacity: 1; }
-}
-.public-home .home-enter { animation: home-enter 480ms cubic-bezier(0.22, 1, 0.36, 1) both; }
-.public-home .home-panel { animation: home-enter 240ms ease-out both; }
-.public-home .home-typed::after {
-  content: '';
-  display: inline-block;
-  width: 2px;
-  height: 0.8em;
-  margin-inline-start: 4px;
-  background: currentColor;
-  animation: home-caret 600ms ease-in-out 4 forwards;
-}
-/* Soft accent glow behind the hero: pure decoration, clipped by the section. */
-.public-home .home-hero { position: relative; overflow: hidden; }
-.public-home .home-hero::before {
-  content: '';
-  position: absolute;
-  inset-inline-start: 50%;
-  top: -18rem;
-  width: 46rem;
-  height: 46rem;
-  transform: translateX(-50%);
-  background: radial-gradient(circle, color-mix(in srgb, var(--color-accent) 16%, transparent) 0%, transparent 62%);
-  pointer-events: none;
-}
-.public-home .home-hero > * { position: relative; }
-.public-home .home-gradient {
-  background: linear-gradient(100deg, var(--color-accent) 10%, color-mix(in srgb, var(--color-accent) 55%, var(--color-info)) 90%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-.public-home .home-terminal {
-  font-family: var(--font-mono);
-  font-size: var(--font-13);
-  line-height: 1.7;
-}
-.public-home .home-terminal code { white-space: pre; }
-.public-home .home-card { transition: border-color 160ms ease, transform 160ms ease; }
-.public-home .home-card:hover { border-color: color-mix(in srgb, var(--color-accent) 45%, var(--color-line)); transform: translateY(-2px); }
-@media (prefers-reduced-motion: reduce) {
-  .public-home .home-enter, .public-home .home-panel { animation: none; }
-  .public-home .home-typed::after { display: none; }
-  .public-home .home-card, .public-home .home-card:hover { transition: none; transform: none; }
 }

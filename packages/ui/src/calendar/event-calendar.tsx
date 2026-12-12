@@ -47,10 +47,32 @@ export function EventCalendar(props: EventCalendarProps) {
   const max = Math.max(1, Math.floor(props.maxEventsPerDay ?? 2));
   return <section className={cn('min-w-0 text-ink', props.className)} aria-labelledby={heading}>
     <div className="mb-3 flex items-center justify-between gap-2"><Button variant="ghost" size="icon" disabled={!previous} aria-label={t('Previous month')} onClick={() => previous && props.onMonthChange(previous)}><ChevronLeft size={16} /></Button><h2 id={heading} aria-live="polite" className="text-sm font-medium">{formatDate(month, locale, { month: 'long', year: 'numeric' })}</h2><Button variant="ghost" size="icon" disabled={!next} aria-label={t('Next month')} onClick={() => next && props.onMonthChange(next)}><ChevronRight size={16} /></Button></div>
-    <div className="overflow-x-auto"><table className="w-full min-w-[35rem] table-fixed border-collapse" aria-labelledby={heading}><thead><tr>{Array.from({ length: 7 }, (_, i) => <th key={i} scope="col" className="py-2 text-xs font-normal text-muted">{formatDate(addDays('2024-01-07', (weekStartsOn + i) % 7), locale, { weekday: 'short' })}</th>)}</tr></thead><tbody>{Array.from({ length: 6 }, (_, row) => <tr key={row}>{days.slice(row * 7, row * 7 + 7).map((date, col) => {
+    <div className="@container overflow-x-auto"><table className="w-full table-fixed border-collapse" aria-labelledby={heading}><thead><tr>{Array.from({ length: 7 }, (_, i) => <th key={i} scope="col" className="py-2 text-xs font-normal text-muted">{formatDate(addDays('2024-01-07', (weekStartsOn + i) % 7), locale, { weekday: 'short' })}</th>)}</tr></thead><tbody>{Array.from({ length: 6 }, (_, row) => <tr key={row}>{days.slice(row * 7, row * 7 + 7).map((date, col) => {
       if (!date || monthStart(date) !== month) return <td key={col} className="border border-line bg-surface-alt" />;
       const events = eventsFor(date);
-      return <td key={col} className="h-28 align-top border border-line p-1"><time dateTime={date} aria-label={formatDate(date, locale)} className="mb-1 block text-xs tabular-nums text-muted">{Number(date.slice(8))}</time><div className="space-y-1">{events.slice(0, max).map(eventTag)}{events.length > max && <Button variant="ghost" size="sm" aria-label={t('{{count}} more events on {{date}}', { count: events.length - max, date: formatDate(date, locale) })} className="h-auto w-full justify-start px-1 text-xs" onClick={() => setAgendaDate(date)}>{t('+{{count}} more', { count: events.length - max })}</Button>}</div></td>;
+      const day = Number(date.slice(8));
+      const dateLabel = formatDate(date, locale);
+      return <td key={col} className="h-12 border border-line p-0.5 align-top @[35rem]:h-28 @[35rem]:p-1">
+        <div className="hidden @[35rem]:block">
+          <time dateTime={date} aria-label={dateLabel} className="mb-1 block text-xs tabular-nums text-muted">{day}</time>
+          <div className="space-y-1">
+            {events.slice(0, max).map(eventTag)}
+            {events.length > max && <Button variant="ghost" size="sm"
+              aria-label={t('{{count}} more events on {{date}}', { count: events.length - max, date: dateLabel })}
+              className="h-auto min-h-7 w-full justify-start px-1 text-xs" onClick={() => setAgendaDate(date)}>
+              {t('+{{count}} more', { count: events.length - max })}
+            </Button>}
+          </div>
+        </div>
+        <div className="@[35rem]:hidden">
+          {events.length ? <Button variant="ghost" aria-label={t('Events on {{date}}', { date: dateLabel })}
+            className="h-10 w-full flex-col gap-1 bg-primary-soft px-0 tabular-nums text-accent" onClick={() => setAgendaDate(date)}>
+            {day}
+            <span aria-hidden="true" className="flex gap-0.5">{events.slice(0, 3).map(event =>
+              <span key={event.id} className="size-1 rounded-full bg-current" />)}</span>
+          </Button> : <time dateTime={date} aria-label={dateLabel} className="block pt-2 text-center text-sm tabular-nums text-muted">{day}</time>}
+        </div>
+      </td>;
     })}</tr>)}</tbody></table></div>
     {agendaDate && <Modal title={t('Events on {{date}}', { date: formatDate(agendaDate, locale) })} onClose={() => setAgendaDate(null)} contentClassName="motion-reduce:animate-none"><ul className="space-y-3">{eventsFor(agendaDate).map(event => <li key={event.id}>{eventTag(event)}<p className="mt-1 text-xs text-muted">{eventTime(event)}</p></li>)}</ul></Modal>}
   </section>;

@@ -161,7 +161,6 @@ function WorkspaceShell() {
       const props: PageProps = { page: 'overview', client, metadata: data, registry, theme, setTheme, refresh: () => void metadata.refetch() };
       return <PagePropsProvider value={props}>
         <div className="relative flex min-h-dvh flex-col bg-background">
-          <div className="absolute top-[15px] end-[20px] z-[45] rounded-lg border border-line bg-surface px-2 py-[5px] shadow-tint"><ClientControls /></div>
           <InstallPage {...props} />
           <SiteFooter metadata={data} compact />
         </div>
@@ -206,11 +205,16 @@ function WorkspaceShell() {
       const Flow = basename === 'verify-email' ? VerifyEmailPage : basename === 'reset-password' ? ResetPasswordPage : !data.current_user && !knownPath ? NotFoundPage : LoginPage;
       return <PagePropsProvider value={props}>
         <div className="flex min-h-dvh flex-col bg-background">
-          <div className="flex flex-1 items-center justify-center px-4 py-8 sm:px-6 sm:py-6">
-            <div className="relative w-full max-w-[1200px] overflow-hidden rounded-3xl border border-line bg-background shadow-card">
-              <div className="absolute end-4 top-4 z-[45]"><ClientControls /></div>
-              <Flow {...props} />
-            </div>
+          <div className="mx-auto flex w-full max-w-[56rem] flex-1 flex-col gap-7 px-4 py-4 md:px-6 md:py-8">
+            <header className="flex items-center justify-between gap-4">
+              <div className="flow-brand min-w-0 text-xl font-medium text-ink">
+                {publicHome && data.home_enabled
+                  ? <a href="/home" aria-label={data.site_name} className="block rounded-lg focus-visible:ring-2 focus-visible:ring-focus"><BrandLockup name={data.site_name} size={32} /></a>
+                  : <BrandLockup name={data.site_name} size={32} />}
+              </div>
+              <ClientControls />
+            </header>
+            <Flow {...props} />
           </div>
           <SiteFooter metadata={data} compact />
         </div>

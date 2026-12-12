@@ -10,7 +10,7 @@ import { Bell, Activity, Bot, Circle, Cloud, Cpu, FileText, Files, LayoutDashboa
 // page facts, route and module are tree-shaken out of shipped bundles. Tests assert
 // the product route set, so the preview stays out of vitest too.
 const devRoutes = import.meta.env.DEV && !import.meta.env.VITEST ? defineMessages({
-  'ui-preview': { label: '组件预览', title: '组件预览', description: '开发环境专用的组件一览，自检双主题与双语。', icon: Palette },
+  'ui-preview': { label: '组件预览', title: '组件预览', description: '开发环境专用的组件一览，自检双主题与双语。', icon: Palette, defaultMenu: false },
 }) : {};
 
 export const routes = defineMessages({
@@ -20,7 +20,7 @@ export const routes = defineMessages({
   storage:{label:'对象存储',title:'对象存储',description:'按需切换本地与云存储，让业务只关心文件。',permission:'storage:read',icon:Cloud,group:'system'},
   files: { label: '文件管理', title: '文件管理', description: '查看私有文件，管理目录、下载、删除与存储迁移。', icon: Files, group: 'system' },
   users: { label: '用户列表', title: '用户管理', description: '管理账号、角色和状态，权限由服务端逐一校验。', permission: 'users:read', icon: UserRound, group: 'administration' },
-  administrators: { label:'管理员列表',title:'管理员管理',description:'具有管理权限的账号，管理整个实例。',permission:'administrators:read',icon:UserCog,group:'administration' },
+  administrators: { label:'管理员列表',title:'管理员管理',description:'具有管理权限的账号，管理整个实例。',permission:'administrators:read',icon:UserCog,group:'administration',defaultMenu:false },
   announcements:{label:'平台公告',title:'平台公告',description:'发布平台消息，让用户及时了解重要动态。',permission:'announcements:read',icon:Megaphone},
   'account-policy': {label:'账户安全',title:'账户安全',description:'配置登录保护、会话超时和管理员与用户的两步验证策略。',permission:'settings:read',icon:ShieldCheck,group:'system'},
   mail: { label:'邮件设置',title:'邮件设置',description:'配置 SMTP、测试投递与账号邮件流程。',permission:'settings:read',icon:Mail,group:'system' },

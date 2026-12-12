@@ -19,7 +19,7 @@ export const TagGroup = forwardRef<HTMLUListElement, TagGroupProps>(function Tag
   const { t } = useControlI18n();
   const [selected, setSelected] = useControllable(value, defaultValue, onValueChange);
   return <ul ref={ref} aria-label={t(label)} className={cn('flex flex-wrap gap-2', className)} {...props}>{items.map(item => <li key={item.id} className="inline-flex items-center gap-1 rounded-md border border-line bg-surface-alt px-2 py-1 text-sm text-ink">
-    {selectionMode === 'none' ? <span>{t(item.label)}</span> : <button type="button" disabled={disabled || item.disabled} aria-pressed={selected.includes(item.id)} className="rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-55 aria-pressed:font-semibold" onClick={() => setSelected(selected.includes(item.id) ? selected.filter(id => id !== item.id) : selectionMode === 'single' ? [item.id] : [...selected, item.id])}>{t(item.label)}</button>}
+    {selectionMode === 'none' ? <span>{t(item.label)}</span> : <button type="button" disabled={disabled || item.disabled} aria-pressed={selected.includes(item.id)} className="min-h-6 min-w-6 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-55 aria-pressed:font-semibold" onClick={() => setSelected(selected.includes(item.id) ? selected.filter(id => id !== item.id) : selectionMode === 'single' ? [item.id] : [...selected, item.id])}>{t(item.label)}</button>}
     {onRemove && item.removable !== false && <CloseButton className="size-6" label={t('Remove {{label}}', { label: t(item.label) })} disabled={disabled || item.disabled} onClick={() => onRemove(item.id)} />}
   </li>)}</ul>;
 });

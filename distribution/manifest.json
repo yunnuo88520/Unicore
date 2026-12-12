@@ -1013,6 +1013,7 @@
     "packages/web-ui/src/components/data-table/data-table.tsx",
     "packages/web-ui/src/components/data-table/index.ts",
     "packages/web-ui/src/components/installation-steps.tsx",
+    "packages/web-ui/src/components/public-artwork.tsx",
     "packages/web-ui/src/components/overview/shared.tsx",
     "packages/web-ui/src/components/page-loader.tsx",
     "packages/web-ui/src/components/page-shells.tsx",

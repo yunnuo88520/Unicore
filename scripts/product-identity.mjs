@@ -246,9 +246,22 @@ export function replaceModuleReferences(text, from, to) {
   });
 }
 
+// Export empty defaults even for older sync clients. Only replace the framework
+// defaults so a product can host either help page independently of its Git remote.
+export function projectWorkspaceLinks(text, repository) {
+  const docs = repository ? `${repository}/tree/main/docs` : '';
+  return text
+    .replace(/documentation: '(?:https:\/\/unicore\.ebox\.vip)?'/g, `documentation: '${docs}'`)
+    .replace(/quickStart: '(?:https:\/\/unicore\.ebox\.vip\/product\/)?'/g, `quickStart: '${docs ? docs + '/product' : ''}'`);
+}
+
 // These are application-facing links; upstream provenance and the upgrade guide stay upstream.
 export function applyRepositoryLinks(base, repository, slug) {
-  if (!repository) return;
+  if (!repository) {
+    const shell = `${base}/packages/web-ui/src/shell-tools.tsx`;
+    if (existsSync(shell)) writeFileSync(shell, projectWorkspaceLinks(readFileSync(shell, 'utf8')));
+    return;
+  }
   if (!/^https:\/\/github\.com\/[A-Za-z0-9][A-Za-z0-9-]*\/[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(repository)) throw Error('Invalid application repository in project provenance');
   // The image registry reference is the release repository's owner/repository:
   // documents created (or last synced) before the generator derived it still
@@ -265,14 +278,7 @@ export function applyRepositoryLinks(base, repository, slug) {
         .replaceAll('https://github.com/yunnuo88520/Unicore', repository)
         .replaceAll('ghcr.io/yunnuo88520/unicore', imageReference);
       if (slug) text = text.replaceAll(`ghcr.io/yunnuo88520/${slug}`, imageReference);
-      // The workspace help links are application-facing: a derived product
-      // points at its own repository docs, never at the framework's public
-      // site. Documentation pages keep their upstream attribution links.
-      if (path === 'packages/web-ui/src/shell-tools.tsx') {
-        text = text
-          .replaceAll('https://unicore.ebox.vip/product/', `${repository}/tree/main/docs/product`)
-          .replaceAll('https://unicore.ebox.vip', `${repository}/tree/main/docs`);
-      }
+      if (path === 'packages/web-ui/src/shell-tools.tsx') text = projectWorkspaceLinks(text, repository);
       writeFileSync(full, text);
     }
   }

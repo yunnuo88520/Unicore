@@ -44,6 +44,14 @@ pnpm framework:sync --accept-template-flavor
 
 接受后 `project.provenance.json` 与 `template.flavor.json` 更新为 `clean`，后续同步只合并 clean 模板。已使用 Notes 作为业务或保留笔记数据的应用不要切换模板：保留自己的业务模块、历史 SQL 与账本，或继续维护自己的 fork。`--continue` 沿用本次已接受的 flavor；`--abort` 不改变应用分支。
 
+## 应用链接与自动化检查
+
+创建时指定 `--repository`，首页和「关于」会使用应用仓库的文档地址。没有仓库时可以省略该参数，未配置的帮助和部署链接会隐藏。要使用自有站点，请在 `packages/web-ui/src/shell-tools.tsx` 的 `workspaceLinks` 中分别填写 `documentation` 和 `quickStart`。同步时如这两行发生冲突，保留应用自己的地址，或留空未配置项，再继续同步。用 `pnpm check:residuals` 检查产品标识。
+
+clean 应用工作流执行生成、测试、构建和打包检查。应用自行维护业务测试、浏览器场景和构建组合。生成项目后先运行 `make docs`，审阅并提交应用自己的生成结果，再准备发布。可用 `go mod tidy -diff` 核对依赖分类。
+
+首次正式发布没有历史版本时，发布候选工作流的 `upgrade_from_ref` 填 `none`。后续发布必须指定可信的上一版，并在应用内提供 `scripts/application-upgrade.mjs`。工作流按 SQLite、PostgreSQL、MySQL 分别运行该脚本，传入 `UPGRADE_FROM_REF`、`UPGRADE_DRIVER`，外部数据库另提供 `UPGRADE_DSN` 和 `UPGRADE_RESTORE_DSN`。脚本应在隔离数据上验证升级、重启和备份恢复，失败时返回非零状态，将各方言的验证结果写入 `build/acceptance/developer-kit/`。缺少脚本或验证结果会阻止候选包组装。
+
 ## 检查与同步
 
 先提交自己的业务改动和身份配置，在单独的升级分支操作：

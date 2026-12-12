@@ -250,7 +250,7 @@ test('baseline validation exports the given source, never the caller directory',
   // Ship the real generator so the source exports itself through --export-tree,
   // exactly like a current framework checkout does during baseline validation.
   mkdirSync(join(source,'scripts'),{recursive:true});
-  for(const script of ['framework-template.mjs','template-clean.mjs','distribution.mjs']) writeFileSync(join(source,'scripts',script),readFileSync(resolve(dirname(fileURLToPath(import.meta.url)),script)));
+  for(const script of ['framework-template.mjs','template-clean.mjs','product-identity.mjs','distribution.mjs']) writeFileSync(join(source,'scripts',script),readFileSync(resolve(dirname(fileURLToPath(import.meta.url)),script)));
   const git=(...args)=>execFileSync('git',['-C',source,...args],{stdio:'pipe'});
   git('init','-q');git('add','.');git('commit','-qm','fixture');
   const template=exportTemplateCommit(git,source,'0.1.0');

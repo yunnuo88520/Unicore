@@ -5,6 +5,16 @@ All notable changes to Unicore are documented here. 本文件只记录面向使�
 
 ## Unreleased
 
+### 中文
+
+- 修复无仓库地址的派生应用创建和同步时的帮助链接残留。clean 模板同步裁剪自动化检查、修正 Go 依赖分类，跨版本发布使用应用自身的升级演练。
+- 修复安装向导的数据库连接失败测试同时命中表单与全局通知的问题。
+
+### English
+
+- Hide unconfigured help links in derived apps, align clean workflows and Go dependency classification with exported files, and require application-specific upgrade checks for subsequent releases.
+- Scope the installer database error check to the form so that a global notification no longer breaks the browser test.
+
 ## 0.2.3 — 2026-12-11
 
 ### 中文

@@ -67,10 +67,10 @@ describe('explicit catalog coverage', () => {
   });
   it('switches table fixtures and recovers a synthetic error using the actual retry callback', async () => {
     render(<CompositeDemo id="data-table" />);
-    await userEvent.click(screen.getByRole('button', { name: 'error' }));
+    await userEvent.click(screen.getByRole('button', { name: '加载失败' }));
     expect(screen.getByRole('alert')).toHaveTextContent('合成错误');
     await userEvent.click(screen.getByRole('button', { name: '重试' }));
-    expect(screen.getByRole('cell', { name: 'sample-01' })).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: '产品设计' })).toBeInTheDocument();
   });
   it('renders a complete composer panel and saves only the local draft', async () => {
     render(<CompositeDemo id="composer-panel" />);

@@ -187,6 +187,13 @@ test('password recovery rejects every old session and accepts the replacement pa
       await resetPage.getByRole('button', { name: '发送重置验证码' }).click();
       await expect(resetPage.getByRole('heading', { name: '设置新密码', exact: true })).toBeVisible();
       await expect.poll(() => smtp.messages.length).toBe(2);
+      const otp = resetPage.getByLabel('邮箱验证码', { exact: true });
+      const resend = resetPage.getByRole('button', { name: '发送重置验证码' });
+      // The six visible slots must fit the input hit area, clear of the resend action.
+      expect(await otp.evaluate(input => input.parentElement!.scrollWidth <= input.parentElement!.clientWidth + 1)).toBe(true);
+      const slots = (await otp.boundingBox())!;
+      const action = (await resend.boundingBox())!;
+      expect(slots.x + slots.width).toBeLessThanOrEqual(action.x);
       await capture(resetPage, info, 'reset-code');
       await resetPage.getByLabel('邮箱验证码', { exact: true }).fill(mailCode());
       await resetPage.getByLabel('新密码', { exact: true }).fill('changed-password-strong');
@@ -308,12 +315,18 @@ test('linked auth pages, confirmation, duplicate feedback and recovery preview',
     await expect(page).toHaveURL(/\/forgot-password$/);
     await expect(page.getByText('账号或邮箱已存在', { exact: true })).toHaveCount(0);
     await page.getByLabel('邮箱', { exact: true }).fill('');
+    await expect(page.getByLabel('邮箱验证码', { exact: true })).toHaveCount(0);
+    await expect(page.getByLabel('新密码', { exact: true })).toHaveCount(0);
+    await expect(page.locator('main [aria-current="step"]')).toContainText('输入邮箱');
     await screenshot('forgot-password');
     await page.goBack(); await expect(page).toHaveURL(/\/login$/);
     await page.goForward(); await expect(page).toHaveURL(/\/forgot-password$/);
     await page.getByLabel('邮箱', { exact: true }).fill('preview@example.test');
     await page.getByRole('button', { name: '发送重置验证码', exact: true }).click();
     await expect(page.getByRole('heading', { name: '设置新密码', exact: true })).toBeVisible();
+    await expect(page.locator('main [aria-current="step"]')).toContainText('设置新密码');
+    await expect(page.getByRole('button', { name: '更换邮箱', exact: true })).toBeVisible();
+    await expect(page.getByLabel('新密码', { exact: true })).toBeVisible();
     await expect.poll(() => smtp.messages.length).toBe(2);
     const raw = smtp.messages.at(-1)!.replace(/=\n/g, '').replace(/=([0-9A-F]{2})/g, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)));
     const code = Buffer.from(raw, 'binary').toString('utf8').match(/验证码：([0-9]{6})/)![1];

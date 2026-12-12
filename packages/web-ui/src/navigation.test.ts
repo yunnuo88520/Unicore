@@ -20,6 +20,11 @@ const member = (permissions: string[], menuIds?: string[]) => ({
   current_user: { id: 'u1', roles: ['user'], permissions, ...(menuIds ? { menu_ids: menuIds } : {}) },
 } as unknown as Bootstrap);
 
+it('does not register the development catalog in the test environment', () => {
+  expect(routes).not.toHaveProperty('ui-preview');
+  expect(registeredPath('/ui-preview')).toBeUndefined();
+});
+
 function entriesOf(navigation: ReturnType<typeof buildNavigation>, sectionId: string) {
   const section = navigation.sections.find(item => item.id === sectionId);
   return section?.entries.map(entry => entry.id) ?? [];

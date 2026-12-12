@@ -17,7 +17,9 @@
 - 单用户 ≠ 超级管理员：Standalone 不继承 Platform 超管能力集；它的能力边界是「本机单机业务 + 本地外观 + 本机更新」，不是「平台全部管理功能去掉了登录」。
 - Platform 前端凭 `profile` 与 `identity_realm`（bootstrap 元数据）区分上下文；`capabilities.authentication=false` 时登录/注册流整体不出现（`packages/web-ui/src/session.tsx`、`packages/web-ui/src/App.tsx`）。
 
-公开产品首页 `/home` 仅 Platform 装配，`site.home_enabled` 默认开启。访客访问根路径进入首页，已登录账号的根路径保持工作空间，但仍可访问 `/home`；两工作台的侧栏及顶栏账号菜单均不提供“产品首页”入口。首页按实际会话和公开注册策略显示登录、进入工作空间或注册链接，不展示模拟运行数据。关闭后访客回到登录流、已登录访问 `/home` 返回工作空间。
+公开产品首页 `/home` 仅 Platform 装配，`site.home_enabled` 默认开启。访客访问根路径进入首页，已登录账号的根路径保持工作空间，但仍可访问 `/home`；两工作台的侧栏及顶栏账号菜单均不提供“产品首页”入口。首页按实际会话和公开注册策略显示登录、进入工作空间或注册链接，不展示模拟运行数据。关闭后访客回到登录流、已登录访问 `/home` 返回工作空间。首页按产品形态、产品特性、快速开始和工程维护组织内容，形态页签支持键盘切换，快速开始的各组命令可独立复制。内置简介随界面语言切换，管理员自定义的站点简介按原文展示。
+
+Platform 的用户和管理员登录、注册、找回密码、邮箱验证与双重验证共用品牌页头和表单布局。桌面端左侧展示场景插图或步骤，右侧填写表单；窄屏隐藏插图，步骤移至表单上方。启用产品首页时，页头品牌可返回 `/home`。注册依据站点策略显示邮箱验证步骤，找回密码先请求邮件验证码，再填写验证码和新密码。
 
 MySQL 库默认排序规则为 `utf8mb4_unicode_ci` 时，Platform 通过 platform@2 对齐个人安全关联键，恢复登录、设备列表及邮箱验证关联；保留账号、角色、会话与原验证数据，不新增页面或访问权限。Standalone 两载体同步记录该迁移版本但不装配身份治理，CLI 不使用数据库。部署与恢复边界见 [迁移规范](../02-standards/database-migrations.md)。
 
@@ -31,7 +33,7 @@ MySQL 库默认排序规则为 `utf8mb4_unicode_ci` 时，Platform 通过 platfo
 呈现规则：
 
 1. Platform：服务端投影。bootstrap 按 surface（user/administrator）经 `platform.NavigationFor` 投影导航树，非 super_admin 逐节点校验 `menu_ids`；动作节点按 `action_ids` + 权限点校验。前端 `buildNavigation` 仅在 web-platform 采用服务端树。
-2. Standalone：客户端本地构建。`defaultNavigation` 按 profile 过滤：剔除 personal/administration 组与 system 组（仅保留 `edition`），不提供外观设置页面。两载体使用同一份本地默认树逻辑；系统更新位于最后。
+2. Standalone：客户端本地构建。`defaultNavigation` 按 profile 过滤：剔除 personal/administration 组与 system 组（仅保留 `edition`），不提供外观设置页面。两载体使用同一份本地默认树逻辑，系统更新位于最后。开发模式的组件预览可通过 `/ui-preview` 直达，不进入默认业务菜单。
 3. CLI：不适用图形导航规则；呈现即命令树（`unicore --help`）与结构化输出。
 4. 页面可见性（`packages/web-ui/src/routes.ts` `canAccess`）在权限点之外有形态硬规则：Platform 用户域永不呈现 `site/announcements`（管理面拆分，[ADR-0016](../adr/ADR-0016-separate-client-admin-surfaces.md)）；API 文档移出工作台，Web 独立公开只读入口按 `api_docs` 开关启用（desktop 无契约端点）；`edition`（系统更新）在 Platform 仅 super_admin，其他形态看 updater 能力。
 5. 菜单、页面、功能不是同一概念：菜单授权（menu_ids）只决定入口，不授予 API；按钮动作（action）与接口授权（operation）独立命名空间。前端隐藏只是体验层，服务端才是执行点。
@@ -74,6 +76,8 @@ Standalone 的 macOS 桌面下载使用 DMG，保留应用拖入 Applications �
 
 派生应用的自定义控制台独立提供 Shell，框架不替它放置侧栏或品牌入口。`ConsoleShellProps.workspaces` 提供当前会话可达的用户、可用管理和已授权控制台目标；Shell 可在合适位置渲染 `WorkspaceSwitcher`。管理入口使用 bootstrap 的 `admin_path`，跨 Web 入口重新加载；切换其他自定义控制台使用应用路由。管理后台仍通过现有账号菜单返回 `/` 用户工作空间，再进入自定义控制台；注册表不扩展到管理员 SPA，也不改变身份或 API realm。
 
+系统更新页由 Platform 管理端与 Standalone 两载体共用。顶部展示当前版本、检查状态、更新来源与自动检查安排，安装按钮以服务端返回的可安装状态为准。版本日志按时间线排列，默认打开最新记录，支持独立切换日志语言。未联网检查前，内置记录不能作为已是最新版本的依据。
+
 关闭 `FEATURE_UPDATER` 后保留共享版本号，不显示系统更新菜单、日志页或任何检查/安装操作，不请求更新 API；没有运行期更新启停设置。单独开启 `FEATURE_LICENSE` 时，原 edition 预留页以「应用授权」呈现，不恢复更新按钮。
 
 设置呈现（`internal/settings/service.go` `applies` + `packages/web-ui/src/pages/appearance.tsx`）：
@@ -103,7 +107,7 @@ Standalone 的 macOS 桌面下载使用 DMG，保留应用拖入 Applications �
 
 Platform 用户域、管理员域与 Standalone 两载体共享 `@unicore/ui` 原语及 controls/charts/calendar/composites/data-grid 子入口；CLI 无 UI，不适用。它们是页面内部可组合能力，不新增业务菜单、页面权限、实例设置或 widget。实际操作继续受既有主体、形态、能力及服务端授权约束：认证卡片不向 Standalone 引入账号，通知中心不装配投递服务，Agent/Composer/检索与会议时段组件不代表模型、搜索或预约后端可用。列表行选择后的批量操作使用共享浮动选择条（DataTable 的 selection / SelectionActionBar），固定层不改变列表几何；权限过滤、确认与 mutation 仍由页面提供，未装配真实批量操作的列表不显示复选框。共享表格采用默认 14px 正文、13px 深色表头和按内容收敛的操作列；直接操作按钮及表头左对齐，三个点菜单及表头右对齐；用户目录在所有视口统一从操作菜单编辑，状态后显示创建时间和上次登录时间，账号徽标紧邻名称，组织与角色数据保持主文字对比。总数统一放在表格下方的右侧分页栏，与每页条数、数字页码及箭头排列；空列表与单页保留分页栏，工具栏不显示总数。
 
-业务页继续只由 WorkspaceLayout 提供导航与内容占位，固定 LTR 并忽略旧方向偏好；Sidebar 组合件不得创建第二套工作区壳层。顶栏面包屑/标题表示导航上下文，正文仍以 PageHeader 开始（默认 h1，分节 h2/h3），标题与操作按双语和权限规则提供。开发 `/ui-preview` 的 family 登记用于组件浏览，不作为业务入口或权限豁免；登记范围不等于视觉验收。组件数据协议与已知限制见 [UI 组件参考](../product/ui-components.md)。
+业务页继续只由 WorkspaceLayout 提供导航与内容占位，固定 LTR 并忽略旧方向偏好；Sidebar 组合件不得创建第二套工作区壳层。设置弹窗窄屏将分区导航放在表单上方，统计卡和日程日历按所在容器宽度排版。顶栏面包屑/标题表示导航上下文，正文仍以 PageHeader 开始（默认 h1，分节 h2/h3），标题与操作按双语和权限规则提供。开发 `/ui-preview` 的 family 登记用于组件浏览，不作为业务入口或权限豁免；登记范围不等于视觉验收。组件数据协议与已知限制见 [UI 组件参考](../product/ui-components.md)。
 
 ## 5. CLI 呈现
 
@@ -162,7 +166,7 @@ Platform 两工作台在“账号菜单 → 个人中心 → 访问令牌”提�
 
 Platform 和 Standalone 的笔记编辑弹窗复用 FileUploadDialog；上传先加入草稿，保存后关联，最多五个。Platform 上传复用 notes:create/update 及 notes* helper API 显式授权，不要求 files:*；头像使用本人会话的 avatar* API。Standalone Web 使用本地业务 API，桌面经原生桥传片及系统保存对话框下载；均校验本地 ready 归属，无云管理页面。
 
-安装连接属于 Web 实例安装面，Platform/Standalone Web 都提供 TLS 关闭、仅加密、证书及主机名校验三种模式；桌面自动 SQLite，CLI 不装配。tls_verify 只改变连接校验，不新增实例设置、业务权限或数据库表。
+安装连接属于 Web 实例安装面，Platform/Standalone Web 都提供 TLS 关闭、仅加密、证书及主机名校验三种模式；界面随选项显示对应说明。测试前或连接信息变更后，底部显示“测试连接”。测试成功后显示“下一步”，非空库仍需通过归属检查和清空确认才能继续。桌面自动 SQLite，CLI 不装配。tls_verify 只改变连接校验，不新增实例设置、业务权限或数据库表。
 
 共享表单遵循[表单交互规范](../product/form-interaction.md)。Platform 用户/管理员与 Standalone Web/Desktop 使用同一套原语；新建/编辑实体默认使用固定头部、独立滚动正文与固定操作区的 FormDrawer，实体字段默认单列、固定上置标签、surface 底色与细边框，列表不重复套卡片；短确认/查看/临时任务使用 Modal；候选搜索为锚定浮层，打开后不改变后续字段位置；新密码提供可见性切换与强度提示，邮箱/短信/动态口令使用六格输入，图形验证码使用普通输入框配刷新图片。认证页沿用共享输入框底色，保证明暗主题下的静止输入区域可辨认。地区、出生日期等示例控件不自动注册产品字段、菜单或持久化。
 

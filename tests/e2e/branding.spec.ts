@@ -403,12 +403,13 @@ test('platform login and all mail previews use public instance branding', async 
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await expect(page.locator('.flow-brand .instance-brand-light img')).toBeVisible();
   await expectLoginBrand(page, info, 'light', '品牌平台', normalizedLightRatio);
-  await capture(page,info,'brand-login');
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expectLoginBrand(page, info, 'dark', '品牌平台', normalizedDarkRatio);
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  // Capture overrides data-theme directly. Exercise real system changes first.
+  await capture(page,info,'brand-login');
   await page.getByLabel('账号或邮箱').fill('reader');await page.getByLabel('密码',{exact:true}).fill('test-password-strong');
   const src=await page.getByAltText('六位数字验证码，点击刷新').getAttribute('src');const answer=[...Buffer.from(src!.split(',')[1],'base64').toString().matchAll(/>([0-9])<\/text>/g)].map(m=>m[1]).join('');await page.getByLabel('图形验证码',{exact:true}).fill(answer);await page.getByRole('button',{name:'登录工作空间'}).click();
   // Let login establish the session and finish its home navigation before leaving the page.

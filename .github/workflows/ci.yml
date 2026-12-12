@@ -14,7 +14,7 @@ jobs:
         image: postgres:15
         env:
           POSTGRES_USER: unicore
-          POSTGRES_PASSWORD: unicore_ci_test
+          POSTGRES_PASSWORD: &test-db-password unicore_ci_test
           POSTGRES_DB: unicore_test
         ports: ["5432:5432"]
         options: --health-cmd "pg_isready -U unicore -d unicore_test" --health-interval 5s --health-timeout 5s --health-retries 12
@@ -24,7 +24,7 @@ jobs:
           MYSQL_ROOT_PASSWORD: unicore_ci_root
           MYSQL_DATABASE: unicore_test
           MYSQL_USER: unicore
-          MYSQL_PASSWORD: unicore_ci_test
+          MYSQL_PASSWORD: *test-db-password
         ports: ["3306:3306"]
         options: --health-cmd "mysqladmin ping --silent" --health-interval 5s --health-timeout 5s --health-retries 20
     steps:
@@ -46,6 +46,7 @@ jobs:
         run: |
           docker exec ${{ job.services.postgres.id }} psql -U unicore -d unicore_test -c 'CREATE DATABASE backup_source' -c 'CREATE DATABASE backup_target' -c 'CREATE DATABASE announcement_test' -c 'CREATE DATABASE file_test' -c 'CREATE DATABASE prefix_core' -c 'CREATE DATABASE prefix_platform' -c 'CREATE DATABASE installer_test' -c 'CREATE DATABASE api_token_test'
           docker exec -e MYSQL_PWD=unicore_ci_root ${{ job.services.mysql.id }} mysql -u root -e "SET GLOBAL log_bin_trust_function_creators=1; CREATE DATABASE backup_source; CREATE DATABASE backup_target; CREATE DATABASE announcement_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; CREATE DATABASE file_test; CREATE DATABASE prefix_core; CREATE DATABASE prefix_platform; CREATE DATABASE installer_test; CREATE DATABASE api_token_test; CREATE DATABASE identity_collation_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; GRANT ALL ON backup_source.* TO 'unicore'@'%'; GRANT ALL ON backup_target.* TO 'unicore'@'%'; GRANT ALL ON announcement_test.* TO 'unicore'@'%'; GRANT ALL ON file_test.* TO 'unicore'@'%'; GRANT ALL ON prefix_core.* TO 'unicore'@'%'; GRANT ALL ON prefix_platform.* TO 'unicore'@'%'; GRANT ALL ON installer_test.* TO 'unicore'@'%'; GRANT ALL ON api_token_test.* TO 'unicore'@'%'; GRANT ALL ON identity_collation_test.* TO 'unicore'@'%';"
+      # BEGIN framework-only
       - name: Verify concurrent inbox delivery on SQLite, PostgreSQL and MySQL
         env:
           UNICORE_INBOX_TEST_PG_DSN: postgres://unicore:unicore_ci_test@127.0.0.1:5432/postgres?sslmode=disable
@@ -60,6 +61,7 @@ jobs:
           go test -race -count=1 -v ./internal/adapter/storage/platformsql -run '^TestDeliverInboxSurvivesConcurrentSameSource$'
       - name: Verify optional notes builds and retained data
         run: pnpm test:notes
+      # END framework-only
       - run: make test
         env:
           UNICORE_MAINTENANCE_POSTGRES_DSN: postgres://unicore:unicore_ci_test@127.0.0.1:5432/backup_source?sslmode=disable
@@ -83,10 +85,13 @@ jobs:
           UNICORE_TEST_MYSQL_DSN: unicore:unicore_ci_test@tcp(127.0.0.1:3306)/unicore_test
           UNICORE_ANNOUNCEMENT_POSTGRES_DSN: postgres://unicore:unicore_ci_test@127.0.0.1:5432/announcement_test?sslmode=disable
           UNICORE_ANNOUNCEMENT_MYSQL_DSN: unicore:unicore_ci_test@tcp(127.0.0.1:3306)/announcement_test
+      # BEGIN framework-only
       - name: Verify a genuinely renamed downstream application
         if: hashFiles('project.provenance.json') == ''
         run: pnpm verify:derived
+      # END framework-only
       - run: pnpm build && make build-web build-cli build-ops
+      # BEGIN framework-only
       - name: Rehearse cross-version upgrades and backup recovery
         if: github.event_name == 'push' || github.event_name == 'pull_request'
         env:
@@ -135,7 +140,23 @@ jobs:
           path: build/acceptance/developer-kit/upgrade-*.json
           if-no-files-found: ignore
       - run: pnpm exec playwright install --with-deps chromium
+      # The reset step intentionally clears its target. Each viewport owns a
+      # separate database in this job's disposable services, with two fixtures.
+      - name: Prepare isolated browser installer databases
+        run: |
+          for db in unicore_ui_chromium unicore_ui_mobile; do
+            tables='CREATE TABLE fixture_a(id INT); CREATE TABLE fixture_b(id INT);'
+            docker exec ${{ job.services.postgres.id }} createdb -U unicore "$db"
+            docker exec ${{ job.services.postgres.id }} psql -v ON_ERROR_STOP=1 -U unicore -d "$db" -c "$tables"
+            docker exec ${{ job.services.mysql.id }} sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot -e "$1"' sh \
+              "CREATE DATABASE $db; GRANT ALL ON $db.* TO 'unicore'@'%'; USE $db; $tables"
+          done
       - run: make test-e2e
+        env:
+          UNICORE_INSTALL_POSTGRES_PORT: '5432'
+          UNICORE_INSTALL_MYSQL_PORT: '3306'
+          UNICORE_INSTALL_TEST_USERNAME: unicore
+          UNICORE_INSTALL_TEST_PASSWORD: *test-db-password
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
@@ -144,6 +165,7 @@ jobs:
             build/acceptance/
             test-results/
       - run: make test-features
+      # END framework-only
       - run: make release
       - name: Exercise packaged Linux Web entry points
         run: node scripts/check-release-entrypoints.mjs web
@@ -179,9 +201,11 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.0-dev build-essential pkg-config
       - name: Verify signed update helpers on the native OS
         run: go test ./internal/updates ./internal/adapter/updatechannel ./internal/adapter/updateinstall
+      # BEGIN framework-only
       - name: Verify DMG conversion with a locked source on macOS
         if: runner.os == 'macOS'
         run: node --test scripts/release-assets.test.mjs
+      # END framework-only
       # Windows acceptance for the cross-platform tooling: doctor must classify installed
       # pnpm correctly (not a spawn EINVAL misreport), and the suites the Windows upgrade
       # report flagged run on a real Windows checkout with the repository's own attributes.
@@ -203,7 +227,9 @@ jobs:
           }
           node scripts/doctor.mjs
           go test ./internal/adapter/bloblocal/ ./internal/branding/ ./internal/config/
+          # BEGIN framework-only
           pnpm test:tooling
+          # END framework-only
       - name: Verify native SQLite paths and desktop persistence
         run: go test ./internal/adapter/storage/sqlite ./internal/bootstrap/local
       - name: Install matching Wails CLI
@@ -245,6 +271,7 @@ jobs:
           name: windows-exe
           path: build/desktop/bin/*.exe
           if-no-files-found: error
+      # BEGIN framework-only
       # The exported whitelist must keep every desktop input: build, package and verify a
       # genuinely renamed application on this native runner. Missing tray bridge files,
       # embedded images or DMG resources fail here instead of only at a downstream user.
@@ -264,6 +291,7 @@ jobs:
       - name: Verify a real derived-project upgrade drill on Windows
         if: hashFiles('project.provenance.json') == '' && runner.os == 'Windows'
         run: node scripts/verify-derived-project.mjs upgrade
+      # END framework-only
   docker-build:
     runs-on: ubuntu-22.04
     steps:

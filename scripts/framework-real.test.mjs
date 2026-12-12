@@ -20,6 +20,28 @@ const derived=existsSync(join(repository,'project.provenance.json'));
 const env={...process.env,GIT_AUTHOR_NAME:'Template regression',GIT_AUTHOR_EMAIL:'template@example.test',GIT_COMMITTER_NAME:'Template regression',GIT_COMMITTER_EMAIL:'template@example.test'};
 const git=(root,...args)=>execFileSync('git',['-C',root,...args],{env,encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();
 
+function checkApplicationWorkflows(app) {
+ const read=path=>readFileSync(join(app,path),'utf8');
+ const scripts=JSON.parse(read('package.json')).scripts;
+ const makefile=read('Makefile');
+ const workflow=name=>read('.github/workflows/'+name+'.yml');
+ const ci=workflow('ci'), release=workflow('release');
+ assert.doesNotMatch(ci,/framework-only|verify-derived-project|test:notes|test:tooling|test-upgrade|test-e2e|test-features|release-assets\.test/);
+ for(const command of ['make docs','make test','make build-web','make build-desktop','make release','make test-deploy']) assert.ok(ci.includes(command),command);
+ assert.match(release,/if: inputs\.upgrade_from_ref != 'none'[\s\S]*hook=scripts\/application-upgrade\.mjs[\s\S]*exit 1[\s\S]*node "\$hook"/);
+ assert.match(release,/needs: \[candidate, upgrade\]/);
+ assert.match(release,/if-no-files-found: error/);
+ for(const source of [ci,release,workflow('security')]){
+  const yaml=source.replace(/^[ \t]*#.*$/gm,'');
+  for(const [,name] of yaml.matchAll(/\bpnpm (?!exec\b|install\b)([\w:-]+)/g)) assert.ok(Object.hasOwn(scripts,name),name);
+  for(const [,targets] of yaml.matchAll(/\bmake ((?:[a-z][a-z-]*\b[ ]*)+)/g)){
+   for(const target of targets.trim().split(/ +/)) assert.match(makefile,new RegExp('^'+target+':','m'));
+  }
+  for(const [,path] of yaml.matchAll(/(?:node (?:--test )?|run: \.\/)(scripts\/[\w./-]+)/g)) assert.ok(existsSync(join(app,path)),path);
+  for(const [,path] of yaml.matchAll(/uses: \.\/([\w./-]+)/g)) assert.ok(existsSync(join(app,path,'action.yml')),path);
+ }
+}
+
 test('the real exported template retains the complete migration catalog and generated metadata', {skip:derived?'Framework publisher regression runs in the upstream/template source checkout':false},()=>{
  const {directory,source}=snapshotFramework(repository);
  try{
@@ -38,8 +60,20 @@ test('real exported product renames, retains business/theme and merges two frame
  try{
   const baseline=updateTemplateBranch(source);
   const app=join(directory,'app');
+  const offline=join(directory,'offline');
+  createProject({source,directory:offline,name:'Local Desk',slug:'local-desk',module:'example.test/team/local-desk',bundle:'test.example.localdesk'});
+  const shell=project=>join(project,'packages/web-ui/src/shell-tools.tsx');
+  const links=project=>readFileSync(shell(project),'utf8');
+  assert.deepEqual(scanResiduals(offline),[]);
+  assert.match(links(offline),/documentation: '',\s+quickStart: ''/);
+  assert.match(git(source,'show',baseline.commit+':packages/web-ui/src/shell-tools.tsx'),/documentation: '',\s+quickStart: ''/);
+  assert.match(readFileSync(join(offline,'go.mod'),'utf8'),/github\.com\/prometheus\/common \S+ \/\/ indirect/);
+  checkApplicationWorkflows(offline);
+  git(offline,'remote','set-url','framework',source);
   createProject({source,directory:app,name:'Harbor.Desk',slug:'harbor-desk',module:'example.test/team/harbor-desk',bundle:'test.example.harbor',repository:'https://github.com/example/harbor-desk'});
   assert.equal(git(app,'rev-parse','HEAD^'),baseline.commit);
+  assert.ok(links(app).includes("documentation: 'https://github.com/example/harbor-desk/tree/main/docs'"));
+  assert.ok(links(app).includes("quickStart: 'https://github.com/example/harbor-desk/tree/main/docs/product'"));
   assert.equal(JSON.parse(readFileSync(join(app,'project.provenance.json'))).repository,'https://github.com/example/harbor-desk');
   assert.equal(git(app,'remote','get-url','--push','framework'),'disabled://framework');
   assert.equal(git(app,'remote','get-url','origin'),'https://github.com/example/harbor-desk.git');
@@ -106,8 +140,18 @@ test('real exported product renames, retains business/theme and merges two frame
    writeFileSync(path,readFileSync(path,'utf8')+`\n// Upstream regression patch ${number}: github.com/yunnuo/unicore/internal/domain\n`);
    git(source,'add','-A');git(source,'commit','-qm',`Framework regression patch ${number}`);
    updateTemplateBranch(source);
+   if(number===2){
+    writeFileSync(shell(offline),links(offline).replace("documentation: ''","documentation: 'https://help.example.test'"));
+    git(offline,'add','-A');git(offline,'commit','-qm','Use independent application documentation');
+   }
+   syncTemplate(offline);
+   assert.equal(checkTemplate(offline).up_to_date,true);
+   assert.deepEqual(scanResiduals(offline),[]);
+   assert.ok(links(offline).includes(number===1?"documentation: ''":"documentation: 'https://help.example.test'"));
+   assert.ok(links(offline).includes("quickStart: ''"));
    assert.equal(checkTemplate(app).up_to_date,false);
    syncTemplate(app);
+   assert.ok(links(app).includes("quickStart: 'https://github.com/example/harbor-desk/tree/main/docs/product'"));
    const identity=loadIdentity(app);
    assert.equal(identity.author,'Application Team <team@example.test>');
    assert.equal(identity.product.name,'Harbor.Desk');assert.equal(identity.go.module,'example.test/team/harbor-desk');

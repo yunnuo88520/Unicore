@@ -36,6 +36,64 @@ test('the development catalog opens directly without a business menu entry', asy
   await expect(sidebar.getByText('组件预览', { exact: true })).toHaveCount(0);
 });
 
+test('settings and navigation adapt to available space, with draft and keyboard recovery', async ({ page, uiSystem }, info) => {
+  await page.goto(`${uiSystem.devURL}/ui-preview`);
+  await category(page, 'base');
+  const search = page.getByRole('searchbox', { name: '查找组件与实现名称' });
+  await search.fill('SettingsDialog');
+  await search.press('Enter');
+  const sample = page.locator('#sample-settings-modal');
+  await expect(sample).toBeFocused();
+  const trigger = sample.getByRole('button', { name: '打开设置' });
+  await trigger.click();
+  const dialog = page.getByRole('dialog', { name: '项目设置' });
+  await expect(dialog).toBeVisible();
+  const mobile = info.project.name === 'mobile';
+  const bounds = await dialog.boundingBox();
+  expect(bounds!.width).toBeLessThanOrEqual(page.viewportSize()!.width - 30);
+  if (!mobile) expect(bounds!.width).toBeGreaterThanOrEqual(600);
+  const field = dialog.getByRole('textbox', { name: /项目名称/ });
+  const nav = dialog.getByRole('navigation');
+  const formBox = await field.boundingBox();
+  const navBox = await nav.boundingBox();
+  if (mobile) expect(formBox!.y).toBeGreaterThan(navBox!.y + navBox!.height);
+  else expect(formBox!.width).toBeGreaterThan(320);
+  for (const area of [nav, page.locator('#sample-sidebar nav')]) {
+    const heights = await area.locator('button').evaluateAll(buttons => buttons.map(button => button.clientHeight));
+    expect(heights.length).toBeGreaterThan(1);
+    expect(Math.min(...heights)).toBeGreaterThanOrEqual(36);
+  }
+  await field.fill('Example');
+  await nav.getByRole('button', { name: '通知偏好' }).click();
+  await dialog.getByRole('switch', { name: '任务提醒' }).click();
+  await nav.getByRole('button', { name: '基本信息' }).click();
+  await expect(field).toHaveValue('Example');
+  await dialog.getByRole('button', { name: '保存设置' }).click();
+  await expect(sample).toContainText('已关闭任务提醒');
+  await expect(trigger).toBeFocused();
+  await trigger.press('Enter');
+  await field.fill('Discard');
+  await page.keyboard.press('Escape');
+  await expect(trigger).toBeFocused();
+  await trigger.press('Enter');
+  await expect(field).toHaveValue('Example');
+  await page.keyboard.press('Escape');
+  const stats = page.locator('#sample-stat-cards [data-sample-surface]');
+  const cards = stats.getByRole('article');
+  await expect(cards).toHaveCount(2);
+  const edgeGap = await stats.evaluate(el => el.getBoundingClientRect().right - el.querySelectorAll('article')[1].getBoundingClientRect().right);
+  expect(Math.abs(edgeGap)).toBeLessThan(2);
+  if (mobile) {
+    const calendar = page.locator('#sample-calendar');
+    const tableWidth = (await calendar.getByRole('table').boundingBox())!.width;
+    expect(tableWidth).toBeLessThanOrEqual((await calendar.boundingBox())!.width + 1);
+    await calendar.getByRole('button', { name: /13.*的日程/ }).click();
+    await expect(page.getByRole('dialog').getByRole('button', { name: '设计评审' })).toBeVisible();
+    await page.keyboard.press('Escape');
+  }
+  await noPageOverflow(page);
+});
+
 for (const locale of ['en', 'zh-CN'] as const) {
   test(`catalog navigation and accessible local flows (${locale})`, async ({ page, uiSystem }, info) => {
     await page.addInitScript(({ locale }) => {
@@ -55,7 +113,7 @@ for (const locale of ['en', 'zh-CN'] as const) {
         const expectedIds = id === 'base' ? [...baseIds] : id === 'chart' ? [...chartIds] : id === 'composite' ? compositeIds.filter(value => value !== 'data-grid') : id === 'data-grid' ? ['data-grid'] : ['color', 'typography'];
         await expect(page.locator('[data-catalog-id]')).toHaveCount(expectedIds.length);
         expect(await page.locator('[data-catalog-id]').evaluateAll(nodes => nodes.map(node => node.getAttribute('data-catalog-id')))).toEqual(expectedIds);
-        for (const family of expectedIds) await expect(page.locator(`[data-catalog-id="${family}"]`).getByRole('heading', { level: 2, name: family, exact: true }).first()).toBeAttached();
+        for (const family of expectedIds) await expect(page.locator(`[data-catalog-id="${family}"]`).getByRole('heading', { level: 2 }).first().locator('code')).toHaveText(family);
         await noPageOverflow(page);
         if (id === 'composite') {
           const profile = page.locator('[data-catalog-id="agent-creator"] form');

@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Button } from '../button';
 import { Label, Textarea } from '../input';
+import { Progress } from '../misc';
 import { cn } from '../cn';
 import { useLocale } from '../i18n';
 import { compositeT as t } from './messages';
@@ -52,10 +53,31 @@ export function Questionnaire({ questions, answers, defaultAnswers = {}, onAnswe
     else if (event.altKey && event.key === 'ArrowRight' && question && valid(question)) { event.preventDefault(); navigate(currentStep + 1); }
     else if (!event.altKey && !event.ctrlKey && !event.metaKey && /^[1-9]$/.test(event.key) && question && question.type !== 'text') { const option = question.options[Number(event.key) - 1]; if (option && canEdit && !option.disabled) { event.preventDefault(); choose(option); } }
   };
-  return <form className={cn('flex w-full max-w-xl flex-col gap-4 rounded-2xl bg-surface-soft p-5 text-ink', className)} onKeyDown={shortcuts} onSubmit={event => { event.preventDefault(); event.stopPropagation(); if (!disabled && question && valid(question)) { if (currentStep < questions.length - 1) navigate(currentStep + 1); else if (questions.every(valid)) onSubmit?.(currentAnswers); } }}>
-    {question ? <><p className="text-xs text-muted">{t('Step {{current}} of {{total}}', { current: currentStep + 1, total: questions.length })}</p><h3 id={`${id}-title`} ref={heading} tabIndex={-1} className="text-lg font-medium outline-none focus-visible:ring-2 focus-visible:ring-focus">{question.title}</h3>{question.description && <div id={`${id}-description`} className="text-sm text-muted">{question.description}</div>}
-      {question.type === 'text' ? <div className="pt-2"><Textarea label={question.title} id={`${id}-answer`} value={typeof answer === 'string' ? answer : ''} placeholder={question.placeholder} required={question.required} disabled={!canEdit} onChange={event => setAnswer(event.target.value)} /></div> : <fieldset disabled={!canEdit} aria-labelledby={`${id}-title`} aria-describedby={question.description ? `${id}-description` : undefined} className="flex flex-col gap-2">{question.options.map((option, index) => <Label key={option.id} htmlFor={`${id}-option-${index}`} className="flex items-center gap-2 rounded-lg border border-transparent bg-field p-3 transition-colors hover:border-line-strong has-checked:border-primary-line has-checked:bg-primary-soft"><input id={`${id}-option-${index}`} name={`${id}-${question.id}`} type={question.type === 'single' ? 'radio' : 'checkbox'} className="size-4 shrink-0 accent-accent outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-55" checked={question.type === 'single' ? answer === option.id : Array.isArray(answer) && answer.includes(option.id)} disabled={option.disabled} onChange={() => choose(option)} />{option.label}</Label>)}</fieldset>}
-      <div className="flex justify-between gap-2"><Button variant="secondary" disabled={!canNavigate || currentStep === 0} onClick={() => navigate(currentStep - 1)}>{t('Previous')}</Button><Button type="submit" disabled={disabled || !valid(question) || (currentStep === questions.length - 1 ? !onSubmit || !questions.every(valid) : !canNavigate)}>{currentStep === questions.length - 1 ? t('Submit answers') : t('Next')}</Button></div>
+  return <form className={cn('flex w-full min-w-0 max-w-xl flex-col gap-4 rounded-2xl border border-line bg-surface p-4 text-ink [overflow-wrap:anywhere] sm:p-5', className)} onKeyDown={shortcuts} onSubmit={event => { event.preventDefault(); event.stopPropagation(); if (!disabled && question && valid(question)) { if (currentStep < questions.length - 1) navigate(currentStep + 1); else if (questions.every(valid)) onSubmit?.(currentAnswers); } }}>
+    {question ? <>
+      <div className="flex items-center gap-3">
+        <p id={`${id}-step`} className="text-sm text-muted">{t('Step {{current}} of {{total}}', { current: currentStep + 1, total: questions.length })}</p>
+        <Progress className="h-1 flex-1" aria-labelledby={`${id}-step`} value={(currentStep + 1) / questions.length * 100} />
+      </div>
+      <div className="flex flex-col gap-1">
+        <h3 id={`${id}-title`} ref={heading} tabIndex={-1} className="text-lg font-medium outline-none focus-visible:ring-2 focus-visible:ring-focus">{question.title}</h3>
+        {question.description && <div id={`${id}-description`} className="text-sm text-muted">{question.description}</div>}
+      </div>
+      {question.type === 'text'
+        ? <Textarea aria-labelledby={`${id}-title`} aria-describedby={question.description ? `${id}-description` : undefined}
+            id={`${id}-answer`} value={typeof answer === 'string' ? answer : ''} placeholder={question.placeholder}
+            required={question.required} disabled={!canEdit} onChange={event => setAnswer(event.target.value)} />
+        : <fieldset disabled={!canEdit} aria-labelledby={`${id}-title`} aria-describedby={question.description ? `${id}-description` : undefined} className="flex min-w-0 flex-col gap-2">
+            {question.options.map((option, index) => <Label key={option.id} htmlFor={`${id}-option-${index}`}
+              className="flex cursor-pointer items-center gap-3 rounded-lg border border-line p-3 text-base transition-colors hover:bg-surface-hover has-checked:border-primary-line has-checked:bg-primary-soft has-disabled:cursor-default has-disabled:opacity-55">
+              <input id={`${id}-option-${index}`} name={`${id}-${question.id}`} type={question.type === 'single' ? 'radio' : 'checkbox'}
+                className="size-4 shrink-0 accent-accent outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                checked={question.type === 'single' ? answer === option.id : Array.isArray(answer) && answer.includes(option.id)}
+                disabled={option.disabled} onChange={() => choose(option)} />
+              {option.label}
+            </Label>)}
+          </fieldset>}
+      <div className="flex flex-wrap justify-between gap-2"><Button variant="secondary" disabled={!canNavigate || currentStep === 0} onClick={() => navigate(currentStep - 1)}>{t('Previous')}</Button><Button type="submit" disabled={disabled || !valid(question) || (currentStep === questions.length - 1 ? !onSubmit || !questions.every(valid) : !canNavigate)}>{currentStep === questions.length - 1 ? t('Submit answers') : t('Next')}</Button></div>
     </> : <p className="text-sm text-muted">{t('No questions')}</p>}
   </form>;
 }

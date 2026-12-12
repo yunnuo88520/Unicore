@@ -8,7 +8,7 @@ import { useControlI18n } from './messages';
 
 export const ButtonGroup = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement> & { label: string; orientation?: 'horizontal' | 'vertical' }>(function ButtonGroup({ label, orientation = 'horizontal', className, ...props }, ref) {
   const { t } = useControlI18n();
-  return <div ref={ref} role="group" aria-label={t(label)} className={cn('inline-flex gap-1', orientation === 'vertical' && 'flex-col', className)} {...props} />;
+  return <div ref={ref} role="group" aria-label={t(label)} className={cn('inline-flex max-w-full gap-1', orientation === 'vertical' ? 'flex-col' : 'flex-wrap', className)} {...props} />;
 });
 
 export type IconButtonProps = Omit<ButtonProps, 'children'> & { label: string; children: ReactNode };

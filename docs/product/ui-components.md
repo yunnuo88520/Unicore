@@ -104,6 +104,8 @@ function PartnerShell({ workspaces }: ConsoleShellProps) {
 
 组件按用途提供独立导入入口，可以按需加载。预览页的组件目录位于 `packages/web-ui/src/pages/ui-preview/catalog.ts`；样式变体、辅助组件和演示状态归在对应组件下。
 
+在 Standalone 开发环境直达 `/ui-preview`，按当前语言的名称、组件 ID 或实现名跨分类查找。输入“设置弹窗”、`settings-modal` 或 `SettingsDialog` 均可定位同一示例。回车聚焦首项，Esc 清空搜索。示例只使用本地数据，切换分类或刷新会重置编辑。
+
 | 子入口 | 独立组件与用途 | API 与限制 |
 | --- | --- | --- |
 | `@unicore/ui/controls` | Accordion、Carousel、ContextMenu、CommandPalette | 各自持有展开/轮播/菜单交互；命令面板以 `open/onOpenChange/items` 接入，不自动注册全局快捷键或执行应用路由 |
@@ -155,6 +157,10 @@ MeetingScheduler 的 date、timeZone、hourCycle 和 selectedSlotId 均由宿主
 浮动富通知使用 `NotificationViewport` 承载一个或多个 `Notification`：支持 top-left、top-center、top-right、bottom-left、bottom-center、bottom-right 六个位置，标题/描述/status、自定义图标或头像 presence、时间戳、操作数组，以及 `autoDismissDuration` 倒计时和 `introDelay` 入场延迟。`message` 继续只负责短、轻、顶部居中的瞬时提示；需要标题、头像、操作或停留阅读的浮层使用富通知。标题、描述、时间戳和操作文案按调用方传入内容渲染，组件不二次翻译业务文本；关闭按钮和 presence 等内置文案仍走目录。自动关闭在悬停或键盘焦点进入时暂停，离开后按剩余时间恢复；通知栈超过视口可用高度时在视口内滚动。富通知层使用 z-[65]，低于消息提示的 z-[70]、高于 Radix 弹层，避免同时出现时互相遮挡。`tone` 只保留旧 `Notification` API 的迁移兼容，新代码使用 `status`。富通知不取数、不持久化、不自动注册全局队列：通知数组、`onDismiss` 移除和去重上限都由调用方维护；站内信与历史事件仍使用 `NotificationCenter`。错误和警告状态使用 alert 语义，其余使用 status，操作按钮位于 live region 之外；操作按钮的权限、确认和业务副作用仍由宿主负责。
 
 AgentCreator 默认紧凑宽度并在字段上方显示资料预览；仅 `layout="split"` 显式选择较宽分栏。头像提供八种造型与六种表情，`localeSlot/voiceSlot/preferencesSlot` 只承载宿主控件，不提供对应服务。AgentProgress 可传真实 `steps/revealedIds/onRevealChange`，不会从步骤伪造百分比；非有限进度为未知态。TaskList 与 SearchActivity 支持受控详情展开，禁用状态不调用动作；来源链接拒绝可执行协议。AuthCard 无媒体时限制表单宽度，SettingsDialog 不呈现禁用分区的内容。
+
+- `SettingsDialog` 在宽屏分为导航和内容两栏，窄屏将导航放到内容上方。用 `footer` 传入操作按钮。宿主在弹窗外持有各分区草稿，切换分区保留输入，取消或按 Esc 时丢弃未保存的修改。`pending` 锁定关闭和分区切换，页脚操作由宿主禁用。
+- `StatCards` 根据父容器可用宽度和卡片数量分列，每列首选最小宽度为 11rem，空间不足时单列占满。业务自定义列数可通过 `className` 覆盖。
+- `EventCalendar` 在不足 35rem 的容器中显示完整七天，用标记提示有日程的日期，点击日期打开当日列表。宽容器继续显示事件标题和更多日程入口。
 
 缺少动作回调的组合件按自身契约禁用对应操作；呈现状态必须来自宿主的真实结果。问卷拒绝答案中的失效或禁用选项，实际步骤变化后才移动标题焦点；可选快捷键在编辑输入内不拦截数字选择。Platform 的认证、通知、设置仍复用原业务层；Standalone 不因可导入这些表面而获得平台身份或治理能力。
 

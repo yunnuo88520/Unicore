@@ -11,8 +11,8 @@
 
 | 功能单元 | Platform | Standalone | CLI | 持久化 | 证据 |
 | --- | --- | --- | --- | --- | --- |
-| 登录认证（密码/邮箱验证码/MFA/验证码） | 已实现（统一账号与共享会话；MySQL 个人安全关联键由 platform@2 显式统一排序规则，保留旧数据） | 不装配 | 不装配 | unicore_sessions 等 | `internal/platform/service.go`、`internal/platform/security.go`、`migrations/platform/mysql/0002_personal_key_collations.sql` |
-| 注册 / 找回密码 / 邮箱验证 | 已实现，默认关闭，依赖 SMTP 测试通过 | 不装配 | 不装配 | unicore_account_tokens | `internal/platform/accounts.go` |
+| 登录认证（密码/邮箱验证码/MFA/验证码） | 已实现（用户与管理员登录共用公开表单布局，统一账号与共享会话；MySQL 个人安全关联键由 platform@2 显式统一排序规则，保留旧数据） | 不装配 | 不装配 | unicore_sessions 等 | `internal/platform/service.go`、`internal/platform/security.go`、`migrations/platform/mysql/0002_personal_key_collations.sql` |
+| 注册 / 找回密码 / 邮箱验证 | 已实现，默认关闭，依赖 SMTP 测试通过；找回密码分为输入邮箱和验证码重置两步 | 不装配 | 不装配 | unicore_account_tokens | `internal/platform/accounts.go`、`packages/web-ui/src/pages/auth.tsx` |
 | OIDC 企业登录与账号绑定 | 已实现，默认关闭 | 不装配 | 不装配 | unicore_oidc_flows | `internal/platform/oidc.go`、[OIDC 需求](feature-oidc.md) |
 | 用户管理（含 XLSX 导入导出） | 已实现，users:*；列表突出账号/归属/角色/状态，手机合并组织摘要；角色与岗位为可搜索多选下拉；支持组合筛选、当前页多选及逐账号 CAS 的批量启停/部门/岗位调整，逐项结果不自动重试；详情按需加载权限诊断；XLSX 导出复用全部筛选与既有列 | 不装配 | 不装配 | unicore_users | `internal/adapter/http/accounts.go`、`internal/adapter/http/xlsx.go`、`packages/web-ui/src/pages/admin/users.tsx`、[ADR-0059](../adr/ADR-0059-role-catalog-status-and-login-methods.md) |
 | 管理员账号管理 | 已实现，保护实际可登录的超管及本地密码恢复入口 | 不装配 | 不装配 | unicore_users 与 unicore_user_roles | `internal/platform/roles.go` |
@@ -43,7 +43,7 @@
 
 | 功能单元 | Platform | Standalone | CLI | 持久化 | 证据 |
 | --- | --- | --- | --- | --- | --- |
-| 产品首页（`/home`） | 已实现，默认开启；访客与已登录账号均可访问，根路径按登录状态分流 | 不装配 | 不适用 | settings site.home_enabled | `packages/web-ui/src/pages/home.tsx`、`App.tsx` |
+| 产品首页（`/home`） | 已实现，默认开启；访客与已登录账号均可访问，根路径按登录状态分流，支持切换产品形态介绍和复制快速开始命令 | 不装配 | 不适用 | settings site.home_enabled | `packages/web-ui/src/pages/home.tsx`、`App.tsx` |
 | 公告管理（草稿/定时/受众/预览/启停） | 已实现 | 不装配 | 不装配 | unicore_platform_announcements | `internal/usecase/announcements.go`、[公告手册](../03-runbooks/announcements.md) |
 | 公告安全渲染（受限 Markdown/HTML） | 已实现 | 不装配 | 不装配 | 无 | `internal/adapter/content/announcement.go` |
 
@@ -66,7 +66,7 @@
 | 基础设置 | 已实现：实例设置，仅管理端；模块描述符注册业务分组并自动呈现 | 不提供实例设置，外观仅设备偏好 | 不装配 | unicore_system_settings | `internal/settings/service.go`、[设置需求](feature-settings.md) |
 | 维护模式 | 已实现（应用内 + 离线开关） | 不装配（设置组不可见） | 不适用（运维命令面向平台实例） | maintenance.* | `internal/settings/service.go`、`internal/webmanage/instance.go` |
 | 定时任务管理 | 已实现（内置任务 + 白名单执行器） | 不装配（web 仅 localCron 日志保留¹；desktop 无²） | 不装配 | unicore_scheduled_jobs | `internal/scheduler/scheduler.go`、`cmd/server/main.go` |
-| 系统更新 | 条件支持：编译期 updater；管理端（updates:read/apply），后台每 6 小时检查；tar 可更新、Docker 仅检查 | 条件支持：同一编译开关与后台检查；web `/updates` 仅 loopback¹；desktop 原生更新²；关闭时两载体只保留版本号 | 不装配 | 更新缓存（含检查尝试时间）+ 任务状态 | `internal/updates/service.go`、`internal/adapter/http/updates.go`、[更新指南](../product/updates.md) |
+| 系统更新 | 条件支持：编译期 updater；管理端（updates:read/apply），配置来源后每 6 小时检查；tar 可更新、Docker 仅检查 | 条件支持：同一编译开关与后台检查；web `/updates` 仅 loopback¹；desktop 原生更新²；关闭时两载体只保留版本号 | 不装配 | 更新缓存（含检查尝试时间）+ 任务状态；日志展开与语言选择不持久化 | `packages/web-ui/src/pages/edition.tsx`、`internal/updates/service.go`、`internal/adapter/http/updates.go`、[更新指南](../product/updates.md) |
 | 审计日志 | 已实现（写入 + 元数据 + 查询/导出/流式跟踪） | 受限：仅写 core 审计表，无查询面（D17 已裁决为设计现状） | 不装配 | unicore_audit_logs(+metadata) | `internal/adapter/storage/sqlstore/audit.go`、`internal/adapter/http/logs.go` |
 | 管理工作台概览 | 已实现：super_admin 全站账号/新增/事件/安全关注，7/30/90 日面积趋势、行背景条 Top 5、按操作/账号名搜索和筛选分页明细，操作人使用可读名称，时间左对齐；受限管理员仅已授权入口 | 不装配 | 不适用 | 现有账号与审计表只读聚合，无新增持久化 | `internal/adapter/http/dashboard.go`、`internal/adapter/storage/platformsql/dashboard.go` |
 | 角色高级 API 目录（无独立页面） | 已实现（roles:read；授权需超管） | 不装配 | 不适用 | 契约派生 | `internal/platform/operations.go` |
@@ -155,7 +155,7 @@ Platform 两工作台与 Standalone 两载体共用连续的顶栏/正文背景�
 - 更新兼容性使用 Catalog 世代与完整 SQL 指纹（D5 已解决）；包含迁移的版本需停服备份后人工升级。
 - 实例默认外观（appearance.theme）、bootstrap theme 和外观页面已移除（D13）：单机/桌面外观只走设备级偏好，右上角切换不受影响。
 
-共享表单交互在 Platform 与 Standalone 两载体统一提供上置/浮动标签、六格一次性代码（邮箱/短信/动态口令）、普通图形验证码输入与刷新图片、常驻帮助、失焦校验、按候选数量选控件、范围/出生日期、双端滑块、自动补全、级联、标签与真实文件进度；实体编辑默认使用固定头尾、正文独立滚动的 FormDrawer 表单模式，字段采用单列、固定上置标签、surface 底色与细边框。数据列表统一为工具栏、单层边框表格与分页，采用默认 14px 正文、13px 深色表头、收敛的选择/操作列与响应式常用动作；直接操作按钮及表头左对齐，三个点菜单及表头右对齐；总数、每页条数与数字页码统一放在表格下方右侧，空列表和单页也保留。用户分页接真实 page_size 并保留 URL，角色与岗位在完整目录上分页，筛选/改条数回到第一页。认证与安装页使用可辨认的共享输入区域。仅为 UI 能力，无新增身份、短信服务或业务资料持久化；CLI 不适用。见 [表单交互规范](../product/form-interaction.md)。
+共享表单交互在 Platform 与 Standalone 两载体统一提供上置/浮动标签、六格一次性代码（邮箱/短信/动态口令）、普通图形验证码输入与刷新图片、常驻帮助、失焦校验、按候选数量选控件、范围/出生日期、双端滑块、自动补全、级联、标签与真实文件进度；实体编辑默认使用固定头尾、正文独立滚动的 FormDrawer 表单模式，字段采用单列、固定上置标签、surface 底色与细边框。数据列表统一为工具栏、单层边框表格与分页，采用默认 14px 正文、13px 深色表头、收敛的选择/操作列与响应式常用动作；直接操作按钮及表头左对齐，三个点菜单及表头右对齐；总数、每页条数与数字页码统一放在表格下方右侧，空列表和单页也保留。用户分页接真实 page_size 并保留 URL，角色与岗位在完整目录上分页，筛选/改条数回到第一页。认证与安装页使用可辨认的共享输入区域。Web 安装向导在宽屏使用左侧步骤导航，在窄屏使用顶部进度条。数据库类型可直接比较，输入框统一上置标签，TLS 和端口限宽。仅为 UI 能力，无新增身份、短信服务或业务资料持久化；CLI 不适用。见 [表单交互规范](../product/form-interaction.md)。
 
 | 框架扩展单元 | Platform | Standalone | CLI | 持久化 | 证据 |
 | --- | --- | --- | --- | --- | --- |

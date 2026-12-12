@@ -3,7 +3,7 @@
 import { mkdir } from 'node:fs/promises';
 import { test, expect } from './fixtures';
 
-const DATABASE_LABELS = { mysql: 'MySQL · 在线部署推荐', postgres: 'PostgreSQL · 在线部署推荐', sqlite: 'SQLite · 本机或小型测试' } as const;
+const DATABASE_LABELS = { mysql: 'MySQL', postgres: 'PostgreSQL', sqlite: 'SQLite' } as const;
 
 test('owner unlock: protected reinstallation, explicit consent and automatic relock', async ({ page, instance }) => {
   const initial = { profile: 'web-platform', database: { driver: 'sqlite', dsn: '' }, site_name: 'Original site', base_url: instance.url, admin_username: 'oldadmin', admin_email: 'old@example.test', admin_password: 'Admin@123456' };
@@ -16,7 +16,7 @@ test('owner unlock: protected reinstallation, explicit consent and automatic rel
   await page.getByLabel('一次性安装凭据', { exact: true }).fill(token);
   await page.getByRole('button', { name: '下一步' }).click();
   await page.getByRole('button', { name: '下一步' }).click();
-  await page.getByRole('combobox', { name: '数据库类型' }).click();await page.getByRole('option', { name: DATABASE_LABELS.sqlite, exact: true }).click();
+  await page.getByRole('radio', { name: DATABASE_LABELS.sqlite, exact: true }).check();
   await page.getByRole('button', { name: '测试连接' }).click();
   await expect(page.getByText('已识别为本站原数据库。重新安装会删除原账号、设置和业务数据，不会保留原站内容。')).toBeVisible();
   await expect(page.getByRole('button', { name: '下一步' })).toBeDisabled();
@@ -40,28 +40,34 @@ test('owner unlock: protected reinstallation, explicit consent and automatic rel
   expect(serialized).not.toContain(token);
 });
 
-test('installer centers variable steps and keeps standalone an explicit choice', async ({ page, instance }, info) => {
+test('installer adapts its progress to the selected mode and keeps standalone an explicit choice', async ({ page, instance }, info) => {
   const directory = `build/acceptance/public-entry/${info.project.name}`;
   await mkdir(directory, { recursive: true });
   await page.goto(instance.url);
   const progress = page.getByRole('navigation', { name: '安装步骤', exact: true });
   await expect(progress.getByRole('listitem')).toHaveCount(5);
-  const assertCentered = async () => {
+  const assertProgress = async () => {
     const box = await progress.getByRole('list').boundingBox();
     const items = progress.getByRole('listitem');
     const first = (await items.first().boundingBox())!;
     const last = (await items.last().boundingBox())!;
-    expect(Math.abs((first.x + first.width / 2 - box!.x) - (box!.x + box!.width - last.x - last.width / 2))).toBeLessThan(2);
+    if (info.project.name === 'mobile') {
+      expect(first.x).toBeCloseTo(box!.x, 0);
+      expect(last.x + last.width).toBeCloseTo(box!.x + box!.width, 0);
+    } else {
+      expect(last.x).toBe(first.x);
+      expect(last.y).toBeGreaterThan(first.y);
+    }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   };
-  await assertCentered();
+  await assertProgress();
   await page.getByLabel('一次性安装凭据', { exact: true }).fill(instance.token);
   await page.getByRole('button', { name: '下一步', exact: true }).click();
   await expect(page.getByRole('radio', { name: /多用户平台/ })).toBeChecked();
   await page.screenshot({ path: `${directory}/install-platform.png`, fullPage: true });
   await page.getByRole('radio', { name: /单机模式/ }).check();
   await expect(progress.getByRole('listitem')).toHaveCount(4);
-  await assertCentered();
+  await assertProgress();
   await page.screenshot({ path: `${directory}/install-standalone.png`, fullPage: true });
   await page.getByRole('button', { name: '切换语言', exact: true }).click();
   await page.getByRole('menuitemradio', { name: 'English', exact: true }).click();
@@ -71,9 +77,9 @@ test('installer centers variable steps and keeps standalone an explicit choice',
   await page.getByRole('button', { name: 'Change language', exact: true }).click();
   await page.getByRole('menuitemradio', { name: '中文', exact: true }).click();
   await page.getByRole('button', { name: '下一步', exact: true }).click();
-  const port = (await page.getByLabel('数据库端口', { exact: true }).boundingBox())!;
+  const port = (await page.getByLabel('端口', { exact: true }).boundingBox())!;
   expect(port.width).toBeLessThanOrEqual(160);
-  await page.getByRole('combobox', { name: '数据库类型' }).click();await page.getByRole('option', { name: DATABASE_LABELS.sqlite, exact: true }).click();
+  await page.getByRole('radio', { name: DATABASE_LABELS.sqlite, exact: true }).check();
   await page.getByRole('button', { name: '测试连接', exact: true }).click();
   await expect(page.getByText('连接测试成功', { exact: true }).first()).toBeVisible();
   await page.getByRole('button', { name: '下一步', exact: true }).click();
@@ -99,28 +105,47 @@ for (const driver of ['sqlite','mysql','postgres'] as const) test(`installer ${d
   const wrong='x'.repeat(40);
   expect((await page.request.post(`${instance.url}/api/v1/install/verify-db`,{headers:{'X-Bootstrap-Token':wrong},data:{driver:'sqlite',dsn:''}})).status()).toBe(403);
   await page.getByRole('button',{name:'下一步'}).click();await page.getByRole('radio',{name:/多用户平台/}).check();await page.getByRole('button',{name:'下一步'}).click();
-  const databaseType=page.getByRole('combobox',{name:'数据库类型'});
-  await expect(databaseType).toContainText(DATABASE_LABELS.mysql);await expect(page.getByLabel('数据库地址',{exact:true})).toHaveValue('127.0.0.1');await expect(page.getByLabel('数据库端口',{exact:true})).toHaveValue('3306');await expect(page.getByLabel('数据库名',{exact:true})).toHaveValue('unicore');await expect(page.getByLabel('数据库用户名',{exact:true})).toHaveValue('root');
-  await expect(page.getByRole('button',{name:'下一步'})).toBeDisabled();
-  await databaseType.click();await page.getByRole('option',{name:DATABASE_LABELS[driver],exact:true}).click();
+  const databaseType=page.getByRole('radiogroup',{name:'数据库类型'});
+  await expect(databaseType.getByRole('radio',{name:DATABASE_LABELS.mysql})).toBeChecked();
+  await expect(page.getByLabel('主机地址',{exact:true})).toHaveValue('127.0.0.1');await expect(page.getByLabel('端口',{exact:true})).toHaveValue('3306');await expect(page.getByLabel('数据库名',{exact:true})).toHaveValue('unicore');await expect(page.getByLabel('用户名',{exact:true})).toHaveValue('root');
+  await expect(page.getByRole('button',{name:'下一步'})).toHaveCount(0);
+  await databaseType.getByRole('radio',{name:DATABASE_LABELS[driver],exact:true}).check();
   if(driver!=='sqlite'){
-    if(driver==='postgres'){await expect(page.getByLabel('数据库端口',{exact:true})).toHaveValue('5432');await expect(page.getByLabel('数据库用户名',{exact:true})).toHaveValue('postgres');}
-    await page.getByLabel('数据库端口',{exact:true}).fill(port!);
+    if(driver==='postgres'){await expect(page.getByLabel('端口',{exact:true})).toHaveValue('5432');await expect(page.getByLabel('用户名',{exact:true})).toHaveValue('postgres');}
+    await page.getByLabel('端口',{exact:true}).fill(port!);
     await page.getByLabel('数据库名',{exact:true}).fill(databaseName);
     const username=process.env.UNICORE_INSTALL_TEST_USERNAME;
-    if(username)await page.getByLabel('数据库用户名',{exact:true}).fill(username);
-    await page.getByLabel('数据库密码',{exact:true}).fill('wrong-password');
+    if(username)await page.getByLabel('用户名',{exact:true}).fill(username);
+    await page.getByLabel('密码',{exact:true}).fill('wrong-password');
     await page.getByRole('button',{name:'测试连接'}).click();
     // The global notification is also an alert. Check the persistent form error.
     await expect(page.getByRole('main').getByRole('alert')).toContainText('无法连接');
-    await expect(page.getByRole('button',{name:'下一步'})).toBeDisabled();
-    await page.getByLabel('数据库密码',{exact:true}).fill(process.env.UNICORE_INSTALL_TEST_PASSWORD!);
+    await expect(page.getByRole('button',{name:'下一步'})).toHaveCount(0);
+    await page.getByLabel('密码',{exact:true}).fill(process.env.UNICORE_INSTALL_TEST_PASSWORD!);
   }
   await page.getByRole('button',{name:'测试连接'}).click();await expect(page.getByText('连接测试成功',{exact:true}).first()).toBeVisible();
   if(driver!=='sqlite'){
     await expect(page.getByText('检测到 2 个表或视图。完成安装将删除这些对象及其数据，此操作无法撤销；请先备份。',{exact:true})).toBeVisible();
     await expect(page.getByRole('button',{name:'下一步'})).toBeDisabled();
-    await page.getByLabel('我已备份，确认清空目标数据库并初始化').check();await page.getByLabel('输入数据库名确认').fill('wrong');await expect(page.getByRole('button',{name:'下一步'})).toBeDisabled();
+    const consent = page.getByLabel('我已备份，确认清空目标数据库并初始化');
+    const confirmation = page.getByLabel('输入数据库名确认');
+    const next = page.getByRole('button', { name: '下一步' });
+    await consent.check();
+    await confirmation.fill('wrong');
+    await expect(next).toBeDisabled();
+    await confirmation.fill(databaseName);
+    await expect(next).toBeEnabled();
+    // Returning to the same connection must not restore a previous reset decision.
+    const name = page.getByLabel('数据库名', { exact: true });
+    await name.fill(databaseName + '_edited');
+    await expect(next).toHaveCount(0);
+    await name.fill(databaseName);
+    await page.getByRole('button', { name: '测试连接' }).click();
+    await expect(consent).not.toBeChecked();
+    await expect(confirmation).toHaveValue('');
+    await expect(next).toBeDisabled();
+    await consent.check();
+    await confirmation.fill(databaseName);
     await page.getByLabel('输入数据库名确认').fill(databaseName);
   }
   await page.screenshot({path:`${directory}/${driver}-database.png`,fullPage:true});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);

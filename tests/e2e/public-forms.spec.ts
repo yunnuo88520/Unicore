@@ -31,7 +31,7 @@ async function expectRaisedLabel(field: Locator) {
     const labelBox = label.getBoundingClientRect();
     const inputBox = input.getBoundingClientRect();
     return labelBox.top < inputBox.top && labelBox.top + labelBox.height / 2 < inputBox.top + 4;
-  }), { message: 'A filled field must keep its floating label above the entered text.' }).toBe(true);
+  }), { message: 'The label must stay above the input area.' }).toBe(true);
 }
 
 for (const locale of ['zh-CN', 'en'] as const) for (const theme of ['light', 'dark'] as const) {
@@ -69,11 +69,20 @@ for (const locale of ['zh-CN', 'en'] as const) for (const theme of ['light', 'da
       await expect(items).toHaveCount(count);
       const current = await items.evaluateAll(nodes => nodes.findIndex(node => node.getAttribute('aria-current') === 'step') + 1);
       await expect(progress.getByText(t('第 {{current}} 步，共 {{total}} 步').replace('{{current}}', String(current)).replace('{{total}}', String(count)), { exact: true })).toHaveCount(1);
-      if (info.project.name === 'mobile') expect((await progress.boundingBox())!.height).toBeLessThan(110);
-      const box = (await progress.getByRole('list').boundingBox())!;
+      const rail = (await progress.boundingBox())!;
+      const form = (await page.locator('main form').boundingBox())!;
       const first = (await items.first().boundingBox())!;
       const last = (await items.last().boundingBox())!;
-      expect(Math.abs((first.x + first.width / 2 - box.x) - (box.x + box.width - last.x - last.width / 2))).toBeLessThan(2);
+      if (info.project.name === 'mobile') {
+        expect(rail.height).toBeLessThan(110);
+        expect(rail.y + rail.height).toBeLessThanOrEqual(form.y);
+        expect(first.width).toBeCloseTo(last.width, 0);
+        expect(last.x).toBeGreaterThan(first.x);
+      } else {
+        expect(rail.x + rail.width).toBeLessThanOrEqual(form.x);
+        expect(first.x).toBe(last.x);
+        expect(last.y).toBeGreaterThan(first.y);
+      }
     };
 
     await page.goto(`${instance.url}/install`);
@@ -98,16 +107,62 @@ for (const locale of ['zh-CN', 'en'] as const) for (const theme of ['light', 'da
     await checkSteps(5);
     await capture('install-profile');
     await button('下一步').click();
-    // The database driver renders as a dropdown select (form choices stay
-    // dropdowns regardless of the option count).
-    await expect(page.getByRole('combobox', { name: t('数据库类型') })).toContainText(t('MySQL · 在线部署推荐'));
-    for (const label of ['数据库地址', '数据库端口', '数据库名', '数据库用户名', '数据库密码']) await expectVisibleField(field(label));
-    for (const label of ['数据库地址', '数据库端口', '数据库名', '数据库用户名']) await expectRaisedLabel(field(label));
-    expect((await field('数据库端口').boundingBox())!.width).toBeLessThanOrEqual(160);
+    const driver = page.getByRole('radiogroup', { name: t('数据库类型') });
+    const tls = page.getByRole('combobox', { name: t('TLS 加密') });
+    await expect(driver.getByRole('radio')).toHaveCount(3);
+    await expect(driver.getByRole('radio', { name: 'MySQL' })).toBeChecked();
+    await expect(page.getByRole('heading', { name: t('连接数据库') })).toBeFocused();
+    const controlHeight = (await field('主机地址').boundingBox())!.height;
+    for (const label of ['主机地址', '端口', '数据库名', '用户名', '密码']) {
+      await expectVisibleField(field(label));
+      await expectRaisedLabel(field(label));
+      expect((await field(label).boundingBox())!.height, label).toBe(controlHeight);
+    }
+    const encryption = (await tls.boundingBox())!;
+    expect(encryption.height).toBe(controlHeight);
+    expect(encryption.width).toBeLessThanOrEqual(160);
+    const port = (await field('端口').boundingBox())!;
+    expect(port.width).toBeLessThanOrEqual(160);
+    if (info.project.name === 'chromium') {
+      const host = (await field('主机地址').boundingBox())!;
+      const type = (await driver.boundingBox())!;
+      expect(encryption.y).toBe((await field('数据库名').boundingBox())!.y);
+      expect(encryption.x).toBe(port.x);
+      expect(encryption.width).toBe(port.width);
+      expect(port.y).toBe(host.y);
+      expect(port.x + port.width).toBeCloseTo(type.x + type.width, 0);
+    }
+    await expect(tls).toHaveAccessibleDescription(t('远程连接建议选择“加密并验证”，以校验证书和主机名。'));
     await capture('install-database');
-    await page.getByRole('combobox', { name: t('数据库类型') }).click();await page.getByRole('option', { name: t('SQLite · 本机或小型测试'), exact: true }).click();
+    if (info.project.name === 'mobile' && locale === 'en') {
+      const original = page.viewportSize()!;
+      await page.setViewportSize({ width: 480, height: original.height });
+      await capture('install-database-480');
+      const name = (await field('数据库名').boundingBox())!;
+      const type = (await driver.boundingBox())!;
+      expect(name.y).toBeGreaterThanOrEqual(type.y + type.height);
+      await page.setViewportSize(original);
+    }
+    await tls.click();
+    await page.getByRole('option', { name: t('仅加密'), exact: true }).click();
+    await expect(tls).toHaveAccessibleDescription(t('此模式不校验证书，仅适用于可信网络。'));
+    await tls.click();
+    await page.getByRole('option', { name: t('加密并验证'), exact: true }).click();
+    await expect(tls).toHaveAccessibleDescription(t('校验证书与主机名。使用私有 CA 时，请将其加入服务器和备份工具的信任库。'));
+    await expect(tls).toContainText(t('加密并验证'));
+    const selected = tls.getByText(t('加密并验证'), { exact: true });
+    expect(await selected.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await driver.getByRole('radio', { name: 'SQLite' }).check();
+    await expect(tls).toHaveCount(0);
     await button('测试连接').click();
     await expect(page.getByText(t('连接测试成功'), { exact: true }).first()).toBeVisible();
+    await expect(button('下一步')).toBeEnabled();
+    await driver.getByRole('radio', { name: 'PostgreSQL' }).check();
+    await expect(field('端口')).toHaveValue('5432');
+    await expect(button('下一步')).toHaveCount(0);
+    await expect(button('测试连接')).toBeEnabled();
+    await driver.getByRole('radio', { name: 'SQLite' }).check();
+    await button('测试连接').click();
     await button('下一步').click();
     for (const label of ['站点名称', '管理员账号', '管理员邮箱', '管理员密码']) await expectVisibleField(field(label));
     await capture('install-admin-empty');

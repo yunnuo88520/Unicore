@@ -110,7 +110,7 @@ test('English administrator pages and public authentication share controls', asy
 test('installation has the same persisted local language and theme controls', async ({ page, instance }) => {
   await page.goto(`${instance.url}/install`);
   await page.getByRole('button',{name:'切换语言',exact:true}).click(); await page.getByRole('menuitemradio',{name:'English',exact:true}).click();
-  await expect(page.getByRole('heading',{name:'A starting point for your product'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Setup wizard',exact:true})).toBeVisible();
   expect(await untranslated(page)).toEqual([]);
   await page.getByRole('button',{name:'Appearance',exact:true}).click(); await expect(page.getByRole('dialog')).toBeVisible();
   await page.keyboard.press('Escape'); await page.reload(); await expect(page.locator('html')).toHaveAttribute('lang','en');

@@ -99,6 +99,8 @@ Standalone 的 macOS 桌面下载使用 DMG，保留应用拖入 Applications �
 
 ### 共享设计系统的呈现边界
 
+在 Platform 和 Standalone 的首页及「关于」中，帮助与部署入口分别依照 `workspaceLinks` 的地址显示，空地址不渲染链接。派生项目可使用自身仓库文档或独立站点。该规则不引入新权限、菜单、持久化或 API，CLI 无此界面。
+
 Platform 用户域、管理员域与 Standalone 两载体共享 `@unicore/ui` 原语及 controls/charts/calendar/composites/data-grid 子入口；CLI 无 UI，不适用。它们是页面内部可组合能力，不新增业务菜单、页面权限、实例设置或 widget。实际操作继续受既有主体、形态、能力及服务端授权约束：认证卡片不向 Standalone 引入账号，通知中心不装配投递服务，Agent/Composer/检索与会议时段组件不代表模型、搜索或预约后端可用。列表行选择后的批量操作使用共享浮动选择条（DataTable 的 selection / SelectionActionBar），固定层不改变列表几何；权限过滤、确认与 mutation 仍由页面提供，未装配真实批量操作的列表不显示复选框。共享表格采用默认 14px 正文、13px 深色表头和按内容收敛的操作列；直接操作按钮及表头左对齐，三个点菜单及表头右对齐；用户目录在所有视口统一从操作菜单编辑，状态后显示创建时间和上次登录时间，账号徽标紧邻名称，组织与角色数据保持主文字对比。总数统一放在表格下方的右侧分页栏，与每页条数、数字页码及箭头排列；空列表与单页保留分页栏，工具栏不显示总数。
 
 业务页继续只由 WorkspaceLayout 提供导航与内容占位，固定 LTR 并忽略旧方向偏好；Sidebar 组合件不得创建第二套工作区壳层。顶栏面包屑/标题表示导航上下文，正文仍以 PageHeader 开始（默认 h1，分节 h2/h3），标题与操作按双语和权限规则提供。开发 `/ui-preview` 的 family 登记用于组件浏览，不作为业务入口或权限豁免；登记范围不等于视觉验收。组件数据协议与已知限制见 [UI 组件参考](../product/ui-components.md)。

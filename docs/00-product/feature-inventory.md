@@ -90,6 +90,7 @@
 | --- | --- | --- | --- | --- | --- |
 | 文本分析 Execute | 已实现（会话内） | 已实现（本地开放）¹² | 已实现（`unicore execute`） | 无 | `internal/usecase/execute.go`、`internal/adapter/cli/command.go` |
 | Bootstrap 元数据 | 已实现 | 已实现¹² | 不适用（无 HTTP/桥） | 无 | `internal/runtime/profile.go`、`internal/adapter/desktop/bridge.go` |
+| 应用帮助与部署链接 | 按链接配置显示 | Web 与桌面按同一规则显示 | 不适用 | 无 | `packages/web-ui/src/shell-tools.tsx`、`scripts/product-identity.mjs` |
 | 健康检查 | 已实现 | 已实现¹ | 不适用 | 无 | `internal/adapter/http/policy.go` |
 | Notes 业务模块 | 「我的笔记」只列本人；「笔记管理」按标题、作者及状态即时筛选，列显隐使用设备偏好，列表不返回正文或附件；按权限和数据范围预览正文、编辑标题和正文、修改状态、软删除；写入留审计；管理入口仅在管理员工作台业务区；用户工作区只呈现「我的笔记」；FEATURE_NOTES 可裁剪；应用模板由 clean `framework-template` 导出，不含 Notes（框架源码保留 demo） | 已实现（local scope）；两载体同开关¹²，不提供管理页 | 不装配（模块特性关闭） | unicore_example_notes（复用，无迁移） | `internal/modules/notes/`、[业务样板](../03-runbooks/business-example.md)、[ADR-0055](../adr/ADR-0055-clean-application-template-baseline.md) |
 | Notes demo 概览（可裁剪示例） | Notes 能力与显式授权下只统计本人，含本期 KPI、继续工作卡片、快捷筛选、最近 5 篇更新及明细；不扩大部门范围 | 已实现，local scope；Web 与 Wails 等效，随 Notes 一并裁剪 | 不适用 | 现有笔记表只读聚合，无迁移 | `internal/modules/notes/storage/notessql/overview.go`、`packages/web-ui/src/modules/notes/overview.tsx` |

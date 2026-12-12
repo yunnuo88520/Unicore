@@ -105,8 +105,15 @@ for (const driver of ['sqlite','mysql','postgres'] as const) test(`installer ${d
   await databaseType.click();await page.getByRole('option',{name:DATABASE_LABELS[driver],exact:true}).click();
   if(driver!=='sqlite'){
     if(driver==='postgres'){await expect(page.getByLabel('数据库端口',{exact:true})).toHaveValue('5432');await expect(page.getByLabel('数据库用户名',{exact:true})).toHaveValue('postgres');}
-    await page.getByLabel('数据库端口',{exact:true}).fill(port!);await page.getByLabel('数据库名',{exact:true}).fill(databaseName);await page.getByLabel('数据库密码',{exact:true}).fill('wrong-password');
-    await page.getByRole('button',{name:'测试连接'}).click();await expect(page.getByRole('alert')).toContainText('无法连接');await expect(page.getByRole('button',{name:'下一步'})).toBeDisabled();
+    await page.getByLabel('数据库端口',{exact:true}).fill(port!);
+    await page.getByLabel('数据库名',{exact:true}).fill(databaseName);
+    const username=process.env.UNICORE_INSTALL_TEST_USERNAME;
+    if(username)await page.getByLabel('数据库用户名',{exact:true}).fill(username);
+    await page.getByLabel('数据库密码',{exact:true}).fill('wrong-password');
+    await page.getByRole('button',{name:'测试连接'}).click();
+    // The global notification is also an alert. Check the persistent form error.
+    await expect(page.getByRole('main').getByRole('alert')).toContainText('无法连接');
+    await expect(page.getByRole('button',{name:'下一步'})).toBeDisabled();
     await page.getByLabel('数据库密码',{exact:true}).fill(process.env.UNICORE_INSTALL_TEST_PASSWORD!);
   }
   await page.getByRole('button',{name:'测试连接'}).click();await expect(page.getByText('连接测试成功',{exact:true}).first()).toBeVisible();

@@ -294,6 +294,8 @@ try{
     if(!existsSync(join(app,'docs/product/upgrade-roll.md'))) throw Error('the rolled template file was not delivered by the sync');
     console.log('[acceptance] version 2.3.4 kept, provenance dual-tracked, changelog/OTA/image/feedback verified');
   }else if(mode==='full'){
+    // Check the pristine application module before adding the drill business.
+    run('go',['mod','tidy','-diff']);
     // Desktop mode packages the untouched template export: adding the workorders
     // customization here would leave the committed migration metadata stale, because
     // this mode never runs make docs to regenerate it.

@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { projectWorkspaceLinks } from './product-identity.mjs';
 
 export const cleanFlavor = 'clean';
 
@@ -111,6 +112,15 @@ function removeFrameworkTests(root) {
     if (isTestFile(path)) rmSync(join(root, path), { force: true });
   }
   remove(root, 'tests/e2e');
+  // Only metrics_test.go imports prometheus/common directly. Keep template
+  // creation offline and preserve the version selected by the source module.
+  edit(root, 'go.mod', text => {
+    const direct = text.match(/^\tgithub\.com\/prometheus\/common \S+$/m)?.[0];
+    if (!direct) return text;
+    const anchor = '\tgithub.com/prometheus/procfs ';
+    if (!text.includes(anchor)) throw Error('Review clean template Prometheus dependency ordering');
+    return text.replace(direct + '\n', '').replace(anchor, direct + ' // indirect\n' + anchor);
+  });
   const setup = join(root, 'tests/setup.ts');
   if (existsSync(setup)) writeFileSync(setup, `/** Author: yunnuo <ymz@ebox.vip>\n * Description: Application template Vitest setup; add application-specific matchers here.\n */\n`);
   edit(root, 'vitest.config.ts', text => text.replace("    retry: 0 } });", "    retry: 0, passWithNoTests: true } });"));
@@ -254,6 +264,38 @@ function pruneFeatureSurfaces(root) {
     ['当前包含 core 的 @1–@2、platform 的 @1–@6 与 module.notes 的 @1，共二十七份三方言 SQL；', '当前包含 core 的 @1–@2 与 platform 的 @1–@6，共二十四份三方言 SQL；'],
     ['| module.notes | web-platform / web-standalone / desktop（Notes edition 开启时） | 1 |\n', ''],
     ['pnpm test:migrations\n', ''],
+  ]);
+}
+
+function projectWorkflows(root) {
+  edit(root, '.github/workflows/ci.yml', text => {
+    // Keep workflow pins, platform jobs and the application test environment
+    // in one source. Do not infer which steps to drop from a job's display name.
+    const lines = [];
+    let frameworkOnly = false;
+    for (const line of text.split('\n')) {
+      const marker = line.trim().match(/^# (BEGIN|END) framework-only$/);
+      if (marker) {
+        if (frameworkOnly === (marker[1] === 'BEGIN')) throw Error('Unbalanced framework-only CI markers');
+        frameworkOnly = !frameworkOnly;
+      } else if (!frameworkOnly) lines.push(line);
+    }
+    if (frameworkOnly) throw Error('Unclosed framework-only CI block');
+    return lines.join('\n').replace('      - run: make test\n', '      - run: make docs && make test\n');
+  });
+  // The framework rehearsal uses Notes. A derived application must verify
+  // its own business data before the release bundle can be assembled.
+  replace(root, '.github/workflows/release.yml', [
+    ['notes and an uploaded attachment', 'application data and an uploaded attachment'],
+    ['        run: node scripts/test-upgrade.mjs', [
+      '        run: |',
+      '          hook=scripts/application-upgrade.mjs',
+      '          if [ ! -f "$hook" ]; then',
+      '            echo "::error::Implement $hook to test upgrade, restart and restore. See docs/product/framework-upgrade.md."',
+      '            exit 1',
+      '          fi',
+      '          node "$hook"',
+    ].join('\n')],
   ]);
 }
 
@@ -495,6 +537,7 @@ export function applyCleanTemplate(root) {
   root = resolve(root);
   for (const path of removedPaths) remove(root, path);
   removeFrameworkTests(root);
+  edit(root, 'packages/web-ui/src/shell-tools.tsx', text => projectWorkspaceLinks(text));
   writeCleanDocs(root);
   // Backend assembly and shared hooks.
   edit(root, 'cmd/server/main.go', text => text
@@ -606,6 +649,7 @@ export function applyCleanTemplate(root) {
   edit(root, 'scripts/build-features.d.mts', text => text
     .replace('{ features: { license: boolean; updater: boolean; notes: boolean }; tags: string }', '{ features: { license: boolean; updater: boolean }; tags: string }'));
   pruneFeatureSurfaces(root);
+  projectWorkflows(root);
   pruneMakefile(root);
   prunePackage(root);
 

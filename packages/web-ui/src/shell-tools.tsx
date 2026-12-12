@@ -10,8 +10,8 @@ import { t, useLocale } from './i18n';
 import { Button, Tooltip } from '@unicore/ui';
 
 export const workspaceLinks = {
-  documentation: 'https://unicore.ebox.vip',
-  quickStart: 'https://unicore.ebox.vip/product/',
+  documentation: '',
+  quickStart: '',
 };
 
 /** Landing path of the signed-in account: the backend-resolved workspace_home,

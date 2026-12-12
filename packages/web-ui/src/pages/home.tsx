@@ -71,7 +71,7 @@ export function HomePage({ metadata, client }: PageProps) {
         <div className="hidden items-center gap-1 lg:flex">
           <button type="button" className={buttonVariants({ variant: 'ghost' })} onClick={() => scrollTo('home-features')}>{t('产品特性')}</button>
           <button type="button" className={buttonVariants({ variant: 'ghost' })} onClick={() => scrollTo('home-how')}>{t('快速开始')}</button>
-          <a className={buttonVariants({ variant: 'ghost' })} href={workspaceLinks.documentation} target="_blank" rel="noopener noreferrer">{t('帮助文档')}</a>
+          {workspaceLinks.documentation && <a className={buttonVariants({ variant: 'ghost' })} href={workspaceLinks.documentation} target="_blank" rel="noopener noreferrer">{t('帮助文档')}</a>}
         </div>
         <div className="flex items-center gap-2">
           <ClientControls showAppearanceSettings={false} />
@@ -85,7 +85,7 @@ export function HomePage({ metadata, client }: PageProps) {
         <div className="mx-auto flex max-w-6xl flex-col items-stretch gap-1">
           <button type="button" className={cn(buttonVariants({ variant: 'ghost' }), 'justify-start')} onClick={() => scrollTo('home-features')}>{t('产品特性')}</button>
           <button type="button" className={cn(buttonVariants({ variant: 'ghost' }), 'justify-start')} onClick={() => scrollTo('home-how')}>{t('快速开始')}</button>
-          <a className={cn(buttonVariants({ variant: 'ghost' }), 'justify-start')} href={workspaceLinks.documentation} target="_blank" rel="noopener noreferrer">{t('帮助文档')}</a>
+          {workspaceLinks.documentation && <a className={cn(buttonVariants({ variant: 'ghost' }), 'justify-start')} href={workspaceLinks.documentation} target="_blank" rel="noopener noreferrer">{t('帮助文档')}</a>}
           <a className={cn(buttonVariants(), 'mt-2')} href={destination}>{action}<ArrowRight size={14} aria-hidden="true" /></a>
         </div>
       </div>}
@@ -102,7 +102,7 @@ export function HomePage({ metadata, client }: PageProps) {
             <p className="mt-6 max-w-lg text-base leading-relaxed text-muted">{metadata.site_description || t('面向团队协作、个人本地工作与命令行工具的可扩展应用框架。选择合适的形态，构建自己的业务。')}</p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <a href={destination} className={cn(buttonVariants({ size: 'lg' }), 'h-11')}>{action}<ArrowRight size={16} aria-hidden="true" /></a>
-              <a href={workspaceLinks.quickStart} target="_blank" rel="noopener noreferrer" className={cn(buttonVariants({ variant: 'secondary', size: 'lg' }), 'h-11')}><BookOpen size={16} aria-hidden="true" />{t('部署文档')}</a>
+              {workspaceLinks.quickStart && <a href={workspaceLinks.quickStart} target="_blank" rel="noopener noreferrer" className={cn(buttonVariants({ variant: 'secondary', size: 'lg' }), 'h-11')}><BookOpen size={16} aria-hidden="true" />{t('部署文档')}</a>}
             </div>
             {canRegister && <p className="mt-4 text-sm text-muted">{t('还没有账号？')} <a href="/register" className="text-accent underline-offset-4 hover:underline">{t('创建账号')}</a></p>}
             <QuickStartTerminal />

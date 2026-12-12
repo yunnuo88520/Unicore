@@ -52,7 +52,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with: { name: release-candidate, path: build/releases/, if-no-files-found: error }
   # Cross-version gate: a real old-release instance (dedicated database, settings, accounts,
-  # notes and an uploaded attachment) is upgraded, restarted and its pre-upgrade backup is
+  # application data and an uploaded attachment) is upgraded, restarted and its pre-upgrade backup is
   # restored with the matching old binary. Missing evidence or a failed dialect blocks the bundle.
   # The first official release passes 'none': no prior official baseline exists, so the job
   # records a baseline entry instead of a rehearsal and still succeeds.
@@ -120,7 +120,13 @@ jobs:
           UPGRADE_RESTORE_DSN: ${{ matrix.driver == 'postgres' && 'postgres://unicore:unicore_ci_test@127.0.0.1:5432/upgrade_restore?sslmode=disable' || matrix.driver == 'mysql' && 'unicore:unicore_ci_test@tcp(127.0.0.1:3306)/upgrade_restore' || '' }}
           UNICORE_MAINTENANCE_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
           UNICORE_MAINTENANCE_MYSQL_CONTAINER: ${{ job.services.mysql.id }}
-        run: node scripts/test-upgrade.mjs
+        run: |
+          hook=scripts/application-upgrade.mjs
+          if [ ! -f "$hook" ]; then
+            echo "::error::Implement $hook to test upgrade, restart and restore. See docs/product/framework-upgrade.md."
+            exit 1
+          fi
+          node "$hook"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:

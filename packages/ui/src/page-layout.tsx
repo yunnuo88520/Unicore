@@ -9,6 +9,7 @@ import { PageHeader } from './page-header';
 const containerWidths = {
   narrow: 'max-w-3xl',
   form: 'max-w-5xl',
+  wide: 'mx-auto max-w-[96rem]',
   default: 'w-full',
   full: 'w-full',
 } as const;
@@ -20,7 +21,7 @@ const containerGaps = {
 } as const;
 
 export type PageContainerProps = HTMLAttributes<HTMLDivElement> & {
-  /** Content max-width preset: `form` caps configuration pages at 5xl, `narrow` caps focused flows at 3xl. */
+  /** Content max-width preset: `form` caps at 5xl, `wide` centers at 96rem for settings, `narrow` caps focused flows at 3xl. */
   width?: keyof typeof containerWidths;
   gap?: keyof typeof containerGaps;
 };
@@ -55,6 +56,8 @@ export type FormSectionProps = Omit<HTMLAttributes<HTMLElement>, 'title'> & {
   title: ReactNode;
   description?: ReactNode;
   actions?: ReactNode;
+  /** Decorative section mark rendered beside the heading; must be aria-hidden. */
+  icon?: ReactNode;
   /** `split` places title/description beside an outlined card on wide screens; `card` keeps a single vertical card. */
   layout?: 'split' | 'card';
   headingAs?: 'h2' | 'h3';
@@ -67,6 +70,7 @@ export function FormSection({
   title,
   description,
   actions,
+  icon,
   layout = 'split',
   headingAs: Heading = 'h2',
   footer,
@@ -78,11 +82,14 @@ export function FormSection({
   const body = <ControlLabelProvider layout="stacked">{children}</ControlLabelProvider>;
   if (layout === 'card') {
     return <section data-slot="form-section" className={cn('min-w-0', className)} {...props}>
-      <Card variant="outlined">
-        <CardHeader className="flex-row flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <Heading className="flex items-center gap-2 text-md font-semibold text-ink">{title}</Heading>
-            {description && <CardDescription className="mt-1">{description}</CardDescription>}
+      <Card variant="outlined" className="overflow-hidden border-line-strong shadow-card">
+        <CardHeader className="flex-row flex-wrap items-start justify-between gap-3 border-primary-line/50 bg-primary-soft/70">
+          <div className="flex min-w-0 items-start gap-3">
+            {icon && <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-primary-line/70 bg-surface text-accent shadow-tint">{icon}</span>}
+            <div className="min-w-0">
+              <Heading className="text-md font-semibold text-ink">{title}</Heading>
+              {description && <CardDescription className="mt-1">{description}</CardDescription>}
+            </div>
           </div>
           {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
         </CardHeader>
@@ -99,11 +106,14 @@ export function FormSection({
     {...props}
   >
     <div className="min-w-0 lg:pt-1">
-      <Heading className="text-md font-semibold text-ink">{title}</Heading>
+      <Heading className="flex items-center gap-2 text-md font-semibold text-ink">
+        {icon && <span className="text-accent">{icon}</span>}
+        {title}
+      </Heading>
       {description && <p className="mt-1 text-sm leading-relaxed text-muted">{description}</p>}
       {actions && <div className="mt-3 flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
-    <Card variant="outlined" className="min-w-0">
+    <Card variant="outlined" className="min-w-0 border-line-strong shadow-card">
       <CardContent className={cn('flex min-w-0 flex-col gap-4 p-5 sm:p-6', contentClassName)}>
         {body}
       </CardContent>
@@ -113,15 +123,19 @@ export function FormSection({
 }
 
 export type FormGridProps = HTMLAttributes<HTMLDivElement> & {
-  columns?: 1 | 2;
+  columns?: 1 | 2 | 3;
 };
 
-/** Responsive field grid inside FormSection/AppFormBody: collapses to one column below sm (480px). */
+/** Responsive field grid inside FormSection/AppFormBody: one column on phones, widening at sm and on 2xl screens. */
 export function FormGrid({ columns = 2, className, children, ...props }: FormGridProps) {
   return <div
     data-slot="form-grid"
     className={cn(
-      columns === 2 ? 'grid min-w-0 grid-cols-1 items-start gap-4 sm:grid-cols-2' : 'flex min-w-0 flex-col gap-4',
+      columns === 3
+        ? 'grid min-w-0 grid-cols-1 items-start gap-4 sm:grid-cols-2 2xl:grid-cols-3'
+        : columns === 2
+          ? 'grid min-w-0 grid-cols-1 items-start gap-4 sm:grid-cols-2'
+          : 'flex min-w-0 flex-col gap-4',
       className,
     )}
     {...props}

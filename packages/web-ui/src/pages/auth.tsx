@@ -4,10 +4,12 @@ import { t, useLocale, defineMessages } from '../i18n';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link, Navigate, useRouter, useRouterState } from '@tanstack/react-router';
-import { ArrowRight, Building2, Check, CheckCircle2, Mail } from 'lucide-react';
+import { ArrowRight, Building2, Check, CheckCircle2, KeyRound, Mail, MailWarning, MailX, UserRoundX } from 'lucide-react';
 import { AppError, validate, type EmailChallenge, type WebClient } from '@unicore/sdk';
 import { useRouteSearch, useSessionNotice, type PageProps } from '../router';
 import { AccountArtwork, type AccountScene } from '../components/public-artwork';
+import { BrandLockup } from '../brand';
+import { ClientControls } from '../client-controls';
 import { HumanCheck, type HumanCheckProvider } from '../human-check';
 import { Alert, Button, Input, buttonVariants } from '@unicore/ui';
 import { AppField, AppForm, useAppForm } from '@unicore/form';
@@ -38,22 +40,27 @@ function modeForPath(pathname: string): Mode {
   return (Object.keys(AUTH_PATHS) as Mode[]).find(mode => AUTH_PATHS[mode] === pathname) ?? (pathname === '/registration-success' ? 'register' : 'login');
 }
 
+function authHomeHref(metadata: PageProps['metadata']): string | undefined {
+  return metadata.identity_realm !== 'administrator' && metadata.home_enabled ? '/home' : undefined;
+}
+
 export function LoginPage({ client, metadata, refresh }: PageProps) {
   const notice = useSessionNotice();
   if (!client.web) return null;
-  if (metadata.mfa_pending) return <MFAFlow web={client.web} onDone={refresh} />;
+  const homeHref = authHomeHref(metadata);
+  if (metadata.mfa_pending) return <MFAFlow web={client.web} siteName={metadata.site_name} homeHref={homeHref} onDone={refresh} />;
   if (metadata.current_user) return <Navigate to="/" replace />;
-  return <AuthFlow web={client.web} siteName={metadata.site_name} administrator={metadata.identity_realm === 'administrator'} notice={notice} onDone={refresh} />;
+  return <AuthFlow web={client.web} siteName={metadata.site_name} homeHref={homeHref} administrator={metadata.identity_realm === 'administrator'} notice={notice} onDone={refresh} />;
 }
 
-export function VerifyEmailPage({ client, refresh }: PageProps) {
+export function VerifyEmailPage({ client, metadata, refresh }: PageProps) {
   if (!client.web) return null;
-  return <TokenFlow kind="verify" web={client.web} onDone={refresh} />;
+  return <TokenFlow kind="verify" web={client.web} siteName={metadata.site_name} homeHref={authHomeHref(metadata)} onDone={refresh} />;
 }
 
-export function ResetPasswordPage({ client, refresh }: PageProps) {
+export function ResetPasswordPage({ client, metadata, refresh }: PageProps) {
   if (!client.web) return null;
-  return <TokenFlow kind="reset" web={client.web} onDone={refresh} />;
+  return <TokenFlow kind="reset" web={client.web} siteName={metadata.site_name} homeHref={authHomeHref(metadata)} onDone={refresh} />;
 }
 
 function AuthLink({ children, to, onNavigate, disabled = false, secondary = false }: { children: ReactNode; to: string; onNavigate?: () => void; disabled?: boolean; secondary?: boolean }) {
@@ -62,34 +69,55 @@ function AuthLink({ children, to, onNavigate, disabled = false, secondary = fals
   return <Link to={to} className={className} onClick={event => { if (!event.metaKey && !event.ctrlKey && !event.shiftKey && event.button === 0) onNavigate?.(); }}>{children}</Link>;
 }
 
-function AuthLayout({ scene, caption, steps, current = 0, children }: {
-  scene: AccountScene; caption: string; steps?: string[]; current?: number; children: ReactNode;
+/** Shared auth canvas: one card owns the brand/controls header and the split scene/form body. */
+function AuthLayout({ siteName, homeHref, scene, caption, steps, current = 0, children }: {
+  siteName: string; homeHref?: string; scene: AccountScene; caption: string; steps?: string[]; current?: number; children: ReactNode;
 }) {
-  return <main className="grid min-w-0 items-stretch gap-6 md:my-auto md:min-h-[30rem] md:grid-cols-[40%_minmax(0,1fr)] md:gap-0 md:rounded-3xl md:border md:border-line md:bg-surface/50 md:shadow-card">
-    <aside className={cn('min-w-0 flex-col justify-center gap-5 md:flex md:rounded-s-3xl md:bg-primary-soft/70 md:py-8', !steps && 'hidden')}>
-      <div className="hidden md:block"><AccountArtwork scene={scene} /></div>
-      {steps ? <ol aria-label={caption} className="flex flex-wrap items-center gap-x-4 gap-y-2 md:flex-col md:items-start md:gap-4 md:self-center">
-        {steps.map((label, index) => <li key={label} aria-current={index === current ? 'step' : undefined}
-          className={cn('flex items-center gap-2 text-sm md:gap-3 md:text-base', index === current ? 'font-medium text-ink' : 'text-muted')}>
-          <span aria-hidden="true" className={cn('flex size-6 shrink-0 items-center justify-center rounded-full border text-sm tabular-nums',
-            index < current ? 'border-primary-line bg-surface text-accent' : index === current ? 'border-accent bg-accent text-on-primary' : 'border-line-strong')}>
-            {index < current ? <Check size={14} /> : index + 1}
-          </span>{label}
-        </li>)}
-      </ol> : <p className="text-center text-base font-medium text-muted">{caption}</p>}
-    </aside>
-    <div className="flex min-w-0 flex-col justify-center md:p-8 lg:px-12 lg:py-10">
-      {children}
+  return <main className="relative flex w-full min-w-0 flex-col gap-7 md:gap-0 md:overflow-hidden md:rounded-3xl md:border md:border-line md:bg-surface/50 md:shadow-card">
+    <header className="flex min-w-0 items-center justify-between gap-4 md:absolute md:inset-x-0 md:top-0 md:z-20 md:px-6 md:py-4">
+      <div className="flow-brand min-w-0 text-xl font-medium text-ink">
+        {homeHref
+          ? <a href={homeHref} aria-label={siteName} className="block rounded-lg focus-visible:ring-2 focus-visible:ring-focus"><BrandLockup name={siteName} size={32} /></a>
+          : <BrandLockup name={siteName} size={32} />}
+      </div>
+      <ClientControls />
+    </header>
+    <div className="grid min-w-0 items-stretch gap-6 md:min-h-[min(48rem,66dvh)] md:grid-cols-[40%_minmax(0,1fr)] md:gap-0">
+      <aside className={cn('min-w-0 flex-col justify-center gap-5 md:flex md:bg-primary-soft/70 md:pb-8 md:pt-24', !steps && 'hidden')}>
+        <div className="hidden md:block"><AccountArtwork scene={scene} /></div>
+        {steps ? <ol aria-label={caption} className="flex flex-wrap items-center gap-x-4 gap-y-2 md:flex-col md:items-start md:gap-4 md:self-center">
+          {steps.map((label, index) => <li key={label} aria-current={index === current ? 'step' : undefined}
+            className={cn('flex items-center gap-2 text-sm md:gap-3 md:text-base', index === current ? 'font-medium text-ink' : 'text-muted')}>
+            <span aria-hidden="true" className={cn('flex size-6 shrink-0 items-center justify-center rounded-full border text-sm tabular-nums',
+              index < current ? 'border-primary-line bg-surface text-accent' : index === current ? 'border-accent bg-accent text-on-primary' : 'border-line-strong')}>
+              {index < current ? <Check size={14} /> : index + 1}
+            </span>{label}
+          </li>)}
+        </ol> : caption ? <p className="text-center text-base font-medium text-muted">{caption}</p> : null}
+      </aside>
+      <div className="flex min-w-0 flex-col justify-center md:px-8 md:pb-8 md:pt-24 lg:px-12 lg:pb-10 lg:pt-24">
+        <div className="mx-auto flex w-full min-w-0 max-w-[26rem] flex-col">
+          {children}
+        </div>
+      </div>
     </div>
   </main>;
 }
 
 function AuthHeading({ title, description, complete = false }: { title: string; description: string; complete?: boolean }) {
-  return <header className="mb-6 flex flex-col gap-2">
+  return <header className="mb-6 flex flex-col items-center gap-2 text-center">
     {complete && <CheckCircle2 size={36} className="mb-2 text-success" aria-hidden="true" />}
     <h1 tabIndex={-1} className="text-2xl font-semibold text-ink outline-none [overflow-wrap:anywhere]">{title}</h1>
     {description && <p role={complete ? 'status' : undefined} className="text-base leading-relaxed text-muted">{description}</p>}
   </header>;
+}
+
+/** Closed-flow notice: a branded, centered status tile instead of an inert gray strip. */
+function ClosedNotice({ icon, message }: { icon: ReactNode; message: string }) {
+  return <div role="status" className="mb-5 flex flex-col items-center gap-3 rounded-2xl border border-primary-line bg-primary-soft px-5 py-6 text-center shadow-tint">
+    <span className="flex size-11 items-center justify-center rounded-xl border border-primary-line/70 bg-surface text-accent shadow-tint">{icon}</span>
+    <p className="text-sm leading-6 text-ink">{message}</p>
+  </div>;
 }
 
 function passwordErrors(password: string, confirmation: string): Record<string, string> {
@@ -100,7 +128,7 @@ function passwordErrors(password: string, confirmation: string): Record<string, 
   return fields;
 }
 
-function AuthFlow({ administrator = false, web, siteName, onDone, notice }: { administrator?: boolean; web: WebClient; siteName: string; onDone: () => void; notice?: string }) {
+function AuthFlow({ administrator = false, web, siteName, homeHref, onDone, notice }: { administrator?: boolean; web: WebClient; siteName: string; homeHref?: string; onDone: () => void; notice?: string }) {
   useLocale();
   const router = useRouter();
   const location = useRouterState({ select: state => state.location });
@@ -269,7 +297,9 @@ function AuthFlow({ administrator = false, web, siteName, onDone, notice }: { ad
   const steps = registration && !registrationClosed && !complete
     ? [t('填写资料'), ...(policy.data?.email_verification_required ? [t('验证邮箱')] : []), t('完成注册')]
     : recovery && !resetClosed && !complete ? [t('输入邮箱'), t('设置新密码')] : undefined;
-  const caption = registration ? t('注册步骤') : recovery ? t('账户恢复') : administrator ? t('管理控制台') : t('用户工作空间');
+  const caption = registrationClosed ? '' : registration ? t('注册步骤') : recovery ? t('账户恢复') : administrator ? t('管理控制台') : t('用户工作空间');
+  const closedMessage = registrationClosed ? t('注册暂未开放，请联系管理员获取账号。') : resetClosed ? t('本站暂未开放邮件找回密码，请联系管理员协助恢复账号。') : emailLoginClosed ? t('本站暂未开放邮箱验证码登录，请使用账号密码登录。') : t('本站暂未开启注册邮箱验证，无需重发验证邮件。');
+  const ClosedIcon = registrationClosed ? UserRoundX : resetClosed ? KeyRound : emailLoginClosed ? MailX : MailWarning;
   const description = registrationSuccess
     ? successKind === 'verified' ? t('邮箱验证成功，现在可以登录。') : t('账号已创建，现在可以登录。')
     : done ? purpose === 'reset' ? t('密码已更新，旧会话已退出。') : t('邮箱验证成功，现在可以登录。')
@@ -279,15 +309,15 @@ function AuthFlow({ administrator = false, web, siteName, onDone, notice }: { ad
     : mode === 'resend' ? t('输入注册时使用的邮箱，重新获取验证码。')
     : mode === 'email' ? t('输入账号绑定的邮箱，获取登录验证码。')
     : administrator ? t('使用具有管理权限的账号登录。') : t('使用账号或邮箱，继续你的工作。');
-  return <AuthLayout scene={scene} caption={caption} steps={steps} current={challenge ? 1 : 0}>
+  return <AuthLayout siteName={siteName} homeHref={homeHref} scene={scene} caption={caption} steps={steps} current={challenge ? 1 : 0}>
     <AuthHeading title={title} description={closed ? '' : description} complete={complete} />
     {notice && !complete && <p role="status" className="mb-4 rounded-xl bg-primary-soft px-4 py-3 text-sm text-ink">{t(notice)}</p>}
     {bindState && !complete && <BindLoginCard web={web} state={bindState} onDone={onDone} />}
     {complete ? <div className="flex flex-col items-center gap-6">
-      <Link to="/login" replace onClick={beforeNavigation} className={cn(buttonVariants(), 'h-10 w-full')}>{t('返回登录')}<ArrowRight size={17} aria-hidden="true" /></Link>
+      <Link to="/login" replace onClick={beforeNavigation} className={cn(buttonVariants(), 'h-11 w-full')}>{t('返回登录')}<ArrowRight size={17} aria-hidden="true" /></Link>
     </div> : <>
-      {closed ? <p role="status" className="mb-4 rounded-xl border border-line bg-surface-alt p-4 text-sm leading-6 text-muted">{registrationClosed ? t('注册暂未开放，请联系管理员获取账号。') : resetClosed ? t('本站暂未开放邮件找回密码，请联系管理员协助恢复账号。') : emailLoginClosed ? t('本站暂未开放邮箱验证码登录，请使用账号密码登录。') : t('本站暂未开启注册邮箱验证，无需重发验证邮件。')}</p> :
-        <AppForm form={form} requiredMode="optional" className="flex flex-col gap-4" onBlur={blurValidate}>
+      {closed ? <ClosedNotice icon={<ClosedIcon size={22} aria-hidden="true" />} message={closedMessage} /> :
+        <AppForm form={form} requiredMode="optional" className="flex flex-col gap-4 [&_[data-app-field]_input]:h-11 [&_button[aria-pressed]]:h-11" onBlur={blurValidate}>
           {/* Non-field auth errors render through the AppForm summary banner; field-carrying
               errors (duplicate account) surface inline next to their controls. */}
           <fieldset disabled={busy} className="contents">
@@ -315,7 +345,7 @@ function AuthFlow({ administrator = false, web, siteName, onDone, notice }: { ad
             </div>}
             {challenge && <div className="flex items-start gap-3">
               <AppOTPField<AuthValues> name="code" className="flex-1" label={t('邮箱验证码')} />
-              {mode === 'forgot' && <Button type="button" variant="secondary" aria-label={t('发送重置验证码')} className="mt-[calc(var(--font-12)*1.5+var(--space-unit)*12)] h-9 shrink-0 px-2" pending={sendReset.isPending} disabled={retry > 0 || policy.isPending} onClick={requestReset}>{retry > 0 ? t('{{v0}} 秒后重发', { v0: retry }) : t('发送验证码')}</Button>}
+              {mode === 'forgot' && <Button type="button" variant="secondary" aria-label={t('发送重置验证码')} className="mt-[calc(var(--font-12)*1.5+var(--space-unit)*12)] h-12 shrink-0 px-2" pending={sendReset.isPending} disabled={retry > 0 || policy.isPending} onClick={requestReset}>{retry > 0 ? t('{{v0}} 秒后重发', { v0: retry }) : t('发送验证码')}</Button>}
             </div>}
             {challenge && <p className="-mt-1 text-xs leading-5 text-muted">{t('若账号符合条件，验证码将发送至该邮箱。请检查收件箱或垃圾邮件。')}</p>}
             {challenge && purpose === 'reset' && <>
@@ -327,11 +357,11 @@ function AuthFlow({ administrator = false, web, siteName, onDone, notice }: { ad
               <AppField<AuthValues> name="captcha_answer" label={t('图形验证码')} floating={false}>
                 <Input required inputMode="numeric" autoComplete="off" minLength={6} maxLength={6} placeholder={t('6 位数字')} />
               </AppField>
-              <button type="button" aria-label={t('刷新验证码')} disabled={captcha.isFetching} onClick={() => { form.setValue('captcha_answer', ''); void captcha.refetch(); }} className="mt-[calc(var(--font-12)*1.5+var(--space-unit)*6)] flex h-9 items-center justify-center overflow-hidden rounded-lg border border-line bg-surface focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-50">{captcha.data && !captcha.isFetching && <img src={captcha.data.image} alt={t('六位数字验证码，点击刷新')} />}</button>
+              <button type="button" aria-label={t('刷新验证码')} disabled={captcha.isFetching} onClick={() => { form.setValue('captcha_answer', ''); void captcha.refetch(); }} className="mt-[calc(var(--font-12)*1.5+var(--space-unit)*6)] flex h-11 items-center justify-center overflow-hidden rounded-lg border border-line bg-surface focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-50">{captcha.data && !captcha.isFetching && <img src={captcha.data.image} alt={t('六位数字验证码，点击刷新')} />}</button>
             </div>}
             {humanRequired && <HumanCheck widget={humanWidget} required token={humanToken.token} onToken={onHumanToken} resetSignal={humanReset} />}
             {(policy.error || (needsCaptcha && captcha.error)) && <p role="alert" className="text-sm text-danger">{t((policy.error ?? captcha.error)?.message)}</p>}
-            <Button type="submit" className="mt-1 h-10 w-full" pending={submit.isPending} disabled={policy.isPending || humanRequired && !humanToken.token || !!needsCaptcha && (captcha.isFetching || !captcha.data)}>
+            <Button type="submit" className="mt-1 h-11 w-full" pending={submit.isPending} disabled={policy.isPending || humanRequired && !humanToken.token || !!needsCaptcha && (captcha.isFetching || !captcha.data)}>
               {challenge ? purpose === 'reset' ? t('保存新密码') : purpose === 'verify' ? t('确认验证邮箱') : t('验证并登录') : labels[mode]}
               {!submit.isPending && <ArrowRight size={16} aria-hidden="true" />}
             </Button>
@@ -347,8 +377,6 @@ function AuthFlow({ administrator = false, web, siteName, onDone, notice }: { ad
       {mode === 'login' && policy.data?.email_login_enabled && <AuthLink to="/email-login" secondary disabled={busy} onNavigate={beforeNavigation}>
         <Mail size={16} aria-hidden="true" />{t('邮箱验证码登录')}
       </AuthLink>}
-      {mode === 'login' && !administrator && policy.data?.registration_enabled && policy.data?.email_verification_required &&
-        <p className="mt-4 text-center text-sm"><AuthLink to="/resend-verification" disabled={busy} onNavigate={beforeNavigation}>{t('重发验证邮件')}</AuthLink></p>}
       {mode === 'login' && <EnterpriseLoginBlock web={web} />}
     </>}
   </AuthLayout>;
@@ -375,7 +403,7 @@ function BindLoginCard({ web, state, onDone }: { web: WebClient; state: string; 
       setPending(false);
     }
   }
-  return <form onSubmit={submit} className="mb-5 flex flex-col gap-3 rounded-xl border border-primary-line bg-primary-soft p-4 text-start">
+  return <form onSubmit={submit} className="mb-5 flex flex-col gap-3 rounded-xl border border-primary-line bg-primary-soft p-4 text-start [&_button[aria-pressed]]:h-11 [&_input]:h-11">
     <div>
       <strong className="text-sm font-semibold text-ink">{t('绑定企业账号并登录')}</strong>
       <p className="mt-1 text-xs leading-5 text-muted">{t('检测到与你本地账号同邮箱的企业身份。验证该账号的本地密码后即可完成绑定并直接登录。')}</p>
@@ -389,7 +417,7 @@ function BindLoginCard({ web, state, onDone }: { web: WebClient; state: string; 
       <label htmlFor="bind-password" className="text-sm font-medium text-ink">{t('密码')}</label>
       <Input id="bind-password" type="password" required autoComplete="current-password" maxLength={128} value={password} onChange={event => setPassword(event.target.value)} placeholder={t('请输入密码')} />
     </div>
-    <Button type="submit" pending={pending} className="h-10 w-full">{t('绑定并登录')}</Button>
+    <Button type="submit" pending={pending} className="h-11 w-full">{t('绑定并登录')}</Button>
     <p className="text-2xs leading-4 text-muted">{t('绑定邀请 5 分钟内有效。成功后该账号的其他会话将被退出。')}</p>
   </form>;
 }
@@ -421,7 +449,7 @@ function EnterpriseLoginBlock({ web }: { web: WebClient }) {
 }
 
 /** Token flows from the verification and reset mails; the token arrives as a route search parameter. */
-function TokenFlow({ kind, web, onDone }: { kind: 'verify' | 'reset'; web: WebClient; onDone: () => void }) {
+function TokenFlow({ kind, web, siteName, homeHref, onDone }: { kind: 'verify' | 'reset'; web: WebClient; siteName: string; homeHref?: string; onDone: () => void }) {
   useLocale();
   const { token = '' } = useRouteSearch<{ token: string }>();
   const [done, setDone] = useState(false);
@@ -440,36 +468,36 @@ function TokenFlow({ kind, web, onDone }: { kind: 'verify' | 'reset'; web: WebCl
   const title = done ? kind === 'reset' ? t('密码已重置') : t('邮箱验证成功') : kind === 'verify' ? t('验证邮箱') : t('设置新密码');
   const description = done ? kind === 'verify' ? t('邮箱验证成功，现在可以登录。') : t('密码已更新，旧会话已退出。')
     : kind === 'reset' ? t('修改后，所有设备上的旧会话都会退出。') : t('确认后启用账号，再使用密码登录。');
-  return <AuthLayout scene={done ? 'done' : kind === 'reset' ? 'recover' : 'mail'} caption={kind === 'reset' ? t('账户恢复') : t('验证邮箱')}>
+  return <AuthLayout siteName={siteName} homeHref={homeHref} scene={done ? 'done' : kind === 'reset' ? 'recover' : 'mail'} caption={kind === 'reset' ? t('账户恢复') : t('验证邮箱')}>
     <AuthHeading title={title} description={description} complete={done} />
     {done ? <div className="flex flex-col items-center gap-6">
-      <Link to="/login" className={cn(buttonVariants(), 'h-10 w-full')} onClick={onDone}>{t('返回登录')}</Link>
-    </div> : <AppForm form={form} requiredMode="optional" className="flex flex-col gap-4">
+      <Link to="/login" className={cn(buttonVariants(), 'h-11 w-full')} onClick={onDone}>{t('返回登录')}</Link>
+    </div> : <AppForm form={form} requiredMode="optional" className="flex flex-col gap-4 [&_[data-app-field]_input]:h-11 [&_button[aria-pressed]]:h-11">
       {kind === 'reset' && <>
         <AppField name="password" label={t('新密码')} floating={false}><Input type="password" required autoComplete="new-password" maxLength={128} placeholder={t('至少 12 个字符')} /></AppField>
         <AppField name="confirm_password" label={t('确认新密码')} floating={false}><Input type="password" required autoComplete="new-password" maxLength={128} placeholder={t('再次输入新密码')} /></AppField>
       </>}
       {!token && <p role="alert" className="text-sm text-danger">{t('链接缺少凭据，请从最新邮件重新打开。')}</p>}
       {(submit.error || policy.error) && <p role="alert" className="text-sm text-danger">{t((submit.error ?? policy.error)?.message)}</p>}
-      <Button type="submit" className="h-10 w-full" pending={submit.isPending} disabled={policy.isPending || !token}>{kind === 'verify' ? t('确认验证邮箱') : t('保存新密码')}</Button>
+      <Button type="submit" className="h-11 w-full" pending={submit.isPending} disabled={policy.isPending || !token}>{kind === 'verify' ? t('确认验证邮箱') : t('保存新密码')}</Button>
       <p className="text-center text-sm"><AuthLink to="/login" disabled={submit.isPending} onNavigate={onDone}>{t('返回登录')}</AuthLink></p>
     </AppForm>}
   </AuthLayout>;
 }
 
-function MFAFlow({web,onDone}:{web:WebClient;onDone:()=>void}) {
+function MFAFlow({web,siteName,homeHref,onDone}:{web:WebClient;siteName:string;homeHref?:string;onDone:()=>void}) {
  useLocale();
  const [recovery,setRecovery]=useState(false);
  const form=useAppForm({schema:'SecurityCodeInput',defaultValues:{code:''},onSubmit:values=>{verify.mutate(values.code);}});
  const verify=useMutation({mutationFn:(code:string)=>web.verifyMFA(code),onSuccess:()=>{form.reset();onDone();},onError:form.applyServerError});
  const cancel=useMutation({mutationFn:()=>web.cancelMFA(),onSuccess:onDone});
- return <AuthLayout scene="secure" caption={t('双重验证')}>
+ return <AuthLayout siteName={siteName} homeHref={homeHref} scene="secure" caption={t('双重验证')}>
    <AuthHeading title={t('双重验证')} description={t('登录凭据已验证，请在 5 分钟内完成双重验证。')} />
-   <AppForm form={form}>
+   <AppForm form={form} className="[&_[data-app-field]_input]:h-11">
      {recovery
        ? <AppField name="code" label={t('恢复码')} floating={false}><Input required minLength={20} maxLength={20} autoComplete="off" placeholder={t('请输入恢复码')} /></AppField>
        : <AppOTPField name="code" label={t('身份验证器验证码')} />}
-     <Button type="submit" className="h-10" pending={verify.isPending}>{t('验证并登录')}</Button>
+     <Button type="submit" className="h-11" pending={verify.isPending}>{t('验证并登录')}</Button>
      <div className="flex flex-wrap items-center justify-between gap-2">
        <Button type="button" variant="link" disabled={verify.isPending || cancel.isPending}
          onClick={() => { setRecovery(value => !value); form.reset(); }}>{recovery ? t('使用身份验证器') : t('使用恢复码')}</Button>

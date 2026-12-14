@@ -4,10 +4,12 @@ import { defineMessages, t, useLocale } from '../i18n';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { Building2, Save } from 'lucide-react';
+import { Boxes, Building2, Globe, Image as ImageIcon, KeyRound, Mail, Save, ScrollText, ShieldCheck, UserPlus, Wrench, type LucideIcon } from 'lucide-react';
 import { invalidateAfter } from '../queries';
 import { BrandingPanel } from '../branding-panel';
-import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Modal, SimpleSelect, Switch, Tabs, Textarea, useMessage, selectOptions } from '@unicore/ui';
+import { Button, FormActionsBar, FormGrid, FormSection, Input, Modal, SimpleSelect, Switch, Tabs, Textarea, useMessage, selectOptions } from '@unicore/ui';
+import { FormPageShell } from '../components/page-shells';
+import { routes } from '../routes';
 import { cn } from '@unicore/ui/cn';
 import { AppField, AppForm, useAppForm } from '@unicore/form';
 import { useRouteSearch, type PageProps } from '../router';
@@ -17,6 +19,7 @@ import type { AppClient, Bootstrap, OIDCCheckInfo, SettingPatch, Settings, WebCl
 type SettingEntry = Settings['items'][number];
 
 const groupNames: Record<string, string> = defineMessages({ site: '站点信息', maintenance: '维护模式', registration: '注册设置', admin: '后台入口', protection: '站点防护', security: '安全', mail: '邮件服务', oidc: '企业登录（OIDC）', logging: '日志保留' });
+const groupIcons: Record<string, LucideIcon> = { site: Globe, maintenance: Wrench, registration: UserPlus, admin: KeyRound, protection: ShieldCheck, security: ShieldCheck, mail: Mail, oidc: Building2, logging: ScrollText, branding: ImageIcon };
 const baseSections = defineMessages([
   { id: 'site', label: '基础信息', groups: ['site'] },
   { id: 'branding', label: '品牌图片', groups: [] },
@@ -30,18 +33,24 @@ const baseSections = defineMessages([
 export function AdminMailSettingsPage({ client, metadata, refresh, page }: PageProps) {
   useLocale();
   if (!client.settings || !client.patchSettings) return null;
-  return <AdminSettings section={page === 'mail' ? 'mail' : page === 'account-policy' ? 'security' : 'base'} client={client} metadata={metadata} onSaved={refresh} />;
+  const section = page === 'mail' ? 'mail' : page === 'account-policy' ? 'security' : 'base';
+  const fact = section === 'mail' ? routes.mail : section === 'security' ? routes['account-policy'] : routes.site;
+  const FactIcon = fact.icon;
+  return <AdminSettings section={section} title={t(fact.title)} pageDescription={t(fact.description)} icon={<FactIcon size={20} aria-hidden="true" />} client={client} metadata={metadata} onSaved={refresh} />;
 }
 
 type AdminSettingsProps = {
   section: 'base' | 'mail' | 'security';
+  title: string;
+  pageDescription: string;
+  icon: ReactNode;
   client: AppClient;
   metadata: Bootstrap;
   onSaved: () => void;
 };
 
 /** Persistent instance settings: drafts survive tab switches, saves patch only the visible section. */
-function AdminSettings({ section = 'base', client, metadata, onSaved }: AdminSettingsProps) {
+function AdminSettings({ section = 'base', title, pageDescription, icon, client, metadata, onSaved }: AdminSettingsProps) {
   const locale = useLocale();
   const message = useMessage();
   const navigate = useNavigate();
@@ -66,11 +75,8 @@ function AdminSettings({ section = 'base', client, metadata, onSaved }: AdminSet
       }
     },
   });
-  if (query.isPending) return <Card><CardContent className="py-10 text-center text-sm text-muted" role="status">{t('正在读取设置…')}</CardContent></Card>;
-  if (query.isError) return <Card><CardContent className="flex flex-col items-center gap-2 py-10 text-center" role="alert">
-    <p className="text-sm text-muted">{t(query.error.message)}</p>
-    <Button variant="secondary" onClick={() => void query.refetch()}>{t('重试')}</Button>
-  </CardContent></Card>;
+  if (query.isPending) return <FormPageShell title={title} description={pageDescription} icon={icon} width="wide" pending />;
+  if (query.isError) return <FormPageShell title={title} description={pageDescription} icon={icon} width="wide" error={query.error} onRetry={() => void query.refetch()} />;
   const registered = query.data.groups ?? [];
   const businessSections = registered.map(group => ({ id: group.id, label: locale === 'en' ? group.label_en : group.label, groups: [group.id] }));
   const groupLabel = (group: string) => { const definition = registered.find(item => item.id === group); return definition ? locale === 'en' ? definition.label_en : definition.label : t(groupNames[group] ?? group); };
@@ -81,14 +87,21 @@ function AdminSettings({ section = 'base', client, metadata, onSaved }: AdminSet
   const active = available.find(item => item.id === tab) ?? available[0];
   const groups = active.groups;
   const businessGroup = registered.find(group => group.id === active.id);
-  const activeLabel = businessGroup ? active.label : t(active.label);
-  const description = businessGroup ? locale === 'en' ? businessGroup.description_en : businessGroup.description : '';
+  const groupDescription = businessGroup ? locale === 'en' ? businessGroup.description_en : businessGroup.description : undefined;
   const changes = Object.entries(draft)
     .filter(([key]) => query.data.items.some(item => item.key === key && groups.includes(item.group)))
     .map(([key, value]) => ({ key, value, ...(cleared.includes(key) ? { clear: true } : {}) }));
   const dirty = (group: string) => query.data.items.some(item => item.group === group && item.key in draft);
   const plainSection = active.id !== 'branding';
-  return <div className="flex flex-col gap-4">
+  const footer = plainSection ? <FormActionsBar
+    className="sticky bottom-0 z-10 border-t border-line-strong bg-surface/95 px-3 py-3 backdrop-blur-sm"
+    hint={changes.length ? t('有未保存的更改') : undefined}>
+    <Button pending={save.isPending} disabled={save.isPending || !changes.length} onClick={() => save.mutate({ changes })}>
+      {!save.isPending && <Save size={14} aria-hidden="true" />}{t('保存设置')}
+    </Button>
+  </FormActionsBar> : undefined;
+  return <FormPageShell title={title} description={pageDescription} icon={icon} width="wide" footer={footer}
+    banner={client.web && section === 'mail' ? <MailTest web={client.web} canWrite dirty={dirty('mail')} revision={query.dataUpdatedAt} /> : undefined}>
     {section === 'base' && <Tabs
       id="instance-settings"
       label={t('设置分组')}
@@ -96,64 +109,57 @@ function AdminSettings({ section = 'base', client, metadata, onSaved }: AdminSet
       value={active.id}
       onChange={id => { save.reset(); void navigate({ to: '/site', search: { tab: id }, replace: true }); }}
     />}
-    {client.branding && client.updateBranding && <div role="tabpanel" id="instance-settings-panel-branding" aria-labelledby="instance-settings-tab-branding" hidden={active.id !== 'branding'}>
+    {section === 'base' && client.branding && client.updateBranding && <div role="tabpanel" id="instance-settings-panel-branding" aria-labelledby="instance-settings-tab-branding" hidden={active.id !== 'branding'}>
       <BrandingPanel client={client} canWrite onSaved={onSaved} siteName={metadata.site_name} />
     </div>}
-    {plainSection && <Card>
-      <CardHeader className="flex-row items-start justify-between gap-3">
-        <div>
-          <CardTitle>{activeLabel}</CardTitle>
-          <CardDescription>{description || t('配置保存在服务器，统一应用于整个实例')}</CardDescription>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <Badge className="max-sm:hidden">{t('持久化')}</Badge>
-          <Button pending={save.isPending} disabled={save.isPending || !changes.length} onClick={() => save.mutate({ changes })}>
-            {!save.isPending && <Save size={14} aria-hidden="true" />}{t('保存设置')}
-          </Button>
-        </div>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        {groups.map(group => <fieldset key={group} className="flex flex-col gap-3 rounded-lg border border-line p-3" disabled={save.isPending}>
-          <legend className="px-1 text-sm font-semibold text-ink">{groupLabel(group)}</legend>
-          {group === 'protection' && <p className="text-xs text-muted">{t('人机验证与找回密码面向整个站点；开启邮件找回密码前，请先在邮件设置完成 SMTP 测试。')}</p>}
-          {group === 'mail' && <p className="text-xs text-muted">{t('STARTTLS 使用端口 587，SSL/TLS（隐式 TLS）使用端口 465，明文仅允许本机（25）；切换加密方式会自动填入常用端口，可再手动修改。保存后点击下方“发送测试”验证连接。')}</p>}
-          {group === 'oidc' && <p className="text-xs text-muted">{t('支持授权码 + PKCE；保存后在本页检查连接，再完成一次实际登录。')}</p>}
-          {group === 'logging' && <p className="text-xs text-muted">{t('作用于数据目录 logs 内的本程序日志；桌面与单机版通过部署配置调整，站点日志在操作日志页查看。')}</p>}
-          <div className="grid gap-x-5 gap-y-4 md:grid-cols-2">
-            {query.data.items.filter(item => item.group === group && !HUMAN_CHECK_KEYS.includes(item.key)).map(entry => <SettingField key={entry.key} entry={entry} draft={draft} cleared={cleared}
-              onValue={(key, value) => {
-                setDraft(current => {
-                  const next = { ...current, [key]: value };
-                  // Switching the SMTP encryption pre-fills its well-known port, but never overrides a custom one.
-                  if (key === 'mail.tls') {
-                    const suggested = { starttls: '587', tls: '465', plain: '25' }[value] ?? '';
-                    const saved = query.data.items.find(item => item.key === 'mail.port')?.value ?? '';
-                    if (suggested && ['', '25', '465', '587'].includes(next['mail.port'] ?? saved)) next['mail.port'] = suggested;
-                  }
-                  return next;
-                });
-                setCleared(current => current.filter(item => item !== key));
-              }}
-              onClear={key => {
-                setDraft(current => ({ ...current, [key]: '' }));
-                setCleared(current => current.includes(key) ? current : [...current, key]);
-              }} />)}
-          </div>
-        </fieldset>)}
-        {section === 'base' && active.id === 'security' && <HumanCheckPanel
-          draft={draft}
-          entries={query.data.items}
-          onValue={(key, value) => { setDraft(current => ({ ...current, [key]: value })); setCleared(current => current.filter(item => item !== key)); }}
-          onRevert={key => setDraft(current => Object.fromEntries(Object.entries(current).filter(([item]) => item !== key)))}
-        />}
-      </CardContent>
-    </Card>}
-    {client.web && section === 'mail' && <MailTest web={client.web} canWrite dirty={dirty('mail')} revision={query.dataUpdatedAt} />}
+    {plainSection && <>
+      <div className="flex min-w-0 flex-col gap-6">
+        {groups.map(group => {
+          const GroupIcon = groupIcons[group] ?? Boxes;
+          return <FormSection key={group} layout="card" title={groupLabel(group)} icon={<GroupIcon size={17} aria-hidden="true" />}
+            description={active.id === group ? groupDescription : undefined}
+            contentClassName="flex min-w-0 flex-col gap-4">
+            {group === 'protection' && <p className="text-xs text-muted">{t('人机验证与找回密码面向整个站点；开启邮件找回密码前，请先在邮件设置完成 SMTP 测试。')}</p>}
+            {group === 'mail' && <p className="text-xs text-muted">{t('STARTTLS 使用端口 587，SSL/TLS（隐式 TLS）使用端口 465，明文仅允许本机（25）；切换加密方式会自动填入常用端口，可再手动修改。保存后点击下方“发送测试”验证连接。')}</p>}
+            {group === 'oidc' && <p className="text-xs text-muted">{t('支持授权码 + PKCE；保存后在本页检查连接，再完成一次实际登录。')}</p>}
+            {group === 'logging' && <p className="text-xs text-muted">{t('作用于数据目录 logs 内的本程序日志；桌面与单机版通过部署配置调整，站点日志在操作日志页查看。')}</p>}
+            <fieldset aria-label={groupLabel(group)} className="contents" disabled={save.isPending}>
+              <FormGrid columns={3}>
+                {query.data.items.filter(item => item.group === group && !HUMAN_CHECK_KEYS.includes(item.key)).map(entry => <SettingField key={entry.key} entry={entry} draft={draft} cleared={cleared}
+                onValue={(key, value) => {
+                  setDraft(current => {
+                    const next = { ...current, [key]: value };
+                    // Switching the SMTP encryption pre-fills its well-known port, but never overrides a custom one.
+                    if (key === 'mail.tls') {
+                      const suggested = { starttls: '587', tls: '465', plain: '25' }[value] ?? '';
+                      const saved = query.data.items.find(item => item.key === 'mail.port')?.value ?? '';
+                      if (suggested && ['', '25', '465', '587'].includes(next['mail.port'] ?? saved)) next['mail.port'] = suggested;
+                    }
+                    return next;
+                  });
+                  setCleared(current => current.filter(item => item !== key));
+                }}
+                onClear={key => {
+                  setDraft(current => ({ ...current, [key]: '' }));
+                  setCleared(current => current.includes(key) ? current : [...current, key]);
+                }} />)}
+              </FormGrid>
+            </fieldset>
+          </FormSection>;
+        })}
+      </div>
+      {section === 'base' && active.id === 'security' && <HumanCheckPanel
+        draft={draft}
+        entries={query.data.items}
+        onValue={(key, value) => { setDraft(current => ({ ...current, [key]: value })); setCleared(current => current.filter(item => item !== key)); }}
+        onRevert={key => setDraft(current => Object.fromEntries(Object.entries(current).filter(([item]) => item !== key)))}
+      />}
+    </>}
     {/* No remount key: a background settings refetch after saving must not
         orphan an in-flight connection check and drop its endpoint result. The
         info query below already refetches through its revision-scoped key. */}
     {client.web && active.id === 'oidc' && <OidcConnection web={client.web} dirty={dirty('oidc')} revision={query.dataUpdatedAt} />}
-  </div>;
+  </FormPageShell>;
 }
 
 const HUMAN_CHECK_KEYS = ['security.human_check_enabled', 'security.human_check_provider', 'security.turnstile_site_key', 'security.turnstile_secret_key', 'security.tencent_captcha_app_id', 'security.tencent_captcha_app_secret_key', 'security.tencent_captcha_secret_id', 'security.tencent_captcha_secret_key', 'security.tencent_captcha_region', 'security.aliyun_captcha_access_key_id', 'security.aliyun_captcha_access_key_secret', 'security.aliyun_captcha_scene_id', 'security.aliyun_captcha_region'];
@@ -161,7 +167,7 @@ const HUMAN_CHECK_KEYS = ['security.human_check_enabled', 'security.human_check_
 const HUMAN_CHECK_PROVIDERS = defineMessages([['turnstile', 'Cloudflare Turnstile'], ['tencent', '腾讯天御验证码'], ['alibaba', '阿里云验证码 2.0']]) as readonly (readonly [string, string])[];
 
 function Segmented({ label, current, options, onChange }: { label: string; current: string; options: readonly (readonly [string, string])[]; onChange: (value: string) => void }) {
-  return <div role="radiogroup" aria-label={label} className="grid auto-cols-fr grid-flow-col gap-1 rounded-lg border border-line bg-surface-alt p-1">
+  return <div role="radiogroup" aria-label={label} className="grid max-w-3xl auto-cols-fr grid-flow-col gap-1 rounded-lg border border-line-strong bg-surface-alt p-1">
     {options.map(([id, name]) => <button key={id} type="button" role="radio" aria-checked={current === id} onClick={() => onChange(id)}
       className={cn('rounded-md px-3 py-1.5 text-sm font-medium transition-colors', current === id ? 'bg-surface text-accent shadow-tint' : 'text-muted hover:text-ink')}>{t(name)}</button>)}
   </div>;
@@ -189,29 +195,25 @@ function HumanCheckPanel({ draft, entries, onValue, onRevert }: {
       value={draft[key] ?? ''} onChange={event => { if (event.target.value) onValue(key, event.target.value); else onRevert(key); }} />;
   };
   const link = (href: string, children: ReactNode) => <a href={href} target="_blank" rel="noopener noreferrer" className="text-accent underline-offset-2 hover:underline">{children}</a>;
-  return <Card>
-    <CardHeader className="flex-row items-start justify-between gap-3">
-      <div>
-        <CardTitle>{t('启用人机验证')}</CardTitle>
-        <CardDescription>{t('开启后登录、注册等入口需要通过人机验证')}</CardDescription>
-      </div>
-      <Switch checked={loginOn} onChange={checked => onValue('security.human_check_enabled', String(checked))} />
-    </CardHeader>
-    {expanded && <CardContent className="flex flex-col gap-5">
+  return <FormSection layout="card" title={t('启用人机验证')} description={t('开启后登录、注册等入口需要通过人机验证')}
+    icon={<ShieldCheck size={17} aria-hidden="true" />}
+    actions={<Switch aria-label={t('启用人机验证')} checked={loginOn} onChange={checked => onValue('security.human_check_enabled', String(checked))} />}
+    contentClassName={expanded ? 'flex flex-col gap-5' : 'hidden'}>
+    {expanded && <>
       <div className="flex flex-col gap-1.5">
         <span className="text-sm font-medium text-ink">{t('验证服务商')}</span>
         <Segmented label={t('验证服务商')} current={provider} options={HUMAN_CHECK_PROVIDERS} onChange={value => onValue('security.human_check_provider', value)} />
       </div>
       {provider === 'turnstile' && <>
-        <div className="flex flex-col gap-1.5">
-          <span className="text-sm font-medium text-ink">{t('站点密钥')}</span>
-          <Input label={t('站点密钥')} placeholder="0x4AAAAAAAA..." value={current('security.turnstile_site_key')} onChange={event => onValue('security.turnstile_site_key', event.target.value)} />
-          <small className="text-xs text-muted">{t('从 Cloudflare Dashboard 获取')} · {link('https://dash.cloudflare.com/?to=/:account/turnstile', t('打开 Turnstile 控制台'))} · {link('https://developers.cloudflare.com/turnstile/', t('查看 Web 接入文档'))}</small>
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <span className="text-sm font-medium text-ink">{t('私密密钥')}</span>
-          {secret('security.turnstile_secret_key', '0x4AAAAAAAA...')}
-          <small className="text-xs text-muted">{t('服务端验证密钥（请保密）')}</small>
+        <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+          <div className="flex flex-col gap-1.5">
+            <Input label={t('站点密钥')} placeholder="0x4AAAAAAAA..." value={current('security.turnstile_site_key')} onChange={event => onValue('security.turnstile_site_key', event.target.value)} />
+            <small className="text-xs text-muted">{t('从 Cloudflare Dashboard 获取')} · {link('https://dash.cloudflare.com/?to=/:account/turnstile', t('打开 Turnstile 控制台'))} · {link('https://developers.cloudflare.com/turnstile/', t('查看 Web 接入文档'))}</small>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            {secret('security.turnstile_secret_key', '0x4AAAAAAAA...')}
+            <small className="text-xs text-muted">{t('服务端验证密钥（请保密）')}</small>
+          </div>
         </div>
       </>}
       {provider === 'tencent' && <>
@@ -225,13 +227,11 @@ function HumanCheckPanel({ draft, entries, onValue, onRevert }: {
             <span className="text-sm font-medium text-ink">{t('验证码应用密钥')}</span>
             <small className="text-xs text-muted">{t('CaptchaAppId 与 AppSecretKey 来自验证码控制台的验证管理页面。')}</small>
           </div>
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
             <div className="flex flex-col gap-1.5">
-              <span className="text-sm font-medium text-ink">CaptchaAppId</span>
               <Input label="CaptchaAppId" placeholder="123456789" value={current('security.tencent_captcha_app_id')} onChange={event => onValue('security.tencent_captcha_app_id', event.target.value)} />
             </div>
             <div className="flex flex-col gap-1.5">
-              <span className="text-sm font-medium text-ink">AppSecretKey</span>
               {secret('security.tencent_captcha_app_secret_key', t('留空以保留当前值'))}
               <small className="text-xs text-muted">{t('启用前必须填写此项。')}</small>
             </div>
@@ -242,14 +242,12 @@ function HumanCheckPanel({ draft, entries, onValue, onRevert }: {
             <span className="text-sm font-medium text-ink">{t('云 API 调用密钥')}</span>
             <small className="text-xs text-muted">{t('SecretId 与 SecretKey 用于服务端调用 DescribeCaptchaResult 接口。')}</small>
           </div>
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
             <div className="flex flex-col gap-1.5">
-              <span className="text-sm font-medium text-ink">{t('腾讯云 SecretId')}</span>
               {secret('security.tencent_captcha_secret_id', t('留空以保留当前值'))}
               <small className="text-xs text-muted">{t('启用前必须填写此项。')}</small>
             </div>
             <div className="flex flex-col gap-1.5">
-              <span className="text-sm font-medium text-ink">{t('腾讯云 SecretKey')}</span>
               {secret('security.tencent_captcha_secret_key', t('留空以保留当前值'))}
               <small className="text-xs text-muted">{t('启用前必须填写此项。')}</small>
             </div>
@@ -259,39 +257,35 @@ function HumanCheckPanel({ draft, entries, onValue, onRevert }: {
         </div>
       </>}
       {provider === 'alibaba' && <>
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
           <div className="flex flex-col gap-1.5">
             <span className="text-sm font-medium text-ink">{t('服务地域')}</span>
             <Segmented label={t('服务地域')} current={current('security.aliyun_captcha_region') || 'cn-shanghai'} options={[['cn-shanghai', t('中国内地')], ['ap-southeast-1', t('新加坡')]]} onChange={value => onValue('security.aliyun_captcha_region', value)} />
             <small className="text-xs text-muted">{t('决定前端接入区域与服务端接入点，需与阿里云验证码实例所属地域一致。')}</small>
           </div>
           <div className="flex flex-col gap-1.5">
-            <span className="text-sm font-medium text-ink">{t('身份标（prefix）')}</span>
-            <Input label="Prefix" placeholder="14xxxxxx" value={current('security.aliyun_captcha_prefix') || ''} onChange={event => onValue('security.aliyun_captcha_prefix', event.target.value)} />
+            <Input label={t('身份标（prefix）')} placeholder="14xxxxxx" value={current('security.aliyun_captcha_prefix') || ''} onChange={event => onValue('security.aliyun_captcha_prefix', event.target.value)} />
             <small className="text-xs text-muted">{t('在控制台概览页实例基本信息中获取')}</small>
           </div>
         </div>
         <div className="flex flex-col gap-1.5">
-          <span className="text-sm font-medium text-ink">{t('场景 ID')}</span>
-          <Input label="SceneId" placeholder="1cxxxxxx" value={current('security.aliyun_captcha_scene_id')} onChange={event => onValue('security.aliyun_captcha_scene_id', event.target.value)} />
+          <Input label={t('场景 ID')} className="max-w-xl" placeholder="1cxxxxxx" value={current('security.aliyun_captcha_scene_id')} onChange={event => onValue('security.aliyun_captcha_scene_id', event.target.value)} />
           <small className="text-xs text-muted">{t('在阿里云验证码控制台创建验证场景后获取；验证方式（无痕/滑块拼图）在控制台按场景配置。')}</small>
         </div>
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
           <div className="flex flex-col gap-1.5">
-            <span className="text-sm font-medium text-ink">AccessKey ID</span>
             <Input label="AccessKey ID" placeholder="LTAI..." value={current('security.aliyun_captcha_access_key_id')} onChange={event => onValue('security.aliyun_captcha_access_key_id', event.target.value)} />
             <small className="text-xs text-muted">{t('用于服务端验证的阿里云 AccessKey ID，建议使用仅含验证码权限的 RAM 子账号。')}</small>
           </div>
           <div className="flex flex-col gap-1.5">
-            <span className="text-sm font-medium text-ink">AccessKey Secret</span>
             {secret('security.aliyun_captcha_access_key_secret', '••••••••')}
             <small className="text-xs text-muted">{t('服务端验证密钥（请保密）')}</small>
           </div>
         </div>
         <small className="text-xs text-muted">{link('https://captcha2.console.aliyun.com', t('打开验证码控制台'))} · {link('https://ram.console.aliyun.com/manage/ak', t('创建 AccessKey'))} · {link('https://help.aliyun.com/zh/captcha/user-guide/overview-of-captcha-2-0', t('查看 Web 接入文档'))}</small>
       </>}
-    </CardContent>}
-  </Card>;
+    </>}
+  </FormSection>;
 }
 
 /** One registry entry: boolean switch, known selects, sensitive password with explicit clearing. */
@@ -307,7 +301,7 @@ function SettingField({ entry, draft, cleared, onValue, onClear }: {
   const description = locale === 'en' ? entry.description_en : entry.description;
   const current = draft[entry.key] ?? entry.value;
   const id = `setting-${entry.key}`;
-  return <div className={cn("flex min-w-0 flex-col gap-1.5", ['site.footer_html', 'maintenance.message', 'account.email_domains', 'account.nickname_blacklist', 'account.username_blacklist', 'account.password_blacklist', 'account.ip_blacklist'].includes(entry.key) && "md:col-span-2")}>
+  return <div className={cn("flex min-w-0 flex-col gap-1.5", ['site.footer_html', 'maintenance.message', 'account.email_domains', 'account.nickname_blacklist', 'account.username_blacklist', 'account.password_blacklist', 'account.ip_blacklist'].includes(entry.key) && "sm:col-span-2 2xl:col-span-3")}>
     {(entry.value_type === 'boolean' || !!entry.options?.length || ['mail.tls', 'account.email_domain_mode'].includes(entry.key)) && <label htmlFor={id} className="text-sm font-medium text-ink">{label}</label>}
     {entry.options?.length
       ? <SimpleSelect id={id} label={label} value={current} onChange={value => onValue(entry.key, value)} options={entry.options.map(option => ({ value: option.value, label: locale === 'en' ? option.label_en : option.label }))} />
@@ -381,10 +375,16 @@ function MailTest({ web, canWrite, dirty, revision }: { web: WebClient; canWrite
     defaultValues: { recipient: '' },
     onSubmit: values => test.mutate(values.recipient),
   });
-  return <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-surface-alt px-3 py-2.5">
-    <div>
-      <strong className="text-sm text-ink">{policy.data?.mail_ready ? t('SMTP 配置已通过测试') : t('SMTP 配置尚未通过测试')}</strong>
-      <p className="text-xs text-muted">{t('保存邮件配置后，发送一封测试邮件确认连接与模板正常。')}</p>
+  const ready = !!policy.data?.mail_ready;
+  return <div className={cn('flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3', ready ? 'border-success-line bg-success-soft' : 'border-warning-line bg-warning-soft')}>
+    <div className="flex min-w-0 items-start gap-3">
+      <span className={cn('mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg border bg-surface shadow-tint', ready ? 'border-success-line text-success' : 'border-warning-line text-warning')}>
+        <Mail size={16} aria-hidden="true" />
+      </span>
+      <div className="min-w-0">
+        <strong className="text-sm text-ink">{ready ? t('SMTP 配置已通过测试') : t('SMTP 配置尚未通过测试')}</strong>
+        <p className="text-xs text-muted">{t('保存邮件配置后，发送一封测试邮件确认连接与模板正常。')}</p>
+      </div>
     </div>
     <Button variant="secondary" disabled={!canWrite || dirty} onClick={() => { test.reset(); form.reset({ recipient: '' }); setOpen(true); }}>{t('发送测试')}</Button>
     {dirty && <p className="w-full text-xs text-muted">{t('请先保存设置。')}</p>}
@@ -411,27 +411,23 @@ function OidcConnection({ web, dirty, revision }: { web: WebClient; dirty: boole
     mutationFn: () => web.oidcCheck(),
     onSuccess: result => { setEndpoints(result); message.success(t('发现文档及端点检查通过，请继续验证实际登录。')); },
   });
-  return <Card>
-    <CardHeader>
-      <CardTitle><Building2 size={18} className="text-accent" aria-hidden="true" />{t('企业身份服务检查')}</CardTitle>
-      <CardDescription>{t('在身份服务中登记以下固定回调地址。')}</CardDescription>
-    </CardHeader>
-    <CardContent className="flex flex-col gap-2">
-      {info.data && <code className="oidc-callback block overflow-x-auto rounded-md bg-surface-alt px-3 py-2 font-mono text-xs text-ink">{info.data.callback_url}</code>}
-      {info.error && <p role="alert" className="text-sm text-danger">{t(info.error.message)}</p>}
-      <p className="text-xs text-muted">{t('保存配置后检查发现文档与端点。此检查不验证 Client Secret；请完成一次实际登录以确认接入。始终保留本地管理员账号。')}</p>
-      <div className="flex items-center gap-3">
-        <Button variant="secondary" disabled={dirty || check.isPending} pending={check.isPending} onClick={() => check.mutate()}>{t('检查已保存的连接')}</Button>
-        {dirty && <p className="text-xs text-muted">{t('请先保存设置。')}</p>}
-      </div>
-      {endpoints && <dl className="flex flex-col gap-1 rounded-md border border-line bg-surface-alt p-3 text-xs" aria-label={t('生效端点')}>
-        {([[t('授权端点'), endpoints.authorization_url], [t('令牌端点'), endpoints.token_url], [t('userinfo 端点'), endpoints.userinfo_url], ['JWKS', endpoints.jwks_url]] as const).map(([name, value]) => (
-          <div key={name} className="flex gap-2">
-            <dt className="w-28 shrink-0 text-muted">{name}</dt>
-            <dd className="min-w-0 flex-1 truncate font-mono text-ink">{value || '—'}</dd>
-          </div>
-        ))}
-      </dl>}
-    </CardContent>
-  </Card>;
+  return <FormSection layout="card" title={t('企业身份服务检查')}
+    icon={<Building2 size={17} aria-hidden="true" />}
+    description={t('在身份服务中登记以下固定回调地址。')} contentClassName="flex flex-col gap-2">
+    {info.data && <code className="oidc-callback block overflow-x-auto rounded-md bg-surface-alt px-3 py-2 font-mono text-xs text-ink">{info.data.callback_url}</code>}
+    {info.error && <p role="alert" className="text-sm text-danger">{t(info.error.message)}</p>}
+    <p className="text-xs text-muted">{t('保存配置后检查发现文档与端点。此检查不验证 Client Secret；请完成一次实际登录以确认接入。始终保留本地管理员账号。')}</p>
+    <div className="flex items-center gap-3">
+      <Button variant="secondary" disabled={dirty || check.isPending} pending={check.isPending} onClick={() => check.mutate()}>{t('检查已保存的连接')}</Button>
+      {dirty && <p className="text-xs text-muted">{t('请先保存设置。')}</p>}
+    </div>
+    {endpoints && <dl className="flex flex-col gap-1 rounded-md border border-line bg-surface-alt p-3 text-xs" aria-label={t('生效端点')}>
+      {([[t('授权端点'), endpoints.authorization_url], [t('令牌端点'), endpoints.token_url], [t('userinfo 端点'), endpoints.userinfo_url], ['JWKS', endpoints.jwks_url]] as const).map(([name, value]) => (
+        <div key={name} className="flex gap-2">
+          <dt className="w-28 shrink-0 text-muted">{name}</dt>
+          <dd className="min-w-0 flex-1 truncate font-mono text-ink">{value || '—'}</dd>
+        </div>
+      ))}
+    </dl>}
+  </FormSection>;
 }

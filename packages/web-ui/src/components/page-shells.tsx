@@ -83,7 +83,9 @@ export type FormPageShellProps = {
   title: ReactNode;
   description?: ReactNode;
   actions?: ReactNode;
-  /** Defaults to `form` (max-w-5xl) so forms never stretch edge-to-edge on ultra-wide monitors. */
+  /** Decorative identity mark beside the page heading; must be aria-hidden. */
+  icon?: ReactNode;
+  /** Defaults to `form` (max-w-5xl); settings pages pass `wide` to use a centered 96rem canvas. */
   width?: PageContainerProps['width'];
   pending?: boolean;
   error?: { message: string } | null;
@@ -103,6 +105,7 @@ export function FormPageShell({
   title,
   description,
   actions,
+  icon,
   width = 'form',
   pending = false,
   error,
@@ -147,7 +150,7 @@ export function FormPageShell({
               </div>}
         </ControlLabelProvider>;
   return <PageContainer width={width} gap="md" className={cn(className)} data-shell="form-page">
-    <PageHeader title={title} description={description} actions={actions} />
+    <PageHeader title={title} description={description} actions={actions} icon={icon} />
     {body}
   </PageContainer>;
 }

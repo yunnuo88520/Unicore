@@ -8,9 +8,13 @@
  * makes mobile browsers shrink-to-fit and lock a wrong zoom for the whole
  * document (layout viewport 574x1243 inside a 375x812 screen), which leaves
  * lower page content — dialogs, action footers — permanently unreachable.
- * Clip horizontal overflow at the root so scrollWidth never exceeds the
- * device width; clip (unlike hidden) keeps sticky headers working. */
-html, body { overflow-x: clip; }
+ * Clip horizontal overflow on the body so scrollWidth stays at the device
+ * width; clip (unlike hidden) keeps sticky headers working. The root stays
+ * visible: a clipped root makes Radix Popper mis-measure menu collision space
+ * once the page scrolls, flipping the account menu above the viewport where
+ * its last item ends up under the pointer. */
+html { overflow-x: visible; }
+body { overflow-x: clip; }
 
 .app-shell {
   --shell-titlebar-height: 0px;
@@ -57,7 +61,6 @@ html, body { overflow-x: clip; }
 :root[data-layout=compact] .topbar { height: 60px; }
 :root[data-content=full] .main-content { max-inline-size: none; }
 :root[data-content=centered] .main-content { max-inline-size: var(--content-max); }
-.main-content.settings-content { max-inline-size: min(var(--content-max), 64rem); }
 :root[data-sidebar=inset] .app-shell > .sidebar { background: var(--workspace-background); border-color: transparent; box-shadow: none; }
 :root[data-sidebar=floating] .app-shell { --shell-sidebar-gap: 28px; }
 :root[data-sidebar=floating] .app-shell > .sidebar {

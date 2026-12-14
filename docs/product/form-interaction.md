@@ -28,6 +28,8 @@
 
 实体新增/编辑使用 `FormDrawer` + `AppForm layout="panel"`。抽屉固定标题区，`AppFormBody` 独立滚动、字段间隔 16px，`AppFormFooter` 固定操作；业务页不自拼 `overflow-y-auto`、sticky footer 或抽屉尺寸。字段默认单列，不为短表单额外套分组标题和分隔线。仅语义相关、都较短且没有长帮助文字的字段可在宽屏成对排列，采用 `grid-cols-1 items-start sm:grid-cols-2`，375px 必须回到单列；不得把一侧提示留成另一字段下的大块空白。字段较多时可用 `size="lg"`。确认、查看详情和少量字段的短临时任务继续使用 `Modal`；危险操作使用 `ConfirmDialog`。认证、安装和设置保留各自页面/流程。
 
+系统设置是不进抽屉的页面级配置：页面自带唯一 `PageHeader`（路由图标、标题与说明），正文使用 `FormPageShell`（宽屏 96rem 居中画布）+ `FormSection`（卡片分组）+ `FormGrid` + `FormActionsBar` 并统一 stacked 标签；不再在卡片内重复同名标题或显示“持久化”类内部徽标。分组标题使用浅主色底与强调色图标，卡片以较强边框和轻阴影与画布分层；输入框静止边框需能从画布辨认。分组字段仍包在带 aria-label 的 `fieldset` 中，便于无障碍分组与既有验收；分组表单在 2xl 使用三列、长文本跨列，低于 2xl 保持两列并在移动端回到单列。主保存动作只有一个——基础设置/账户安全/邮件设置放在页面底部操作栏并保持视口内可见，存储/通知/模板继续使用各自卡片或工具栏底部的唯一保存按钮，品牌图片等自带保存动作的子面板不重复。分组选项卡保持单行滚动，不换行或增加第二级 Tab；账户安全与邮件设置是独立路由，不增加页面级选项卡。
+
 ```tsx
 {open && <FormDrawer title={t('新增用户')} onClose={close} pending={save.isPending}>
   <AppForm form={form} layout="panel">

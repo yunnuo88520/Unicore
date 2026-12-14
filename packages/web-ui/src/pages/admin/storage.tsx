@@ -9,7 +9,9 @@ import type { AppClient, StorageClient, StorageLocation, StorageLocationInput } 
 import { defineMessages, t, useLocale } from '../../i18n';
 import { AppField, AppForm, useAppForm } from '@unicore/form';
 import { cn } from '@unicore/ui/cn';
-import { Badge, Button, Card, CardContent, CardFooter, CardHeader, Input, Switch, TabsPrimitive, Textarea, useMessage } from '@unicore/ui';
+import { Badge, Button, Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, Input, Switch, Tabs, Textarea, useMessage } from '@unicore/ui';
+import { FormPageShell } from '../../components/page-shells';
+import { routes } from '../../routes';
 import { useNavigate } from '@tanstack/react-router';
 import { useRouteSearch, type PageProps } from '../../router';
 import { productSlug } from '../../product.gen';
@@ -31,6 +33,7 @@ export function AdminStoragePage({ client, metadata }: PageProps) {
 
 function StoragePanel({ client, storage }: { client: AppClient; storage: StorageClient }) {
   useLocale();
+  const pageIcon = <Cloud size={20} aria-hidden="true" />;
   const message = useMessage();
   const cache = useQueryClient();
   const navigate = useNavigate();
@@ -59,11 +62,8 @@ function StoragePanel({ client, storage }: { client: AppClient; storage: Storage
     },
     onSettled: () => setPending(''),
   });
-  if (locations.isPending) return <Card><CardContent className="py-10 text-center text-sm text-muted" role="status">{t('正在读取存储配置…')}</CardContent></Card>;
-  if (locations.isError) return <Card><CardContent className="flex flex-col items-center gap-2 py-10 text-center" role="alert">
-    <p className="text-sm text-danger">{t(locations.error.message)}</p>
-    <Button variant="secondary" onClick={() => void locations.refetch()}>{t('重试')}</Button>
-  </CardContent></Card>;
+  if (locations.isPending) return <FormPageShell title={t(routes.storage.title)} description={t(routes.storage.description)} icon={pageIcon} width="wide" pending />;
+  if (locations.isError) return <FormPageShell title={t(routes.storage.title)} description={t(routes.storage.description)} icon={pageIcon} width="wide" error={locations.error} onRetry={() => void locations.refetch()} />;
   const active = locations.data.items.find(item => item.id === locations.data.active_id);
   const requested = search.provider ?? '';
   const provider = providers.some(item => item.id === requested) ? requested : active?.provider ?? 'local';
@@ -76,8 +76,9 @@ function StoragePanel({ client, storage }: { client: AppClient; storage: Storage
     <FlaskConical size={15} />{t('测试连接')}
   </Button>;
   const activateControl = item && item.id !== active?.id && <Button type="button" disabled={!item.tested || action.isPending} pending={pending === 'activate'} onClick={() => action.mutate({ kind: 'activate', item })}>{t('设为全局默认')}</Button>;
-  return <div className="flex min-w-0 flex-col gap-5">
-    <Card>
+  const ProviderIcon = providers.find(entry => entry.id === provider)?.icon ?? HardDrive;
+  return <FormPageShell title={t(routes.storage.title)} description={t(routes.storage.description)} icon={pageIcon} width="wide">
+    <Card variant="outlined" className="border-primary-line/60 bg-primary-soft/35">
       <CardContent className="flex flex-wrap items-center gap-2.5 text-sm" aria-label={t('全局默认')}>
         <CheckCircle2 size={17} className="shrink-0 text-success" aria-hidden="true" />
         <span className="text-muted">{t('全局默认')}</span>
@@ -86,19 +87,23 @@ function StoragePanel({ client, storage }: { client: AppClient; storage: Storage
         <span className="w-full text-xs text-muted sm:ms-auto sm:w-auto">{t('用于新上传的文件')}</span>
       </CardContent>
     </Card>
-    <TabsPrimitive.Root value={section} onValueChange={tab => { if (!saving && !action.isPending) change({ tab }); }}>
-      <TabsPrimitive.List aria-label={t('存储设置')} className="mb-5">
-        {sections.map(tab => <TabsPrimitive.Trigger key={tab.id} value={tab.id} disabled={saving || action.isPending}>{t(tab.label)}</TabsPrimitive.Trigger>)}
-      </TabsPrimitive.List>
-      <TabsPrimitive.Content value="config" forceMount hidden={section !== 'config'} className="flex min-w-0 flex-col gap-5 data-[state=inactive]:hidden">
+    <Tabs id="storage-settings" label={t('存储设置')} value={section} items={sections.map(tab => ({ id: tab.id, label: t(tab.label) }))}
+      onChange={tab => { if (!saving && !action.isPending) change({ tab }); }} />
+    <div role="tabpanel" id="storage-settings-panel-config" aria-labelledby="storage-settings-tab-config" data-state={section === 'config' ? 'active' : 'inactive'} className="flex min-w-0 flex-col gap-5 data-[state=inactive]:hidden">
+      <>
         <div role="group" aria-label={t('存储方式')} className="grid grid-cols-3 gap-2 sm:grid-cols-5">
           {providers.map(({ id, label, icon: Icon }) => <button key={id} type="button" aria-pressed={provider === id} disabled={action.isPending || saving} onClick={() => change({ provider: id })}
             className={cn('flex min-h-20 min-w-0 flex-col items-center justify-center gap-2 rounded-xl border px-2 py-3 text-xs transition-colors outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-55', provider === id ? 'border-accent bg-primary-soft text-accent ring-1 ring-accent' : 'border-line bg-surface text-muted hover:bg-surface-hover')}>
             <Icon size={21} aria-hidden="true" /><span className="text-center">{t(label)}</span>
           </button>)}
         </div>
-        <Card>
-          <CardHeader><h2 className="text-md font-semibold">{providerName(provider)}</h2><p className="text-xs text-muted">{provider === 'local' ? t('保存在当前服务器的私有数据目录') : t('连接参数与访问凭据')}</p></CardHeader>
+        <Card variant="outlined" className="overflow-hidden border-line-strong shadow-card">
+          <CardHeader className="border-primary-line/50 bg-primary-soft/70">
+            <div className="flex items-start gap-3">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-primary-line/70 bg-surface text-accent shadow-tint"><ProviderIcon size={17} aria-hidden="true" /></span>
+              <div><CardTitle>{providerName(provider)}</CardTitle><CardDescription className="mt-1">{provider === 'local' ? t('保存在当前服务器的私有数据目录') : t('连接参数与访问凭据')}</CardDescription></div>
+            </div>
+          </CardHeader>
           {provider === 'local' ? <>
             <CardContent className="flex flex-col gap-5 py-5">
               <div className="flex items-center gap-3 border-b border-line pb-5"><HardDrive size={26} className="shrink-0 text-accent" aria-hidden="true" /><div><p className="text-sm font-medium">{t('由应用统一管理文件')}</p><p className="mt-1 text-xs text-muted">{t('文件保持私有，通过授权链接访问。')}</p></div></div>
@@ -114,12 +119,12 @@ function StoragePanel({ client, storage }: { client: AppClient; storage: Storage
           <Button variant="ghost" size="sm" disabled={!item || action.isPending || saving} pending={pending === 'browser'} onClick={() => action.mutate({ kind: 'browser', item })}><Globe size={15} />{t('配置本站跨域')}</Button>
         </div>}
         <p className="text-xs leading-relaxed text-muted">{t('全局同时只有一个生效位置，新文件随当前配置上传。历史文件保留原引用；可在文件管理中进行本地与云端迁移。')}</p>
-      </TabsPrimitive.Content>
-      <TabsPrimitive.Content value="rules" forceMount hidden={section !== 'rules'} className="data-[state=inactive]:hidden">
-        {client.settings && <StoragePolicy client={client} cleanup={<Button type="button" variant="secondary" disabled={action.isPending} pending={pending === 'cleanup'} onClick={() => action.mutate({ kind: 'cleanup' })}><RefreshCw size={14} />{t('执行到期清理')}</Button>} />}
-      </TabsPrimitive.Content>
-    </TabsPrimitive.Root>
-  </div>;
+      </>
+    </div>
+    <div role="tabpanel" id="storage-settings-panel-rules" aria-labelledby="storage-settings-tab-rules" data-state={section === 'rules' ? 'active' : 'inactive'} className="flex min-w-0 flex-col gap-5 data-[state=inactive]:hidden">
+      {client.settings && <StoragePolicy client={client} cleanup={<Button type="button" variant="secondary" disabled={action.isPending} pending={pending === 'cleanup'} onClick={() => action.mutate({ kind: 'cleanup' })}><RefreshCw size={14} />{t('执行到期清理')}</Button>} />}
+    </div>
+  </FormPageShell>;
 }
 
 function LocationEditor({ storage, provider, item, busy, onBusy, onSaved, testControl, activateControl }: {
@@ -157,7 +162,7 @@ function LocationEditor({ storage, provider, item, busy, onBusy, onSaved, testCo
   const pending = busy || form.formState.isSubmitting;
   return <AppForm form={form} aria-label={t('存储配置')} className="flex flex-col">
     <fieldset disabled={pending} className="flex min-w-0 flex-col gap-5 px-4 py-5">
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
         <AppField name="endpoint" label="Endpoint" className="sm:col-span-2"><Input required type="url" readOnly={locked} placeholder={provider === 'cos' ? 'https://bucket-appid.cos.region.myqcloud.com' : t('https://存储 API 地址')} /></AppField>
         <AppField name="bucket" label="Bucket"><Input required readOnly={locked} /></AppField>
         <AppField name="region" label="Region"><Input required={provider === 'oss'} readOnly={locked} placeholder={t('例如 cn-hangzhou')} /></AppField>
@@ -206,8 +211,13 @@ function StoragePolicy({ client, cleanup }: { client: AppClient; cleanup: React.
       max={item.key.endsWith('_ttl') ? 3600 : item.key === 'storage.max_size_mb' ? 65536 : item.key === 'storage.part_size_mb' ? 64 : item.key === 'storage.parallelism' ? 6 : item.key === 'storage.pending_hours' ? 168 : 3650}
       value={value(item.key)} onChange={event => setDraft(current => ({ ...current, [item.key]: event.target.value }))} />
   </div>);
-  return <Card>
-    <CardHeader><h2 className="text-md font-semibold">{t('统一上传规则')}</h2><p className="text-xs leading-relaxed text-muted">{t('适用于所有存储方式，保存后对新上传生效。')}</p></CardHeader>
+  return <Card variant="outlined" className="overflow-hidden border-line-strong shadow-card">
+    <CardHeader className="border-primary-line/50 bg-primary-soft/70">
+      <div className="flex items-start gap-3">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-primary-line/70 bg-surface text-accent shadow-tint"><HardDrive size={17} aria-hidden="true" /></span>
+        <div><CardTitle>{t('统一上传规则')}</CardTitle><CardDescription className="mt-1">{t('适用于所有存储方式，保存后对新上传生效。')}</CardDescription></div>
+      </div>
+    </CardHeader>
     {query.isError ? <CardContent role="alert"><p className="text-sm text-danger">{t(query.error.message)}</p><Button variant="secondary" onClick={() => void query.refetch()}>{t('重试')}</Button></CardContent>
       : query.isPending ? <CardContent role="status" className="text-sm text-muted">{t('正在读取策略…')}</CardContent>
         : <form onSubmit={event => { event.preventDefault(); save.mutate(); }}>
@@ -220,8 +230,8 @@ function StoragePolicy({ client, cleanup }: { client: AppClient; cleanup: React.
               {pathError && <p id="storage-path-error" role="alert" className="text-xs text-danger">{pathError}</p>}
             </div>
             <div className="flex flex-col gap-3 border-b border-line px-4 py-5"><Textarea label={t('允许的文件扩展名')} id="storage-extensions" rows={3} maxLength={16000} value={value('storage.allowed_extensions')} onChange={event => setDraft(current => ({ ...current, 'storage.allowed_extensions': event.target.value }))} /><p className="text-xs text-muted">{t('每行一个扩展名，如 jpg、png、tar.gz，不区分大小写；留空允许所有类型。')}</p></div>
-            <div className="grid gap-4 border-b border-line px-4 py-5 sm:grid-cols-2">{fields(['storage.max_size_mb', 'storage.url_ttl', 'storage.retention_days'])}<p className="self-end text-xs leading-relaxed text-muted">{t('保留天数只作用于新上传的文件。0 表示永久保留；临时访问链接默认 5 分钟失效。')}</p></div>
-            <details className="px-4 py-5"><summary className="cursor-pointer text-sm font-medium">{t('分片上传与自动清理')}</summary><div className="mt-4 grid gap-4 sm:grid-cols-2">{fields(['storage.part_size_mb', 'storage.parallelism', 'storage.upload_ttl', 'storage.pending_hours'])}</div><div className="mt-4 flex flex-wrap items-center justify-between gap-3"><p className="text-xs leading-relaxed text-muted">{t('未完成上传与到期文件由后台定时清理。已签发的云下载链接会在有效期内继续可用。')}</p>{cleanup}</div></details>
+            <div className="grid gap-4 border-b border-line px-4 py-5 sm:grid-cols-2 2xl:grid-cols-3">{fields(['storage.max_size_mb', 'storage.url_ttl', 'storage.retention_days'])}<p className="self-end text-xs leading-relaxed text-muted 2xl:col-span-3">{t('保留天数只作用于新上传的文件。0 表示永久保留；临时访问链接默认 5 分钟失效。')}</p></div>
+            <details className="px-4 py-5"><summary className="cursor-pointer text-sm font-medium">{t('分片上传与自动清理')}</summary><div className="mt-4 grid gap-4 sm:grid-cols-2 2xl:grid-cols-4">{fields(['storage.part_size_mb', 'storage.parallelism', 'storage.upload_ttl', 'storage.pending_hours'])}</div><div className="mt-4 flex flex-wrap items-center justify-between gap-3"><p className="text-xs leading-relaxed text-muted">{t('未完成上传与到期文件由后台定时清理。已签发的云下载链接会在有效期内继续可用。')}</p>{cleanup}</div></details>
             <CardFooter className="flex-wrap justify-end gap-2"><Button type="button" variant="ghost" disabled={!Object.keys(draft).length} onClick={() => { setDraft({}); setPath(''); setPathError(''); }}><RotateCcw size={14} />{t('重置')}</Button><Button type="submit" pending={save.isPending} disabled={!Object.keys(draft).length}><Save size={14} />{t('保存上传规则')}</Button></CardFooter>
           </fieldset>
         </form>}

@@ -242,6 +242,7 @@ function WorkspaceShell() {
 
     const administration = data.identity_realm === 'administrator';
     const settingsLabel = t('基础设置');
+    const PageIcon = routes[page].icon;
     const permitted = canAccess(page, data);
     // Permission denials render as standalone status pages without shell chrome,
     // like the shared error routes. They resolve through the account's landing
@@ -273,7 +274,6 @@ function WorkspaceShell() {
         canvas={page === 'overview' ? 'overview' : 'default'}
         navigationOpen={mobileOpen}
         onNavigationClose={() => setMobileOpen(false)}
-        contentClassName={page === 'site' ? 'settings-content' : ''}
         navigationCollapsed={navCollapsed}
         navigation={<SideNavigation page={page} data={data} client={client} onNavigate={() => setMobileOpen(false)} onAbout={() => { setMobileOpen(false); setAbout(true); }} administration={administration} onOpenAccount={() => openAccount('profile')} onOpenPassword={() => setPasswordOpen(true)} refresh={refresh} />}
         header={<TopBar page={page} data={data} client={client} settingsLabel={settingsLabel} connection={metadata.isSuccess ? 'connected' : metadata.isPending ? 'pending' : 'error'} mobileOpen={mobileOpen} onOpenMobile={() => setMobileOpen(true)} onOpenAccount={() => openAccount('profile')} onOpenPassword={() => setPasswordOpen(true)} refresh={refresh} navToggleVisible={layout !== 'full'} />}
@@ -290,7 +290,7 @@ function WorkspaceShell() {
                 action={<Button onClick={() => void metadata.refetch()}><RotateCcw size={15} />{t('重新连接')}</Button>} />
             : enrollment ? <StateCard tone="pending" icon={<ShieldCheck size={24}/>} title={t('正在打开安全设置')} detail={t('实例要求启用双重验证，请先完成安全设置。')}/>
             : <div className="flex min-w-0 flex-col gap-3">
-                {!pageOwnsHeading(page) && <PageHeader title={t(routes[page].label)} />}
+                {!pageOwnsHeading(page) && <PageHeader icon={<PageIcon size={20} aria-hidden="true" />} title={t(routes[page].label)} description={t(routes[page].description)} />}
                 <Outlet />
               </div>}
       </WorkspaceLayout>

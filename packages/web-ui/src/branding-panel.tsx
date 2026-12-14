@@ -4,6 +4,7 @@
 import { defineMessages, t, useLocale } from './i18n';
 import { useState, useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Image as ImageIcon } from 'lucide-react';
 import type { AppClient, Branding, BrandingInput } from '@unicore/sdk';
 import { BrandLockup, DefaultBrandMark } from './brand';
 import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, RadioGroup, RadioGroupItem, useMessage } from '@unicore/ui';
@@ -43,11 +44,14 @@ export function BrandingPanel({ client, canWrite, onSaved, siteName }: { client:
       onSaved();
     },
   });
-  return <Card>
-    <CardHeader className="flex-row items-start justify-between gap-3">
-      <div>
-        <CardTitle>{t('实例品牌')}</CardTitle>
-        <CardDescription>{t('Logo 最多 500 KB，支持任意尺寸和比例的 PNG/JPEG；站点图标另支持 ICO（16–256 像素）')}</CardDescription>
+  return <Card variant="outlined" className="overflow-hidden border-line-strong shadow-card">
+    <CardHeader className="flex-row flex-wrap items-start justify-between gap-3 border-primary-line/50 bg-primary-soft/70">
+      <div className="flex min-w-0 items-start gap-3">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-primary-line/70 bg-surface text-accent shadow-tint"><ImageIcon size={17} aria-hidden="true" /></span>
+        <div className="min-w-0">
+          <CardTitle>{t('实例品牌')}</CardTitle>
+          <CardDescription className="mt-1">{t('Logo 最多 500 KB，支持任意尺寸和比例的 PNG/JPEG；站点图标另支持 ICO（16–256 像素）')}</CardDescription>
+        </div>
       </div>
       <Badge>{t('全站共用')}</Badge>
     </CardHeader>

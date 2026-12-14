@@ -347,8 +347,6 @@ function AuthFlow({ administrator = false, web, siteName, onDone, notice }: { ad
       {mode === 'login' && policy.data?.email_login_enabled && <AuthLink to="/email-login" secondary disabled={busy} onNavigate={beforeNavigation}>
         <Mail size={16} aria-hidden="true" />{t('邮箱验证码登录')}
       </AuthLink>}
-      {mode === 'login' && !administrator && policy.data?.registration_enabled && policy.data?.email_verification_required &&
-        <p className="mt-4 text-center text-sm"><AuthLink to="/resend-verification" disabled={busy} onNavigate={beforeNavigation}>{t('重发验证邮件')}</AuthLink></p>}
       {mode === 'login' && <EnterpriseLoginBlock web={web} />}
     </>}
   </AuthLayout>;

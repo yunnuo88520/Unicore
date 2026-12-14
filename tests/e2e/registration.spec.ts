@@ -26,7 +26,7 @@ test('registration works without SMTP and exposes independent restrictions',asyn
  const directory=`build/acceptance/auth-layout/${info.project.name}`;await mkdir(directory,{recursive:true});
  await expect(page.getByRole('heading',{name:'登录 Unicore',exact:true})).toBeVisible();await expect(page.locator('.flow-brand')).toBeVisible();
  await page.screenshot({path:`${directory}/login-zh-light.png`,fullPage:true});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
- await expect(page.getByRole('button',{name:'重发验证邮件',exact:true})).toHaveCount(0);await page.getByRole('link',{name:'注册账号',exact:true}).click();
+ await page.getByRole('link',{name:'注册账号',exact:true}).click();
  await page.getByLabel('账号',{exact:true}).fill('newmember');await page.getByLabel('邮箱',{exact:true}).fill('newmember@other.test');await page.getByLabel('密码',{exact:true}).fill('member-password-strong');await page.getByLabel('确认密码',{exact:true}).fill('member-password-strong');await page.getByLabel('手机号',{exact:true}).fill('13800138000');
  await page.screenshot({path:`${directory}/register-zh-light.png`,fullPage:true});
  await page.evaluate(()=>{const key='unicore.preferences.v1';localStorage.setItem(key,JSON.stringify({...JSON.parse(localStorage.getItem(key)||'{}'),locale:'en',theme:'dark'}));window.dispatchEvent(new StorageEvent('storage',{key}));});

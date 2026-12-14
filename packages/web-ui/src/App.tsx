@@ -205,15 +205,7 @@ function WorkspaceShell() {
       const Flow = basename === 'verify-email' ? VerifyEmailPage : basename === 'reset-password' ? ResetPasswordPage : !data.current_user && !knownPath ? NotFoundPage : LoginPage;
       return <PagePropsProvider value={props}>
         <div className="flex min-h-dvh flex-col bg-background">
-          <div className="mx-auto flex w-full max-w-[56rem] flex-1 flex-col gap-7 px-4 py-4 md:px-6 md:py-8">
-            <header className="flex items-center justify-between gap-4">
-              <div className="flow-brand min-w-0 text-xl font-medium text-ink">
-                {publicHome && data.home_enabled
-                  ? <a href="/home" aria-label={data.site_name} className="block rounded-lg focus-visible:ring-2 focus-visible:ring-focus"><BrandLockup name={data.site_name} size={32} /></a>
-                  : <BrandLockup name={data.site_name} size={32} />}
-              </div>
-              <ClientControls />
-            </header>
+          <div className="mx-auto flex w-full max-w-[80rem] flex-1 flex-col px-4 py-4 md:items-center md:justify-center md:px-6 md:py-8">
             <Flow {...props} />
           </div>
           <SiteFooter metadata={data} compact />

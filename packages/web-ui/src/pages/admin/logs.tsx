@@ -9,8 +9,9 @@ import type { AuditLogQuery, AuditLogList, MailJobList, WebClient } from '@unico
 type AuditEntry = AuditLogList['items'][number];
 type MailJob = MailJobList['items'][number];
 import { currentLocale, defineMessages, t, useI18n } from '../../i18n';
-import { Badge, Button, Input, SimpleSelect, Tabs, useMessage } from '@unicore/ui';
+import { Badge, Button, Input, PageContainer, PageHeader, SimpleSelect, Tabs, useMessage } from '@unicore/ui';
 import { DataTable, DataTablePagination, DataTableSortHeader, DataTableToolbar } from '../../components/data-table';
+import { routes } from '../../routes';
 import type { PageProps } from '../../router';
 import { auditActionLabel as actionLabel, auditActorLabel } from './audit-labels';
 
@@ -175,7 +176,9 @@ function LogsPanel({ web }: { web: WebClient }) {
     data: mail.data?.items ?? EMPTY_JOBS,
     getRowId: row => row.id,
   });
-  return <div className="flex flex-col gap-4">
+  return <PageContainer>
+    <PageHeader icon={<ScrollText size={20} aria-hidden="true" />} title={t(routes.logs.title)} description={t(routes.logs.description)} />
+    <div className="flex flex-col gap-4">
     <Tabs id="system-logs" label={t('日志类型')} value={tab} onChange={setTab} items={[{ id: 'audit', label: t('操作日志') }, { id: 'mail', label: t('通知投递') }]} />
     <section role="tabpanel" id={`system-logs-panel-${tab}`} aria-labelledby={`system-logs-tab-${tab}`}>
       {tab === 'audit' ? <div className="flex min-w-0 flex-col gap-4">
@@ -212,5 +215,6 @@ function LogsPanel({ web }: { web: WebClient }) {
               onRetry={() => void mail.refetch()} empty={{ title: t('暂无投递任务') }} />
         </div>}
     </section>
-  </div>;
+    </div>
+  </PageContainer>;
 }

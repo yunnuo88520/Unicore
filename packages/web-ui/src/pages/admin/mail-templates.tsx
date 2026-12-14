@@ -8,8 +8,10 @@ import { Braces, Eye, MailCheck, RotateCcw, Save, Send } from 'lucide-react';
 import type { MailTemplate, MailTemplateInput, MailTemplateTestInput, WebClient } from '@unicore/sdk';
 import { defineMessages, t, useI18n } from '../../i18n';
 import { AppForm, useAppForm } from '@unicore/form';
-import { Alert, Button, Card, CardContent, Input, Label, Modal, Tabs, useMessage } from '@unicore/ui';
+import { Alert, Badge, Button, Card, CardContent, Input, Label, Modal, Tabs, useMessage } from '@unicore/ui';
 import { RichTextEditor, type RichTextHandle } from '@unicore/ui/editor';
+import { FormPageShell } from '../../components/page-shells';
+import { routes } from '../../routes';
 import type { PageProps } from '../../router';
 
 const purposes = defineMessages({ test: '服务测试', verify: '注册验证', login: '登录验证码', reset: '密码重置', notification: '系统通知' });
@@ -18,10 +20,10 @@ const CODE_PURPOSES = ['verify', 'login', 'reset'];
 
 export function AdminMailTemplatesPage({ client, metadata }: PageProps) {
   if (!client.web) return null;
-  return <fieldset className="contents" disabled={!canAction(metadata,'saveMailTemplate')}><MailTemplatePanel web={client.web} /></fieldset>;
+  return <fieldset className="contents" disabled={!canAction(metadata,'saveMailTemplate')}><MailTemplatePanel web={client.web} title={t(routes['mail-templates'].title)} description={t(routes['mail-templates'].description)} /></fieldset>;
 }
 
-function MailTemplatePanel({ web }: { web: WebClient }) {
+function MailTemplatePanel({ web, title, description }: { web: WebClient; title: string; description: string }) {
   const { t } = useI18n();
   const message = useMessage();
   const cache = useQueryClient();
@@ -76,9 +78,13 @@ function MailTemplatePanel({ web }: { web: WebClient }) {
     const saved = query.data?.items.find(item => item.purpose === id);
     return !!record && !!saved && (record.subject !== saved.subject || record.body !== saved.body);
   };
-  return <Card>
+  return <FormPageShell title={title} description={description} icon={<MailCheck size={20} aria-hidden="true" />} width="wide">
+    <Card variant="outlined" className="overflow-hidden border-line-strong shadow-card">
     <CardContent className="flex flex-col gap-4">
-      <p className="flex items-center gap-2 text-xs text-muted"><MailCheck size={16} className="text-accent" aria-hidden="true" />{t('品牌页眉与页脚统一保留，以下内容用于实际发送。')}</p>
+      <div className="flex items-center gap-2 rounded-lg border border-primary-line/50 bg-primary-soft/60 px-3 py-2 text-xs text-ink">
+        <MailCheck size={16} className="text-accent" aria-hidden="true" />
+        <p>{t('品牌页眉与页脚统一保留，以下内容用于实际发送。')}</p>
+      </div>
       <Tabs id="mail-template" label={t('邮件模板类型')} value={purpose}
         onChange={id => { if (!pending) setPurpose(id as MailTemplateInput['purpose']); }}
         items={Object.entries(purposes).map(([id, label]) => ({ id, label: t(label), dirty: isDirty(id) }))} />
@@ -91,7 +97,8 @@ function MailTemplatePanel({ web }: { web: WebClient }) {
         onRender={values => web.previewMailTemplate(values)}
         onTest={values => setTesting(values)} onRestore={() => setRestoring(true)} />}
     </CardContent>
-    {preview && <Modal title={t('邮件预览')} onClose={() => setPreview(null)}>
+  </Card>
+  {preview && <Modal title={t('邮件预览')} onClose={() => setPreview(null)}>
       <div className="flex flex-col gap-3">
         <p className="text-xs text-muted">{t('预览当前草稿；未保存的内容不会影响实际业务邮件。')}</p>
         <iframe title={t('邮件预览内容')} sandbox="" className="h-80 w-full rounded-lg border border-line bg-surface"
@@ -116,7 +123,7 @@ function MailTemplatePanel({ web }: { web: WebClient }) {
       </form>
     </Modal>}
     {restoring && <ConfirmRestore pending={restore.isPending} onCancel={() => setRestoring(false)} onConfirm={() => restore.mutate()} />}
-  </Card>;
+  </FormPageShell>;
 }
 
 function ConfirmRestore({ pending, onCancel, onConfirm }: { pending: boolean; onCancel: () => void; onConfirm: () => void }) {
@@ -209,9 +216,9 @@ function MailTemplateForm({ draft, selected, pending, savePending, saveError, re
           <div className="flex flex-col gap-1.5">
             <div className="flex items-center justify-between gap-3">
               <Label htmlFor="template-subject">{t('邮件主题')}</Label>
-              <span className={`rounded-full border px-2 py-0.5 text-2xs font-medium ${dirty ? 'border-primary-line bg-primary-soft text-accent' : 'border-line bg-surface-alt text-muted'}`}>
+              <Badge variant={dirty ? 'primary' : 'subtle'}>
                 {dirty ? t('未保存') : selected?.customized ? t('已自定义') : t('默认模板')}
-              </span>
+              </Badge>
             </div>
             <Input id="template-subject" required maxLength={160} disabled={busy} value={field.value}
               ref={node => { field.ref(node); subject.current = node; }}

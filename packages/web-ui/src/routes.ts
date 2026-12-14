@@ -58,6 +58,7 @@ const pageHeadingOwners = new Set<string>([
   'tasks', 'menus', 'access-tokens', 'dictionaries',
   'monitor', 'monitor-services', 'monitor-resources', 'monitor-events', 'files', 'ui-preview', 'not-found',
   'ai-access', 'ai-tools', 'ai-calls', 'ai-oauth',
+  'site', 'account-policy', 'mail', 'storage', 'mail-templates', 'notification-channels', 'notification-templates', 'system-notifications', 'logs',
 ]);
 
 /** Pages with their own PageHeader must not receive a second shell heading. */

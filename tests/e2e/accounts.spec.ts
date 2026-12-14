@@ -106,7 +106,11 @@ test('verified registration enforces email proof before password login', async (
     await prepareMailFlow(instance, smtp);
     const mailCode = () => latestMailCode(smtp.messages);
     await page.goto(`${instance.url}/login`);
-    await page.getByRole('link', { name: '重发验证邮件', exact: true }).click();
+    // Resend is no longer advertised as a permanent login-page entry; failures surface
+    // in the flow that attempted delivery.
+    await expect(page.getByAltText('六位数字验证码，点击刷新')).toBeVisible();
+    await expect(page.getByRole('link', { name: '重发验证邮件', exact: true })).toHaveCount(0);
+    await page.goto(`${instance.url}/resend-verification`);
     await expect(page.getByRole('heading', { name: '重新验证邮箱' })).toBeVisible();
     await capture(page, info, 'resend-form');
     await page.getByRole('link', { name: '返回登录', exact: true }).click();

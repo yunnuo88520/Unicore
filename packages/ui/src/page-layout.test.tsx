@@ -48,3 +48,17 @@ it('renders card layout FormSection, PageSection and DescriptionList without nes
   expect(screen.getByText('6000–6999')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: '应用' })).toBeInTheDocument();
 });
+
+it('centers wide settings canvases and expands field grids to three columns on 2xl screens', () => {
+  const { container } = render(
+    <PageContainer width="wide">
+      <FormGrid columns={3}>
+        <Input label="站点名称" />
+        <Input label="站点地址" />
+        <Input label="管理员邮箱" />
+      </FormGrid>
+    </PageContainer>,
+  );
+  expect(container.querySelector('[data-slot="page-container"]')).toHaveClass('mx-auto', 'max-w-[96rem]');
+  expect(container.querySelector('[data-slot="form-grid"]')).toHaveClass('2xl:grid-cols-3');
+});

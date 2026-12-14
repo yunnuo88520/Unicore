@@ -205,15 +205,7 @@ function WorkspaceShell() {
       const Flow = basename === 'verify-email' ? VerifyEmailPage : basename === 'reset-password' ? ResetPasswordPage : !data.current_user && !knownPath ? NotFoundPage : LoginPage;
       return <PagePropsProvider value={props}>
         <div className="flex min-h-dvh flex-col bg-background">
-          <div className="mx-auto flex w-full max-w-[56rem] flex-1 flex-col gap-7 px-4 py-4 md:px-6 md:py-8">
-            <header className="flex items-center justify-between gap-4">
-              <div className="flow-brand min-w-0 text-xl font-medium text-ink">
-                {publicHome && data.home_enabled
-                  ? <a href="/home" aria-label={data.site_name} className="block rounded-lg focus-visible:ring-2 focus-visible:ring-focus"><BrandLockup name={data.site_name} size={32} /></a>
-                  : <BrandLockup name={data.site_name} size={32} />}
-              </div>
-              <ClientControls />
-            </header>
+          <div className="mx-auto flex w-full max-w-[80rem] flex-1 flex-col px-4 py-4 md:items-center md:justify-center md:px-6 md:py-8">
             <Flow {...props} />
           </div>
           <SiteFooter metadata={data} compact />
@@ -242,6 +234,7 @@ function WorkspaceShell() {
 
     const administration = data.identity_realm === 'administrator';
     const settingsLabel = t('基础设置');
+    const PageIcon = routes[page].icon;
     const permitted = canAccess(page, data);
     // Permission denials render as standalone status pages without shell chrome,
     // like the shared error routes. They resolve through the account's landing
@@ -273,7 +266,6 @@ function WorkspaceShell() {
         canvas={page === 'overview' ? 'overview' : 'default'}
         navigationOpen={mobileOpen}
         onNavigationClose={() => setMobileOpen(false)}
-        contentClassName={page === 'site' ? 'settings-content' : ''}
         navigationCollapsed={navCollapsed}
         navigation={<SideNavigation page={page} data={data} client={client} onNavigate={() => setMobileOpen(false)} onAbout={() => { setMobileOpen(false); setAbout(true); }} administration={administration} onOpenAccount={() => openAccount('profile')} onOpenPassword={() => setPasswordOpen(true)} refresh={refresh} />}
         header={<TopBar page={page} data={data} client={client} settingsLabel={settingsLabel} connection={metadata.isSuccess ? 'connected' : metadata.isPending ? 'pending' : 'error'} mobileOpen={mobileOpen} onOpenMobile={() => setMobileOpen(true)} onOpenAccount={() => openAccount('profile')} onOpenPassword={() => setPasswordOpen(true)} refresh={refresh} navToggleVisible={layout !== 'full'} />}
@@ -290,7 +282,7 @@ function WorkspaceShell() {
                 action={<Button onClick={() => void metadata.refetch()}><RotateCcw size={15} />{t('重新连接')}</Button>} />
             : enrollment ? <StateCard tone="pending" icon={<ShieldCheck size={24}/>} title={t('正在打开安全设置')} detail={t('实例要求启用双重验证，请先完成安全设置。')}/>
             : <div className="flex min-w-0 flex-col gap-3">
-                {!pageOwnsHeading(page) && <PageHeader title={t(routes[page].label)} />}
+                {!pageOwnsHeading(page) && <PageHeader icon={<PageIcon size={20} aria-hidden="true" />} title={t(routes[page].label)} description={t(routes[page].description)} />}
                 <Outlet />
               </div>}
       </WorkspaceLayout>

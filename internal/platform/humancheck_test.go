@@ -133,6 +133,14 @@ func TestHumanCheckEnforcement(t *testing.T) {
 	if err != nil || !policy.HumanCheckEnabled || policy.HumanCheckProvider != "turnstile" || policy.HumanCheckSiteKey == nil || *policy.HumanCheckSiteKey != "site-key" {
 		t.Fatal("policy does not expose human verification", policy, err)
 	}
+	adminPolicy, err := m.AccountService(true).Policy(ctx)
+	if err != nil || adminPolicy.HumanCheckEnabled {
+		t.Fatal("administrator auth policy must skip click-through human verification", adminPolicy, err)
+	}
+	identity.HumanCheck = &stubChecker{result: platform.ErrHumanCheck}
+	if _, _, err = m.Identity(true).LoginForWorkspace(ctx, contracts.LoginInput{Username: "admin", Password: "test-password-strong"}, "203.0.113.32", false, true, 1, true); err != nil {
+		t.Fatal("administrator login blocked by human verification", err)
+	}
 }
 
 type stubChecker struct {

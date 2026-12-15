@@ -548,7 +548,10 @@ export function applyCleanTemplate(root) {
     .replace('\tnotesmodule "github.com/yunnuo/unicore/internal/modules/notes"\n', '')
     .replace('\t_ "github.com/yunnuo/unicore/internal/modules/notes/desktop"\n', '')
     .replace('\t"github.com/yunnuo/unicore/internal/module"\n', '')
-    .replace('\t\tmodule.Register(notesmodule.Module)\n', ''));
+    // The registration call moved between indentation depths across framework
+    // changes (852170dc lifted it to the runDesktop top level), so strip it at
+    // any depth instead of matching an exact leading-tab count.
+    .replace(/^[ \t]*module\.Register\(notesmodule\.Module\)\n/gm, ''));
   remove(root, 'internal/adapter/desktop/notes.go');
   edit(root, 'internal/adapter/http/web.go', text => text.replace('\tmountNotes(api, config)\n', ''));
   edit(root, 'internal/adapter/http/storage.go', text => text

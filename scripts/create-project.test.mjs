@@ -55,6 +55,9 @@ test('clean projection handles CRLF sources without changing published SQL',()=>
   'deploy/docker/compose.yaml':'services:\n  app:\n    build:\n      args:\n        FEATURE_NOTES: ${FEATURE_NOTES:-true}\n',
   'packages/sdk/src/index.ts':'export interface NoteClient {\n listNotes(): void;\n}\nexport interface FileClient {}\n',
   'cmd/server/main.go':'package main\nimport (\n\tnotesmodule "github.com/yunnuo/unicore/internal/modules/notes"\n)\nfunc register() {\n\tmodule.Register(notesmodule.Module)\n}\n',
+  // 852170dc lifted the desktop registration to the runDesktop top level (one
+  // tab); keep both depths covered so clean exports never leak a stray call.
+  'cmd/desktop/main.go':'package main\nimport (\n\tnotesmodule "github.com/yunnuo/unicore/internal/modules/notes"\n\t_ "github.com/yunnuo/unicore/internal/modules/notes/desktop"\n\t"github.com/yunnuo/unicore/internal/module"\n)\nfunc runDesktop() error {\n\tmodule.Register(notesmodule.Module)\n\tif deep {\n\t\tmodule.Register(notesmodule.Module)\n\t}\n}\n',
   'migrations/core/sqlite/0001_fixture.sql':'-- Published migration bytes stay frozen.\nSELECT 1;\n',
  };
  try{

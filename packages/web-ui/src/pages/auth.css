@@ -20,6 +20,13 @@
   box-shadow: 0 24px 64px -24px var(--primary-shadow), 0 8px 24px -12px var(--shadow-modal);
 }
 
+/* The panel paints --surface, so idle fields would share their canvas fill.
+ * Inset them with the page background to keep the fill distinguishable in
+ * both themes (mirrors the public-forms contrast regression). */
+.account-panel input {
+  background-color: var(--bg);
+}
+
 @media (width >= 768px) {
   .account-scene {
     background:

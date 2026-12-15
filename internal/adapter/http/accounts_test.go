@@ -250,7 +250,7 @@ func TestLoginAuditTrail(t *testing.T) {
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("X-CSRF-Token", csrf)
 		if cookie != "" {
-			req.AddCookie(&http.Cookie{Name: "unicore_session", Value: cookie})
+			req.AddCookie(&http.Cookie{Name: sessionCookie, Value: cookie})
 		}
 		response := httptest.NewRecorder()
 		router.ServeHTTP(response, req)

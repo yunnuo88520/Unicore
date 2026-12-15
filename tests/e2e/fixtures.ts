@@ -9,8 +9,10 @@ import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
 import { HttpTransport, type AppClient, type MenuList, type NavigationNode } from '../../packages/sdk/src';
 import { operations } from '../../packages/contracts/src/operations.gen';
+import { productSlug } from '../../packages/web-ui/src/product.gen';
 
 export type { MenuList };
+export const sessionCookieName = `${productSlug.replaceAll('-', '_')}_session`;
 
 /** User directories keep editing in the row action menu at both viewport sizes. */
 export async function openUserEditor(page: Page, row: Locator, label = '编辑') {

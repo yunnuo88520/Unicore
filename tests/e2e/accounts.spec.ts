@@ -2,7 +2,7 @@
 // Description: Real browser registration/recovery against the Go server and an isolated SMTP sink.
 import { createServer, type Socket } from 'node:net';
 import type { Page } from '@playwright/test';
-import { chooseOption, test, expect, installPlatform, sdkClient, loginClient, workspaceLogin, type Instance } from './fixtures';
+import { chooseOption, test, expect, installPlatform, sdkClient, loginClient, workspaceLogin, sessionCookieName, type Instance } from './fixtures';
 import { capture } from './visual';
 
 async function smtpSink() {
@@ -212,7 +212,7 @@ test('password recovery rejects every old session and accepts the replacement pa
       await resetPage.getByRole('button', { name: '登录工作空间' }).click();
       await expect(resetPage.getByRole('button', { name: '账号菜单', exact: true })).toBeAttached();
     } finally { await recovery.close(); }
-    expect(oldCookies.some(cookie => cookie.name === 'unicore_session')).toBe(true);
+    expect(oldCookies.some(cookie => cookie.name === sessionCookieName)).toBe(true);
     await page.reload();
     await expect(page).toHaveURL(/\/home$/);
     await page.getByRole('link', { name: '登录工作空间', exact: true }).first().click();

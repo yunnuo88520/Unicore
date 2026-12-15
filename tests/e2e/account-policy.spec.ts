@@ -1,6 +1,6 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Administrator account-security controls and read-only 2FA columns in both identity lists.
-import {test,expect,navigate,captchaAnswer} from './fixtures';
+import {test,expect,navigate,captchaAnswer,sessionCookieName} from './fixtures';
 import {mkdir} from 'node:fs/promises';
 
 test('account security is a separate management page with independent realm settings',async({page,instance},info)=>{
@@ -52,7 +52,7 @@ test('session lifetime defaults, persistence, cookie expiry and member settings 
   const captcha=(await(await adminContext.request.get(`${instance.url}/api/v1/admin/auth/captcha`)).json()).data;
   const adminLogin=await adminContext.request.post(`${instance.url}/api/v1/admin/auth/login`,{data:{username:'admin',password:'test-password-strong',captcha_id:captcha.id,captcha_answer:captchaAnswer(captcha.image)}});
   expect(adminLogin.status()).toBe(200);
-  const setCookie=adminLogin.headersArray().find(header=>header.name.toLowerCase()==='set-cookie'&&header.value.startsWith('unicore_session='))?.value;
+  const setCookie=adminLogin.headersArray().find(header=>header.name.toLowerCase()==='set-cookie'&&header.value.startsWith(`${sessionCookieName}=`))?.value;
   expect(setCookie).toBeTruthy();
   const cookieExpiry=setCookie!.match(/expires=([^;]+)/i)?.[1];
   expect(cookieExpiry).toBeTruthy();

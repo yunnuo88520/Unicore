@@ -60,12 +60,7 @@ func TestOIDCHTTP(t *testing.T) {
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("X-CSRF-Token", csrf)
 		if session != "" {
-			name := sessionCookie
-			if session == raw {
-				name = "unicore_session"
-
-			}
-			req.AddCookie(&http.Cookie{Name: name, Value: session})
+			req.AddCookie(&http.Cookie{Name: sessionCookie, Value: session})
 		}
 		if proof != "" {
 			req.AddCookie(&http.Cookie{Name: oidcCookie, Value: proof})

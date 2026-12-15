@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {existsSync,mkdtempSync,mkdirSync,writeFileSync,readFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join,dirname} from 'node:path';
-import {applyIdentity,ciSecretPrefix,identityGenGo,loadIdentity,setHTMLString,setJSONStringField,validateIdentity} from './product-identity.mjs';
+import {applyIdentity,ciSecretPrefix,cookiePrefix,identityGenGo,loadIdentity,setHTMLString,setJSONStringField,validateIdentity} from './product-identity.mjs';
 
 const identity=validateIdentity({author:'yunnuo <ymz@ebox.vip>',schemaVersion:1,product:{name:'My Product',slug:'my-product',description:'基于 Unicore 构建'},go:{module:'example.test/team/product'},cli:{command:'my-product',opsCommand:'my-product-ops',description:'My Product CLI'},desktop:{bundleId:'test.example.product',outputName:'my-product-desktop'},deployment:{serviceName:'my-product',serviceUser:'my-product',installDirectory:'/opt/my-product',dataDirectory:'/var/lib/my-product',image:'my-product',volume:'my-product_data'},release:{artifactPrefix:'my-product'}});
 
@@ -16,7 +16,7 @@ const files={
  'assets/brand/identity.json':'{\n  "author": "brand",\n  "bundleId": "old.example.product"\n}\n',
  'cmd/desktop/wails.json':'{\n  "name": "Old",\n  "outputfilename": "old-desktop",\n  "info": {\n    "productName": "Old",\n    "productVersion": "9.9.9",\n    "comments": "Old · Go + React"\n  }\n}\n',
  'package.json':'{\n  "name": "old",\n  "version": "9.9.9"\n}\n',
- 'packages/contracts/openapi.json':'{\n  "info": {\n    "title": "Old platform foundation API"\n  },\n  "paths": {}\n}\n',
+ 'packages/contracts/openapi.json':'{\n  "info": {\n    "title": "Old platform foundation API"\n  },\n  "paths": {},\n  "components": {\n    "securitySchemes": {\n      "SessionCookie": {\n        "type": "apiKey",\n        "in": "cookie",\n        "name": "unicore_session"\n      },\n      "AdministratorSession": {\n        "type": "apiKey",\n        "in": "cookie",\n        "name": "unicore_session",\n        "description": "Management surface uses the same unicore_session Cookie and server-side RBAC as the user workspace."\n      }\n    }\n  }\n}\n',
  'apps/web/index.html':'<!doctype html><html><head><meta name="description" content="Old · stale" /><title>Old · 工作空间</title></head><body></body></html>\n',
  'apps/web/admin.html':'<!doctype html><html><head><meta name="description" content="Old · stale" /><title>Old · 管理后台</title></head><body></body></html>\n',
  'apps/desktop/index.html':'<!doctype html><html><head><title>Old · 桌面工作空间</title></head><body></body></html>\n',
@@ -29,7 +29,7 @@ const files={
  'deploy/docker/compose.yaml':'services:\n  app:\n    image: ${UNICORE_IMAGE:-unicore:local}\n    volumes:\n      - unicore_data:/data\nvolumes:\n  unicore_data:\n',
  'deploy/docker/compose.dev.yaml':'services:\n  db:\n    environment:\n      POSTGRES_USER: unicore\n',
  'deploy/docker/Dockerfile':'FROM scratch\nLABEL org.opencontainers.image.title="Unicore"\n',
- 'docs/product/guide.md':'# Guide\n\nRun unicore-ops backup or deploy/tar/unicore; service unicore.service; volume unicore_data.\n',
+ 'docs/product/guide.md':'# Guide\n\nRun unicore-ops backup or deploy/tar/unicore; service unicore.service; volume unicore_data; cookie unicore_session; table unicore_sessions.\n',
  'distribution/manifest.json':'{"documents":[{"source":"docs/product/guide.md","target":"docs/product/guide.md","audiences":["project-template"]}]}',
  'go.mod':'module example.test/team/product\n\ngo 1.26.12\n',
  'Makefile':'LDFLAGS := -X $(GO_MODULE)/internal/buildinfo.Version=1\n',
@@ -46,6 +46,7 @@ function project(){
 
 test('identity schema rejects unsafe, unknown or domain fields',()=>{
  assert.equal(ciSecretPrefix('my-product'),'MY_PRODUCT');
+ assert.equal(cookiePrefix('my-product'),'my_product');
  assert.throws(()=>validateIdentity({...identity,schemaVersion:2}),/schemaVersion/);
  assert.throws(()=>validateIdentity({...identity,website:{url:'https://x.test'}}),/not part of the product identity schema/);
  assert.throws(()=>validateIdentity({...identity,product:{...identity.product,slug:'Bad_Slug'}}),/product\.slug/);
@@ -91,7 +92,11 @@ test('applyIdentity applies every projection idempotently and check mode never w
   assert.equal(wails.info.productName,'My Product');assert.equal(wails.info.productVersion,'9.9.9');
   assert.equal(JSON.parse(snapshot['package.json']).name,'my-product');
   assert.equal(JSON.parse(snapshot['package.json']).version,'9.9.9');
-  assert.equal(JSON.parse(snapshot['packages/contracts/openapi.json']).info.title,'My Product platform foundation API');
+  const openapi=JSON.parse(snapshot['packages/contracts/openapi.json']);
+  assert.equal(openapi.info.title,'My Product platform foundation API');
+  assert.equal(openapi.components.securitySchemes.SessionCookie.name,'my_product_session');
+  assert.equal(openapi.components.securitySchemes.AdministratorSession.name,'my_product_session');
+  assert.match(openapi.components.securitySchemes.AdministratorSession.description,/my_product_session/);
   assert.match(snapshot['apps/web/index.html'],/<title>My Product · 工作空间<\/title>/);
   assert.match(snapshot['apps/web/index.html'],/content="My Product · 基于 Unicore 构建"/);
   assert.match(snapshot['apps/web/admin.html'],/<title>My Product · 管理后台<\/title>/);
@@ -109,7 +114,7 @@ test('applyIdentity applies every projection idempotently and check mode never w
   assert.match(snapshot['deploy/docker/compose.dev.yaml'],/POSTGRES_USER: my-product/);
   assert.match(snapshot['deploy/tar/nginx.conf.example'],/root \/opt\/my-product\/current\/web;/);
   assert.match(snapshot['deploy/docker/Dockerfile'],/org\.opencontainers\.image\.title="My Product"/);
-  assert.match(snapshot['docs/product/guide.md'],/Run my-product-ops backup or deploy\/tar\/my-product; service my-product\.service; volume my-product_data\./);
+  assert.match(snapshot['docs/product/guide.md'],/Run my-product-ops backup or deploy\/tar\/my-product; service my-product\.service; volume my-product_data; cookie my_product_session; table unicore_sessions\./);
   // check mode is read-only: a stale token field fails without writing
   writeFileSync(join(root,'assets/theme/tokens.json'),files['assets/theme/tokens.json']);
   assert.throws(()=>applyIdentity(root,identity,true),/stale/);

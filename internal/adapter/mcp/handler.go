@@ -18,6 +18,7 @@ import (
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/yunnuo/unicore/internal/adapter/storage/platformsql"
+	"github.com/yunnuo/unicore/internal/buildinfo"
 	"github.com/yunnuo/unicore/internal/install"
 	"github.com/yunnuo/unicore/internal/mcp"
 	"github.com/yunnuo/unicore/internal/platform"
@@ -181,7 +182,7 @@ func (s *Surface) authenticate(r *http.Request, identity *platform.Service, valu
 
 // sessionCookieName mirrors the browser session cookie name; the value is
 // never read, only its presence is refused as an MCP credential.
-const sessionCookieName = "unicore_session"
+var sessionCookieName = buildinfo.CookieName("session")
 
 // originAllowed enforces the browser boundary: requests without Origin are
 // protocol clients and proceed to authentication; a present Origin must hit

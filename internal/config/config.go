@@ -3,10 +3,13 @@
 package config
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"net"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -133,12 +136,134 @@ func (options Upload) Validate() error {
 	return nil
 }
 
+// Updates carries optional non-secret updater runtime overrides.
+type Updates struct {
+	Repository string
+	FeedURL    string
+	TrustFile  string
+	CAFile     string
+	InstallDir string
+	Restart    string
+}
+
+// UpdatesConfig parses optional updater overrides from environment or config lookup.
+func UpdatesConfig(lookup Lookup) (Updates, error) {
+	options := Updates{
+		Repository: strings.TrimSpace(lookup("APP_UPDATE_REPOSITORY")),
+		FeedURL:    strings.TrimSpace(lookup("APP_UPDATE_FEED_URL")),
+		TrustFile:  strings.TrimSpace(lookup("APP_UPDATE_TRUST_FILE")),
+		CAFile:     strings.TrimSpace(lookup("APP_UPDATE_CA_FILE")),
+		InstallDir: strings.TrimSpace(lookup("APP_UPDATE_INSTALL_DIR")),
+		Restart:    strings.TrimSpace(lookup("APP_UPDATE_RESTART")),
+	}
+	return options, options.Validate()
+}
+
+func (options Updates) Validate() error {
+	if options.Restart != "" && options.Restart != "self" && options.Restart != "supervisor" {
+		return fmt.Errorf("update restart mode must be self or supervisor")
+	}
+	return nil
+}
+
+// IsZero reports whether all updater overrides are empty.
+func (options Updates) IsZero() bool {
+	return options.Repository == "" && options.FeedURL == "" && options.TrustFile == "" && options.CAFile == "" && options.InstallDir == "" && options.Restart == ""
+}
+
 type Web struct {
 	Listen, Profile, DataDir, Deployment, MonitorListen string
 	Log                                                 Log
 	Upload                                              Upload
+	Updates                                             Updates
 	ShutdownTimeout, ReadinessTimeout                   time.Duration
 	APIDocs                                             bool
+	Modules                                             map[string][]byte
+	ConfigPath                                          string
+	HasStandaloneUpload                                 bool
+}
+
+// Desktop holds boot-time options for the Standalone GUI carrier.
+type Desktop struct {
+	Log        Log
+	Upload     Upload
+	Updates    Updates
+	Modules    map[string][]byte
+	ConfigPath string
+}
+
+// ManagedStartupEnvKeys returns the canonical list of APP_* environment keys
+// managed by startup configuration (kept out of service secret --env-file).
+func ManagedStartupEnvKeys() []string {
+	return []string{
+		"APP_CONFIG",
+		"APP_LISTEN",
+		"APP_DATA_DIR",
+		"APP_PROFILE",
+		"APP_DEPLOYMENT_KIND",
+		"APP_LOG_LEVEL",
+		"APP_LOG_FORMAT",
+		"APP_LOG_FILE",
+		"APP_LOG_MAX_AGE_DAYS",
+		"APP_LOG_MAX_SIZE_MB",
+		"APP_LOG_MAX_TOTAL_MB",
+		"APP_UPLOAD_MAX_SIZE_MB",
+		"APP_UPLOAD_PART_SIZE_MB",
+		"APP_UPLOAD_ALLOWED_EXTENSIONS",
+		"APP_MONITOR_LISTEN",
+		"APP_SHUTDOWN_TIMEOUT",
+		"APP_READINESS_TIMEOUT",
+		"APP_API_DOCS",
+		"APP_UPDATE_REPOSITORY",
+		"APP_UPDATE_FEED_URL",
+		"APP_UPDATE_TRUST_FILE",
+		"APP_UPDATE_CA_FILE",
+		"APP_UPDATE_INSTALL_DIR",
+		"APP_UPDATE_RESTART",
+	}
+}
+
+// LoadDesktop loads optional <dataDir>/config.yaml for the Standalone GUI carrier,
+// giving APP_* environment variables higher priority than file values.
+func LoadDesktop(dataDir string, lookup Lookup) (Desktop, error) {
+	if lookup == nil {
+		lookup = func(string) string { return "" }
+	}
+	effective := lookup
+	var modules map[string][]byte
+	var configPath string
+	if dataDir != "" {
+		candidate := filepath.Join(dataDir, DefaultFileName)
+		if _, err := os.Stat(candidate); err == nil {
+			var loadErr error
+			effective, modules, loadErr = desktopFileLookup(candidate, lookup)
+			if loadErr != nil {
+				return Desktop{}, loadErr
+			}
+			configPath = candidate
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return Desktop{}, fmt.Errorf("stat desktop configuration: %w", err)
+		}
+	}
+	logOptions, err := Logging(effective)
+	if err != nil {
+		return Desktop{}, err
+	}
+	uploadOptions, err := UploadConfig(effective)
+	if err != nil {
+		return Desktop{}, err
+	}
+	updateOptions, err := UpdatesConfig(effective)
+	if err != nil {
+		return Desktop{}, err
+	}
+	return Desktop{
+		Log:        logOptions,
+		Upload:     uploadOptions,
+		Updates:    updateOptions,
+		Modules:    modules,
+		ConfigPath: configPath,
+	}, nil
 }
 
 type webFlags struct {
@@ -146,24 +271,42 @@ type webFlags struct {
 	configPath, shutdown, ready, docs                string
 	logFile, logAge, logSize, logTotal               string
 	uploadMaxSize, uploadPartSize, uploadAllowedExts string
+	hasUploadFlag                                    bool
 }
 
 func LoadWeb(args []string, lookup Lookup) (Web, error) {
+	if lookup == nil {
+		lookup = func(string) string { return "" }
+	}
 	parsed, err := parseWeb(args, lookup)
 	if err != nil {
 		return Web{}, err
 	}
+	var modules map[string][]byte
+	var fileHasUpload bool
+	effectiveLookup := lookup
 	if parsed.configPath != "" {
-		lookup, err = webFileLookup(parsed.configPath, lookup)
+		effectiveLookup, modules, fileHasUpload, err = webFileLookup(parsed.configPath, lookup)
 		if err != nil {
 			return Web{}, err
 		}
-		parsed, err = parseWeb(args, lookup)
+		parsed, err = parseWeb(args, effectiveLookup)
 		if err != nil {
 			return Web{}, err
 		}
 	}
-	return parsed.validate()
+	options, err := parsed.validate(effectiveLookup)
+	if err != nil {
+		return Web{}, err
+	}
+	options.ConfigPath = parsed.configPath
+	options.Modules = modules
+	options.HasStandaloneUpload = parsed.hasUploadFlag ||
+		fileHasUpload ||
+		lookup("APP_UPLOAD_MAX_SIZE_MB") != "" ||
+		lookup("APP_UPLOAD_PART_SIZE_MB") != "" ||
+		lookup("APP_UPLOAD_ALLOWED_EXTENSIONS") != ""
+	return options, nil
 }
 
 func parseWeb(args []string, lookup Lookup) (webFlags, error) {
@@ -200,6 +343,9 @@ func parseWeb(args []string, lookup Lookup) (webFlags, error) {
 		if option.Name == "config" && parsed.configPath == "" {
 			emptyConfig = true
 		}
+		if option.Name == "upload-max-size-mb" || option.Name == "upload-part-size-mb" || option.Name == "upload-allowed-extensions" {
+			parsed.hasUploadFlag = true
+		}
 	})
 	if emptyConfig {
 		return parsed, fmt.Errorf("--config requires a path")
@@ -207,7 +353,7 @@ func parseWeb(args []string, lookup Lookup) (webFlags, error) {
 	return parsed, nil
 }
 
-func (parsed webFlags) validate() (Web, error) {
+func (parsed webFlags) validate(lookup Lookup) (Web, error) {
 	options := parsed.Web
 	file, err := fileFlag(parsed.logFile, false)
 	if err != nil {
@@ -234,6 +380,9 @@ func (parsed webFlags) validate() (Web, error) {
 	}
 	options.Upload.AllowedExtensions = strings.TrimSpace(parsed.uploadAllowedExts)
 	if err = options.Upload.Validate(); err != nil {
+		return options, err
+	}
+	if options.Updates, err = UpdatesConfig(lookup); err != nil {
 		return options, err
 	}
 	if options.Profile != "" && options.Profile != "web-platform" && options.Profile != "web-standalone" {
@@ -270,6 +419,7 @@ func (parsed webFlags) validate() (Web, error) {
 	}
 	return options, nil
 }
+
 func value(lookup Lookup, key, fallback string) string {
 	if found := lookup(key); found != "" {
 		return found

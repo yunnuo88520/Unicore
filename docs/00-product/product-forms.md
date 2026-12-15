@@ -103,7 +103,7 @@ Unicore 的产品形态只有三种。`framework.manifest.json` 中的四个 pro
 | 传输通道 | HTTP `/api/v1`（本机/局域网）；附件使用授权短链接下载 | Wails 原生桥，无 HTTP 服务；附件使用系统保存对话框 |
 | 前端路由历史 | Browser history | Hash history |
 | 首次初始化 | 安装向导（无账号步骤），可选数据库方言 | 自动初始化 SQLite + flock 单实例锁 |
-| 进程配置面 | `config.LoadWeb`（listen/profile/data-dir 等） | 仅日志配置 |
+| 进程配置面 | `config.LoadWeb`（显式 `--config`/env/flags，分组 v1 Schema + `modules` 扩展） | `config.LoadDesktop`（环境变量 + 可选 `<data_dir>/config.yaml`，支持 `logging`/`standalone`/`updates`/`modules`） |
 | 文件日志 | 环境变量 opt-in | 默认开启 |
 | 更新部署 | `tar` 部署，`/updates` 仅 loopback | `native` 部署，桥接触发，平台签名要求见更新链 |
 | 管理后台资产 | 包内含 admin 资产但对 standalone 请求 404 | 不含 admin 入口 |

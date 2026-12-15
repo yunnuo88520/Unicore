@@ -23,52 +23,73 @@ Web 部署先按 [从零部署指南](deployment.md) 启动并完成安装。本
 | flag | 环境变量 | 配置字段 | 默认值 | 格式、用途与限制 |
 | --- | --- | --- | --- | --- |
 | `--config PATH` | `APP_CONFIG` | 不适用 | 不读取文件 | 显式 YAML/JSON 路径；文件可读且必须合法，传空路径报错 |
-| `--listen ADDRESS` | `APP_LISTEN` | `listen` | `127.0.0.1:3000` | `IP:端口`；容器默认另设 `0.0.0.0:3000`，宿主机限制映射地址 |
-| `--profile PROFILE` | `APP_PROFILE` | `profile` | 源码构建默认 `web-platform`；发行包使用各自默认形态 | `web-platform`/`web-standalone`；Web 发行包各自编译默认值，已安装时不能与持久化形态冲突 |
-| `--data-dir PATH` | `APP_DATA_DIR` | `data_dir` | `data` | 完整私有数据目录；生产使用绝对路径，Docker 默认 `/data` |
-| `--deployment KIND` | `APP_DEPLOYMENT_KIND` | `deployment` | `development` | `development`/`tar`/`docker`；表示交付介质和更新能力，不决定用户身份形态 |
-| `--log-level LEVEL` | `APP_LOG_LEVEL` | `log_level` | `info` | `debug`/`info`/`warn`/`error` |
-| `--log-format FORMAT` | `APP_LOG_FORMAT` | `log_format` | `json` | `json`/`text`，输出到进程 stdout，由 journal/容器日志接收 |
-| `--log-file=true` | `APP_LOG_FILE` | `log_file` | `false` | `true` 时同时写 `data/logs/`；桌面始终落盘，目录不可用时降级 stdout/stderr |
-| `--log-max-age-days DAYS` | `APP_LOG_MAX_AGE_DAYS` | `log_max_age_days` | `0` | 轮转日志保留天数，`0` 永久；平台可在设置页运行时覆盖 |
-| `--log-max-size-mb MB` | `APP_LOG_MAX_SIZE_MB` | `log_max_size_mb` | `10` | 单文件轮转阈值，`1`–`512` |
-| `--log-max-total-mb MB` | `APP_LOG_MAX_TOTAL_MB` | `log_max_total_mb` | `500` | 轮转日志总量上限，`0` 不限，超限先删最早文件 |
-| `--api-docs=true` | `APP_API_DOCS` | `api_docs` | `false` | 配置使用布尔值；开启独立公开只读 `/api-docs` 与 `/openapi.json`（无需登录），`/docs/api` 为兼容跳转；不是工作台页面，业务 API 仍需鉴权 |
-| `--monitor-listen ADDRESS` | `APP_MONITOR_LISTEN` | `monitor_listen` | 空，关闭 | 独立 `/metrics`；只能填字面回环 IP，例如 `127.0.0.1:9090`，不能用 `0.0.0.0`/`localhost` |
-| `--shutdown-timeout DURATION` | `APP_SHUTDOWN_TIMEOUT` | `shutdown_timeout` | `5s` | `100ms`–`2m`；SIGTERM 后在途请求排空期限；supervisor 停止等待需相应留余量 |
-| `--readiness-timeout DURATION` | `APP_READINESS_TIMEOUT` | `readiness_timeout` | `2s` | `100ms`–`10s`；数据库等依赖就绪探测的超时 |
+| `--listen ADDRESS` | `APP_LISTEN` | `server.listen` | `127.0.0.1:3000` | `IP:端口`；容器默认另设 `0.0.0.0:3000`，宿主机限制映射地址 |
+| `--profile PROFILE` | `APP_PROFILE` | `app.profile` | 源码构建默认 `web-platform`；发行包使用各自默认形态 | `web-platform`/`web-standalone`；Web 发行包各自编译默认值，已安装时不能与持久化形态冲突 |
+| `--data-dir PATH` | `APP_DATA_DIR` | `app.data_dir` | `data` | 完整私有数据目录（默认当前工作目录下的 `data`）；生产可按需设为绝对路径，Docker 默认 `/data` |
+| `--deployment KIND` | `APP_DEPLOYMENT_KIND` | `app.deployment` | `development` | `development`/`tar`/`docker`；表示交付介质和更新能力，不决定用户身份形态 |
+| `--log-level LEVEL` | `APP_LOG_LEVEL` | `logging.level` | `info` | `debug`/`info`/`warn`/`error` |
+| `--log-format FORMAT` | `APP_LOG_FORMAT` | `logging.format` | `json` | `json`/`text`，输出到进程 stdout，由 journal/容器日志接收 |
+| `--log-file=true` | `APP_LOG_FILE` | `logging.file` | `false` | `true` 时同时写 `data/logs/`；桌面始终落盘，目录不可用时降级 stdout/stderr |
+| `--log-max-age-days DAYS` | `APP_LOG_MAX_AGE_DAYS` | `logging.max_age_days` | `0` | 轮转日志保留天数，`0` 永久；平台可在设置页运行时覆盖 |
+| `--log-max-size-mb MB` | `APP_LOG_MAX_SIZE_MB` | `logging.max_size_mb` | `10` | 单文件轮转阈值，`1`–`512` |
+| `--log-max-total-mb MB` | `APP_LOG_MAX_TOTAL_MB` | `logging.max_total_mb` | `500` | 轮转日志总量上限，`0` 不限，超限先删最早文件 |
+| `--upload-max-size-mb MiB` | `APP_UPLOAD_MAX_SIZE_MB` | `standalone.upload.max_size_mb` | `100` | 仅 Standalone 本地单文件上传上限，`1`–`65536` MiB；Platform 由后台存储设置管理 |
+| `--upload-part-size-mb MiB` | `APP_UPLOAD_PART_SIZE_MB` | `standalone.upload.part_size_mb` | `8` | 仅 Standalone 本地分片大小，`5`–`64` MiB |
+| `--upload-allowed-extensions` | `APP_UPLOAD_ALLOWED_EXTENSIONS` | `standalone.upload.allowed_extensions` | 空，不限 | 仅 Standalone 本地允许扩展名（逗号分隔） |
+| `--api-docs=true` | `APP_API_DOCS` | `server.api_docs` | `false` | 配置使用布尔值；开启独立公开只读 `/api-docs` 与 `/openapi.json`（无需登录），`/docs/api` 为兼容跳转；不是工作台页面，业务 API 仍需鉴权 |
+| `--monitor-listen ADDRESS` | `APP_MONITOR_LISTEN` | `monitoring.listen` | 空，关闭 | 独立 `/metrics`；只能填字面回环 IP，例如 `127.0.0.1:9090`，不能用 `0.0.0.0`/`localhost` |
+| `--shutdown-timeout DURATION` | `APP_SHUTDOWN_TIMEOUT` | `server.shutdown_timeout` | `5s` | `100ms`–`2m`；SIGTERM 后在途请求排空期限；supervisor 停止等待需相应留余量 |
+| `--readiness-timeout DURATION` | `APP_READINESS_TIMEOUT` | `server.readiness_timeout` | `2s` | `100ms`–`10s`；数据库等依赖就绪探测的超时 |
+| 不适用 | `APP_UPDATE_REPOSITORY` 等 | `updates.*` | 空 | 可选更新渠道与重启策略（`repository` / `feed_url` / `trust_file` / `ca_file` / `install_dir` / `restart`），仅编译启用 updater 时生效 |
+| 不适用 | 不适用 | `modules.<namespace>` | 空 | 派生项目/业务模块通过 `config.RegisterSection` 注册的启动配置段；未注册命名空间直接拒绝 |
 
 相对路径以**进程当前工作目录**为准，可执行文件不会自动切到解压目录。systemd 模板的工作目录为 `/var/lib/unicore`，容器与交互终端也可能不同，因此线上推荐绝对路径。
 
 ### 生成并使用 YAML
 
-Linux Web 包根目录可运行。默认生成 `config.yaml`（也支持 `.yml`），保留旧 JSON 读取兼容；显式指定 `--output legacy.json` 时仍可生成 JSON。YAML/JSON 均拒绝未知或重复字段、null、错误类型和多个文档。配置只在显式 `--config` / `APP_CONFIG` 指定时读取：
+Linux Web 包根目录可运行。默认生成带中英双语注释的分组 v1 `config.yaml`（也支持 `.yml`），同时保留旧平铺字段与 JSON 读取兼容（同一文件不可混用分组与平铺键）；显式指定 `--output legacy.json` 时生成分组 JSON。YAML/JSON 均拒绝未知或重复字段、`null`、错误类型、YAML 锚点/别名和多个文档。Web 端只在显式 `--config` / `APP_CONFIG` 指定时读取；桌面端（Standalone GUI）在数据目录内存在 `<data_dir>/config.yaml` 时自动读取其适用的 `logging`、`standalone`、`updates`、`modules` 段（环境变量仍优先）：
 
 ```sh
 ./unicore help
 ./unicore config generate
-# 先编辑数据目录、监听等，再启动
+# 或显式指定目标形态模板（web-platform / web-standalone / desktop；默认随发行包形态）
+./unicore config generate --profile web-standalone --output standalone.yaml
+./unicore config generate --profile desktop --output desktop-config.yaml
+# 先按需编辑，再启动
 ./unicore --config config.yaml
 # 兼容命令，语义相同，拒绝覆盖已有文件
 ./unicore generate-config --output another-config.yaml
 ```
 
-源码开发构建的对应入口为 `build/bin/server`；发行包统一为 `./unicore`。生成文件权限为 `0600`，拒绝覆盖已有文件/符号链接，不包含密钥、数据库密码或管理员密码。示例：
+源码开发构建的对应入口为 `build/bin/server`；发行包统一为 `./unicore`。生成文件权限为 `0600`，拒绝覆盖已有文件/符号链接，默认 `app.data_dir` 固定为当前目录下的 `data`，不包含密钥、数据库密码或管理员密码。示例：
 
 ```yaml
-listen: 127.0.0.1:3000
-profile: web-platform
-data_dir: /var/lib/unicore
-deployment: tar
-log_level: info
-log_format: json
-monitor_listen: ""
-shutdown_timeout: 5s
-readiness_timeout: 2s
-api_docs: false
+version: 1
+
+app:
+  profile: web-platform
+  data_dir: data
+  deployment: tar
+
+server:
+  listen: 127.0.0.1:3000
+  shutdown_timeout: 5s
+  readiness_timeout: 2s
+  api_docs: false
+
+logging:
+  level: info
+  format: json
+  file: false
+  max_age_days: 0
+  max_size_mb: 10
+  max_total_mb: 500
+
+monitoring:
+  listen: ""
 ```
 
-可以只提供需要覆盖的字段，其余取默认值。未知字段、`null`、除 `profile`/`monitor_listen` 外的显式空字符串、无效枚举和超时会拒绝启动。JSON 不允许注释或尾逗号；不要在里面添加 `database`、`password`、`secret_key` 等未定义字段。
+可以只提供需要覆盖的分组和字段，其余取默认值。未知字段、`null`、必填字段显式空字符串、无效枚举和超时会拒绝启动。若在 `web-platform` 中配置了 `standalone.upload`，服务启动时会输出警告并继续按管理后台存储策略执行。派生项目/业务模块可在模块描述符 `module.Module.ConfigSection` 声明（随 `module.Register` 自动注册），或在启动组合根直接调用 `config.RegisterSection` 注册 `modules.<namespace>` 段，并用 `config.DecodeModule` 强类型解码。不要在里面添加 `database`、`password`、`secret_key` 等未定义或敏感字段。
 
 命令行覆盖示例（启动服务后按 Ctrl+C 结束）：
 
@@ -94,13 +115,13 @@ Environment=APP_CONFIG=/etc/unicore/config.yaml
 
 ### Docker 使用配置文件
 
-镜像已有 `APP_LISTEN`、`APP_DATA_DIR`、`APP_DEPLOYMENT_KIND`，推荐直接通过环境配置容器启动。需要使用 YAML/JSON 时，只读挂入容器并传 `--config`；注意文件中的 `listen`/`data_dir` 仍会被上述镜像环境覆盖，除非用 flags 明确覆盖。例：
+Docker 场景**同时支持**挂载 `config.yaml` 与通过 `-e APP_*` 注入环境变量，且遵循同一优先级（`flags > APP_* 环境变量 > config.yaml > 默认值`）。镜像内置的 `APP_LISTEN=0.0.0.0:3000`、`APP_DATA_DIR=/data`、`APP_DEPLOYMENT_KIND=docker` 属于容器契约（宿主机通过 `-p` 做端口映射、通过 `-v` 做数据卷挂载，通常无需改容器内监听或路径），其余 `logging`、`monitoring`、`server.api_docs`、`updates`、`standalone.upload`、`modules` 均可直接写在只读挂载的 `config.yaml` 中并按需被 `-e` 覆盖：
 
 ```sh
 # 在完整 docker run 参数中加入：
 # --mount type=bind,src=/绝对路径/config.yaml,dst=/etc/config.yaml,readonly
 # 镜像名后追加：
-# --config /etc/config.yaml --listen 0.0.0.0:3000 --data-dir /data --deployment docker
+# --config /etc/config.yaml
 ```
 
 容器 UID 65532 必须可读取挂入文件；`0600 root:root` 文件对它不可读。使用受限属组/ACL 或合适的属主，不放宽整个数据目录权限。

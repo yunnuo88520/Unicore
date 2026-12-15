@@ -124,3 +124,245 @@ func TestYAMLStartupConfiguration(t *testing.T) {
 		}
 	}
 }
+
+func TestGroupedStartupConfigurationAndProfiles(t *testing.T) {
+	dir := t.TempDir()
+	platformPath := filepath.Join(dir, "platform.yaml")
+	if err := GenerateForProfile(platformPath, "web-platform"); err != nil {
+		t.Fatal(err)
+	}
+	rawPlatform, err := os.ReadFile(platformPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(rawPlatform, []byte("version: 1")) || !bytes.Contains(rawPlatform, []byte("data_dir: data")) || !bytes.Contains(rawPlatform, []byte("profile: web-platform")) || !bytes.Contains(rawPlatform, []byte("# standalone:")) {
+		t.Fatalf("unexpected platform template:\n%s", string(rawPlatform))
+	}
+	loadedPlatform, err := LoadWeb([]string{"--config", platformPath}, func(string) string { return "" })
+	if err != nil || loadedPlatform.Profile != "web-platform" || loadedPlatform.DataDir != "data" || loadedPlatform.HasStandaloneUpload || loadedPlatform.ConfigPath != platformPath {
+		t.Fatalf("platform load failed: %+v %v", loadedPlatform, err)
+	}
+
+	standalonePath := filepath.Join(dir, "standalone.yaml")
+	if err := GenerateForProfile(standalonePath, "web-standalone"); err != nil {
+		t.Fatal(err)
+	}
+	loadedStandalone, err := LoadWeb([]string{"--config", standalonePath}, func(string) string { return "" })
+	if err != nil || loadedStandalone.Profile != "web-standalone" || loadedStandalone.DataDir != "data" || !loadedStandalone.HasStandaloneUpload {
+		t.Fatalf("standalone load failed: %+v %v", loadedStandalone, err)
+	}
+
+	// Verify grouped YAML fields including updates and absent api_docs not clobbering env.
+	customPath := filepath.Join(dir, "custom.yaml")
+	content := `version: 1
+app:
+  profile: web-standalone
+  data_dir: ./local-data
+  deployment: tar
+server:
+  listen: 127.0.0.1:8088
+  shutdown_timeout: 12s
+  readiness_timeout: 4s
+logging:
+  level: warn
+  format: text
+  file: true
+  max_age_days: 14
+  max_size_mb: 20
+  max_total_mb: 200
+monitoring:
+  listen: 127.0.0.1:9099
+updates:
+  repository: org/app
+  feed_url: https://updates.example.test/feed.json
+  restart: supervisor
+standalone:
+  upload:
+    max_size_mb: 512
+    part_size_mb: 16
+    allowed_extensions: pdf,png
+`
+	if err := os.WriteFile(customPath, []byte(content), 0600); err != nil {
+		t.Fatal(err)
+	}
+	env := map[string]string{
+		"APP_API_DOCS":          "true",
+		"APP_UPDATE_REPOSITORY": "env/override",
+	}
+	opts, err := LoadWeb([]string{"--config", customPath, "--listen", "127.0.0.1:8099"}, func(k string) string { return env[k] })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if opts.Listen != "127.0.0.1:8099" || !opts.APIDocs || opts.DataDir != "./local-data" || opts.Log.Level != "warn" || !opts.Log.File || opts.Log.MaxAgeDays != 14 || opts.MonitorListen != "127.0.0.1:9099" || opts.Updates.Repository != "env/override" || opts.Updates.FeedURL != "https://updates.example.test/feed.json" || opts.Updates.Restart != "supervisor" || opts.Upload.MaxSizeMB != 512 || opts.Upload.PartSizeMB != 16 || opts.Upload.AllowedExtensions != "pdf,png" {
+		t.Fatalf("unexpected resolved grouped config: %+v", opts)
+	}
+
+	// Round-trip via FromWeb preserves all fields and omits empty monitoring.
+	projected := FromWeb(opts)
+	if projected.Version != SchemaVersion || projected.Logging == nil || projected.Logging.MaxAgeDays == nil || *projected.Logging.MaxAgeDays != 14 || projected.Standalone == nil || projected.Standalone.Upload == nil || *projected.Standalone.Upload.MaxSizeMB != 512 || projected.Updates == nil || projected.Updates.Restart != "supervisor" || projected.Monitoring == nil || projected.Monitoring.Listen != "127.0.0.1:9099" {
+		t.Fatalf("FromWeb dropped fields: %+v", projected)
+	}
+	if emptyMon := FromWeb(loadedPlatform); emptyMon.Monitoring != nil {
+		t.Fatalf("expected nil Monitoring when MonitorListen is empty, got %+v", emptyMon.Monitoring)
+	}
+
+	// Reject mixed flat/grouped, bad version, unknown nested keys, bad restart mode.
+	for _, invalid := range []string{
+		"version: 2\nserver:\n  listen: 127.0.0.1:3000\n",
+		"version: 1\nlisten: 127.0.0.1:3000\n",
+		"server:\n  unknown_key: true\n",
+		"standalone:\n  unknown_section: {}\n",
+		"updates:\n  restart: invalid\n",
+		"app:\n  data_dir: ''\n",
+	} {
+		if err := os.WriteFile(customPath, []byte(invalid), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := LoadWeb([]string{"--config", customPath}, func(string) string { return "" }); err == nil {
+			t.Errorf("accepted invalid grouped YAML:\n%s", invalid)
+		}
+	}
+}
+
+func TestModuleConfigSections(t *testing.T) {
+	t.Cleanup(resetSectionsForTest)
+	type sampleCfg struct {
+		Workers int    `yaml:"workers"`
+		Mode    string `yaml:"mode"`
+	}
+	if err := RegisterSection(SectionSpec{Namespace: "INVALID"}); err == nil {
+		t.Fatal("accepted invalid namespace")
+	}
+	if err := RegisterSection(SectionSpec{
+		Namespace:   "sample_mod",
+		Description: "Sample module worker tuning",
+		Validate: func(raw []byte) error {
+			var cfg sampleCfg
+			_, err := DecodeModule(map[string][]byte{"sample_mod": raw}, "sample_mod", &cfg)
+			if err != nil {
+				return err
+			}
+			if cfg.Workers < 1 {
+				return errors.New("workers must be >= 1")
+			}
+			return nil
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := RegisterSection(SectionSpec{Namespace: "sample_mod"}); err == nil {
+		t.Fatal("accepted duplicate section registration")
+	}
+
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.yaml")
+	if err := os.WriteFile(path, []byte("version: 1\nmodules:\n  sample_mod:\n    workers: 4\n    mode: fast\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	opts, err := LoadWeb([]string{"--config", path}, func(string) string { return "" })
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded sampleCfg
+	ok, err := DecodeModule(opts.Modules, "sample_mod", &decoded)
+	if err != nil || !ok || decoded.Workers != 4 || decoded.Mode != "fast" {
+		t.Fatalf("module decode failed: ok=%v cfg=%+v err=%v", ok, decoded, err)
+	}
+
+	// Unregistered module fails closed.
+	if err := os.WriteFile(path, []byte("version: 1\nmodules:\n  unregistered: {}\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadWeb([]string{"--config", path}, func(string) string { return "" }); err == nil {
+		t.Fatal("accepted unregistered module section")
+	}
+
+	// Module validator failure rejects startup.
+	if err := os.WriteFile(path, []byte("version: 1\nmodules:\n  sample_mod:\n    workers: 0\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadWeb([]string{"--config", path}, func(string) string { return "" }); err == nil {
+		t.Fatal("accepted invalid module config")
+	}
+}
+
+func TestLoadDesktopConfiguration(t *testing.T) {
+	t.Cleanup(resetSectionsForTest)
+	if err := RegisterSection(SectionSpec{Namespace: "local_sync"}); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	// Absent file falls back to defaults and env.
+	defaults, err := LoadDesktop(dir, func(k string) string {
+		if k == "APP_LOG_LEVEL" {
+			return "debug"
+		}
+		return ""
+	})
+	if err != nil || defaults.Log.Level != "debug" || defaults.ConfigPath != "" {
+		t.Fatalf("desktop defaults failed: %+v %v", defaults, err)
+	}
+
+	cfgPath := filepath.Join(dir, DefaultFileName)
+	content := `version: 1
+logging:
+  level: warn
+  max_age_days: 7
+standalone:
+  upload:
+    max_size_mb: 256
+    part_size_mb: 12
+updates:
+  repository: org/desktop-app
+modules:
+  local_sync:
+    interval: 30s
+`
+	if err := os.WriteFile(cfgPath, []byte(content), 0600); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := LoadDesktop(dir, func(k string) string {
+		if k == "APP_LOG_LEVEL" {
+			return "error"
+		}
+		return ""
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if loaded.ConfigPath != cfgPath || loaded.Log.Level != "error" || loaded.Log.MaxAgeDays != 7 || loaded.Upload.MaxSizeMB != 256 || loaded.Upload.PartSizeMB != 12 || loaded.Updates.Repository != "org/desktop-app" {
+		t.Fatalf("unexpected desktop config: %+v", loaded)
+	}
+	var mod struct {
+		Interval string `yaml:"interval"`
+	}
+	ok, err := DecodeModule(loaded.Modules, "local_sync", &mod)
+	if err != nil || !ok || mod.Interval != "30s" {
+		t.Fatalf("desktop module decode failed: ok=%v mod=%+v err=%v", ok, mod, err)
+	}
+
+	// Generated desktop template round-trips through LoadDesktop.
+	desktopDir := t.TempDir()
+	desktopCfgPath := filepath.Join(desktopDir, DefaultFileName)
+	if err := GenerateForProfile(desktopCfgPath, "desktop"); err != nil {
+		t.Fatal(err)
+	}
+	desktopLoaded, err := LoadDesktop(desktopDir, nil)
+	if err != nil || desktopLoaded.ConfigPath != desktopCfgPath || desktopLoaded.Log.Level != "info" || desktopLoaded.Upload.MaxSizeMB != 100 {
+		t.Fatalf("desktop generated template failed to load: %+v %v", desktopLoaded, err)
+	}
+
+	// Reject web-only sections in desktop config.
+	for _, invalid := range []string{
+		"version: 1\nserver:\n  listen: 127.0.0.1:3000\n",
+		"version: 1\napp:\n  profile: web-standalone\n",
+		"listen: 127.0.0.1:3000\n",
+	} {
+		if err := os.WriteFile(cfgPath, []byte(invalid), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := LoadDesktop(dir, nil); err == nil {
+			t.Errorf("desktop accepted invalid config:\n%s", invalid)
+		}
+	}
+}

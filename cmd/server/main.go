@@ -153,10 +153,18 @@ func run(args []string) (result error) {
 	}
 	logger = logger.With("version", metadata.Version)
 	slog.SetDefault(logger)
+	if options.ConfigPath != "" {
+		slog.Info("startup configuration loaded", "event", "config.loaded", "source", "file", "path", options.ConfigPath)
+	} else {
+		slog.Info("startup configuration loaded", "event", "config.loaded", "source", "defaults")
+	}
+	if profile == runtime.WebPlatform && options.HasStandaloneUpload {
+		slog.Warn("standalone upload configuration ignored in web-platform profile; configure storage policy in Admin Settings", "event", "config.standalone_upload_ignored", "profile", string(profile))
+	}
 	if sink != nil {
 		sink.SetRetention(logRetention(manager, options.Log.MaxAgeDays))
 	}
-	updater, err := updateService(ctx, options.DataDir, options.Deployment, func() string {
+	updater, err := updateService(ctx, options.DataDir, options.Deployment, options.Updates, func() string {
 		if !manager.Installed() {
 			return ""
 		}

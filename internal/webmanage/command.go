@@ -201,5 +201,5 @@ func resolve(o options, c Console) (config.Web, string, error) {
 	return web, source, e
 }
 func webFile(w config.Web) config.File {
-	return config.File{Listen: w.Listen, Profile: w.Profile, DataDir: w.DataDir, Deployment: w.Deployment, LogLevel: w.Log.Level, LogFormat: w.Log.Format, MonitorListen: w.MonitorListen, ShutdownTimeout: w.ShutdownTimeout.String(), ReadinessTimeout: w.ReadinessTimeout.String(), APIDocs: w.APIDocs}
+	return config.FromWeb(w)
 }

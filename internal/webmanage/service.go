@@ -18,6 +18,7 @@ import (
 	"strings"
 
 	"github.com/yunnuo/unicore/internal/buildinfo"
+	"github.com/yunnuo/unicore/internal/config"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -201,7 +202,7 @@ func installService(ctx context.Context, o options, c Console) error {
 		if e != nil {
 			return e
 		}
-		for _, key := range []string{"APP_CONFIG", "APP_LISTEN", "APP_DATA_DIR", "APP_PROFILE", "APP_DEPLOYMENT_KIND", "APP_LOG_LEVEL", "APP_LOG_FORMAT", "APP_MONITOR_LISTEN", "APP_SHUTDOWN_TIMEOUT", "APP_READINESS_TIMEOUT", "APP_API_DOCS"} {
+		for _, key := range config.ManagedStartupEnvKeys() {
 			if _, ok := values[key]; ok {
 				return errors.New("put startup options in --config or service install flags, not --env-file")
 			}

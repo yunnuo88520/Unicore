@@ -858,6 +858,7 @@
     "internal/config/config_test.go",
     "internal/config/file.go",
     "internal/config/file_test.go",
+    "internal/config/modules.go",
     "internal/contracts/errors.gen.go",
     "internal/contracts/models.gen.go",
     "internal/domain/announcement.go",

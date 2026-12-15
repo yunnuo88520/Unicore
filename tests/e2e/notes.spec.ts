@@ -238,7 +238,7 @@ test('ordinary member uploads an avatar and note attachment without file managem
  expect((await page.request.patch(`${instance.url}/api/v1/admin/settings`,{headers,data:{changes:[{key:'security.login_captcha',value:'false'}]}})).status()).toBe(200);
  expect((await page.request.post(`${instance.url}/api/v1/auth/login`,{data:{username:'member',password:'member-password-strong',captcha_id:'',captcha_answer:''}})).status()).toBe(200);
  const boot=(await(await page.request.get(`${instance.url}/api/v1/bootstrap`)).json()).data;expect(boot.current_user.permissions.some((point:string)=>point.startsWith('files:'))).toBe(false);
- await page.goto(`${instance.url}/`);
+ await page.goto(`${instance.url}/workspace`);
  const memberCenter=await openPersonalCenter(page);await memberCenter.getByRole('button',{name:'上传头像',exact:true}).click();let upload=page.getByRole('dialog',{name:'上传头像',exact:true});
  await upload.getByLabel('选择文件').setInputFiles({name:'avatar.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64')});
  await upload.getByRole('button',{name:'开始上传',exact:true}).click();await expect(upload).toHaveCount(0);await expect(page.getByText('已保存',{exact:true})).toBeVisible();await page.reload();await openPersonalCenter(page);await expect(page.getByRole('img',{name:'当前头像'})).toBeVisible();

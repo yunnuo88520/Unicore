@@ -50,8 +50,8 @@ test('browser consent completes the authorization-code loop and personal revocat
 
   // The granted authorization shows up in the personal center and revokes cleanly.
   // The callback itself is an unregistered SPA path (404 page, no shell): re-enter
-  // the workspace before opening the account menu.
-  await page.goto(`${instance.url}/`);
+  // the workspace before opening the account menu (/ serves the public homepage).
+  await page.goto(`${instance.url}/workspace`);
   await openPersonalCenter(page, '已授权应用');
   const app = page.getByText('E2E Inspector', { exact: true });
   await expect(app).toBeVisible();

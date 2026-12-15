@@ -231,7 +231,8 @@ test('platform account menus share the workspace style and keep homepage links o
   await adminLogin(page,instance.url,'admin','administrator-password-strong');
   await mkdir('build/acceptance/layout',{recursive:true});
   for(const realm of ['administrator','user']){
-    await page.goto(`${instance.url}${realm==='administrator'?'/admin':'/'}`);
+    // The user realm workspace lives at /workspace; / serves the public homepage.
+    await page.goto(`${instance.url}${realm==='administrator'?'/admin':'/workspace'}`);
     await expect(page.getByRole('heading',{name:'工作台概览'})).toBeVisible();
     for(const name of ['切换语言','切换主题','主题设置'])await expect(page.locator('.topbar').getByRole('button',{name,exact:true})).toBeVisible();
     await expect(page.locator('.sidebar').getByRole('link',{name:'文档与帮助'})).toHaveCount(0);

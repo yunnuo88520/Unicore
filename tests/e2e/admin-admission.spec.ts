@@ -51,14 +51,14 @@ test('administrator login requires management access and preserves the user work
   const userLogin = await submitLogin(page, ordinary.username, memberPassword);
   expect(userLogin.status()).toBe(200);
   await expect(page.getByRole('heading', { name: '工作台概览', exact: true })).toBeVisible();
-  await expect(page).toHaveURL(`${instance.url}/`);
+  await expect(page).toHaveURL(`${instance.url}/workspace`);
   const userSession = (await (await page.request.get(`${instance.url}/api/v1/bootstrap`)).json()).data.current_user.id;
   expect(userSession).toBe(ordinary.id);
 
   await page.goto(`${instance.url}/admin`);
   await expect(page.getByRole('heading', { name: /管理员登录/ }).or(page.getByRole('heading', { name: '没有访问权限', exact: true }))).toBeVisible();
   await expect(page.getByRole('heading', { name: '工作台概览', exact: true })).toHaveCount(0);
-  await page.goto(`${instance.url}/`);
+  await page.goto(`${instance.url}/workspace`);
   await expect(page.getByRole('heading', { name: '工作台概览', exact: true })).toBeVisible();
   const restoredUser = (await (await page.request.get(`${instance.url}/api/v1/bootstrap`)).json()).data.current_user.id;
   expect(restoredUser).toBe(userSession);

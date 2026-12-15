@@ -70,7 +70,7 @@ test('fixed roles enforce menus, all management APIs and client-only appearance'
     expect((await memberPage.request.get(`${instance.url}/admin`)).status()).toBe(200);
     await memberPage.goto(`${instance.url}/site`);
     await expect(memberPage.getByRole('heading', { name: '没有访问权限', exact: true })).toBeVisible();
-    await memberPage.goto(`${instance.url}/`);
+    await memberPage.goto(`${instance.url}/workspace`);
     // The management-flavoured site page is administrator-only now: the member
     // sidebar carries no 基础设置/API 文档/公告/文件管理 entries at all, and
     // personal theming rides the topbar drawer.

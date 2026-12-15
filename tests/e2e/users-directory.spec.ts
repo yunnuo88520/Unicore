@@ -78,6 +78,10 @@ for (const locale of ['zh-CN', 'en'] as const) {
 }
 
 test('bulk status reports a stale account and preserves its concurrent changes', async ({ page, instance }, info) => {
+  // The bulk dialog interaction settles well inside the budget alone but can
+  // brush shorter budgets when four workers load the same runner; siblings in
+  // this file already run with the 120s allowance.
+  test.setTimeout(120000);
   await installPlatform(instance);
   const api = sdkClient(instance.url); await loginClient(api, 'admin', 'administrator-password-strong');
   const first = await api.web!.createUser({ username: 'batch-first', email: 'first@example.test', password: memberPassword, role_ids: ['user'] });

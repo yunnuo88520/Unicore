@@ -88,13 +88,15 @@ test('bulk status reports a stale account and preserves its concurrent changes',
   const stale = await api.web!.createUser({ username: 'batch-stale', email: 'stale@example.test', password: memberPassword, role_ids: ['user'] });
   await adminLogin(page, instance.url, 'admin', 'administrator-password-strong');
   await page.goto(`${instance.url}/admin/users`);
-  // Assert each selection landed: a table re-render between checks would
-  // otherwise leave the bulk bar with a partial selection.
+  // Select through the header checkbox: on the 375px viewport the floating
+  // selection bar covers the last row's checkbox and a direct check retries
+  // against the bar's clear-selection button until the budget runs out. The
+  // administrator row is not selectable, so select-all picks exactly the two
+  // batch rows; each landed selection is still asserted individually.
   const firstBox = page.getByRole('checkbox', { name: '选择用户 batch-first', exact: true });
   const staleBox = page.getByRole('checkbox', { name: '选择用户 batch-stale', exact: true });
-  await firstBox.check();
+  await page.getByRole('checkbox', { name: '选择本页用户', exact: true }).check();
   await expect(firstBox).toBeChecked();
-  await staleBox.check();
   await expect(staleBox).toBeChecked();
   await expect(page.getByRole('region', { name: '批量操作', exact: true })).toContainText('2');
   await api.web!.updateUser(stale.id, { version: stale.version, status: 'active', display_name: 'Concurrent name' });

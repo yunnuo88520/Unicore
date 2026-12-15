@@ -453,9 +453,8 @@ test('department moves refuse cycles and revoke stale scope sessions', async ({ 
   await page.getByRole('button', { name: '编辑 研发部', exact: true }).click();
   const editDialog = page.getByRole('dialog', { name: '编辑部门', exact: true });
   await editDialog.getByRole('combobox', { name: '上级部门', exact: true }).click();
-  const parentOptions = await page.getByRole('option').allTextContents();
-  expect(parentOptions).not.toContain('研发部');
-  expect(parentOptions).not.toContain('前端组');
+  await expect(page.getByRole('treeitem', { name: '作为根部门' })).toBeVisible();
+  await expect(page.getByRole('treeitem', { name: /研发部|前端组/ })).toHaveCount(0);
   await page.keyboard.press('Escape');
   await editDialog.getByRole('button', { name: '取消', exact: true }).click();
   await expect(editDialog).toHaveCount(0);

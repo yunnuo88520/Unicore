@@ -124,11 +124,13 @@ it('creates users with an optional department left unassigned by default', async
   await userEvent.type(within(dialog).getByLabelText('账号'), 'newcomer');
   await userEvent.type(within(dialog).getByLabelText('邮箱'), 'n@example.test');
   await userEvent.type(within(dialog).getByLabelText('初始密码'), 'test-password-strong');
-  // The select mirrors the hierarchy: the child option stays indented under its root.
   await userEvent.click(department);
-  const options = screen.getAllByRole('option').map(option => option.textContent);
-  expect(options).toEqual(['未分配', '研发部', '\u3000前端组']);
-  await userEvent.click(screen.getByRole('option', { name: '研发部' }));
+  expect(screen.getAllByRole('treeitem')).toHaveLength(3);
+  expect(screen.getByRole('treeitem', { name: '前端组' })).toHaveAttribute('aria-level', '2');
+  const root = screen.getByRole('treeitem', { name: '研发部' });
+  await userEvent.click(within(root).getByRole('button'));
+  expect(screen.queryByRole('treeitem', { name: '前端组' })).toBeNull();
+  await userEvent.click(root);
   await userEvent.click(within(dialog).getByRole('button', { name: '创建用户' }));
   await vi.waitFor(() => expect(createUser).toHaveBeenCalledWith(expect.objectContaining({ username: 'newcomer', department_id: 'd1' })));
 });
@@ -161,9 +163,9 @@ it('echoes the persisted department when editing and clears it via the unassigne
   await selectRowAction(row, '编辑');
   const dialog = screen.getByRole('dialog', { name: '编辑member' });
   // The select echoes the saved child department.
-  expect(within(dialog).getByRole('combobox', { name: '部门' })).toHaveTextContent(/前端组/);
+  expect(within(dialog).getByRole('combobox', { name: '部门' })).toHaveTextContent('研发部 / 前端组');
   await userEvent.click(within(dialog).getByRole('combobox', { name: '部门' }));
-  await userEvent.click(screen.getByRole('option', { name: '未分配' }));
+  await userEvent.click(screen.getByRole('treeitem', { name: '未分配' }));
   await userEvent.click(within(dialog).getByRole('button', { name: '保存' }));
   // The empty string keeps the clear semantics of the update contract; the
   // full editor always submits the echoed email and the trimmed nickname.
@@ -179,12 +181,12 @@ it('keeps an assigned stopped department visible for clearing while hiding other
   const department = within(dialog).getByRole('combobox', { name: '部门' });
   expect(department).toHaveTextContent(/归档组（已停用）/);
   await userEvent.click(department);
-  const options = screen.getAllByRole('option');
-  expect(options.map(option => option.textContent)).toEqual(['未分配', '研发部', '\u3000前端组', '\u3000归档组（已停用）']);
+  const options = screen.getAllByRole('treeitem');
+  expect(options).toHaveLength(4);
   // The current stopped membership is visible to clear, but cannot be re-picked.
-  expect(options.find(option => option.textContent?.includes('归档组'))).toHaveAttribute('data-disabled', '');
+  expect(screen.getByRole('treeitem', { name: '归档组（已停用）' })).toHaveAttribute('aria-disabled', 'true');
   expect(options.some(option => option.textContent?.includes('旧部门'))).toBe(false);
-  await userEvent.click(screen.getByRole('option', { name: '未分配' }));
+  await userEvent.click(screen.getByRole('treeitem', { name: '未分配' }));
   await userEvent.click(within(dialog).getByRole('button', { name: '保存' }));
   await vi.waitFor(() => expect(updateUser).toHaveBeenCalledWith('u1', expect.objectContaining({ department_id: '' })));
 });
@@ -527,7 +529,11 @@ it('sends department, status and derived sign-in filters with the users query', 
   mount(metadata(['departments:read', 'users:read']), { users: listUsers, roleOptions, listDepartments: vi.fn().mockResolvedValue(departments()) });
   await screen.findByRole('row', { name: /member/ });
   await userEvent.click(screen.getByLabelText('筛选部门'));
-  await userEvent.click(screen.getByRole('option', { name: /前端组/ }));
+  expect(screen.getByRole('treeitem', { name: '归档组（已停用）' })).not.toHaveAttribute('aria-disabled');
+  await userEvent.type(screen.getByRole('textbox', { name: '搜索部门名称 / 编码' }), 'rd-fe');
+  expect(screen.getByRole('treeitem', { name: '研发部' })).toHaveAttribute('aria-expanded', 'true');
+  expect(screen.queryByRole('treeitem', { name: /归档组/ })).toBeNull();
+  await userEvent.keyboard('{ArrowDown}{ArrowRight}{Enter}');
   await vi.waitFor(() => expect(listUsers).toHaveBeenLastCalledWith('', 1, { departmentId: 'd2' }, 20));
   await userEvent.click(screen.getByLabelText('筛选状态'));
   await userEvent.click(screen.getByRole('option', { name: '已禁用' }));

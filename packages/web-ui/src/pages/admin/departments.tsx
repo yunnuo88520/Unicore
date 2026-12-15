@@ -6,14 +6,15 @@ import { Building, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Fo
 import { AppError } from '@unicore/sdk';
 import type { Bootstrap, Department, DepartmentSaveInput, WebClient } from '@unicore/sdk';
 import { AppControllerField, AppField, AppForm, AppFormBody, AppFormFooter, useAppForm } from '@unicore/form';
-import { Alert, Badge, Button, ConfirmDialog, EmptyState, FormDrawer, FormGrid, Input, PageHeader, SimpleSelect, Switch, Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow, Textarea, useMessage } from '@unicore/ui';
+import { Alert, Badge, Button, ConfirmDialog, EmptyState, FormDrawer, Input, PageHeader, Switch, Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow, Textarea, useMessage } from '@unicore/ui';
 import { cn } from '@unicore/ui/cn';
 import { currentLocale, t, useLocale } from '../../i18n';
-import { buildDepartmentTree, departmentEffectiveEnabled, findDepartmentNode, flattenDepartmentTree, invalidateAfter, useDepartmentsQuery, type DepartmentNode } from '../../queries';
+import { buildDepartmentTree, departmentEffectiveEnabled, filterDepartmentTree, findDepartmentNode, flattenDepartmentTree, invalidateAfter, useDepartmentsQuery, type DepartmentNode } from '../../queries';
 import { usePermissions } from '../../permissions';
 import { canAccess } from '../../routes';
 import type { PageProps } from '../../router';
 import { DepartmentLeaderIdentity, DepartmentLeaderPicker, legacyLeaderValue } from './department-leader';
+import { DepartmentSelect } from './department-select';
 
 export function AdminDepartmentsPage({ client, metadata }: PageProps) {
   if (!client.web) return null;
@@ -37,33 +38,10 @@ const timeText = (value: number) => new Date(value * 1000).toLocaleString(curren
   year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false,
 });
 
-function descendantIds(node: DepartmentNode | undefined): Set<string> {
-  const blocked = new Set<string>();
-  if (!node) return blocked;
-  const walk = (current: DepartmentNode) => {
-    blocked.add(current.id);
-    for (const child of current.children) walk(child);
-  };
-  walk(node);
-  return blocked;
-}
-
 function nextSort(items: readonly Department[], parentId: string) {
   return items
     .filter(item => (item.parent_id ?? '') === parentId)
     .reduce((maximum, item) => Math.max(maximum, item.sort), -1) + 1;
-}
-
-// The search keeps matching departments and their ancestors so the path stays
-// readable, while branch collapses are ignored until the query is cleared.
-function filterDepartmentTree(nodes: readonly DepartmentNode[], query: string): DepartmentNode[] {
-  const needle = query.trim().toLowerCase();
-  if (!needle) return [...nodes];
-  return nodes.flatMap(node => {
-    const children = filterDepartmentTree(node.children, needle);
-    const matches = node.name.toLowerCase().includes(needle) || node.code.toLowerCase().includes(needle);
-    return matches || children.length ? [{ ...node, children }] : [];
-  });
 }
 
 function visibleRows(nodes: readonly DepartmentNode[], forceOpen: boolean, collapsed: ReadonlySet<string>) {
@@ -359,13 +337,13 @@ function DepartmentConsole({ web, metadata }: { web: WebClient; metadata: Bootst
               </>}
             </div>
           </div>}
-    {creating && <DepartmentEditor web={web} canSelectLeader={canSelectLeader} items={items} tree={tree} parent={creating.parent}
+    {creating && <DepartmentEditor web={web} canSelectLeader={canSelectLeader} items={items} parent={creating.parent}
       onClose={() => setCreating(null)} onSubmit={async input => { await create.mutateAsync(input); }} />}
     {editing && <DepartmentEditor web={web} canSelectLeader={canSelectLeader} key={`${editing.id}:${editing.version}`} onReload={async () => {
       const fresh = (await list.refetch({ throwOnError: true })).data?.items.find(item => item.id === editing.id);
       if (!fresh) throw new Error(t('记录已不存在或不在可见范围内'));
       setEditing(fresh);
-    }} items={items} tree={tree} department={editing}
+    }} items={items} department={editing}
       onClose={() => setEditing(null)} onSubmit={async input => { await save.mutateAsync({ id: editing.id, input }); }} />}
     {removing && <ConfirmDialog danger title={t('删除部门')}
       description={t('确定删除部门「{{name}}」？部门必须没有子部门和成员。删除不可恢复，并会使全站登录会话失效。', { name: removing.name })}
@@ -385,18 +363,17 @@ function ProfileItem({ label, children, className }: { label: string; children: 
   </div>;
 }
 
-function DepartmentEditor({ web, canSelectLeader, items, tree, parent, department, onClose, onSubmit, onReload }: {
+function DepartmentEditor({ web, canSelectLeader, items, parent, department, onClose, onSubmit, onReload }: {
   web: WebClient;
   canSelectLeader: boolean;
   items: readonly Department[];
-  tree: readonly DepartmentNode[];
   parent?: Department | null;
   department?: Department;
   onClose: () => void;
   onSubmit: (input: DepartmentSaveInput) => Promise<void>;
   onReload?: () => Promise<void>;
 }) {
-  const locale = useLocale();
+  useLocale();
   const editing = !!department;
   const [conflicted, setConflicted] = useState(false);
   const [confirmReload, setConfirmReload] = useState(false);
@@ -419,15 +396,6 @@ function DepartmentEditor({ web, canSelectLeader, items, tree, parent, departmen
   };
   const parentId = department?.parent_id ?? parent?.id ?? '';
   const nextSortValue = nextSort(items, parentId);
-  const blockedParents = useMemo(() => descendantIds(department ? findDepartmentNode(tree, department.id) : undefined), [department, tree]);
-  const currentParent = department?.parent_id ?? '';
-  const effective = useMemo(() => departmentEffectiveEnabled(tree), [tree]);
-  const parentOptions = useMemo(() => flattenDepartmentTree(tree)
-    .filter(({ department: item }) => !blockedParents.has(item.id))
-    .map(({ department: item, depth }) => {
-      const disabled = !(effective.get(item.id) ?? item.enabled) && item.id !== currentParent;
-      return { value: item.id, label: `${'\u3000'.repeat(depth)}${item.name}${disabled ? `（${t('已停用')}）` : ''}`, disabled };
-    }), [tree, blockedParents, currentParent, effective, locale]);
   const form = useAppForm<DepartmentFormValues>({
     schema: 'DepartmentSaveInput',
     defaultValues: {
@@ -513,28 +481,23 @@ function DepartmentEditor({ web, canSelectLeader, items, tree, parent, departmen
           confirmLabel={t('确认保存')} cancelLabel={t('返回编辑')} pending={impactSaving} onCancel={() => setImpact(null)} onConfirm={() => void saveInput(impact)} />}
         {editing
           ? <AppControllerField name="parent_id" label={t('上级部门')} hint={t('不能选择本部门或其下级部门作为上级；停用部门不可作为上级。移动部门会使全站登录会话失效。')}>{field =>
-              <SimpleSelect {...field} aria-label={t('上级部门')} value={String(field.value ?? '')} onChange={field.onChange}
-                options={[{ value: '', label: t('作为根部门') }, ...parentOptions]} />}
+              <DepartmentSelect {...field} label={t('上级部门')} value={String(field.value ?? '')} items={items}
+                mode="parent" excludeBranch={department?.id} emptyLabel={t('作为根部门')} />}
             </AppControllerField>
-          : <div className="flex min-w-0 flex-col gap-1.5">
-              <span className="text-sm font-medium text-ink">{t('上级部门')}</span>
-              <Input readOnly disabled value={parent?.name ?? t('（顶级部门）')} aria-label={t('上级部门')} />
-            </div>}
-        <FormGrid columns={2}>
-          <AppField name="name" label={t('部门名称')}><Input maxLength={64} autoComplete="off" placeholder={t('例如：BMC 开发部')} /></AppField>
-          <AppField name="code" label={t('部门编码')} hint={t('仅支持字母、数字、中划线与下划线，且不可与同级部门重复。')}
-            onFieldChange={event => form.setValue('code', event.target.value.toUpperCase(), { shouldDirty: true })}>
-            <Input maxLength={64} autoComplete="off" className="font-mono" placeholder={t('例如：RD-BMC')} />
-          </AppField>
-          <AppControllerField name="leader_user_id" label={t('负责人')} hint={t('可选本部门或其他部门的启用账号；选择负责人不会授予权限。')}>
-            {field => <DepartmentLeaderPicker web={web} field={field} department={department} enabled={canSelectLeader} />}
-          </AppControllerField>
-          <AppField name="sort" label={t('显示排序')} hint={t('数值越小越靠前。')} rules={{ valueAsNumber: true }}>
-            <Input type="number" min={0} max={2147483647} step={1} />
-          </AppField>
-        </FormGrid>
+          : <Input label={t('上级部门')} readOnly disabled value={parent?.name ?? t('（顶级部门）')} />}
+        <AppField name="name" label={t('部门名称')}><Input maxLength={64} autoComplete="off" placeholder={t('例如：BMC 开发部')} /></AppField>
+        <AppField name="code" label={t('部门编码')} required hint={t('以字母或数字开头，可含 - 和 _，同级不可重复。')}
+          onFieldChange={event => form.setValue('code', event.target.value.toUpperCase(), { shouldDirty: true })}>
+          <Input maxLength={64} autoComplete="off" className="font-mono" placeholder={t('例如：RD-BMC')} />
+        </AppField>
+        <AppControllerField name="leader_user_id" label={t('负责人')} hint={canSelectLeader ? t('可选择任意部门的启用账号，不会授予额外权限。') : undefined}>
+          {field => <DepartmentLeaderPicker web={web} field={field} department={department} enabled={canSelectLeader} />}
+        </AppControllerField>
+        <AppField name="sort" label={t('显示排序')} hint={t('数值越小越靠前。')} rules={{ valueAsNumber: true }}>
+          <Input type="number" min={0} max={2147483647} step={1} />
+        </AppField>
         <AppField name="description" label={t('备注描述')}><Textarea maxLength={500} rows={3} placeholder={t('部门职责、分工范围等补充说明（可选）')} /></AppField>
-        <AppControllerField name="enabled" label={t('部门状态')} hint={t('停用后该部门及其下级部门的成员将无法登录系统，部门不在选择器中展示。')}>
+        <AppControllerField name="enabled" label={t('部门状态')} hint={t('停用后，本部门及下级部门的成员将无法登录，也不能再向这些部门分配用户。')}>
           {field => <Switch aria-label={t('部门状态')} checked={!!field.value} onChange={field.onChange} />}
         </AppControllerField>
       </AppFormBody>

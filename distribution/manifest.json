@@ -1341,6 +1341,7 @@
     "packages/web-ui/src/pages/admin/departments.test.tsx",
     "packages/web-ui/src/pages/admin/departments.tsx",
     "packages/web-ui/src/pages/admin/department-leader.tsx",
+    "packages/web-ui/src/pages/admin/department-select.tsx",
     "packages/web-ui/src/pages/admin/dictionaries.tsx",
     "packages/web-ui/src/pages/admin/dictionaries.test.tsx",
     "packages/web-ui/src/pages/admin/files/index.tsx",

@@ -4,9 +4,10 @@ import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { AppError, type User, type UserUpdate, type WebClient } from '@unicore/sdk';
 import { AppControllerField, AppForm, AppFormBody, AppFormFooter, useAppForm } from '@unicore/form';
-import { Alert, Button, Checkbox, FormDrawer, RadioGroup, RadioGroupItem, SimpleSelect } from '@unicore/ui';
+import { Alert, Button, Checkbox, FormDrawer, RadioGroup, RadioGroupItem } from '@unicore/ui';
 import { defineMessages, t, useLocale } from '../../i18n';
-import { buildDepartmentTree, departmentEffectiveEnabled, flattenDepartmentTree, useDepartmentsQuery, usePostsQuery } from '../../queries';
+import { useDepartmentsQuery, usePostsQuery } from '../../queries';
+import { DepartmentSelect } from './department-select';
 import { UserPostSelect } from './user-selects';
 
 export type UserBulkAction = 'enable' | 'disable' | 'department' | 'posts';
@@ -21,8 +22,6 @@ export function UserBulkDialog({ web, action, users, onClose, onCompleted }: {
   const [result, setResult] = useState<Result | null>(null);
   const departments = useDepartmentsQuery(web, { enabled: action === 'department' });
   const posts = usePostsQuery(web, { enabled: action === 'posts' });
-  const tree = buildDepartmentTree(departments.data?.items ?? []);
-  const effective = departmentEffectiveEnabled(tree);
   const run = useMutation({
     mutationFn: async (values: Values) => {
       const result: Result = { succeeded: [], unchanged: [], failed: [] };
@@ -69,11 +68,9 @@ export function UserBulkDialog({ web, action, users, onClose, onCompleted }: {
       <div className="flex flex-wrap gap-1.5">{users.map(user => <span key={user.id} className="max-w-full truncate rounded bg-surface-hover px-2 py-1 text-xs text-muted">{user.username}</span>)}</div>
       {(action === 'enable' || action === 'disable') && <Alert>{t('状态变更会撤销现有会话和令牌；最后一个可登录的本地密码超级管理员仍受服务端保护。状态相同的账号会跳过。')}</Alert>}
       {action === 'department' && <>
-        <AppControllerField name="department_id" label={t('目标部门')}>{field => <SimpleSelect {...field} value={String(field.value)} onChange={field.onChange} disabled={departments.isPending || departments.isError} options={[
-          { value: '__choose__', label: t('请选择目标部门'), disabled: true }, { value: '', label: t('未分配') },
-          ...flattenDepartmentTree(tree).filter(({ department }) => effective.get(department.id) ?? department.enabled).map(({ department, depth }) => ({ value: department.id, label: `${'　'.repeat(depth)}${department.name}` })),
-        ]} />}</AppControllerField>
-        <p className="text-xs text-muted">{t('仅修改部门，保留每个账号的角色和岗位。')}</p>
+        <AppControllerField name="department_id" label={t('目标部门')} hint={t('仅修改部门，保留每个账号的角色和岗位。')}>{field =>
+          <DepartmentSelect {...field} label={t('目标部门')} value={String(field.value)} disabled={departments.isPending || departments.isError}
+            items={departments.data?.items} emptyLabel={t('未分配')} fallbackLabel={t('请选择目标部门')} />}</AppControllerField>
         {departments.isError && <Alert action={<Button variant="secondary" onClick={() => void departments.refetch()}>{t('重试')}</Button>}>{t('目录读取失败，已保留当前归属。')}</Alert>}
       </>}
       {action === 'posts' && <>

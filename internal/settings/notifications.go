@@ -42,6 +42,8 @@ func (s *Service) Notifications(ctx context.Context) (contracts.NotifyConfigurat
 	c := NotificationConfig(v)
 	catalog := notifycontent.Catalog()
 	c.Catalog = &catalog
+	mail, admin := MailReady(v), ValidEmail(v["site.admin_email"])
+	c.MailReady, c.AdminEmailReady = &mail, &admin
 	return c, e
 }
 func (s *Service) SaveNotifications(ctx context.Context, c contracts.NotifyConfiguration, actor string) (contracts.NotifyConfiguration, error) {
@@ -68,6 +70,7 @@ func (s *Service) SaveNotifications(ctx context.Context, c contracts.NotifyConfi
 		c = saved
 	}
 	c.Section, c.Catalog = nil, nil
+	c.MailReady, c.AdminEmailReady = nil, nil
 	c = notifycontent.MergeDefaults(c)
 	if s.Profile != "web-platform" || !notifycontent.ValidConfiguration(c) {
 		return c, ErrInvalid

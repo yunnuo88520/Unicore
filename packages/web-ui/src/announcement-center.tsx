@@ -3,10 +3,10 @@
 import { useEffect, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
-import { AlertTriangle, Bell, CheckCheck, CheckCircle2, ChevronLeft, ChevronRight, Info, Megaphone, OctagonAlert, Settings2 } from 'lucide-react';
+import { AlertTriangle, Bell, CheckCheck, CheckCircle2, ChevronLeft, ChevronRight, Inbox, Info, Megaphone, OctagonAlert, Search, Settings2 } from 'lucide-react';
 import type { AnnouncementPublic, InboxEntry, InboxClient, WebClient } from '@unicore/sdk';
 import { currentLocale, defineMessages, t, useI18n } from './i18n';
-import { Badge, Button, Dialog, DialogContent, DialogHeader, DialogTitle, Popover, PopoverContent, PopoverTrigger } from '@unicore/ui';
+import { Badge, Button, Dialog, DialogContent, DialogHeader, DialogTitle, Input, Modal, Popover, PopoverContent, PopoverTrigger, Tabs } from '@unicore/ui';
 import { NotificationCenter, type NotificationItem, type NotificationStatus } from '@unicore/ui/composites';
 import { RichContent, contentSummary } from './rich-content';
 import { inboxPresentation } from './module-registry';
@@ -47,6 +47,7 @@ export function AnnouncementCenter({ inbox: notifications, web, administrator = 
   const [ready, setReady] = useState(false);
   const [dismissed, setDismissed] = useState<Set<string>>(() => new Set());
   const [inboxPages, setInboxPages] = useState(1);
+  const [history, setHistory] = useState(false);
   const router = useRouter();
   const hasAnnouncements = !!web && !administrator && !standalone;
   const refresh = () => cache.invalidateQueries({ queryKey: ['announcements'] });
@@ -62,7 +63,7 @@ export function AnnouncementCenter({ inbox: notifications, web, administrator = 
   const inbox = useQuery({
     queryKey: ['inbox', inboxPages],
     queryFn: async () => {
-      const responses = await Promise.all(Array.from({ length: inboxPages }, (_, index) => notifications.inbox(index + 1, 20)));
+      const responses = await Promise.all(Array.from({ length: inboxPages }, (_, index) => notifications.inbox(index + 1, 20, { messages_only: true })));
       const latest = responses[responses.length - 1];
       return { ...latest, items: responses.flatMap(response => response.items) };
     },
@@ -89,17 +90,18 @@ export function AnnouncementCenter({ inbox: notifications, web, administrator = 
   const inboxRead = useMutation({ mutationFn: (id: string) => notifications.readInbox(id), onSuccess: async () => { await cache.invalidateQueries({ queryKey: ['inbox'] }); } });
   const inboxAllRead = useMutation({ mutationFn: () => notifications.readAllInbox(), onSuccess: async () => { await cache.invalidateQueries({ queryKey: ['inbox'] }); } });
   const candidate = popups.data?.enabled ? popups.data.items.find(item => !dismissed.has(item.id)) : undefined;
-  const popup = ready && !open && !selected ? candidate : undefined;
+  const popup = ready && !open && !selected && !history ? candidate : undefined;
   const inboxUnread = inbox.data?.unread ?? 0;
   const unread = feed.data?.unread_count ?? 0;
   const follow = (href: string) => {
     setOpen(false);
+    setHistory(false);
     if (/^https?:\/\//i.test(href)) window.location.assign(href);
     else void router.navigate({ href });
   };
   // Each tab renders its own source; the panel stays presentational.
   const items: NotificationItem[] = tab === 'announcements'
-    ? (feed.data?.items ?? []).map(item => ({ id: item.id, title: item.title, description: contentSummary(item.content_html), timestamp: notificationTime(item.publish_at), unread: !item.read_at, status: 'information' as const }))
+    ? (feed.data?.items ?? []).map(item => ({ id: item.id, title: item.title, description: contentSummary(item.content_html), timestamp: notificationTime(item.publish_at), unread: !item.read_at, icon: typeIcons[item.type], status: item.type === 'error' ? 'error' : item.type === 'success' ? 'success' : 'information' }))
     : (inbox.data?.items ?? []).map(item => {
       const disc = inboxDisc[item.type];
       return { id: item.id, title: item.title, description: expanded === item.id ? item.body : item.body.length > 120 ? `${item.body.slice(0, 120)}…` : item.body, timestamp: notificationTime(item.created_at), unread: !item.read_at, status: disc?.status ?? 'neutral', icon: disc?.icon, actions: inboxPresentation(item).actions };
@@ -107,7 +109,13 @@ export function AnnouncementCenter({ inbox: notifications, web, administrator = 
   const pending = tab === 'announcements' ? feed.isPending : inbox.isPending;
   const error = tab === 'announcements' ? feed.error : inbox.error;
   return <>
-    <Popover open={open} onOpenChange={value => { setOpen(value); if (value) { void refresh(); void cache.invalidateQueries({ queryKey: ['inbox'] }); } }}>
+    <Popover open={open} onOpenChange={value => {
+      setOpen(value);
+      if (!value) return;
+      if (hasAnnouncements && !!unread !== !!inboxUnread) setTab(unread ? 'announcements' : 'inbox');
+      void refresh();
+      void cache.invalidateQueries({ queryKey: ['inbox'] });
+    }}>
       <PopoverTrigger asChild>
         <Button variant="ghost" size="icon" className="relative size-8" aria-label={t('通知中心')} title={t('通知中心')}>
           <Bell size={19} aria-hidden="true" />
@@ -117,7 +125,7 @@ export function AnnouncementCenter({ inbox: notifications, web, administrator = 
       <PopoverContent align="end" sideOffset={8} role="dialog" aria-label={t('通知中心')} className="w-[min(430px,calc(100vw-24px))] overflow-hidden rounded-[calc(var(--radius-12)*2)] border border-line bg-surface p-0 shadow-tint dark:bg-surface-alt">
         <NotificationCenter
           className="max-h-[var(--radix-popover-content-available-height)] rounded-none border-0 shadow-none"
-          footer={tab === 'announcements' && feed.data && feed.data.total > 10
+          footer={<>{tab === 'announcements' && feed.data && feed.data.total > 10
             ? <div className="flex items-center justify-end gap-2 text-xs text-muted">
                 <Button variant="ghost" size="icon" className="size-8" aria-label={t('上一页')} disabled={page === 1 || feed.isFetching} onClick={() => setPage(value => value - 1)}><ChevronLeft size={15} /></Button>
                 <span className="tabular-nums">{page} / {Math.max(1, Math.ceil(feed.data.total / 10))}</span>
@@ -126,6 +134,8 @@ export function AnnouncementCenter({ inbox: notifications, web, administrator = 
             : tab === 'inbox' && inbox.data && inbox.data.total > inbox.data.items.length
               ? <Button variant="ghost" size="sm" className="h-8 w-full text-[length:var(--font-14)] leading-[1.43] text-muted hover:text-ink" disabled={inbox.isFetching} onClick={() => setInboxPages(value => value + 1)}>{t('加载更多')}</Button>
               : undefined}
+            <Button variant="ghost" size="sm" className="w-full text-accent" onClick={() => { setOpen(false); setHistory(true); }}><Inbox size={15} />{t('查看全部通知')}</Button>
+          </>}
           title={t('通知中心')}
           tabs={hasAnnouncements
             ? [
@@ -161,10 +171,67 @@ export function AnnouncementCenter({ inbox: notifications, web, administrator = 
         />
       </PopoverContent>
     </Popover>
+    {history && <MessageHistory client={notifications} onClose={() => setHistory(false)} follow={follow} mark={id => inboxRead.mutate(id)} />}
     {web && (selected || popup) && <AnnouncementDetail key={selected || popup!.id} web={web} id={selected || popup!.id} popup={!selected}
       onRead={() => { if (popup) setDismissed(values => new Set([...values, popup.id])); void refresh(); }}
       onClose={() => { setSelected(''); if (popup) setDismissed(values => new Set([...values, popup.id])); }} />}
   </>;
+}
+
+function MessageHistory({ client, onClose, follow, mark }: { client: InboxClient; onClose: () => void; follow: (href: string) => void; mark: (id: string) => void }) {
+  const { t } = useI18n();
+  const [search, setSearch] = useState('');
+  const [term, setTerm] = useState('');
+  const [filter, setFilter] = useState('all');
+  const [page, setPage] = useState(1);
+  const [expanded, setExpanded] = useState<InboxEntry>();
+  useEffect(() => {
+    if (term === search.trim()) return;
+    const timer = window.setTimeout(() => { setTerm(search.trim()); setPage(1); setExpanded(undefined); }, 250);
+    return () => window.clearTimeout(timer);
+  }, [search, term]);
+  const query = useQuery({
+    queryKey: ['inbox', 'history', term, filter, page],
+    queryFn: () => client.inbox(page, 10, { messages_only: true, unread_only: filter === 'unread', search: term }),
+  });
+  const pages = Math.max(1, Math.ceil((query.data?.total ?? 0) / 10));
+  useEffect(() => { if (!expanded && query.data && page > pages) setPage(pages); }, [expanded, query.data, page, pages]);
+  // Reading the last unread item removes it from the server result immediately.
+  // Keep its detail open until the reader returns to the filtered list.
+  const detail = filter === 'unread' ? expanded : undefined;
+  const items = detail ? [detail] : query.data?.items ?? [];
+  const activate = (item: InboxEntry, href?: string) => {
+    if (!item.read_at && expanded?.id !== item.id) mark(item.id);
+    if (href) follow(href);
+    else setExpanded(prev => prev?.id === item.id ? undefined : item);
+  };
+  return <Modal title={t('消息中心')} onClose={onClose} contentClassName="max-w-[760px]">
+    <div className="flex flex-wrap items-center gap-3 border-b border-line pb-3">
+      <Tabs id="inbox-status" label={t('通知筛选')} value={filter} onChange={value => { setFilter(value); setPage(1); setExpanded(undefined); }} items={[{id: 'all', label: t('全部通知')}, {id: 'unread', label: t('仅未读')}]} />
+      <div className="relative min-w-44 flex-1"><Search size={16} className="absolute start-3 top-2.5 text-muted" aria-hidden="true" /><Input className="ps-9" type="search" aria-label={t('搜索通知')} placeholder={t('搜索标题或正文')} maxLength={128} value={search} onChange={e => setSearch(e.target.value)} /></div>
+    </div>
+    <section role="tabpanel" id={`inbox-status-panel-${filter}`} aria-labelledby={`inbox-status-tab-${filter}`} className="min-h-48 divide-y divide-line" aria-busy={query.isFetching}>
+      {query.isError && !detail ? <div role="alert" className="py-8 text-center">{t('通知暂时无法加载')} <Button variant="link" onClick={() => void query.refetch()}>{t('重试')}</Button></div>
+        : query.isPending ? <p role="status" className="py-12 text-center text-muted">{t('正在读取通知…')}</p>
+        : !items.length ? <div className="flex flex-col items-center gap-3 py-12 text-sm text-muted"><Inbox size={28} />{term ? t('没有匹配的通知') : filter === 'unread' ? t('没有未读通知') : t('暂无通知')}</div>
+        : items.map(item => {
+          const { href, actions } = inboxPresentation(item);
+          return <article key={item.id} className="py-3">
+            <button type="button" aria-expanded={href ? undefined : expanded?.id === item.id} className="flex w-full flex-col gap-1 rounded-md text-start text-sm hover:text-accent focus-visible:ring-2 focus-visible:ring-focus" onClick={() => activate(item, href)}>
+              <span className="flex w-full flex-wrap items-center gap-2 font-medium [overflow-wrap:anywhere]">{!detail && !item.read_at && <Badge variant="info">{t('未读')}</Badge>}{item.title}<span className="ms-auto text-xs font-normal text-muted">{date(item.created_at)}</span></span>
+              <span className={`whitespace-pre-wrap text-muted [overflow-wrap:anywhere] ${expanded?.id === item.id ? '' : 'line-clamp-2'}`}>{item.body}</span>
+            </button>
+            {actions.length > 0 && <div className="mt-2 flex flex-wrap gap-2">{actions.map(action => <Button size="sm" variant="secondary" key={action.id} onClick={() => activate(item, action.href)}>{action.label}</Button>)}</div>}
+          </article>;
+        })}
+    </section>
+    {detail ? <Button variant="ghost" size="sm" onClick={() => setExpanded(undefined)}><ChevronLeft size={16} />{t('收起详情')}</Button>
+    : <div className="flex items-center justify-end gap-2 border-t border-line pt-3 text-sm tabular-nums text-muted">
+      <Button variant="ghost" size="icon" aria-label={t('上一页')} disabled={page === 1 || query.isFetching} onClick={() => { setExpanded(undefined); setPage(page - 1); }}><ChevronLeft size={16} /></Button>
+      {page} / {pages}
+      <Button variant="ghost" size="icon" aria-label={t('下一页')} disabled={page >= pages || query.isFetching} onClick={() => { setExpanded(undefined); setPage(page + 1); }}><ChevronRight size={16} /></Button>
+    </div>}
+  </Modal>;
 }
 
 function AnnouncementDetail({ web, id, popup, onClose, onRead }: { web: WebClient; id: string; popup: boolean; onClose: () => void; onRead: () => void }) {

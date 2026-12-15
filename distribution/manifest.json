@@ -962,6 +962,7 @@
     "internal/monitor/monitor.go",
     "internal/monitor/monitor_test.go",
     "internal/monitor/p1_test.go",
+    "internal/notify/event.go",
     "internal/notify/notify.go",
     "internal/notify/notify_test.go",
     "internal/notifycontent/catalog.go",

@@ -22,7 +22,14 @@ const mailHelper = createColumnHelper<typeof mailFeatures, MailJob>();
 const EMPTY_AUDIT: AuditEntry[] = [];
 const EMPTY_JOBS: MailJob[] = [];
 const PAGE_SIZES = [20, 50, 100] as const;
-const jobStates = defineMessages({ pending: '待发送', sending: '发送中', sent: '已发送', dead: '已终止', cancelled: '已取消' });
+const jobStates = defineMessages({ pending: '待发送', sending: '发送中', sent: '服务已接受', dead: '已终止', cancelled: '已取消' });
+const reasons = defineMessages({
+  EXPIRED: '通知已过期', DISABLED: '通知已关闭或渠道已切换', MASTER_DISABLED: '系统通知已关闭', CHANNEL_DISABLED: '外部渠道已关闭',
+  PROVIDER_CHANGED: '渠道类型已更换', DESTINATION_CHANGED: '原目的地已更换或无法核实',
+  TIMEOUT: '投递超时', SMTP_AUTH_FAILED: 'SMTP 身份验证失败', SMTP_REJECTED: '邮件被服务器拒绝', SMTP_UNAVAILABLE: '邮件服务暂不可用',
+  SMTP_CONFIG_INVALID: 'SMTP 配置无效', CHANNEL_RATE_LIMITED: '渠道限流', CHANNEL_REJECTED: '渠道拒绝接收', CHANNEL_INVALID: '渠道配置无效',
+  CHANNEL_UNAVAILABLE: '渠道暂不可用', CONFIG_NOT_READY: '投递配置未就绪', PAYLOAD_INVALID: '无法读取投递内容', DELIVERY_FAILED: '发送失败',
+});
 const timeText = (seconds: number) => new Date(seconds * 1000).toLocaleString(currentLocale(), { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
 
 const auditColumns = auditHelper.columns([
@@ -93,20 +100,29 @@ const mailColumns = mailHelper.columns([
     header: () => t('结果'),
     cell: info => {
       const item = info.row.original;
-      return <span className="text-muted">{item.last_error === 'EXPIRED' ? t('通知已过期') : item.last_error === 'DISABLED' ? t('通知已关闭或渠道已切换') : item.last_error ? t('发送失败') : '—'}</span>;
+      if (!item.last_error) return '—';
+      const reason = Object.hasOwn(reasons, item.last_error)
+        ? reasons[item.last_error as keyof typeof reasons]
+        : item.state === 'cancelled' ? jobStates.cancelled : reasons.DELIVERY_FAILED;
+      return <span className="flex flex-col gap-1 text-muted"><span>{t(reason)}</span><code className="text-2xs">{item.last_error}</code></span>;
     },
   }),
+  mailHelper.display({id:'retry',header:()=>t('下次重试'),cell:info=>{
+    const job=info.row.original;
+    return job.state==='pending' && job.attempts>0 ? <time className="whitespace-nowrap">{timeText(job.available_at)}</time> : '—';
+  }}),
 ]);
 
-export function AdminLogsPage({ client }: PageProps) {
+export function AdminLogsPage({ client, routeSearch }: PageProps) {
   if (!client.web) return null;
-  return <LogsPanel web={client.web} />;
+  return <LogsPanel web={client.web} initialTab={routeSearch?.tab === 'mail' ? 'mail' : 'audit'} />;
 }
 
-function LogsPanel({ web }: { web: WebClient }) {
+function LogsPanel({ web, initialTab }: { web: WebClient; initialTab: string }) {
   const { t } = useI18n();
   const message = useMessage();
-  const [tab, setTab] = useState('audit');
+  const [tab, setTab] = useState(initialTab);
+  const [delivery, setDelivery] = useState({page:1, page_size:20, state:'', channel:''});
   const [sorting, setSorting] = useState<SortingState>([{ id: 'created_at', desc: true }]);
   const [query, setQuery] = useState<AuditLogQuery>({ action: '', search: '', start: 0, end: 0, sort: 'created_at', direction: 'desc', page: 1, page_size: 20 });
   const [searchInput, setSearchInput] = useState('');
@@ -124,8 +140,8 @@ function LogsPanel({ web }: { web: WebClient }) {
     placeholderData: keepPreviousData,
   });
   const mail = useQuery({
-    queryKey: ['mail-jobs'],
-    queryFn: () => web.mailJobs(),
+    queryKey: ['mail-jobs', delivery],
+    queryFn: () => web.mailJobs({ ...delivery, state: delivery.state || undefined, channel: delivery.channel || undefined }),
     enabled: tab === 'mail',
     refetchInterval: tab === 'mail' ? 5000 : false,
   });
@@ -209,10 +225,16 @@ function LogsPanel({ web }: { web: WebClient }) {
         : <div className="flex min-w-0 flex-col gap-4">
             <div>
               <h2 className="text-md font-semibold text-ink">{t('通知投递记录')}</h2>
-              <p className="mt-0.5 text-xs text-muted">{t('最近 30 个任务；失败自动重试，最多 5 次')}</p>
+              <p className="mt-0.5 text-xs text-muted">{t('服务已接受不代表用户已读。可重试的任务最多尝试 5 次。')}</p>
             </div>
+            <DataTableToolbar>
+              <SimpleSelect label={t('发送状态')} value={delivery.state} onChange={state=>setDelivery({...delivery,state,page:1})} options={[{value:'',label:t('全部状态')},...Object.entries(jobStates).map(([value,label])=>({value,label:t(label)}))]} />
+              <SimpleSelect label={t('通知渠道')} value={delivery.channel} onChange={channel=>setDelivery({...delivery,channel,page:1})} options={[{value:'',label:t('全部渠道')},{value:'email',label:t('邮件通知')},{value:'wecom',label:t('企业微信群机器人')},{value:'webhook',label:'Webhook'}]} />
+            </DataTableToolbar>
             <DataTable table={mailTable} pending={mail.isPending} busy={mail.isFetching} error={mail.error}
               onRetry={() => void mail.refetch()} empty={{ title: t('暂无投递任务') }} />
+            <DataTablePagination page={delivery.page} pageSize={delivery.page_size} total={mail.data?.total ?? 0} pageSizeOptions={[10,20,50]} disabled={mail.isFetching}
+              onPageChange={page=>setDelivery({...delivery,page})} onPageSizeChange={page_size=>setDelivery({...delivery,page_size,page:1})}/>
         </div>}
     </section>
     </div>

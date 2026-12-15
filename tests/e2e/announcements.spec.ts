@@ -53,7 +53,15 @@ test('announcement bell: management, popup retry, pagination, receipts, audience
   await editor.getByRole('checkbox', { name: 'member · member@example.test', exact: true }).check();
   await editor.getByRole('button', { name: '预览', exact: true }).click();
   await expect(editor.locator('.announcement-preview h2')).toHaveText('测试预览');
-  await editor.getByRole('button', { name: '保存', exact: true }).click();
+  await editor.getByRole('combobox', { name: '发布状态', exact: true }).click();
+  await page.getByRole('option', { name: '发布', exact: true }).click();
+  await editor.getByRole('button', { name: '立即发布', exact: true }).click();
+  const confirm = page.getByRole('alertdialog', { name: '确认发布公告' });
+  await expect(confirm).toContainText('编辑器草稿');
+  await confirm.getByRole('button', { name: '取消', exact: true }).click();
+  await editor.getByRole('combobox', { name: '发布状态', exact: true }).click();
+  await page.getByRole('option', { name: '草稿', exact: true }).click();
+  await editor.getByRole('button', { name: '保存草稿', exact: true }).click();
   await expect(page.getByText('公告已保存', { exact: true }).first()).toBeVisible();
   const context = await browser.newContext({ viewport: page.viewportSize()! });
   try {
@@ -85,8 +93,8 @@ test('announcement bell: management, popup retry, pagination, receipts, audience
     expect((await context.request.get(`${instance.url}/api/v1/announcements/${hidden.id}`)).status()).toBe(404);
     const bell = user.getByRole('button', { name: '通知中心', exact: true });
     await expect(bell).toBeVisible();
-    // The bell combines 12 unread announcements and the independently unread personal delivery.
-    await expect(bell).toContainText('13');
+    // The targeted popup has a legacy copy, but it is not a second unread item.
+    await expect(bell).toContainText('12');
     await bell.click();
     const inbox = user.getByRole('dialog', { name: '通知中心', exact: true });
     await expect(inbox.getByText('12 条未读', { exact: true })).toBeVisible();
@@ -94,6 +102,10 @@ test('announcement bell: management, popup retry, pagination, receipts, audience
     await expect(inbox.getByText('2 / 2', { exact: true })).toBeVisible();
     await inbox.getByRole('button', { name: '全部标为已读', exact: true }).click();
     await expect(inbox.getByText('没有未读通知', { exact: true })).toBeVisible();
+    await expect(bell).toHaveText('');
+    await inbox.getByRole('tab',{name:/通知/}).click();
+    await expect(inbox.getByText('暂无通知', { exact: true })).toBeVisible();
+    await inbox.getByRole('tab',{name:/公告/}).click();
     expect((await (await context.request.get(`${instance.url}/api/v1/announcements?page=1&page_size=1`)).json()).data.unread_count).toBe(0);
     await user.keyboard.press('Escape');
     await expect(bell).toBeFocused();
@@ -142,6 +154,13 @@ test('local workspace mounts the inbox bell without announcement APIs', async ({
   await expect(panel.getByText('没有未读通知', { exact: true })).toBeVisible();
   await expect(panel.getByRole('tab', { name: /通知/ })).toBeVisible();
   await expect(panel.getByText('暂无通知', { exact: true })).toBeVisible();
+  await panel.getByRole('button', { name: '查看全部通知' }).click();
+  const history = page.getByRole('dialog', { name: '消息中心', exact: true });
+  await history.getByRole('tab', {name:'仅未读'}).click();
+  await history.getByRole('searchbox', {name:'搜索通知'}).fill('report');
+  await expect(history.getByText('没有匹配的通知')).toBeVisible();
+  await expect.poll(() => history.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.keyboard.press('Escape');
   expect(await page.evaluate(() => fetch('/api/v1/inbox').then(response => response.status))).toBe(200);
   // The announcement audience model stays platform-only: no announcement API traffic.
   expect(requests).toEqual([]);

@@ -355,4 +355,15 @@ func TestFinishMailPersistsFailureCodes(t *testing.T) {
 	if state, lastError := stateOf("master-off"); state != "cancelled" || lastError != "MASTER_DISABLED" {
 		t.Fatalf("cancellation must win over delivered and record its reason: %s %s", state, lastError)
 	}
+	for _, id := range []string{"notify-webhook-a", "notify-webhook-b", "notify-wecom-a"} {
+		job = seed(id)
+		job.Cancelled, job.CancelReason = true, "DESTINATION_CHANGED"
+		if err = r.FinishMail(ctx, job, true, now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	list, err := r.ListMailJobs(ctx, 2, 1, "cancelled", "webhook")
+	if err != nil || list.Total == nil || *list.Total != 2 || len(list.Items) != 1 || list.Items[0].ID != "notify-webhook-a" || list.Items[0].LastError != "DESTINATION_CHANGED" {
+		t.Fatalf("filtered jobs: %+v, %v", list, err)
+	}
 }

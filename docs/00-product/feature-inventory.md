@@ -35,7 +35,7 @@
 | SMTP 邮件投递（持久队列/重试） | 已实现 | 不装配（mail.queue 任务注册但 Mailer 为 nil 空转） | 不装配 | unicore_mail_jobs | `internal/mailer/mailer.go`、`cmd/server/main.go` |
 | 邮件模板（5 用途富文本） | 已实现 | 不装配 | 不装配 | settings mail.template.* | `internal/mailcontent/template.go` |
 | 事件通知（14 个内置事件，可登记业务事件；邮件/企业微信/Webhook 独立路由；全部事件通知统一受系统通知总开关控制；原子 outbox 与分区设置保存） | 已实现 | 不装配 | 不装配 | settings notifications.* | `internal/notifycontent/catalog.go`、`internal/adapter/storage/platformsql/notifications.go`、[通知细节](../03-runbooks/notifications.md) |
-| 通用通知投递与收件箱 | 已实现（登记式类型门面 `internal/notify`；公告事务与后续模块共用 `unicore_inbox_messages`；无管理员群发 UI） | 已实现（Web coreAccess / 原生 Wails 桥；本地收件人 `local`、持久化与已读等效，无公告） | 不装配（无数据库；CLI 组合根不含 notify） | unicore_inbox_messages | `internal/notify/notify.go`、`internal/adapter/storage/inboxsql/inbox.go`、`internal/adapter/desktop/inbox.go`、`internal/adapter/http/inbox.go` |
+| 通用通知投递与收件箱 | 已实现（模块事件幂等入队、站内消息搜索与未读筛选、公告去重；无管理员群发 UI） | 已实现（Web coreAccess / 原生 Wails 桥；本地收件人 `local`、持久化、搜索与已读等效，无公告和外发） | 不装配（无数据库；CLI 组合根不含 notify） | unicore_inbox_messages | `internal/notify/event.go`、`internal/adapter/storage/inboxsql/inbox.go`、`internal/adapter/desktop/inbox.go`、`internal/adapter/http/inbox.go` |
 | 收件箱实时刷新（Web SSE / GUI Wails） | 已实现（进程内单实例语义） | 已实现（web 载体，本地收件人 `local`，契约声明 web-standalone；GUI 以原生 `inbox.new` 事件刷新，无 HTTP 通道）¹ | 不适用 | 无 | `internal/realtime/hub.go`、`internal/adapter/http/events.go` |
 | 通知默认详情入口与独立操作 | 已实现（UI 模块按类型登记只读默认目标，用户域与管理员域共用；目标资源继续鉴权） | 已实现（Web / 原生桥共用消息激活与独立按钮；无目标时展开正文） | 不适用（无 UI） | 复用收件箱记录，无新增字段或迁移 | `packages/web-ui/src/module-registry.ts`、`packages/web-ui/src/announcement-center.tsx`、[接入说明](../product/notifications.md#消息入口与场景操作) |
 
@@ -44,7 +44,7 @@
 | 功能单元 | Platform | Standalone | CLI | 持久化 | 证据 |
 | --- | --- | --- | --- | --- | --- |
 | 产品首页（`/home`） | 已实现，默认开启；访客与已登录账号均可访问，根路径按登录状态分流，支持切换产品形态介绍和复制快速开始命令 | 不装配 | 不适用 | settings site.home_enabled | `packages/web-ui/src/pages/home.tsx`、`App.tsx` |
-| 公告管理（草稿/定时/受众/预览/启停） | 已实现 | 不装配 | 不装配 | unicore_platform_announcements | `internal/usecase/announcements.go`、[公告手册](../03-runbooks/announcements.md) |
+| 公告管理（草稿/定时/受众/预览/发布确认/启停/受众阅读统计） | 已实现 | 不装配 | 不装配 | unicore_platform_announcements | `internal/usecase/announcements.go`、[公告手册](../03-runbooks/announcements.md) |
 | 公告安全渲染（受限 Markdown/HTML） | 已实现 | 不装配 | 不装配 | 无 | `internal/adapter/content/announcement.go` |
 
 ## D. 业务文件与平台存储治理

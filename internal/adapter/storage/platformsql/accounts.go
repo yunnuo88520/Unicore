@@ -11,6 +11,7 @@ import (
 
 	"github.com/yunnuo/unicore/internal/adapter/storage/sqlstore"
 	"github.com/yunnuo/unicore/internal/contracts"
+	"github.com/yunnuo/unicore/internal/domain"
 	"github.com/yunnuo/unicore/internal/mailer"
 	"github.com/yunnuo/unicore/internal/platform"
 )
@@ -261,8 +262,40 @@ func (r *Repository) MailQueueStats(ctx context.Context) (pending, oldestPending
 }
 
 func (r *Repository) MailJobs(ctx context.Context) (contracts.MailJobList, error) {
+	return r.ListMailJobs(ctx, 1, 30, "", "")
+}
+
+func (r *Repository) ListMailJobs(ctx context.Context, page, size int, state, channel string) (contracts.MailJobList, error) {
 	result := contracts.MailJobList{Items: []contracts.MailJob{}}
-	rows, err := r.rows(ctx, r.Store.DB, "SELECT id,state,attempts,created_at,available_at,last_error FROM unicore_mail_jobs ORDER BY created_at DESC,id DESC LIMIT 30")
+	if !domain.ValidPage(page, size) {
+		return result, platform.ErrInput
+	}
+	where := " FROM unicore_mail_jobs WHERE 1=1"
+	var args []any
+	switch state {
+	case "":
+	case "pending", "sending", "sent", "dead", "cancelled":
+		where += " AND state=?"
+		args = append(args, state)
+	default:
+		return result, platform.ErrInput
+	}
+	switch channel {
+	case "":
+	case "email":
+		where += " AND id NOT LIKE 'notify-wecom-%' AND id NOT LIKE 'notify-webhook-%'"
+	case "wecom", "webhook":
+		where += " AND id LIKE ?"
+		args = append(args, "notify-"+channel+"-%")
+	default:
+		return result, platform.ErrInput
+	}
+	var total int
+	if err := r.row(ctx, r.Store.DB, "SELECT COUNT(*)"+where, args...).Scan(&total); err != nil {
+		return result, err
+	}
+	result.Total = &total
+	rows, err := r.rows(ctx, r.Store.DB, "SELECT id,state,attempts,created_at,available_at,last_error"+where+" ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?", append(args, size, domain.PageOffset(page, size))...)
 	if err != nil {
 		return result, err
 	}

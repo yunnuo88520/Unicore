@@ -4,10 +4,12 @@ package httpadapter
 
 import (
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/yunnuo/unicore/internal/adapter/storage/platformsql"
 	"github.com/yunnuo/unicore/internal/contracts"
 	"github.com/yunnuo/unicore/internal/platform"
 )
@@ -137,7 +139,16 @@ func mountAccounts(api chi.Router, config Config) {
 		if service == nil {
 			return
 		}
-		data, err := service.Mail.Store.MailJobs(r.Context())
+		q := r.URL.Query()
+		page, size := 1, 30
+		if q.Has("page") {
+			page, _ = strconv.Atoi(q.Get("page"))
+		}
+		if q.Has("page_size") {
+			size, _ = strconv.Atoi(q.Get("page_size"))
+		}
+		store, _, _, _ := manager.Services()
+		data, err := (&platformsql.Repository{Store: store}).ListMailJobs(r.Context(), page, size, q.Get("state"), q.Get("channel"))
 		if err != nil {
 			webError(w, err)
 			return

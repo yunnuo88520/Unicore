@@ -147,6 +147,11 @@ func NotificationTypes() []notify.Definition {
 	for _, item := range sorted() {
 		if item.Enabled {
 			result = append(result, item.NotificationTypes...)
+			for _, event := range item.NotificationEvents {
+				if event.Inbox {
+					result = append(result, notify.Definition{Type: event.ID, TitleZh: event.Label, TitleEn: event.LabelEN})
+				}
+			}
 		}
 	}
 	return result

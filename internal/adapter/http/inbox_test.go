@@ -97,7 +97,14 @@ func TestInboxListPagination(t *testing.T) {
 	if status != 200 || len(data.Items) != 25 || data.PageSize != 50 {
 		t.Fatalf("expanded page mismatch: status=%d %+v", status, data)
 	}
-	for _, path := range []string{"/api/v1/inbox?page=0", "/api/v1/inbox?page=100001", "/api/v1/inbox?page_size=51", "/api/v1/inbox?page=abc"} {
+	if _, err = repo.InboxRead(ctx, user.ID, data.Items[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	status, data = list("/api/v1/inbox?messages_only=true&unread_only=true&search=%E6%AD%A3%E6%96%87&page=2")
+	if status != 200 || data.Total != 24 || data.Unread != 24 || len(data.Items) != 4 {
+		t.Fatalf("filter before pagination: status=%d %+v", status, data)
+	}
+	for _, path := range []string{"/api/v1/inbox?unread_only=bad", "/api/v1/inbox?search=" + strings.Repeat("a", 129), "/api/v1/inbox?page=0", "/api/v1/inbox?page=100001", "/api/v1/inbox?page_size=51", "/api/v1/inbox?page=abc"} {
 		if status, _ = list(path); status == 200 {
 			t.Fatalf("invalid query must be rejected: %s", path)
 		}

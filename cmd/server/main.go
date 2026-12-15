@@ -330,6 +330,18 @@ func run(args []string) (result error) {
 		}
 		return (&platformsql.Repository{Store: store}).DeliverInbox(ctx, runner, recipients, messageType, sourceID, title, body, actions)
 	})}
+	notifyService.EventStore = func() (*sqlstore.Store, notify.EventQueue) {
+		store, _, _, current := manager.Services()
+		if current == runtime.WebStandalone {
+			return store, nil
+		}
+		if service := manager.Mail(); service != nil {
+			if repo, ok := service.Store.(*platformsql.Repository); ok && repo.Store == store {
+				return store, repo.QueueModuleEvent
+			}
+		}
+		return nil, nil
+	}
 
 	// Terminal migration outcomes land in the creating administrator's inbox
 	// with a jump action; delivery is best effort and worker-ordered.

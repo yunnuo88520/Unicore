@@ -70,7 +70,10 @@ func TestQueuedMailBrandSnapshot(t *testing.T) {
 	if _, err = manager.AccountService(true).RequestCode(ctx, contracts.EmailRequest{Email: admin.Email}, "brand-test", "login"); err != nil {
 		t.Fatal(err)
 	}
-	if err = manager.Mail().Notify(ctx, mailer.Notification{Title: "设置变更提醒", Detail: "<script>unsafe</script>\n请查看审计记录。"}, admin.ID); err != nil {
+	if err = manager.Mail().Notify(ctx, mailer.Notification{Title: "Private", Detail: "Missing recipient"}, admin.ID); err == nil {
+		t.Fatal("missing recipient must not fall back to an administrator")
+	}
+	if err = manager.Mail().NotifyAdmin(ctx, "设置变更提醒", "<script>unsafe</script>\n请查看审计记录。", admin.ID); err != nil {
 		t.Fatal(err)
 	}
 	store, _, _, _ := manager.Services()

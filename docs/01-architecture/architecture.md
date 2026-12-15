@@ -149,6 +149,8 @@ Web 安装完成还写入私有 install.lock，配置中的 lock_version 区分�
 
 ## 事件通知
 
+[ADR-0062](../adr/ADR-0062-module-event-delivery.md) 定义可选的 `Notifier.Emit/EmitTx`。模块声明 `Inbox: true` 时同一事件同时登记站内类型；使用现有收件箱唯一键控制首次入队，平台通过组合根注入接收账号解析与外发任务写入，单机只接受 `local`。普通消息查询在计数前排除公告副本，不改变正式回执。渠道任务仅在目的地指纹匹配时发出。
+
 平台设置通过专用管理员 API 管理通知渠道、纯文本模板和用户邮件/管理员邮件/管理员渠道事件矩阵。`notifycontent` 定义纯规则，`mailer.Plan` 生成邮件/渠道消息，`platformsql` 在身份业务事务内快照并加密写入既有 mail_jobs。共享 worker 按租约重试，`adapter/notify` 实现 DNS 固定、公网 HTTPS、WeCom 响应校验与 HMAC webhook；发送不在数据库事务中进行。无新表、无 schema 升级；默认关闭自动事件通知，其他 profile 不装配。边界、事件目录及扩展协议见 [事件通知](../03-runbooks/notifications.md)。
 
 

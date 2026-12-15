@@ -235,9 +235,12 @@ func TestAnnouncementDialects(t *testing.T) {
 			if err != nil || otherFeed.UnreadCount < 12 {
 				t.Fatal("receipt crossed users", otherFeed, err)
 			}
-			status, err := service.ReadStatus(ctx, targeted.ID, "member", 1, 10)
-			if err != nil || status.Total != 1 || !status.Items[0].Eligible || status.Items[0].ReadAt != first.ReadAt {
+			status, err := service.ReadStatus(ctx, targeted.ID, "", 1, 10)
+			if err != nil || status.Total != 1 || status.ReadCount == nil || *status.ReadCount != 1 || len(status.Items) != 1 || status.Items[0].Email != "" || !status.Items[0].Eligible || status.Items[0].ReadAt != first.ReadAt {
 				t.Fatal("admin receipts", status, err)
+			}
+			if hidden, e := service.ReadStatus(ctx, targeted.ID, "@example.test", 1, 10); e != nil || hidden.Total != 0 {
+				t.Fatal("receipt search exposed directory email", hidden, e)
 			}
 			service.Now = func() time.Time { return now.Add(10 * time.Second) }
 			if _, err = service.Published(ctx, targeted.ID, member.ID); !errors.Is(err, usecase.ErrEntityNotFound) {

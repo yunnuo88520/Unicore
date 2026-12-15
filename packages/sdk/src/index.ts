@@ -31,8 +31,10 @@ export interface UpdateClient {
  apply(input:UpdateApplyInput):Promise<UpdateJob>;
 }
 
+export type InboxFilters = { messages_only?: boolean; search?: string; unread_only?: boolean };
+export type DeliveryFilters = { page?: number; page_size?: number; state?: string; channel?: string };
 export interface InboxClient {
- inbox(page?:number,pageSize?:number):Promise<InboxList>;
+ inbox(page?:number,pageSize?:number,filters?:InboxFilters):Promise<InboxList>;
  readInbox(id:string):Promise<InboxList>;
  readAllInbox():Promise<InboxList>;
  subscribeEvents(listener:(type:string)=>void):()=>void;
@@ -216,7 +218,7 @@ export interface WebClient extends InboxClient {
  requestPasswordReset(input:EmailRequest):Promise<{success:boolean}>;
  resetPassword(input:ResetInput):Promise<{success:boolean}>;
  testMail(recipient:string):Promise<{success:boolean}>;
- mailJobs():Promise<MailJobList>;
+ mailJobs(filters?:DeliveryFilters):Promise<MailJobList>;
   installStatus(): Promise<InstallStatus>;
   verifyDatabase(token: string, input: DatabaseInput): Promise<DatabaseCheck>;
   completeInstall(token: string, input: InstallInput): Promise<InstallResult>;
@@ -268,7 +270,7 @@ export interface WebClient extends InboxClient {
   roleOptions(): Promise<RoleOptions>;
   adminRoleOptions(): Promise<RoleOptions>;
 
-  inbox(page?: number, pageSize?: number): Promise<InboxList>;
+  inbox(page?: number, pageSize?: number, filters?: InboxFilters): Promise<InboxList>;
   readInbox(id: string): Promise<InboxList>;
   readAllInbox(): Promise<InboxList>;
   listTasks(): Promise<TaskList>;
@@ -593,7 +595,7 @@ export class HttpTransport implements AppClient, WebClient, FileClient, StorageC
  requestPasswordReset(input:EmailRequest){return this.call('requestPasswordReset',input);}
  resetPassword(input:ResetInput){return this.call('resetPassword',input);}
  testMail(recipient:string){return this.call('testMail',{recipient});}
- mailJobs(){return this.call('mailJobs');}
+ mailJobs(filters:DeliveryFilters={}){return this.call('mailJobs',undefined,{query:filters});}
   installStatus() { return this.call('installStatus'); }
   verifyDatabase(token: string, input: DatabaseInput) { return this.call('verifyDatabase', input, { headers: { 'X-Bootstrap-Token': token } }); }
   completeInstall(token: string, input: InstallInput) { return this.call('completeInstall', input, { headers: { 'X-Bootstrap-Token': token } }); }
@@ -644,7 +646,7 @@ export class HttpTransport implements AppClient, WebClient, FileClient, StorageC
   dictionaryByCode(code: string) { return this.call('dictionary', undefined, { params: { code } }); }
   roleOptions() { return this.call('roleOptions'); }
   adminRoleOptions() { return this.call('adminRoleOptions'); }
-  inbox(page=1,pageSize=20){return this.call('inbox',undefined,{query:{page,page_size:pageSize}});}
+  inbox(page=1,pageSize=20,filters:InboxFilters={}){return this.call('inbox',undefined,{query:{page,page_size:pageSize,...filters}});}
   readInbox(id: string) { return this.call('readInbox', undefined, { params: { id } }); }
   readAllInbox() { return this.call('readAllInbox'); }
   listTasks() { return this.call('listTasks'); }
@@ -768,6 +770,7 @@ export class HttpTransport implements AppClient, WebClient, FileClient, StorageC
 
 export interface DesktopBridge {
  Inbox?(page:number,size:number):Promise<InboxListResponse>;
+ SearchInbox?(page:number,size:number,search:string,unread:boolean):Promise<InboxListResponse>;
  ReadInbox?(id:string):Promise<InboxListResponse>;
  ReadAllInbox?():Promise<InboxListResponse>;
  FileUploadPolicy?():Promise<UploadPolicyResponse>;
@@ -798,7 +801,12 @@ export interface DesktopBridge {
 export class WailsTransport implements AppClient {
   readonly transport = 'wails' as const;
  readonly notifications:InboxClient={
-  inbox:async(page=1,size=20)=>unwrap(await this.inboxBridge().Inbox!(page,size)),
+  inbox:async(page=1,size=20,filters={})=>{
+    const bridge=this.inboxBridge();
+    if(!filters.search && !filters.unread_only)return unwrap(await bridge.Inbox!(page,size));
+    if(!bridge.SearchInbox)throw new AppError('NOT_AVAILABLE','此功能在当前运行形态不可用');
+    return unwrap(await bridge.SearchInbox(page,size,filters.search??'',!!filters.unread_only));
+  },
   readInbox:async id=>unwrap(await this.inboxBridge().ReadInbox!(id)),
   readAllInbox:async()=>unwrap(await this.inboxBridge().ReadAllInbox!()),
   subscribeEvents:listener=>this.subscribeInbox?.(listener)??(()=>{}),

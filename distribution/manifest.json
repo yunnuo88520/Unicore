@@ -1374,6 +1374,7 @@
     "packages/web-ui/src/pages/admin/user-selects.tsx",
     "packages/web-ui/src/pages/api-docs.tsx",
     "packages/web-ui/src/pages/appearance.tsx",
+    "packages/web-ui/src/pages/auth.css",
     "packages/web-ui/src/pages/auth.locale.test.tsx",
     "packages/web-ui/src/pages/auth.tsx",
     "packages/web-ui/src/pages/business-settings.test.tsx",

@@ -11,7 +11,7 @@
 
 | 功能单元 | Platform | Standalone | CLI | 持久化 | 证据 |
 | --- | --- | --- | --- | --- | --- |
-| 登录认证（密码/邮箱验证码/MFA/验证码） | 已实现（用户与管理员登录共用公开表单布局，统一账号与共享会话；MySQL 个人安全关联键由 platform@2 显式统一排序规则，保留旧数据） | 不装配 | 不装配 | unicore_sessions 等 | `internal/platform/service.go`、`internal/platform/security.go`、`migrations/platform/mysql/0002_personal_key_collations.sql` |
+| 登录认证（密码/邮箱验证码/MFA/验证码） | 已实现（用户与管理员登录、注册和找回密码共用随主题变化的认证背景与表单布局，统一账号与共享会话；MySQL 个人安全关联键由 platform@2 显式统一排序规则，保留旧数据） | 不装配 | 不装配 | unicore_sessions 等 | `internal/platform/service.go`、`internal/platform/security.go`、`migrations/platform/mysql/0002_personal_key_collations.sql`、`packages/web-ui/src/pages/auth.tsx` |
 | 注册 / 找回密码 / 邮箱验证 | 已实现，默认关闭，依赖 SMTP 测试通过；找回密码分为输入邮箱和验证码重置两步 | 不装配 | 不装配 | unicore_account_tokens | `internal/platform/accounts.go`、`packages/web-ui/src/pages/auth.tsx` |
 | OIDC 企业登录与账号绑定 | 已实现，默认关闭 | 不装配 | 不装配 | unicore_oidc_flows | `internal/platform/oidc.go`、[OIDC 需求](feature-oidc.md) |
 | 用户管理（含 XLSX 导入导出） | 已实现，users:*；列表突出账号/归属/角色/状态，手机合并组织摘要；角色与岗位为可搜索多选下拉；支持组合筛选、当前页多选及逐账号 CAS 的批量启停/部门/岗位调整，逐项结果不自动重试；详情按需加载权限诊断；XLSX 导出复用全部筛选与既有列 | 不装配 | 不装配 | unicore_users | `internal/adapter/http/accounts.go`、`internal/adapter/http/xlsx.go`、`packages/web-ui/src/pages/admin/users.tsx`、[ADR-0059](../adr/ADR-0059-role-catalog-status-and-login-methods.md) |

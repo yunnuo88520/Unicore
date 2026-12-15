@@ -15,6 +15,7 @@ import { Alert, Button, Input, buttonVariants } from '@unicore/ui';
 import { AppField, AppForm, useAppForm } from '@unicore/form';
 import { AppOTPField } from '@unicore/form/fields';
 import { cn } from '@unicore/ui/cn';
+import './auth.css';
 
 type Mode = 'login' | 'email' | 'register' | 'forgot' | 'resend';
 type AuthValues = { username: string; email: string; phone: string; password: string; confirm_password: string; code: string; captcha_answer: string };
@@ -73,7 +74,7 @@ function AuthLink({ children, to, onNavigate, disabled = false, secondary = fals
 function AuthLayout({ siteName, homeHref, scene, caption, steps, current = 0, children }: {
   siteName: string; homeHref?: string; scene: AccountScene; caption: string; steps?: string[]; current?: number; children: ReactNode;
 }) {
-  return <main className="relative flex w-full min-w-0 flex-col gap-7 md:gap-0 md:overflow-hidden md:rounded-3xl md:border md:border-line md:bg-surface/50 md:shadow-card">
+  return <main className="account-panel relative m-auto flex w-full min-w-0 max-w-lg flex-col gap-7 rounded-3xl border border-line bg-surface px-4 py-6 sm:px-8 md:max-w-[min(66rem,88vw)] md:gap-0 md:overflow-hidden md:p-0">
     <header className="flex min-w-0 items-center justify-between gap-4 md:absolute md:inset-x-0 md:top-0 md:z-20 md:px-6 md:py-4">
       <div className="flow-brand min-w-0 text-xl font-medium text-ink">
         {homeHref
@@ -83,7 +84,7 @@ function AuthLayout({ siteName, homeHref, scene, caption, steps, current = 0, ch
       <ClientControls />
     </header>
     <div className="grid min-w-0 items-stretch gap-6 md:min-h-[min(48rem,66dvh)] md:grid-cols-[40%_minmax(0,1fr)] md:gap-0">
-      <aside className={cn('min-w-0 flex-col justify-center gap-5 md:flex md:bg-primary-soft/70 md:pb-8 md:pt-24', !steps && 'hidden')}>
+      <aside className={cn('account-scene min-w-0 flex-col justify-center gap-5 md:flex md:pb-8 md:pt-24', !steps && 'hidden')}>
         <div className="hidden md:block"><AccountArtwork scene={scene} /></div>
         {steps ? <ol aria-label={caption} className="flex flex-wrap items-center gap-x-4 gap-y-2 md:flex-col md:items-start md:gap-4 md:self-center">
           {steps.map((label, index) => <li key={label} aria-current={index === current ? 'step' : undefined}
@@ -96,7 +97,7 @@ function AuthLayout({ siteName, homeHref, scene, caption, steps, current = 0, ch
         </ol> : caption ? <p className="text-center text-base font-medium text-muted">{caption}</p> : null}
       </aside>
       <div className="flex min-w-0 flex-col justify-center md:px-8 md:pb-8 md:pt-24 lg:px-12 lg:pb-10 lg:pt-24">
-        <div className="mx-auto flex w-full min-w-0 max-w-[26rem] flex-col">
+        <div className="mx-auto flex w-full min-w-0 max-w-[26rem] flex-col md:max-w-[22.5rem]">
           {children}
         </div>
       </div>

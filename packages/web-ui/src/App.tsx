@@ -38,6 +38,7 @@ import { ErrorPage } from './pages/error';
 import { InstallPage } from './pages/install';
 import { HomePage } from './pages/home';
 import { LoginPage, VerifyEmailPage, ResetPasswordPage } from './pages/auth';
+import { AccountBackdrop } from './components/public-artwork';
 import { NotFoundPage } from './pages/not-found';
 import { ForbiddenPage, NoAccessPage } from './pages/forbidden';
 
@@ -204,7 +205,8 @@ function WorkspaceShell() {
       // registered pages (workspace and auth ones) keep the login wall. knownPath is shared with the standalone 404 gate above.
       const Flow = basename === 'verify-email' ? VerifyEmailPage : basename === 'reset-password' ? ResetPasswordPage : !data.current_user && !knownPath ? NotFoundPage : LoginPage;
       return <PagePropsProvider value={props}>
-        <div className="flex min-h-dvh flex-col bg-background">
+        <div className="relative isolate flex min-h-dvh flex-col bg-background">
+          {Flow !== NotFoundPage && <AccountBackdrop />}
           <div className="mx-auto flex w-full max-w-[80rem] flex-1 flex-col px-4 py-4 md:items-center md:justify-center md:px-6 md:py-8">
             <Flow {...props} />
           </div>

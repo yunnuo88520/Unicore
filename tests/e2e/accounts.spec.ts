@@ -232,7 +232,14 @@ test('linked auth pages, confirmation, duplicate feedback and recovery preview',
   if (info.project.name === 'chromium') await page.setViewportSize({ width: 1440, height: 1000 });
   async function screenshot(name: string) {
     await page.mouse.move(0, 0);
+    await expect(page.locator('.nav-progress')).toBeHidden();
     await page.evaluate(() => document.fonts.ready);
+    const panel = page.getByRole('main');
+    await expect(panel).toBeInViewport();
+    if (info.project.name === 'chromium' && (name === 'login' || name === 'register')) {
+      await expect(panel).toHaveCSS('width', '1056px');
+      await expect(panel.getByRole('textbox').first()).toHaveCSS('width', '360px');
+    }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     for (const theme of ['light', 'dark']) {
       await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
@@ -264,6 +271,7 @@ test('linked auth pages, confirmation, duplicate feedback and recovery preview',
     await expect(page.getByText('密码至少 12 个字符，请妥善保管你的登录信息。', { exact: true })).toHaveCount(0);
     const registrationPassword = page.getByLabel('密码', { exact: true });
     await expect(registrationPassword).toHaveAttribute('aria-invalid', 'false');
+    await screenshot('register');
     await registrationPassword.fill('short');
     await expect(registrationPassword).toHaveAttribute('aria-invalid', 'false');
     await page.getByLabel('确认密码', { exact: true }).focus();
@@ -272,7 +280,6 @@ test('linked auth pages, confirmation, duplicate feedback and recovery preview',
     await registrationPassword.fill(password);
     await page.getByLabel('确认密码', { exact: true }).focus();
     await expect(registrationPassword).toHaveAttribute('aria-invalid', 'false');
-    await screenshot('register');
     let registrations = 0;
     page.on('request', request => { if (request.url().endsWith('/auth/email/register')) registrations++; });
     await page.getByLabel('账号', { exact: true }).fill('previewmember');

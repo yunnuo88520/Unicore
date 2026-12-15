@@ -41,6 +41,19 @@ func TestConfiguredTemplateEscaping(t *testing.T) {
 	}
 }
 
+func TestEventMailSubjectAndLineBreaks(t *testing.T) {
+	values := map[string]string{"site.name": "Demo"}
+	vars := map[string]string{"title": "Demo · Login", "detail": "line one\r\nline two <test>"}
+	msg, err := RenderConfigured(values, "notification", "", "", true, nil, vars)
+	if err != nil || msg.Subject != vars["title"] || !strings.HasPrefix(msg.Body, msg.Subject+"\n\nline one\nline two <test>") || !strings.Contains(msg.HTML, "line one<br>line two &lt;test&gt;") {
+		t.Fatal(err, msg.Subject, msg.Body)
+	}
+	values["mail.template.notification"] = `{"subject":"Alert: {{title}}","body":"<p>{{detail}}</p>"}`
+	if msg, err = RenderConfigured(values, "notification", "", "", false, nil, vars); err != nil || msg.Subject != "Alert: Demo · Login" {
+		t.Fatal("custom subject changed", err, msg.Subject)
+	}
+}
+
 func TestMailLogoPreservesNaturalDimensions(t *testing.T) {
 	for _, test := range []struct {
 		name string

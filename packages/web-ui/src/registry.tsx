@@ -4,7 +4,7 @@
 import type { ReactNode } from 'react';
 import type { Bootstrap } from '@unicore/sdk';
 
-export interface DashboardWidget { id: string; render: (metadata: Bootstrap) => ReactNode }
+export interface DashboardWidget { id: string; placement?: 'primary' | 'footer'; render: (metadata: Bootstrap) => ReactNode }
 export class DashboardWidgetRegistry {
   private widgets = new Map<string, DashboardWidget>();
   register(widget: DashboardWidget) {

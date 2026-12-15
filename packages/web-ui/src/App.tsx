@@ -2,7 +2,7 @@
  * Description: Shared responsive workspace shell on TanStack Router. All business calls use AppClient.
  */
 import { useQuery } from '@tanstack/react-query';
-import { AnnouncementCenter } from './announcement-center';
+import { AnnouncementCenter, OpenAnnouncement } from './announcement-center';
 import { ClientControls } from './client-controls';
 import { VersionBadge, workspaceHomePath, workspaceLinks } from './shell-tools';
 import { useLocale, t } from './i18n';
@@ -13,7 +13,7 @@ export { defineConsoles, consoleHref, consolePageHref, type ConsoleDefinition, t
 export { WorkspaceSwitcher } from './workspace-switcher';
 import { Breadcrumb, BreadcrumbItem, BreadcrumbSeparator, MessageProvider, PageHeader } from '@unicore/ui';
 import { SiteFooter } from './site-footer';
-import { Suspense, lazy, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { RouterProvider, Outlet, Navigate, createBrowserHistory, useRouter, useRouterState, type RouterHistory } from '@tanstack/react-router';
 import { ChevronRight, ChevronsUpDown, ExternalLink, FlaskConical, Info, KeyRound, LayoutDashboard, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Radio, RotateCcw, Settings2, ShieldCheck, UserRound } from 'lucide-react';
 import { buildNavigation, isLinkEntry, routePath, type NavEntry } from './navigation';
@@ -38,6 +38,7 @@ import { ErrorPage } from './pages/error';
 import { InstallPage } from './pages/install';
 import { HomePage } from './pages/home';
 import { LoginPage, VerifyEmailPage, ResetPasswordPage } from './pages/auth';
+import { AccountBackdrop } from './components/public-artwork';
 import { NotFoundPage } from './pages/not-found';
 import { ForbiddenPage, NoAccessPage } from './pages/forbidden';
 
@@ -103,6 +104,7 @@ function WorkspaceShell() {
   // land here with their one-shot result.
   const [account, setAccount] = useState<{ open: boolean; page: AccountSettingsPage; oidc?: string }>({ open: false, page: 'profile' });
   const [accountLoaded, setAccountLoaded] = useState(false);
+  const openAnnouncement = useRef<((id: string) => void) | null>(null);
   const openAccount = (page: AccountSettingsPage = 'profile', oidc?: string) => {
     setAccountLoaded(true);
     setAccount({ open: true, page, oidc });
@@ -129,8 +131,8 @@ function WorkspaceShell() {
   useEffect(() => {
     if (!accountCallback || !data?.current_user) return;
     openAccount('security', oidc);
-    void router.navigate({ to: '/', search: {}, replace: true });
-  }, [oidc, accountCallback, data?.current_user, router]);
+    void router.navigate({ to: data.profile === 'web-platform' && !isAdminRealm(data) ? '/workspace' : '/', search: {}, replace: true });
+  }, [oidc, accountCallback, data?.current_user, data?.profile, data?.identity_realm, router]);
 
   const enrollment = !!data?.mfa_enrollment_required;
   const refresh = () => { void metadata.refetch(); void router.invalidate(); };
@@ -154,7 +156,7 @@ function WorkspaceShell() {
     // refuses reinstallation, and pageFromPath normalizes /install to overview,
     // so without this redirect the shell would render the wizard in chrome.
     if (data.installed && basename === 'install') {
-      return <Navigate to="/" replace />;
+      return <Navigate to={data.profile === 'web-platform' && !isAdminRealm(data) ? '/workspace' : '/'} replace />;
     }
 
     if (data.capabilities.installation && !data.installed && client.web) {
@@ -177,7 +179,7 @@ function WorkspaceShell() {
     // Unknown paths render as a standalone 404 for every visitor, before any auth gating.
     // /home and the auth flows are not registered page keys either, so only truly unknown paths qualify.
     const custom = data.profile === 'web-platform' && !isAdminRealm(data) ? consoleRoute(consoles ?? [], pathname) : null;
-    const knownPath = !!custom || !basename || basename === 'home' || Object.hasOwn(routes, basename)
+    const knownPath = !!custom || !basename || basename === 'home' || basename === 'workspace' || Object.hasOwn(routes, basename)
       || ['login', 'register', 'forgot-password', 'email-login', 'resend-verification', 'registration-success'].includes(basename);
     if (page === 'not-found' && !knownPath) {
       return <main className="min-h-dvh bg-background"><NotFoundPage /></main>;
@@ -187,24 +189,29 @@ function WorkspaceShell() {
     // Absent capabilities are unknown pages rather than platform permission prompts.
     if (data.profile !== 'web-platform' && (
       (Object.hasOwn(routes, basename) && !canAccess(page, data)) ||
-      ['home', 'login', 'register', 'forgot-password', 'email-login', 'resend-verification', 'registration-success', 'verify-email', 'reset-password'].includes(basename)
+      ['home', 'workspace', 'login', 'register', 'forgot-password', 'email-login', 'resend-verification', 'registration-success', 'verify-email', 'reset-password'].includes(basename)
     )) return <main className="min-h-dvh bg-background"><NotFoundPage /></main>;
-    // /home is public for guests and members; / remains the signed-in workspace.
+    // / is the public product homepage when enabled; /workspace is the signed-in user workspace.
     const publicHome = data.identity_realm !== 'administrator';
     const rootAuthFlow = !basename && (data.mfa_pending || authCallback || !!notice);
-    if (data.capabilities.authentication && publicHome && data.home_enabled && !rootAuthFlow && (basename === 'home' || (!basename && !data.current_user))) {
-      if (!basename) return <Navigate to="/home" replace />;
-      const props: PageProps = { page: 'overview', client, metadata: data, registry, theme, setTheme, refresh: () => void metadata.refetch() };
-      return <PagePropsProvider value={props}><HomePage {...props} /></PagePropsProvider>;
+    if (data.capabilities.authentication && publicHome && data.home_enabled && !rootAuthFlow) {
+      if (basename === 'home') return <Navigate to="/" replace />;
+      if (!basename) {
+        const props: PageProps = { page: 'overview', client, metadata: data, registry, theme, setTheme, refresh: () => void metadata.refetch() };
+        return <PagePropsProvider value={props}><HomePage {...props} /></PagePropsProvider>;
+      }
     }
-    if (basename === 'home' && data.current_user) return <Navigate to="/" replace />;
+    if (data.capabilities.authentication && publicHome && !data.home_enabled && (basename === 'home' || (!basename && data.current_user && !rootAuthFlow))) {
+      return <Navigate to="/workspace" replace />;
+    }
     if (data.capabilities.authentication && (!data.current_user || /^(verify-email|reset-password)$/.test(basename)) && client.web) {
       const props: PageProps = { page: 'overview', client, metadata: data, registry, theme, setTheme, refresh: () => void metadata.refetch() };
       // Guests get the real 404 page for unregistered paths instead of a misleading login form;
       // registered pages (workspace and auth ones) keep the login wall. knownPath is shared with the standalone 404 gate above.
       const Flow = basename === 'verify-email' ? VerifyEmailPage : basename === 'reset-password' ? ResetPasswordPage : !data.current_user && !knownPath ? NotFoundPage : LoginPage;
       return <PagePropsProvider value={props}>
-        <div className="flex min-h-dvh flex-col bg-background">
+        <div className="relative isolate flex min-h-dvh flex-col bg-background">
+          {Flow !== NotFoundPage && <AccountBackdrop />}
           <div className="mx-auto flex w-full max-w-[80rem] flex-1 flex-col px-4 py-4 md:items-center md:justify-center md:px-6 md:py-8">
             <Flow {...props} />
           </div>
@@ -214,7 +221,7 @@ function WorkspaceShell() {
     }
 
     if (custom) {
-      if (data.mfa_enrollment_required) return <Navigate to="/" replace />;
+      if (data.mfa_enrollment_required) return <Navigate to="/workspace" replace />;
       const access = consoleAccess(custom, data);
       return access ? <ConsoleView selection={custom} access={access} client={client} metadata={data} consoles={consoles ?? []} /> : <ForbiddenPage client={client} metadata={data} landing={workspaceHomePath(data)} />;
     }
@@ -262,6 +269,7 @@ function WorkspaceShell() {
     }
     const props: PageProps = { page, client, metadata: data, registry, theme, setTheme, refresh };
     return <PagePropsProvider value={props}>
+      <OpenAnnouncement.Provider value={openAnnouncement}>
       <WorkspaceLayout footer={<SiteFooter metadata={data} />}
         canvas={page === 'overview' ? 'overview' : 'default'}
         navigationOpen={mobileOpen}
@@ -286,6 +294,7 @@ function WorkspaceShell() {
                 <Outlet />
               </div>}
       </WorkspaceLayout>
+      </OpenAnnouncement.Provider>
     </PagePropsProvider>;
   })();
   // Keep one modal at a stable position outside page gates. Enrollment pins it
@@ -307,7 +316,7 @@ function SideNavigation({ page, data, client, onNavigate, onAbout, administratio
   const appearance = useResolvedTheme();
   const desktop = useMinWidth(768);
   const rail = navCollapsed && desktop && layout !== 'full';
-  function goPage(next: Page) { onNavigate(); void router.navigate({ to: routePath(next) }); }
+  function goPage(next: Page) { onNavigate(); void router.navigate({ to: routePath(next, data) }); }
   function activate(node: NavEntry) {
     if (node.disabled || node.type === 'directory') return;
     onNavigate();
@@ -316,7 +325,7 @@ function SideNavigation({ page, data, client, onNavigate, onAbout, administratio
       else if (node.url.startsWith('/')) void router.navigate({ to: node.url });
       else window.location.assign(node.url);
     } else if (node.routeId) {
-      if (node.openMode === 'new_tab') window.open(router.buildLocation({ to: routePath(node.routeId) }).href, '_blank', 'noopener,noreferrer');
+      if (node.openMode === 'new_tab') window.open(router.buildLocation({ to: routePath(node.routeId, data) }).href, '_blank', 'noopener,noreferrer');
       else goPage(node.routeId);
     }
   }
@@ -331,15 +340,15 @@ function SideNavigation({ page, data, client, onNavigate, onAbout, administratio
   </Tooltip>;
   return <>
     <div className={`sidebar-header ${logoMode}${rail ? ' collapsed-mode' : wordmark ? '' : ' show-title'}`} data-brand-header={rail ? 'compact' : wordmark ? 'wordmark' : 'icon-title'}>
-      {rail ? <a href="/" aria-label={data.site_name} title={data.site_name} className="sidebar-header-logo" onClick={event => { event.preventDefault(); goPage('overview'); }}>
+      {rail ? <a href={routePath('overview', data)} aria-label={data.site_name} title={data.site_name} className="sidebar-header-logo" onClick={event => { event.preventDefault(); goPage('overview'); }}>
         <BrandLockup name={data.site_name} size={32} maxWidth={32} compact />
       </a> : <div className="brand-area">
-          <a href="/" aria-label={data.site_name} title={data.site_name} className="sidebar-header-logo" onClick={event => { event.preventDefault(); goPage('overview'); }}>
+          <a href={routePath('overview', data)} aria-label={data.site_name} title={data.site_name} className="sidebar-header-logo" onClick={event => { event.preventDefault(); goPage('overview'); }}>
             {wordmark ? <BrandLockup name={data.site_name} size={32} maxWidth={100} />
               : <BrandMark size={32} maxWidth={100} branding={data.branding} name={data.site_name} />}
           </a>
           <div className="brand-info">
-            {!wordmark && <a href="/" title={data.site_name} className="sidebar-header-title text-md font-medium text-ink" onClick={event => { event.preventDefault(); goPage('overview'); }}>{data.site_name}</a>}
+            {!wordmark && <a href={routePath('overview', data)} title={data.site_name} className="sidebar-header-title text-md font-medium text-ink" onClick={event => { event.preventDefault(); goPage('overview'); }}>{data.site_name}</a>}
             {data.version && <VersionBadge client={client} metadata={data} onOpen={() => goPage('edition')} />}
           </div>
         </div>}
@@ -402,7 +411,7 @@ function AccountMenuItems({ data, client, avatarURL, administration, onOpenAccou
       <DropdownMenuSeparator />
       <DropdownMenuGroup>
       {data.admin_path && !administration && <DropdownMenuItem onSelect={() => window.location.assign(data.admin_path!)}><LayoutDashboard size={18} aria-hidden="true" />{t('管理工作台')}</DropdownMenuItem>}
-      {administration && <DropdownMenuItem onSelect={() => window.location.assign('/')}><LayoutDashboard size={18} aria-hidden="true" />{t('工作空间')}</DropdownMenuItem>}
+      {administration && <DropdownMenuItem onSelect={() => window.location.assign('/workspace')}><LayoutDashboard size={18} aria-hidden="true" />{t('工作空间')}</DropdownMenuItem>}
       {consoles?.filter(console => consoleAccess({ console, pageID: '', rest: [] }, data)).map(console =>
         <DropdownMenuItem key={console.id} onSelect={() => void router.navigate({ to: consoleHref(console.id) })}><LayoutDashboard size={18} aria-hidden="true" />{t(console.title)}</DropdownMenuItem>)}
       <DropdownMenuItem onSelect={onOpenAccount}><UserRound size={18} aria-hidden="true" />{t('个人中心')}</DropdownMenuItem>

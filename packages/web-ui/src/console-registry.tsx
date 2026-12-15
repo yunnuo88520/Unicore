@@ -101,7 +101,7 @@ export function ConsoleView({ selection, access, client, metadata, consoles }: {
   const Page = active.component;
   const navigation = pages.map(page => ({ label: t(page.label), href: consolePageHref(console.id, page.id), active: page.id === active.id }));
   const workspaces: WorkspaceDestination[] = [
-    { id: 'user', title: t('工作空间'), href: '/', active: false, kind: 'user' },
+    { id: 'user', title: t('工作空间'), href: '/workspace', active: false, kind: 'user' },
     ...(metadata.admin_path ? [{ id: 'administrator', title: t('管理工作台'), href: metadata.admin_path, active: false, kind: 'administrator' as const }] : []),
     ...consoles.filter(item => consoleAccess({ console: item, pageID: '', rest: [] }, metadata)).map(item => ({
       id: `console:${item.id}`, title: t(item.title), href: consoleHref(item.id), active: item.id === console.id, kind: 'console' as const,

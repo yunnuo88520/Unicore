@@ -11,6 +11,7 @@ import (
 	"github.com/yunnuo/unicore/internal/adapter/updatechannel"
 	"github.com/yunnuo/unicore/internal/adapter/updateinstall"
 	"github.com/yunnuo/unicore/internal/buildinfo"
+	"github.com/yunnuo/unicore/internal/config"
 	"github.com/yunnuo/unicore/internal/edition"
 	"github.com/yunnuo/unicore/internal/updates"
 	"github.com/yunnuo/unicore/migrations/catalogdata"
@@ -27,7 +28,33 @@ type Configuration struct {
 	AllowUnsigned bool              `json:"allow_unsigned_platform"`
 }
 
-func configuration() (Configuration, updates.Trust, error) {
+func resolveOverrides(overrides ...config.Updates) config.Updates {
+	var merged config.Updates
+	if len(overrides) > 0 {
+		merged = overrides[0]
+	}
+	if v := os.Getenv("APP_UPDATE_REPOSITORY"); v != "" {
+		merged.Repository = v
+	}
+	if v := os.Getenv("APP_UPDATE_FEED_URL"); v != "" {
+		merged.FeedURL = v
+	}
+	if v := os.Getenv("APP_UPDATE_TRUST_FILE"); v != "" {
+		merged.TrustFile = v
+	}
+	if v := os.Getenv("APP_UPDATE_CA_FILE"); v != "" {
+		merged.CAFile = v
+	}
+	if v := os.Getenv("APP_UPDATE_INSTALL_DIR"); v != "" {
+		merged.InstallDir = v
+	}
+	if v := os.Getenv("APP_UPDATE_RESTART"); v != "" {
+		merged.Restart = v
+	}
+	return merged
+}
+
+func configuration(overrides config.Updates) (Configuration, updates.Trust, error) {
 	var c Configuration
 	var identity struct {
 		BundleID string `json:"bundleId"`
@@ -35,13 +62,13 @@ func configuration() (Configuration, updates.Trust, error) {
 	if json.Unmarshal(updateassets.Config, &c) != nil || json.Unmarshal(brand.Identity, &identity) != nil {
 		return c, updates.Trust{}, updates.ErrRejected
 	}
-	if file := os.Getenv("APP_UPDATE_TRUST_FILE"); file != "" {
+	if file := overrides.TrustFile; file != "" {
 		raw, e := os.ReadFile(file)
 		if e != nil || len(raw) > 32768 || json.Unmarshal(raw, &c) != nil {
 			return c, updates.Trust{}, updates.ErrRejected
 		}
 	}
-	if repository := os.Getenv("APP_UPDATE_REPOSITORY"); repository != "" {
+	if repository := overrides.Repository; repository != "" {
 		c.Repository = repository
 	}
 	return c, updates.Trust{Application: identity.BundleID, Keys: c.Keys, AllowUnsignedPlatform: c.AllowUnsigned}, nil
@@ -53,7 +80,7 @@ func Helper(args []string) (bool, error) {
 	if len(args) != 2 {
 		return true, updates.ErrRejected
 	}
-	_, trust, e := configuration()
+	_, trust, e := configuration(resolveOverrides())
 	if e != nil {
 		return true, e
 	}
@@ -77,19 +104,20 @@ func Healthy(dataDir, profile string) {
 		updateinstall.MarkHealthy(directory, buildinfo.Version, currentTarget(profile))
 	}
 }
-func New(ctx context.Context, dataDir, deployment string, profile func() string, shutdown func()) (*updates.Service, error) {
-	c, trust, e := configuration()
+func New(ctx context.Context, dataDir, deployment string, profile func() string, shutdown func(), overrides ...config.Updates) (*updates.Service, error) {
+	resolved := resolveOverrides(overrides...)
+	c, trust, e := configuration(resolved)
 	if e != nil {
 		return nil, e
 	}
 	var provider updates.Provider = updatechannel.Offline{}
-	if c.Repository != "" || os.Getenv("APP_UPDATE_FEED_URL") != "" {
+	if c.Repository != "" || resolved.FeedURL != "" {
 		var channel *updatechannel.HTTP
-		channel, e = updatechannel.New(c.Repository, os.Getenv("APP_UPDATE_FEED_URL"))
+		channel, e = updatechannel.New(c.Repository, resolved.FeedURL)
 		if e != nil {
 			return nil, e
 		}
-		if e = channel.WithRootCA(os.Getenv("APP_UPDATE_CA_FILE")); e != nil {
+		if e = channel.WithRootCA(resolved.CAFile); e != nil {
 			return nil, e
 		}
 		provider = channel
@@ -99,7 +127,7 @@ func New(ctx context.Context, dataDir, deployment string, profile func() string,
 	if e != nil {
 		return nil, e
 	}
-	installer := updateinstall.New(updateinstall.Options{DataDir: directory, InstallDir: os.Getenv("APP_UPDATE_INSTALL_DIR"), Deployment: deployment, Version: buildinfo.Version, RestartMode: os.Getenv("APP_UPDATE_RESTART"), Args: os.Args[1:], Target: current, Trust: trust, Provider: provider, Shutdown: shutdown})
+	installer := updateinstall.New(updateinstall.Options{DataDir: directory, InstallDir: resolved.InstallDir, Deployment: deployment, Version: buildinfo.Version, RestartMode: resolved.Restart, Args: os.Args[1:], Target: current, Trust: trust, Provider: provider, Shutdown: shutdown})
 	var embedded struct {
 		Releases []updates.Release `json:"releases"`
 	}

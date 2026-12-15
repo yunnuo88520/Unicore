@@ -86,6 +86,25 @@ test('departments manage the tree, profile, child table and disabled access', as
   // Create a second child through the detail action; the parent stays selected.
   await childDetail.getByRole('button', { name: '新增下级', exact: true }).click();
   const createDialog = page.getByRole('dialog', { name: '新增下级部门', exact: true });
+  await expect(createDialog.getByLabel('部门名称', { exact: true })).toBeFocused();
+  const controls = await createDialog.locator('input:not([type="hidden"], [type="checkbox"]), textarea').evaluateAll(elements => elements.map(element => {
+    const { x, width, y } = element.getBoundingClientRect();
+    const label = (element as HTMLInputElement).labels?.[0]?.getBoundingClientRect();
+    const hint = document.getElementById(`${element.id}-hint`)?.getBoundingClientRect();
+    return { x, width, gap: label ? y - label.bottom : null, hintX: hint?.x, hintGap: hint && hint.top - element.getBoundingClientRect().bottom };
+  }));
+  expect(controls).toHaveLength(6);
+  expect(controls.filter(control => control.hintX !== undefined)).toHaveLength(3);
+  for (const control of controls) {
+    expect(control.x).toBeCloseTo(controls[0].x, 0);
+    expect(control.width).toBeCloseTo(controls[0].width, 0);
+    expect(control.gap).toBe(controls[0].gap);
+    if (control.hintX !== undefined) {
+      expect(control.hintX).toBeCloseTo(control.x, 0);
+      expect(control.hintGap).toBe(control.gap);
+    }
+  }
+  await evidence(page, info, '部门表单', false);
   await createDialog.getByLabel('部门名称', { exact: true }).fill('固件工程部');
   await createDialog.getByLabel('部门编码', { exact: true }).fill('rd-fw');
   await createDialog.getByRole('combobox', { name: '负责人', exact: true }).fill('firmware.lead');
@@ -141,10 +160,22 @@ test('departments manage the tree, profile, child table and disabled access', as
   await page.getByRole('button', { name: '新增用户', exact: true }).click();
   const userDialog = page.getByRole('dialog', { name: '新增用户', exact: true });
   await userDialog.getByRole('combobox', { name: '部门', exact: true }).click();
-  const departmentOptions = await page.getByRole('option').allTextContents();
-  expect(departmentOptions.some(option => option.includes('BMC 开发部'))).toBe(false);
-  expect(departmentOptions.some(option => option.includes('研发中心'))).toBe(true);
+  await expect(page.getByRole('treeitem', { name: 'BMC 开发部' })).toHaveCount(0);
+  await expect(page.getByRole('treeitem', { name: '研发中心' })).toHaveAttribute('aria-level', '2');
+  await evidence(page, info, '部门选择器', false);
+  const search = page.getByRole('textbox', { name: '搜索部门名称 / 编码' });
+  await search.fill('rd-fw');
+  await expect(page.getByRole('treeitem', { name: '固件工程部' })).toHaveAttribute('aria-level', '3');
+  await expect(page.getByRole('treeitem', { name: '交付与运维部' })).toHaveCount(0);
+  await page.getByRole('treeitem', { name: '固件工程部' }).click();
+  const picker = userDialog.getByRole('combobox', { name: '部门', exact: true });
+  await expect(picker).toContainText('总部 / 研发中心 / 固件工程部');
+  await picker.click();
+  await search.fill('no-such-department');
+  await expect(page.getByText('未找到匹配的部门')).toBeVisible();
   await page.keyboard.press('Escape');
+  await expect(picker).toBeFocused();
+  await expect(picker).toContainText('固件工程部');
   await userDialog.getByRole('button', { name: '取消', exact: true }).click();
   await page.goto(`${instance.url}/admin/departments`);
   await tree.getByRole('button', { name: '研发中心', exact: true }).click();

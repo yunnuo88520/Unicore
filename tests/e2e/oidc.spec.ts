@@ -66,7 +66,7 @@ test('enterprise settings, real JIT, explicit binding and password fallback', as
     // grants and management permissions require explicit role assignment.
     expect(newUser.current_user.permissions).toEqual(['notes:access','notes:create','notes:delete','notes:update']);
     expect((await employee.request.get(`${instance.url}/api/v1/admin/users`)).status()).toBe(403);
-    await employee.goto(`${instance.url}/`);
+    await employee.goto(`${instance.url}/workspace`);
     await openPersonalCenter(employee, '安全设置'); await expect(employee.getByText('已绑定',{exact:true})).toBeVisible();
     await expect(employee.getByText('尚未设置',{exact:true})).toBeVisible(); await expect(employee.getByRole('button',{name:'确认解除绑定',exact:true})).toHaveCount(0); await capture(employee,info,'oidc-jit-account');
     // User email collisions never elevate into the administrator realm.
@@ -360,5 +360,5 @@ test('zero-page SSO mandatory enrollment resumes the authenticated TOTP callback
   await expect(center.locator('code')).toHaveCount(10);
   await expect(center.getByRole('button', { name: '关闭个人中心', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: '暂无可访问的工作台', exact: true })).toBeVisible();
-  await expect(page).toHaveURL(instance.url + '/');
+  await expect(page).toHaveURL(instance.url + '/workspace');
 });

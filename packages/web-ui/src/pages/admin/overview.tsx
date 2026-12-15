@@ -1,11 +1,11 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Global governance summaries for super administrators and scoped entry points for delegated operators.
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { createColumnHelper, tableFeatures, useTable } from '@tanstack/react-table';
 import type { Dashboard, DashboardQuery, WebClient } from '@unicore/sdk';
 import { Badge, EmptyState, SimpleSelect } from '@unicore/ui';
-import { Activity, ScrollText, ShieldAlert, UserPlus, Users } from 'lucide-react';
+import { Activity, ArrowRight, ChevronRight, ScrollText, ShieldAlert, UserPlus, Users } from 'lucide-react';
 import { useI18n } from '../../i18n';
 import { auditActionLabel, auditActorLabel } from './audit-labels';
 import { isAdministrator } from '../../routes';
@@ -22,15 +22,40 @@ const needsAttention = (action: string) => /\.(failed|denied|invalid|rejected)$/
 export function AdminOverviewPage(props: PageProps) {
   const { t } = useI18n();
   return <div className="overview-panel flex min-w-0 flex-col gap-5">
-    {isAdministrator(props.metadata) && props.client.web ? <GovernanceOverview web={props.client.web} /> : <><OverviewHeader description={t('管理工作台 · 在授权范围内处理平台事务')} /><EntryOverview metadata={props.metadata} administrator /></>}
+    {isAdministrator(props.metadata) && props.client.web ? <GovernanceOverview web={props.client.web} widgets={<Extensions {...props} placement="primary" />} /> : <><OverviewHeader description={t('管理工作台 · 在授权范围内处理平台事务')} /><Extensions {...props} placement="primary" /><EntryOverview metadata={props.metadata} administrator /></>}
     <Extensions {...props} />
   </div>;
 }
 
-function GovernanceOverview({ web }: { web: WebClient }) {
+function OperationRank({ data, select }: { data: Dashboard; select: (action: string) => void }) {
+  const { t, locale } = useI18n();
+  return <Panel title={t('高频操作 Top 5')} className="lg:col-span-4">
+    {!data.top_actions.length ? <EmptyState title={t('暂无操作排行')} /> :
+      <ol className="grid gap-2 px-3 py-4">{data.top_actions.map(item => {
+        const ratio = item.count / Math.max(1, data.events);
+        const share = ratio.toLocaleString(locale, { style: 'percent', maximumFractionDigits: 1 });
+        const label = auditActionLabel(item.action);
+        return <li key={item.action} className="min-w-0"><button type="button" className="flex w-full flex-col gap-2.5 rounded-md px-2 py-2.5 text-start text-sm text-ink hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-focus" onClick={() => select(item.action)} aria-controls="audit-details" title={t('查看操作：{{action}}', { action: label })}>
+          <span className="flex w-full items-center gap-2"><span className="min-w-0 flex-1 truncate">{label}</span>
+            <span className="font-medium tabular-nums">{numberText(item.count)}</span><span className="w-14 text-end text-xs tabular-nums text-muted" title={t('占全部操作的 {{percent}}', { percent: share })}>{share}</span><ChevronRight size={13} className="text-subtle" aria-hidden="true" />
+          </span>
+          <span aria-hidden="true" className="h-1.5 w-full rounded-full bg-primary-soft"><span className="block h-full rounded-full bg-primary" style={{ width: `${ratio * 100}%` }} /></span>
+        </button></li>;
+      })}</ol>}
+  </Panel>;
+}
+
+function GovernanceOverview({ web, widgets }: { web: WebClient; widgets: React.ReactNode }) {
   const { t } = useI18n();
   const [query, setQuery] = useState<DashboardQuery>({ days: 7, search: '', status: '', page: 1 });
   const [search, setSearch] = useState('');
+  const details = useRef<HTMLElement>(null);
+  function drillDown(action: string) {
+    setSearch(action);
+    setQuery(current => ({ ...current, search: action, status: action ? '' : 'attention', page: 1 }));
+    details.current?.focus({ preventScroll: true });
+    details.current?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }
   // No placeholder data across ranges: an old period must never be labelled as a new one.
   const summary = useQuery({ queryKey: ['admin-dashboard', query], queryFn: () => web.adminDashboard(query), placeholderData: previous => previous?.days === query.days ? previous : undefined });
   const data = summary.data;
@@ -43,23 +68,20 @@ function GovernanceOverview({ web }: { web: WebClient }) {
   const table = useTable({ features, columns, data: data?.audit ?? emptyAudit, getRowId: row => row.id });
   return <>
     <OverviewHeader description={t('平台治理 · 账号增长、操作活动与安全关注')} days={query.days} onDays={days => setQuery(current => ({ ...current, days, page: 1 }))} generatedAt={data?.generated_at} busy={summary.isFetching} onRefresh={() => void summary.refetch()} />
+    {widgets}
     {summary.isPending ? <OverviewLoading /> : summary.isError ? <OverviewError retry={() => void summary.refetch()} /> : data && <>
       <section aria-label={t('平台统计')} className="grid grid-cols-2 gap-4 xl:grid-cols-4">
         <Metric icon={Users} label={t('账号总量')} value={data.total_users} detail={t('统一账号，包含管理成员')} status={<SnapshotBadge />} />
         <Metric icon={UserPlus} label={t('本期新增账号')} value={data.new_users} previous={data.previous_new_users} />
         <Metric icon={Activity} label={t('操作事件')} value={data.events} previous={data.previous_events} />
-        <Metric icon={ShieldAlert} label={t('安全关注事件')} value={data.attention} previous={data.previous_attention} attention={data.attention > 0} decreaseIsGood status={data.attention > 0 ? <Badge variant="warning">{t('需关注')}</Badge> : <Badge variant="subtle">{t('无关注事件')}</Badge>} />
+        <Metric icon={ShieldAlert} label={t('安全关注事件')} value={data.attention} previous={data.previous_attention} attention={data.attention > 0} decreaseIsGood status={data.attention > 0 && <button type="button" aria-label={t('查看关注事件')} aria-controls="audit-details" className="inline-flex items-center gap-1 rounded text-xs text-warning hover:underline focus-visible:ring-2 focus-visible:ring-focus" onClick={() => drillDown('')}>{t('查看明细')}<ArrowRight size={13} aria-hidden="true" /></button>} />
       </section>
-      <div className="grid min-w-0 items-start gap-4 lg:grid-cols-12">
+      <div className="grid min-w-0 gap-4 lg:grid-cols-12">
         <Trend title={t('平台活动')} hint={t('审计事件按日汇总；关注事件属于操作事件的子集。')} data={data.activity.map(row => ({ date: row.date, primary: row.count, secondary: row.attention }))} primary={t('操作事件')} secondary={t('需关注')} />
-        <Panel title={t('高频操作 Top 5')} hint={t('所选范围内的事件数量，不受明细筛选影响。')} className="lg:col-span-4">
-          {data.top_actions.length ? <ol className="flex flex-col gap-2 p-5">{data.top_actions.map((item, index) => <li key={item.action} className="relative isolate min-w-0 overflow-hidden rounded-md">
-            <span aria-hidden="true" className="absolute inset-y-0 start-0 -z-10 rounded-md bg-primary/10" style={{ width: `${item.count / Math.max(1, data.top_actions[0].count) * 100}%` }} />
-            <div className="flex min-w-0 items-center gap-2 px-3 py-2.5 text-xs"><span className="w-3 shrink-0 tabular-nums text-muted">{index + 1}</span><span className="min-w-0 truncate text-ink" title={item.action}>{auditActionLabel(item.action)}</span><span className="ms-auto shrink-0 tabular-nums text-ink">{numberText(item.count)}</span></div>
-          </li>)}</ol> : <div className="flex min-h-64 items-center justify-center p-5"><EmptyState title={t('暂无操作排行')} description={t('发生操作后，这里将展示真实的高频事件。')} /></div>}
-        </Panel>
+        <OperationRank data={data} select={drillDown} />
       </div>
     </>}
+    <section id="audit-details" ref={details} tabIndex={-1} aria-label={t('操作明细')} className="scroll-mt-20 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-focus">
     <Panel title={t('操作明细')} hint={t('仅含所选范围。失败、拒绝、无效及驳回事件标记为需关注，不代表实例健康状态。')}>
       <div className="flex min-w-0 flex-col gap-4 p-5">
         <DataTableToolbar search={{ label: t('搜索操作或操作人'), placeholder: t('搜索操作或操作人'), maxLength: 128, value: search, onChange: setSearch, onSubmit: () => setQuery(current => ({ ...current, search, page: 1 })) }}>
@@ -69,5 +91,6 @@ function GovernanceOverview({ web }: { web: WebClient }) {
         <DataTablePagination page={query.page} pageSize={data?.page_size ?? 10} total={data?.audit_total ?? 0} disabled={summary.isFetching} onPageChange={page => setQuery(current => ({ ...current, page }))} />
       </div>
     </Panel>
+    </section>
   </>;
 }

@@ -112,6 +112,7 @@ export function createWorkspaceRouter(options: { history: () => RouterHistory; b
   }
   const tree = rootRoute.addChildren([
     pageRoute('/', () => import('./pages/overview').then(module => ({ default: module.OverviewPage })), { adminEligible: true, search: { oidc: '' } }),
+    pageRoute('/workspace', () => import('./pages/overview').then(module => ({ default: module.OverviewPage })), { search: { oidc: '' } }),
     ...(options.consoles ? [createRoute({ getParentRoute: () => rootRoute, path: '/workspaces/$', component: () => null }) as unknown as AnyRoute] : []),
     pageRoute('/home', () => import('./pages/home').then(module => ({ default: module.HomePage }))),
     pageRoute('/install', () => import('./pages/install').then(module => ({ default: module.InstallPage }))),
@@ -197,7 +198,7 @@ export function createWorkspaceRouter(options: { history: () => RouterHistory; b
 export function pageFromPath(pathname: string): Page {
   const rest = pathname;
   const path = rest.replace(/^\//, '').split('?')[0];
-  if (!path || path === 'install' || path === 'login' || path === 'verify-email' || path === 'reset-password') return 'overview';
+  if (!path || path === 'workspace' || path === 'install' || path === 'login' || path === 'verify-email' || path === 'reset-password') return 'overview';
   if (path === 'settings') return 'site';
   return (Object.hasOwn(routes, path) ? path : 'not-found') as Page;
 }

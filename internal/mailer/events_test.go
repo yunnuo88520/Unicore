@@ -278,8 +278,8 @@ func TestTickIndependentDelivery(t *testing.T) {
 		Sender: failSender{}, Channels: okChannels{}, BaseURL: "https://unicore.test"}
 	rows := []Message{
 		{To: "admin@example.test", Subject: "alert", Body: "b", Event: "alert_triggered"},
-		{Subject: "alert", Body: "b", Channel: "wecom", Event: "alert_triggered"},
-		{Subject: "alert", Body: "b", Channel: "wecom", Event: "alert_recovered"},
+		{Subject: "alert", Body: "b", Channel: "wecom", Event: "alert_triggered", Destination: destination(v, "wecom")},
+		{Subject: "alert", Body: "b", Channel: "wecom", Event: "alert_recovered", Destination: destination(v, "wecom")},
 	}
 	store := svc.Store.(*sequenceStore)
 	for _, m := range rows {
@@ -406,6 +406,44 @@ func TestAlertEmailEscapesTemplateValues(t *testing.T) {
 type destinationCapture struct {
 	emails, channels []Message
 	fail             bool
+}
+
+func TestDeliveryDestinationBinding(t *testing.T) {
+	for _, provider := range []string{"webhook", "wecom"} {
+		t.Run(provider, func(t *testing.T) {
+			v := platformValues()
+			config := notifycontent.Defaults()
+			config.Enabled, config.ChannelEnabled, config.Provider = true, true, provider
+			raw, _ := json.Marshal(config)
+			v["notifications.config"] = string(raw)
+			key := "notifications." + map[string]string{"webhook": "webhook_url", "wecom": "wecom_key"}[provider]
+			v[key] = "first"
+			batch, err := Plan(v, Event{Kind: "ip_banned", At: 1})
+			if err != nil || len(batch) != 2 {
+				t.Fatal("plan", err)
+			}
+			for _, mode := range []string{"legacy", "replaced", "rotated"} {
+				msg := batch[1]
+				v[key] = "first"
+				v["notifications.signing_secret"] = "rotated"
+				if mode == "replaced" {
+					v[key] = "second"
+				}
+				if mode == "legacy" {
+					msg.Destination = ""
+				}
+				store, capture := &sequenceStore{}, &destinationCapture{}
+				svc := &Service{Settings: newTestSettings(v), Secrets: sealSecrets{}, Store: store, Channels: capture}
+				store.enqueue(svc.Encrypt(msg))
+				if err := svc.Tick(t.Context(), 1000); err != nil {
+					t.Fatal(err)
+				}
+				if len(store.verdicts) != 1 || store.verdicts[0].cancelled != (mode != "rotated") || (len(capture.channels) == 1) != (mode == "rotated") {
+					t.Fatalf("%s: %+v", mode, store.verdicts)
+				}
+			}
+		})
+	}
 }
 
 func (c *destinationCapture) Send(_ context.Context, _ Config, m Message) error {

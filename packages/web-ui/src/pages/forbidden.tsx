@@ -48,7 +48,7 @@ export function NoAccessPage({ client, metadata }: { client: AppClient; metadata
   const publicHome = metadata.identity_realm !== 'administrator' && !!metadata.home_enabled;
   return <ErrorPage standalone code="403" title={t('暂无可访问的工作台')} detail={<>{t('账号已登录，但尚未被授予任何页面权限，请联系实例管理员分配角色。')}</>}>
     <Button variant="ghost" onClick={recheck}>{t('重新检查')}</Button>
-    {publicHome && <Button variant="secondary" onClick={() => void navigate({ to: '/home' })}>{t('前往产品首页')}</Button>}
+    {publicHome && <Button variant="secondary" onClick={() => void navigate({ to: '/' })}>{t('前往产品首页')}</Button>}
     {client.web && metadata.current_user && <LogoutButton client={client} />}
   </ErrorPage>;
 }

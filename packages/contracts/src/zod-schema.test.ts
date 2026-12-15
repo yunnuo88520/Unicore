@@ -81,3 +81,46 @@ describe('constraintsToZod parity with contract validate()', () => {
     expect(constraintsToZod('LoginInput')).toBe(constraintsToZod('LoginInput'));
   });
 });
+
+describe('integer and array constraints (issue #159 regression)', () => {
+  const validDatabase = { driver: 'postgres', dsn: 'postgres://localhost/app' };
+  const validUser = { username: 'someone', email: 'someone@example.test', password: 'longenough12' };
+
+  it('accepts integers within bounds and rejects decimals', () => {
+    expect(zodErrors('DatabaseInput', { ...validDatabase, port: 5432 })).toEqual({});
+    expectParity('DatabaseInput', { ...validDatabase, port: 1.5 });
+    expect(zodErrors('DatabaseInput', { ...validDatabase, port: 1.5 }).port).toBe('应为整数');
+  });
+
+  it('enforces integer minimum and maximum bounds', () => {
+    expectParity('DatabaseInput', { ...validDatabase, port: 0 });
+    expect(zodErrors('DatabaseInput', { ...validDatabase, port: 0 }).port).toBe('数值低于最小值');
+    expectParity('DatabaseInput', { ...validDatabase, port: 65536 });
+    expect(zodErrors('DatabaseInput', { ...validDatabase, port: 65536 }).port).toBe('数值超过最大值');
+  });
+
+  it('rejects integers beyond the safe range', () => {
+    // UserUpdate.version has minimum 1 but no maximum, so the safe-integer gate is what fires.
+    const value = { status: 'active', version: 2 ** 53 };
+    expectParity('UserUpdate', value);
+    expect(zodErrors('UserUpdate', value).version).toBe('应为整数');
+  });
+
+  it('accepts arrays within item bounds and rejects lists below minItems', () => {
+    expect(zodErrors('UserCreate', { ...validUser, role_ids: ['admin', 'dev'] })).toEqual({});
+    expectParity('UserCreate', { ...validUser, role_ids: [] });
+    expect(zodErrors('UserCreate', { ...validUser, role_ids: [] }).role_ids).toBe('列表项目不足');
+  });
+
+  it('rejects lists longer than maxItems', () => {
+    const value = { ...validUser, role_ids: Array.from({ length: 65 }, (_, index) => `role-${index}`) };
+    expectParity('UserCreate', value);
+    expect(zodErrors('UserCreate', value).role_ids).toBe('列表项目过多');
+  });
+
+  it('rejects lists violating uniqueItems', () => {
+    const value = { ...validUser, role_ids: ['admin', 'admin'] };
+    expectParity('UserCreate', value);
+    expect(zodErrors('UserCreate', value).role_ids).toBe('列表项目不能重复');
+  });
+});

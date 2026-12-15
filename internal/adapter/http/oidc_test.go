@@ -60,12 +60,7 @@ func TestOIDCHTTP(t *testing.T) {
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("X-CSRF-Token", csrf)
 		if session != "" {
-			name := sessionCookie
-			if session == raw {
-				name = "unicore_session"
-
-			}
-			req.AddCookie(&http.Cookie{Name: name, Value: session})
+			req.AddCookie(&http.Cookie{Name: sessionCookie, Value: session})
 		}
 		if proof != "" {
 			req.AddCookie(&http.Cookie{Name: oidcCookie, Value: proof})
@@ -144,7 +139,7 @@ func TestOIDCHTTP(t *testing.T) {
 	}
 	w := request("GET", path, nil, "", "", proof, "")
 	assert(w, 303)
-	if w.Header().Get("Location") != "/?oidc=success" || w.Header().Get("Referrer-Policy") != "no-referrer" {
+	if w.Header().Get("Location") != "/workspace?oidc=success" || w.Header().Get("Referrer-Policy") != "no-referrer" {
 		t.Fatal("callback result", w.Header())
 	}
 	var sessionCookieValue string
@@ -226,7 +221,7 @@ func TestOIDCHTTP(t *testing.T) {
 				}
 			}
 			w := request("GET", path, nil, token, "", proof, "")
-			if w.Header().Get("Location") != "/?oidc=totp_failed" {
+			if w.Header().Get("Location") != "/workspace?oidc=totp_failed" {
 				t.Fatal(scenario, w.Header())
 			}
 			assert(request("GET", "/account/totp/setup", nil, sessionCookieValue, "", "", ""), 400)
@@ -234,7 +229,7 @@ func TestOIDCHTTP(t *testing.T) {
 		auth, proof := begin(sessionCookieValue)
 		path := callback(auth)
 		w := request("GET", path, nil, sessionCookieValue, "", proof, "")
-		if w.Header().Get("Location") != "/?oidc=totp_ready" {
+		if w.Header().Get("Location") != "/workspace?oidc=totp_ready" {
 			t.Fatal("enrollment callback failed", w.Header())
 		}
 		for _, c := range w.Result().Cookies() {
@@ -243,7 +238,7 @@ func TestOIDCHTTP(t *testing.T) {
 			}
 		}
 		w = request("GET", path, nil, sessionCookieValue, "", proof, "")
-		if w.Header().Get("Location") == "/?oidc=totp_ready" {
+		if w.Header().Get("Location") == "/workspace?oidc=totp_ready" {
 			t.Fatal("enrollment callback replay")
 		}
 		_, other, e := identity.Issue(ctx, session.User, 1)
@@ -281,6 +276,46 @@ func TestOIDCHTTP(t *testing.T) {
 			t.Fatal("OIDC bypassed enrolled TOTP", e)
 		}
 		assert(request("GET", "/account/totp/setup", nil, pending, "", "", ""), 401)
+	})
+	t.Run("non-management account denied at admin OIDC callback", func(t *testing.T) {
+		w := request("POST", "/admin/auth/oidc/start", nil, "", "", "", "")
+		assert(w, 200)
+		var result contracts.OIDCStartResponse
+		if err := json.Unmarshal(w.Body.Bytes(), &result); err != nil {
+			t.Fatal(err)
+		}
+		adminProof := ""
+		for _, c := range w.Result().Cookies() {
+			if c.Name == administratorOIDCCookie {
+				adminProof = c.Value
+			}
+		}
+		if adminProof == "" {
+			t.Fatal("missing administrator oidc proof cookie")
+		}
+		u, _ := url.Parse(result.Data.AuthorizationUrl)
+		q := u.Query()
+		q.Set("approve", "yes")
+		u.RawQuery = q.Encode()
+		response, err := client.Get(u.String())
+		if err != nil {
+			t.Fatal(err)
+		}
+		response.Body.Close()
+		cbURL, _ := url.Parse(response.Header.Get("Location"))
+		req := httptest.NewRequest("GET", "http://localhost/api/v1/admin/auth/oidc/callback?"+cbURL.RawQuery, nil)
+		req.AddCookie(&http.Cookie{Name: administratorOIDCCookie, Value: adminProof})
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		assert(rec, 303)
+		if rec.Header().Get("Location") != "/admin/?oidc=forbidden" {
+			t.Fatalf("expected /admin/?oidc=forbidden, got %q", rec.Header().Get("Location"))
+		}
+		for _, c := range rec.Result().Cookies() {
+			if c.Name == sessionCookie {
+				t.Fatal("denied admin OIDC callback must not issue a session cookie")
+			}
+		}
 	})
 	// Changing a configuration after authorization also rejects a valid signed identity.
 	auth, proof = start()

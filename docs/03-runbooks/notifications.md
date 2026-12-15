@@ -5,6 +5,10 @@
 
 ## 模块站内通知（登记式投递）
 
+同时需要站内消息和平台事件路由时，优先在 `NotificationEvents` 声明 `Inbox: true`，用 `Notifier.Emit` 或业务事务中的 `EmitTx`，无需重复登记 `NotificationTypes`。同一账号、类型、来源只首次入队，重放不更改原文。平台从账号解析目标；单机只接收 `local`，无外发。仅需更新站内快照时使用以下独立方法。
+
+铃铛和历史查询都传 `messages_only=true`，在计数前排除公告副本；省略时保留旧 API 投影。`search` 匹配标题与正文（最长 128 字符），`unread_only=true` 只查未读，计数随筛选变化。桌面搜索由原生 `SearchInbox` 承载。
+
 功能模块向用户投递站内通知走 `internal/notify` 门面（ADR-0045）：模块描述符用 `NotificationTypes` 贡献类型，Web / 桌面组合根自动向 `notify.Registry` 登记类型（type + 中英文名称，未登记类型拒绝投递），业务事务内调用 `Notifier.Deliver(ctx, tx, recipients, type, sourceID, title, body, actions)`，提交成功后由门面便捷方法或调用方 `hub.PublishMany(recipients, inbox.new)` 通知客户端。非空 `source_id` 按（收件人、类型、来源）幂等更新且不重置已读；并发投递在事务内使用各方言的原生 upsert。SQLite/PostgreSQL 以非空来源的部分唯一索引去重，MySQL 自 platform@3 起使用逐字段复合唯一键，空来源独立插入。`actions` 是至多 4 个 `{id,label,href?}` 按钮（platform@1 基线 JSON 列），门面在投递前集中校验——id 1..64、label 1..32 字符，href 可选且仅允许站内路径或 http(s) URL（≤512 字符），违规整批拒绝（`notify.ErrInvalidActions`），不写入半批结果；href 为站内路径时铃铛面板点击路由跳转（下载/日志/审批入口）。无业务事务的便捷投递 `Notifier.NotifyUsers` 在单个事务内原子完成整批（sqlstore.WithinTx），提交成功后才广播 `inbox.new`。收件箱读取支持分页（`GET /api/v1/inbox` 的 `page`/`page_size`，响应含 `total/page/page_size`），铃铛面板按“加载更多”累积页，已读与刷新以失效重取为准。公告投递复用同一门面（type=announcement，受众与可见性仍按公告手册过滤）。本页的邮件与企业微信/Webhook 外部渠道独立于此。
 
 桌面模块贡献通过 `BridgeDeps.Notify` 获得门面，Web 使用 `Config.Notify`；无业务事务时传完整 `*sqlstore.Store` 给 `NotifyLocal`（单机）或 `NotifyUsers`（平台），已有事务使用 `Deliver` 并在成功提交后广播。共享持久层为 `inboxsql`，平台包装层保留公告实时可见性校验；单机不读取公告。桌面通过窄能力 `Inbox/ReadInbox/ReadAllInbox` 与原生 `inbox.new` 事件接入同一收件箱 UI，不装配 HTTP 或平台身份。具体注册和四类代码示例见 [开发接入](../product/notifications.md)。
@@ -14,9 +18,9 @@
 1. 在基础设置填写站点名称、站点地址和管理员邮箱。站点地址用于通知中的链接，管理员邮箱是管理邮件的唯一收件地址，不会向全部管理员群发。
 2. 如需邮件，在邮件设置配置 SMTP，并完成真实投递测试。用户通知只发到事件所属普通用户的邮箱；管理员账户事件不会另发“普通用户通知”。同一事件中重复的邮件收件地址合并。
 3. 在通知渠道选择企业微信群机器人或自定义 Webhook，填写凭据、开启渠道并保存，然后测试发送；弹窗只测试当前保存的渠道，邮件测试在邮件设置 / 邮件模板。两者只能选择一个，切换保留另一种已保存的配置。关闭渠道只暂停渠道投递，不关闭邮件。
-4. 在通知模板选择场景，编辑纯文本标题、正文。变量按钮插入到当前聚焦字段的光标位置；预览与测试使用当前草稿和固定示例数据，不自动保存模板。HTML 与未知变量会被拒绝。
+4. 在通知模板选择场景，编辑纯文本标题、正文。支持恢复当前场景默认草稿、预览企业微信文本、套用邮件外壳的 HTML 和 Webhook JSON。可分别测试已保存的渠道或向明确指定的邮箱发测试邮件。预览与测试使用当前草稿和固定示例数据，不自动保存模板。HTML 与未知变量会被拒绝。
 5. 在系统通知中分别配置普通用户邮件、管理员邮件、管理员渠道的事件开关，最后开启系统通知并保存。**系统通知默认关闭**，避免旧实例升级后意外发送；验证邮件、验证码登录与密码找回不受此总开关影响。
-6. 在操作日志的投递记录中查看真实任务状态。渠道和邮件共用队列，记录仅显示任务编号、渠道类型、状态、尝试次数、时间和稳定错误码，不返回收件人、消息内容、回调地址或密钥。
+6. 系统通知显示 SMTP、管理员邮箱和外部渠道的配置状态，可搜索事件。操作日志的通知投递可按渠道、状态筛选及翻页，显示尝试次数、下次重试、取消或失败原因，不返回收件人、消息内容、回调地址或密钥。
 
 邮件事件把通知标题/正文填入已有邮件模板的“系统通知”外壳，保留品牌页眉、页脚与 HTML 转义；通知渠道始终使用纯文本。事件邮件不在数据库事务中读取品牌图片文件。
 
@@ -88,11 +92,13 @@ Webhook 使用 POST、`Content-Type: application/json`，字段如下：
 3. 添加真实事件入队、回滚、重复操作、两身份域与权限测试。业务 usecase 依赖自定义事件 port，不导入平台数据库 / HTTP 适配器；事件及变量仅由可信服务端构造，专属变量不能覆盖站点等公共变量。
 4. 无新增表时无需 schema 迁移。完整登记与触发示例见 [通知与邮件接入](../product/notifications.md)。
 
-现有 `Mail().Notify` 仍是受信业务专用的直接邮件接口，沿用邮件模板中的“系统通知”；不会绕过或自动等同于此事件策略。要受本页策略控制的新功能应使用事件规划与事务入队方式。
+直接邮件 `Mail().Notify` 必须显式传合法邮箱，空地址返回参数错误；指定站点管理员邮箱改用 `NotifyAdmin`。两者沿用邮件模板中的“系统通知”，独立于事件开关。要受本页策略控制的新功能应使用事件规划与事务入队方式。
 
 渠道测试失败返回 `NOTIFICATION_CHANNEL_DELIVERY_FAILED`，未就绪返回 `NOTIFICATION_CHANNEL_NOT_READY`；SMTP 失败才使用 `MAIL_DELIVERY_FAILED`。测试只调用显式选择的发送器，不跨渠道回退；Webhook 测试同样包含事件键。
 
 ## 运行、恢复和兼容
+
+升级前排空需要保留的旧渠道任务。新任务在加密载荷内记录渠道及目的地指纹，投递时核对。更换 Webhook 地址、机器人 Key 或旧任务缺少指纹时取消，记 `DESTINATION_CHANGED`；单独轮换签名密钥保持投递。已经发出的请求不能撤回。
 
 通知配置保存在 `system_settings`，投递任务保存在 `mail_jobs`，站内信的结构与索引版本以迁移 Catalog 为准。`notifications.config` 登记为托管 SettingDefinition，保存事件规则和模板；三个 `notifications.*` 凭据登记为敏感项。普通 settings PATCH 禁止写这些键，专用接口原子校验保存并复核管理员身份。页面分别传入 channels / templates / system 写入范围，仅合并所属部分；不传范围的旧客户端保留整份替换语义。服务端事件目录不写入持久配置。
 

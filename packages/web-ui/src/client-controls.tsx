@@ -10,13 +10,11 @@ import { Tooltip } from '@unicore/ui';
 
 const iconButton = 'inline-flex size-8 items-center justify-center rounded-md text-muted transition-colors outline-none hover:bg-primary-soft hover:text-accent focus-visible:ring-2 focus-visible:ring-focus';
 
-export function ClientControls({ showAppearanceSettings = true }: { showAppearanceSettings?: boolean }) {
+export function LanguageControl() {
   const locale = useLocale();
   const [language, setLanguage] = useState(false);
-  const [appearance, setAppearance] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  const dark = useResolvedTheme() === 'dark';
   useEffect(() => {
     if (!language) return;
     ref.current?.querySelector<HTMLButtonElement>('[aria-checked="true"]')?.focus();
@@ -25,8 +23,7 @@ export function ClientControls({ showAppearanceSettings = true }: { showAppearan
     return () => document.removeEventListener('pointerdown', outside);
   }, [language]);
   function closeLanguage() { setLanguage(false); trigger.current?.focus(); }
-  return <div className="flex items-center gap-2">
-    <div className="relative" ref={ref} onKeyDown={event => {
+  return <div className="relative" ref={ref} onKeyDown={event => {
       if (event.key === 'Escape' && language) { event.preventDefault(); closeLanguage(); }
       if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
         event.preventDefault();
@@ -49,7 +46,15 @@ export function ClientControls({ showAppearanceSettings = true }: { showAppearan
           {locale === value && <Check size={15} aria-hidden="true" />}
         </button>)}
       </div>}
-    </div>
+    </div>;
+}
+
+export function ClientControls({ showAppearanceSettings = true }: { showAppearanceSettings?: boolean }) {
+  useLocale();
+  const [appearance, setAppearance] = useState(false);
+  const dark = useResolvedTheme() === 'dark';
+  return <div className="flex items-center gap-2">
+    <LanguageControl />
     <Tooltip label={t('切换主题')}>
       <button className={iconButton} aria-label={t('切换主题')} onClick={() => setPreferences({ theme: dark ? 'light' : 'dark' })}>{dark ? <Moon size={18} /> : <Sun size={18} />}</button>
     </Tooltip>

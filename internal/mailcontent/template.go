@@ -154,9 +154,13 @@ func Read(values map[string]string, p string) (Template, bool, error) {
 }
 func Expand(value string, values map[string]string, escape bool) string {
 	return variable.ReplaceAllStringFunc(value, func(m string) string {
-		v := values[variable.FindStringSubmatch(m)[1]]
+		key := variable.FindStringSubmatch(m)[1]
+		v := values[key]
 		if escape {
-			return html.EscapeString(v)
+			v = html.EscapeString(v)
+			if key == "detail" {
+				return strings.NewReplacer("\r\n", "<br>", "\n", "<br>", "\r", "<br>").Replace(v)
+			}
 		}
 		return v
 	})

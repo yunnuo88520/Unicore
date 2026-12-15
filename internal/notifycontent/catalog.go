@@ -13,6 +13,7 @@ type Variable struct{ Key, Label, LabelEN, Sample string }
 type Definition struct {
 	ID, Label, LabelEN, Description, DescriptionEN string
 	UserEmailAllowed                               bool
+	Inbox                                          bool // Also register a personal inbox type for Notifier.Emit.
 	Rule                                           contracts.NotifyRule
 	Template                                       contracts.NotifyTemplate
 	Variables                                      []Variable
@@ -233,7 +234,7 @@ func builtins() []Definition {
 // Register is called by platform module initialization before serving requests.
 // Business registrations default to opt-in: supply explicit defaults in Rule.
 func Register(d Definition) {
-	if !eventID.MatchString(d.ID) || d.Label == "" || d.LabelEN == "" || d.Description == "" || d.DescriptionEN == "" {
+	if !eventID.MatchString(d.ID) || (d.Inbox && len(d.ID) > 32) || d.Label == "" || d.LabelEN == "" || d.Description == "" || d.DescriptionEN == "" {
 		panic("invalid notification event definition")
 	}
 	d.Rule.Event, d.Template.Event = d.ID, d.ID
@@ -293,6 +294,23 @@ func EventIDs() []string {
 func variablesFor(d Definition) []Variable {
 	return append(append([]Variable(nil), commonVariables...), d.Variables...)
 }
+
+// Accepts excludes common variables: the host owns recipient and site data.
+func (d Definition) Accepts(vars map[string]string) bool {
+	for key := range vars {
+		found := false
+		for _, variable := range d.Variables {
+			if variable.Key == key {
+				found = true
+				break
+			}
+		}
+		if !found {
+			return false
+		}
+	}
+	return true
+}
 func Catalog() []contracts.NotifyEvent {
 	result := []contracts.NotifyEvent{}
 	for _, d := range Definitions() {
@@ -300,7 +318,7 @@ func Catalog() []contracts.NotifyEvent {
 		for _, v := range variablesFor(d) {
 			vars = append(vars, contracts.NotifyVariable{Key: v.Key, Label: v.Label, LabelEn: v.LabelEN})
 		}
-		result = append(result, contracts.NotifyEvent{ID: d.ID, Label: d.Label, LabelEn: d.LabelEN, Description: d.Description, DescriptionEn: d.DescriptionEN, UserEmailAllowed: d.UserEmailAllowed, Variables: vars})
+		result = append(result, contracts.NotifyEvent{ID: d.ID, Label: d.Label, LabelEn: d.LabelEN, Description: d.Description, DescriptionEn: d.DescriptionEN, UserEmailAllowed: d.UserEmailAllowed, Variables: vars, DefaultTemplate: &d.Template})
 	}
 	return result
 }

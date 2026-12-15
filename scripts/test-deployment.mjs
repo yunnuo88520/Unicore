@@ -238,9 +238,11 @@ async function exercise(mode,profile) {
         expect((await member.request.get('/manage')).status()).toBe(200);
         await expect(personal.getByLabel('站点名称',{exact:true})).toHaveCount(0);
         const writes=[];personal.on('request',request=>{if(request.method()!=='GET')writes.push(request.url());});
-        // Personal theming rides the client-local appearance drawer: choices
-        // apply instantly and never write to the instance.
-        await personal.goto(`${url}/`);
+        // Personal theming rides the client-local appearance drawer in the
+        // workspace shell: choices apply instantly and never write to the
+        // instance. The public homepage at `/` intentionally hides the drawer
+        // opener, so the member exercises it from /workspace.
+        await personal.goto(`${url}/workspace`);
         await personal.getByRole('button',{name:'主题设置',exact:true}).click();
         await expect(personal.getByText('仅保存在当前客户端')).toBeVisible();
         const drawer=personal.getByRole('dialog',{name:'主题设置',exact:true});

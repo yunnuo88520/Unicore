@@ -122,7 +122,7 @@ test('member drawer keeps the collapsed surface without a personal directory, bo
   expect((await page.request.post(`${instance.url}/api/v1/install/complete`, { headers: { 'X-Bootstrap-Token': instance.token }, data: { profile: 'web-platform', database: { driver: 'sqlite', dsn: '' }, site_name: 'Unicore', base_url: instance.url, admin_username: 'admin', admin_email: 'admin@example.test', admin_password: password } })).status()).toBe(200);
   const boot = (await (await page.request.get(`${instance.url}/api/v1/admin/bootstrap`)).json()).data;
   expect((await page.request.post(`${instance.url}/api/v1/admin/users`, { headers: { 'X-CSRF-Token': boot.csrf_token }, data: { username: 'member', email: 'member@example.test', password, role: 'user' } })).status()).toBe(200);
-  await page.goto(`${instance.url}/`);
+  await page.goto(`${instance.url}/workspace`);
   const logout = page.waitForResponse(r => r.request().method() === 'POST' && r.url().includes('/auth/logout'));
   await page.getByRole('button', { name: '账号菜单', exact: true }).click();
   await page.getByRole('menuitem', { name: '退出登录', exact: true }).click();

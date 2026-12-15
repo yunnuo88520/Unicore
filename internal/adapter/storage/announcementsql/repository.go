@@ -23,7 +23,7 @@ import (
 // published-selected-audience inbox delivery flows through the registered-type
 // facade; legacy constructions without it keep the direct platformsql path.
 type Repository struct {
-	Store *sqlstore.Store
+	Store  *sqlstore.Store
 	Notify *notify.Notifier
 }
 
@@ -241,22 +241,32 @@ func (r *Repository) ReadStatus(ctx context.Context, id, search string, page, si
 		return out, err
 	}
 	term := "%" + strings.NewReplacer("!", "!!", "%", "!%", "_", "!_").Replace(search) + "%"
-	where := "(LOWER(username) LIKE LOWER(?) ESCAPE '!' OR LOWER(email) LIKE LOWER(?) ESCAPE '!')"
-	if err = r.Store.Row(ctx, tx, "SELECT COUNT(*) FROM unicore_users WHERE "+where, term, term).Scan(&out.Total); err != nil {
+	// Receipt access is not directory access. Restrict both queries to the
+	// current audience and do not let a search probe private email addresses.
+	from := ` FROM unicore_users u LEFT JOIN unicore_announcement_reads receipt
+		ON receipt.user_id=u.id AND receipt.announcement_id=?
+		WHERE LOWER(u.username) LIKE LOWER(?) ESCAPE '!'`
+	args := []any{id, term}
+	if a.Audience != "all" {
+		from += " AND EXISTS (SELECT 1 FROM unicore_announcement_recipients target WHERE target.announcement_id=? AND target.user_id=u.id)"
+		args = append(args, id)
+	}
+	var read int
+	if err = r.Store.Row(ctx, tx, "SELECT COUNT(*), COUNT(receipt.read_at)"+from, args...).Scan(&out.Total, &read); err != nil {
 		return out, err
 	}
-	rows, err := r.Store.Rows(ctx, tx, "SELECT id,username,email,CASE WHEN ?='all' OR EXISTS (SELECT 1 FROM unicore_announcement_recipients target WHERE target.announcement_id=? AND target.user_id=unicore_users.id) THEN 1 ELSE 0 END,COALESCE((SELECT read_at FROM unicore_announcement_reads receipt WHERE receipt.announcement_id=? AND receipt.user_id=unicore_users.id),0) FROM unicore_users WHERE "+where+" ORDER BY username,id LIMIT ? OFFSET ?", a.Audience, id, id, term, term, size, domain.PageOffset(page, size))
+	out.ReadCount = &read
+	rows, err := r.Store.Rows(ctx, tx, "SELECT u.id,u.username,COALESCE(receipt.read_at,0)"+from+" ORDER BY u.username,u.id LIMIT ? OFFSET ?", append(args, size, domain.PageOffset(page, size))...)
 	if err != nil {
 		return out, err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var u contracts.AnnouncementReader
-		var eligible int
-		if err = rows.Scan(&u.ID, &u.Username, &u.Email, &eligible, &u.ReadAt); err != nil {
+		if err = rows.Scan(&u.ID, &u.Username, &u.ReadAt); err != nil {
 			return out, err
 		}
-		u.Eligible = eligible == 1
+		u.Eligible = true
 		out.Items = append(out.Items, u)
 	}
 	return out, rows.Err()

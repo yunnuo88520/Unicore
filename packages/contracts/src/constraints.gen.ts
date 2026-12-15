@@ -1590,6 +1590,10 @@ export const constraints = {
       "items"
     ],
     "properties": {
+      "total": {
+        "type": "integer",
+        "minimum": 0
+      },
       "items": {
         "type": "array",
         "items": {
@@ -5259,6 +5263,10 @@ export const constraints = {
       "page_size"
     ],
     "properties": {
+      "read_count": {
+        "type": "integer",
+        "minimum": 0
+      },
       "items": {
         "type": "array",
         "items": {
@@ -5439,6 +5447,12 @@ export const constraints = {
           "$ref": "#/components/schemas/NotifyEvent"
         },
         "maxItems": 32
+      },
+      "mail_ready": {
+        "type": "boolean"
+      },
+      "admin_email_ready": {
+        "type": "boolean"
       }
     }
   },
@@ -5450,6 +5464,12 @@ export const constraints = {
       "body"
     ],
     "properties": {
+      "email_subject": {
+        "type": "string"
+      },
+      "email_html": {
+        "type": "string"
+      },
       "title": {
         "type": "string",
         "maxLength": 512
@@ -8017,6 +8037,9 @@ export const constraints = {
       "variables"
     ],
     "properties": {
+      "default_template": {
+        "$ref": "#/components/schemas/NotifyTemplate"
+      },
       "id": {
         "type": "string",
         "maxLength": 40

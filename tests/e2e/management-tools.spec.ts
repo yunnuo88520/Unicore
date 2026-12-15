@@ -72,5 +72,18 @@ test('editable email templates preserve drafts and send through real SMTP',async
  await page.getByRole('button',{name:'切换语言',exact:true}).click();await page.getByRole('menuitemradio',{name:'English',exact:true}).click();await expect(page.getByRole('tab',{name:'Registration',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Test delivery',exact:true})).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await page.evaluate(()=>{window.scrollTo(0,0);const table=document.querySelector('.audit-table-wrap');if(table)table.scrollLeft=0;});await page.screenshot({path:`build/acceptance/management/${info.project.name}/templates-en.png`});
  await page.getByRole('button',{name:'Restore defaults',exact:true}).click();await page.getByRole('button',{name:'Confirm restore',exact:true}).click();await expect(page.getByText('Default email template restored',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Change language',exact:true}).click();
+ await page.getByRole('menuitemradio',{name:'中文',exact:true}).click();
+ await page.goto(`${instance.url}/admin/notification-templates`);
+ await page.getByLabel('通知标题',{exact:true}).fill('Draft {{username}}');
+ await page.getByRole('button',{name:'发送测试邮件',exact:true}).click();
+ const dialog=page.getByRole('dialog',{name:'测试发送',exact:true});
+ await expect(dialog.getByRole('button',{name:'发送测试通知'})).toBeDisabled();
+ await dialog.getByLabel('测试收件邮箱',{exact:true}).fill('recipient@example.test');
+ await dialog.getByRole('button',{name:'发送测试通知'}).click();
+ await expect(page.getByText('测试通知已发送',{exact:true}).first()).toBeVisible();
+ expect(count).toBe(3);
+ await page.reload();
+ await expect(page.getByLabel('通知标题',{exact:true})).toHaveValue(/site_name/);
  }finally{await new Promise<void>(resolve=>server.close(()=>resolve()));}
 });

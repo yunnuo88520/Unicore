@@ -89,4 +89,15 @@ func TestDefaultGeneratedYAML(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(directory, "unicore.json")); !os.IsNotExist(err) {
 		t.Fatal("generated old filename", err)
 	}
+	if !bytes.Contains(raw, []byte("version: 1")) || !bytes.Contains(raw, []byte("data_dir: data")) {
+		t.Fatalf("expected grouped v1 YAML with default data_dir: data, got:\n%s", string(raw))
+	}
+	standalonePath := filepath.Join(directory, "standalone.yaml")
+	if handled, err := management([]string{"config", "generate", "--profile", "web-standalone", "--output", standalonePath}, &bytes.Buffer{}); !handled || err != nil {
+		t.Fatal(handled, err)
+	}
+	standaloneRaw, err := os.ReadFile(standalonePath)
+	if err != nil || !bytes.Contains(standaloneRaw, []byte("profile: web-standalone")) || !bytes.Contains(standaloneRaw, []byte("standalone:")) {
+		t.Fatalf("expected standalone template, got:\n%s (%v)", string(standaloneRaw), err)
+	}
 }

@@ -9,8 +9,10 @@ import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
 import { HttpTransport, type AppClient, type MenuList, type NavigationNode } from '../../packages/sdk/src';
 import { operations } from '../../packages/contracts/src/operations.gen';
+import { productSlug } from '../../packages/web-ui/src/product.gen';
 
 export type { MenuList };
+export const sessionCookieName = `${productSlug.replaceAll('-', '_')}_session`;
 
 /** User directories keep editing in the row action menu at both viewport sizes. */
 export async function openUserEditor(page: Page, row: Locator, label = '编辑') {
@@ -326,9 +328,10 @@ export async function chooseOption(page: Page, label: string, option: string | R
   const group = scope.getByRole('radiogroup', { name: label, exact: true });
   if (await group.count()) { await group.getByRole('radio', { name: option, exact: typeof option === 'string' }).check(); return; }
   const control = scope.getByRole('combobox', { name: label, exact: true });
+  const role = await control.getAttribute('aria-haspopup') === 'tree' ? 'treeitem' : 'option';
   if (await control.evaluate(element => element.tagName === 'INPUT')) await control.fill(typeof option === 'string' ? option : '');
   else await control.click();
-  await page.getByRole('option', { name: option, exact: typeof option === 'string' }).click();
+  await page.getByRole(role, { name: option, exact: typeof option === 'string' }).click();
 }
 
 // Saving a role whose draft grants no page asks for confirmation: the parked

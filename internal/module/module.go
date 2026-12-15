@@ -10,6 +10,7 @@ import (
 	"sort"
 	"sync"
 
+	"github.com/yunnuo/unicore/internal/config"
 	"github.com/yunnuo/unicore/internal/contracts"
 	"github.com/yunnuo/unicore/internal/notify"
 	"github.com/yunnuo/unicore/internal/notifycontent"
@@ -91,6 +92,7 @@ type Module struct {
 	Navigation         []contracts.NavigationPage
 	Executors          []Executor
 	Settings           []settings.GroupDefinition
+	ConfigSection      *config.SectionSpec
 	NotificationTypes  []notify.Definition
 	NotificationEvents []notifycontent.Definition
 	// Migrations is the module.<slug> namespace that must exist in migrations/catalog.json.
@@ -130,6 +132,18 @@ func Register(items ...Module) {
 			if err := settings.Register(item.Settings...); err != nil {
 				panic(err)
 			}
+			if item.ConfigSection != nil {
+				spec := *item.ConfigSection
+				if spec.Namespace == "" {
+					spec.Namespace = item.Slug
+				}
+				if spec.Namespace != item.Slug {
+					panic(fmt.Sprintf("module %q config section namespace %q must match module slug", item.Slug, spec.Namespace))
+				}
+				if err := config.RegisterSection(spec); err != nil {
+					panic(err)
+				}
+			}
 			for _, event := range item.NotificationEvents {
 				notifycontent.Register(event)
 			}
@@ -147,6 +161,11 @@ func NotificationTypes() []notify.Definition {
 	for _, item := range sorted() {
 		if item.Enabled {
 			result = append(result, item.NotificationTypes...)
+			for _, event := range item.NotificationEvents {
+				if event.Inbox {
+					result = append(result, notify.Definition{Type: event.ID, TitleZh: event.Label, TitleEn: event.LabelEN})
+				}
+			}
 		}
 	}
 	return result

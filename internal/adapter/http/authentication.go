@@ -56,7 +56,8 @@ func mountAuthentication(api chi.Router, config Config) {
 				webError(w, err)
 				return
 			}
-			session, token, err := identity.LoginForWorkspace(r.Context(), input, ip(r), policy.LoginCaptcha, policy.HumanCheckEnabled && identity.HumanCheck != nil, policy.SessionHours, administratorRequest(r))
+			admin := administratorRequest(r)
+			session, token, err := identity.LoginForWorkspace(r.Context(), input, ip(r), policy.LoginCaptcha, !admin && policy.HumanCheckEnabled && identity.HumanCheck != nil, policy.SessionHours, admin)
 			if err != nil {
 				// Failed attempts are security-relevant: record the tried
 				// identity and the rejection reason without leaking whether

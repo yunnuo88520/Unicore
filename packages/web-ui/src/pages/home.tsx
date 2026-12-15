@@ -11,7 +11,7 @@ import { BrandLockup } from '../brand';
 import { CoreArtwork } from '../components/public-artwork';
 import { SiteFooter } from '../site-footer';
 import { ClientControls } from '../client-controls';
-import { workspaceLinks } from '../shell-tools';
+import { workspaceHomePath, workspaceLinks } from '../shell-tools';
 import type { PageProps } from '../router';
 import './home.css';
 
@@ -51,7 +51,7 @@ export function HomePage({ metadata, client }: PageProps) {
   const menuButton = useRef<HTMLButtonElement>(null);
   const policy = useQuery({ queryKey: ['auth-policy'], queryFn: () => client.web!.authPolicy(), enabled: !!client.web && !metadata.current_user });
   const signedIn = !!metadata.current_user;
-  const destination = signedIn ? '/' : '/login';
+  const destination = signedIn ? (workspaceHomePath(metadata) || '/workspace') : '/login';
   const action = signedIn ? t('进入工作空间') : t('登录工作空间');
   const canRegister = !signedIn && policy.data?.registration_enabled === true;
   useEffect(() => {
@@ -72,7 +72,7 @@ export function HomePage({ metadata, client }: PageProps) {
     <a href="#home-main" className="sr-only focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-surface focus:p-3">{t('跳到主要内容')}</a>
     <header className="sticky top-0 z-40 border-b border-line bg-surface">
       <nav aria-label={t('站点导航')} className="mx-auto flex min-h-16 max-w-6xl items-center justify-between gap-3 px-4 md:px-8">
-        <a href="/home" aria-label={metadata.site_name} title={metadata.site_name} className="flex min-w-0 shrink items-center gap-2 text-xl font-medium"><BrandLockup name={metadata.site_name} size={32} maxWidth={180} /></a>
+        <a href="/" aria-label={metadata.site_name} title={metadata.site_name} className="flex min-w-0 shrink items-center gap-2 text-xl font-medium"><BrandLockup name={metadata.site_name} size={32} maxWidth={180} /></a>
         <div className="hidden items-center gap-1 lg:flex">
           <button type="button" className={buttonVariants({ variant: 'ghost' })} onClick={() => scrollTo('home-features')}>{t('产品特性')}</button>
           <button type="button" className={buttonVariants({ variant: 'ghost' })} onClick={() => scrollTo('home-how')}>{t('快速开始')}</button>

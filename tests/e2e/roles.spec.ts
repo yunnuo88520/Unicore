@@ -70,7 +70,7 @@ test('fixed roles enforce menus, all management APIs and client-only appearance'
     expect((await memberPage.request.get(`${instance.url}/admin`)).status()).toBe(200);
     await memberPage.goto(`${instance.url}/site`);
     await expect(memberPage.getByRole('heading', { name: '没有访问权限', exact: true })).toBeVisible();
-    await memberPage.goto(`${instance.url}/`);
+    await memberPage.goto(`${instance.url}/workspace`);
     // The management-flavoured site page is administrator-only now: the member
     // sidebar carries no 基础设置/API 文档/公告/文件管理 entries at all, and
     // personal theming rides the topbar drawer.
@@ -453,9 +453,8 @@ test('department moves refuse cycles and revoke stale scope sessions', async ({ 
   await page.getByRole('button', { name: '编辑 研发部', exact: true }).click();
   const editDialog = page.getByRole('dialog', { name: '编辑部门', exact: true });
   await editDialog.getByRole('combobox', { name: '上级部门', exact: true }).click();
-  const parentOptions = await page.getByRole('option').allTextContents();
-  expect(parentOptions).not.toContain('研发部');
-  expect(parentOptions).not.toContain('前端组');
+  await expect(page.getByRole('treeitem', { name: '作为根部门' })).toBeVisible();
+  await expect(page.getByRole('treeitem', { name: /研发部|前端组/ })).toHaveCount(0);
   await page.keyboard.press('Escape');
   await editDialog.getByRole('button', { name: '取消', exact: true }).click();
   await expect(editDialog).toHaveCount(0);

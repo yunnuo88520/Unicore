@@ -42,8 +42,14 @@ async function web(){
     assert.notEqual(spawnSync(entry,['generate-config','--output',configuration],{cwd:destination,env:environment}).status,0);
     assert.deepEqual(readFileSync(configuration),before);
     assert.equal(statSync(configuration).mode&0o777,0o600);
-    const settings=readFileSync(configuration,'utf8').replace(/^listen:.*$/m,'listen: 127.0.0.1:0').replace(/^data_dir:.*$/m,'data_dir: '+JSON.stringify(join(destination,'private-data')));
-    assert.match(settings,/^listen: 127\.0\.0\.1:0$/m);
+    // The grouped v1 schema nests data_dir under app and listen under server
+    // (monitoring owns a second, loopback-only listen line), so anchor the
+    // rewrite on the section keys instead of flat top-level names.
+    const settings=readFileSync(configuration,'utf8')
+      .replace(/^(app:\n(?:[^\n]*\n)*? {2}data_dir:).*$/m,'$1 '+JSON.stringify(join(destination,'private-data')))
+      .replace(/^(server:\n {2}listen:).*$/m,'$1 127.0.0.1:0');
+    assert.match(settings,/^ {2}listen: 127\.0\.0\.1:0$/m);
+    assert.match(settings,/^ {2}data_dir: /m);
     writeFileSync(configuration,settings);
     execFileSync(entry,['--config',configuration,'--help'],{cwd:destination,env:environment});
     const child=spawn(entry,[],{cwd:destination,env:{...environment,APP_CONFIG:configuration},stdio:['ignore','pipe','pipe']});

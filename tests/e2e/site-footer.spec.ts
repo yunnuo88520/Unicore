@@ -83,7 +83,7 @@ test('site footer stays centered, in flow and within the viewport across locales
       await page.screenshot({ path: `${directory}/short-registration-${locale}-${theme}.png`, fullPage: true, animations: 'disabled' });
 
       await admin.patchSettings({ changes: [{ key: 'site.footer_html', value: `<p>${longUnbrokenFooter}</p>` }] });
-      await page.goto(`${instance.url}/home`);
+      await page.goto(`${instance.url}/`);
       await expect(page.getByRole('heading', { name: locale === 'en' ? 'One core, many ways to work' : '一份核心，多种工作方式', exact: true })).toBeVisible();
       await expect(page.locator('footer')).toContainText(longUnbrokenFooter);
       const longLayout = await page.evaluate(() => {

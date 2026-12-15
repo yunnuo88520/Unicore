@@ -66,14 +66,19 @@ func main() {
 
 func runDesktop() (result error) {
 	startedAt := time.Now()
-	optionsLog, err := config.Logging(os.Getenv)
+	module.Register(notesmodule.Module)
+	var desktopDataDir string
+	if !generatingBindings {
+		if resolved, err := local.ResolveDir(os.Getenv("APP_DATA_DIR")); err == nil {
+			desktopDataDir = resolved
+		}
+	}
+	desktopCfg, err := config.LoadDesktop(desktopDataDir, os.Getenv)
 	if err != nil {
 		return err
 	}
-	optionsUpload, err := config.UploadConfig(os.Getenv)
-	if err != nil {
-		return err
-	}
+	optionsLog := desktopCfg.Log
+	optionsUpload := desktopCfg.Upload
 	// Binding generation must not initialize or touch real user data.
 	bridge := desktop.New(bootstrap.Core())
 	// Desktop always keeps durable logs under the data directory; stderr
@@ -82,8 +87,8 @@ func runDesktop() (result error) {
 	var sink *logging.FileSink
 	logWriter := io.Writer(os.Stderr)
 	if !generatingBindings {
-		if directory, err := local.ResolveDir(os.Getenv("APP_DATA_DIR")); err == nil {
-			opened, err := logging.OpenFileSink(logging.FileOptions{Dir: filepath.Join(directory, "logs"), MaxAgeDays: optionsLog.MaxAgeDays, MaxSizeMB: optionsLog.MaxSizeMB, MaxTotalMB: optionsLog.MaxTotalMB})
+		if desktopDataDir != "" {
+			opened, err := logging.OpenFileSink(logging.FileOptions{Dir: filepath.Join(desktopDataDir, "logs"), MaxAgeDays: optionsLog.MaxAgeDays, MaxSizeMB: optionsLog.MaxSizeMB, MaxTotalMB: optionsLog.MaxTotalMB})
 			if err != nil {
 				slog.Warn("log file unavailable", "event", "log.file_unavailable", "error", err.Error())
 			} else {
@@ -91,7 +96,7 @@ func runDesktop() (result error) {
 				logWriter = io.MultiWriter(os.Stderr, sink)
 			}
 		} else {
-			slog.Warn("log file unavailable", "event", "log.file_unavailable", "error", err.Error())
+			slog.Warn("log file unavailable", "event", "log.file_unavailable", "error", "data directory unavailable")
 		}
 	}
 	logger, err := logging.New(logWriter, optionsLog, "desktop")
@@ -99,6 +104,9 @@ func runDesktop() (result error) {
 		return err
 	}
 	slog.SetDefault(logger)
+	if desktopCfg.ConfigPath != "" {
+		slog.Info("desktop configuration loaded", "event", "config.loaded", "source", "file", "path", desktopCfg.ConfigPath)
+	}
 	if sink != nil {
 		desktopLogSink = sink
 		sweepCtx, stopSweep := context.WithCancel(context.Background())
@@ -110,7 +118,6 @@ func runDesktop() (result error) {
 		if err := updateGuard(); err != nil {
 			return err
 		}
-		module.Register(notesmodule.Module)
 		store, service, err := local.Open(context.Background(), os.Getenv("APP_DATA_DIR"))
 		if err != nil {
 			return err
@@ -174,7 +181,7 @@ func runDesktop() (result error) {
 			if !generatingBindings {
 				var updateCtx context.Context
 				updateCtx, cancelUpdates = context.WithCancel(ctx)
-				api, e := updateService(updateCtx, func() { wailsruntime.Quit(ctx) })
+				api, e := updateService(updateCtx, desktopCfg.Updates, func() { wailsruntime.Quit(ctx) })
 				if e != nil {
 					slog.Error("updates unavailable", "event", "update.configuration_failed")
 				} else {

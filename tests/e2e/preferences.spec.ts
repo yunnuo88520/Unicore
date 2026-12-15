@@ -80,7 +80,7 @@ test.setTimeout(90_000);test('bilingual drafts, local drawer, persistence and re
   expect(failures).toEqual([]);
 });
 
-test('English administrator pages and public authentication share controls', async ({ page, browser, instance }, info) => {
+test('English administrator pages retain appearance settings while authentication only offers language', async ({ page, browser, instance }, info) => {
   const installed = await page.request.post(`${instance.url}/api/v1/install/complete`, { headers: { 'X-Bootstrap-Token': instance.token }, data: { profile:'web-platform', database:{driver:'sqlite',dsn:''}, site_name:'Unicore', base_url:instance.url, admin_username:'admin', admin_email:'admin@example.test', admin_password:'test-password-strong' } });
   expect(installed.status()).toBe(200);
   await page.goto(`${instance.url}/admin`);
@@ -102,8 +102,8 @@ test('English administrator pages and public authentication share controls', asy
     await user.getByRole('button',{name:'切换语言',exact:true}).click(); await user.getByRole('menuitemradio',{name:'English',exact:true}).click();
     await expect(user.getByRole('heading',{name:'Sign in to Unicore',exact:true})).toBeVisible();
     expect(await untranslated(user)).toEqual([]);
-    await user.getByRole('button',{name:'Appearance',exact:true}).click(); await expect(user.getByRole('dialog')).toBeVisible();
-    await user.screenshot({ path:`build/acceptance/preferences/${info.project.name}/login-drawer.png` });
+    await expect(user.getByRole('button', { name: /^(Appearance|Toggle theme)$/ })).toHaveCount(0);
+    await user.screenshot({ path:`build/acceptance/preferences/${info.project.name}/login.png` });
   } finally { await other.close(); }
 });
 

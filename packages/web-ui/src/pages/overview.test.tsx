@@ -40,7 +40,7 @@ it('shows large and zero baseline values accurately and refreshes owned data', a
   const summary = vi.fn().mockResolvedValue(active);
   const api = mount(metadata('web-platform', 'user'), summary);
   expect(await screen.findByText('10,002')).toBeVisible();
-  expect(screen.getByText('新增 1')).toBeVisible();
+  expect(screen.queryByText('新增 1')).toBeNull();
   expect(screen.getByText('上期为 0')).toBeVisible();
   expect(screen.getByText('−100%')).toBeVisible();
   expect(screen.getByRole('link', { name: /Release checklist/ })).toHaveAttribute('href', expect.stringContaining('search=Release'));
@@ -48,6 +48,20 @@ it('shows large and zero baseline values accurately and refreshes owned data', a
   await userEvent.click(screen.getByRole('button', { name: '刷新概览' }));
   await waitFor(() => expect(summary).toHaveBeenCalledTimes(2));
   expect(api.admin).not.toHaveBeenCalled();
+});
+it('places business widgets before announcements and keeps existing widgets below them', async () => {
+  const meta = metadata('web-platform', 'user');
+  const announcements = vi.fn().mockResolvedValue({ enabled: true, items: [{ id: 'a', type: 'info', title: 'Release', content_html: '<p>Ready</p>', publish_at: 1796000000 }] });
+  const registry = new DashboardWidgetRegistry()
+    .register({ id: 'old', render: () => <h2>Footer</h2> })
+    .register({ id: 'primary', placement: 'primary', render: () => <h2>Orders</h2> })
+    .register({ id: 'hidden', placement: 'primary', render: () => null });
+  const props = { metadata: meta, registry, client: { web: { announcements } } } as unknown as PageProps;
+  render(<QueryClientProvider client={new QueryClient()}><OverviewPage {...props} /></QueryClientProvider>);
+  expect(await screen.findByRole('button', { name: /Release/ })).toBeVisible();
+  expect(screen.getAllByRole('heading').map(node => node.textContent)).toEqual(['工作台概览', 'Orders', '最新公告', 'Footer']);
+  expect(document.querySelectorAll('.dashboard-widget')).toHaveLength(2);
+  expect(announcements).toHaveBeenCalledWith(1, 10);
 });
 it('has retryable errors and a distinct initial loading state', async () => {
   const summary = vi.fn().mockImplementationOnce(() => new Promise(() => {}));

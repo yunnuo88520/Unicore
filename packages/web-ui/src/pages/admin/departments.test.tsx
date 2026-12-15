@@ -105,7 +105,8 @@ it('creates a child under the selected department with the demo profile fields',
   await userEvent.click(within(detailPanel('总部')).getByRole('button', { name: '新增下级' }));
   const dialog = screen.getByRole('dialog', { name: '新增下级部门' });
   expect(within(dialog).getByLabelText('上级部门')).toHaveValue('总部');
-  expect(within(dialog).getByText('仅支持字母、数字、中划线与下划线，且不可与同级部门重复。')).toBeVisible();
+  expect(within(dialog).getByLabelText('部门编码')).toHaveAttribute('aria-required', 'true');
+  expect(within(dialog).getByLabelText('部门编码')).toHaveAccessibleDescription('以字母或数字开头，可含 - 和 _，同级不可重复。');
   await userEvent.type(within(dialog).getByLabelText('部门名称'), '测试组');
   await userEvent.type(within(dialog).getByLabelText('部门编码'), 'rd-qa');
   await userEvent.click(within(dialog).getByRole('combobox', { name: '负责人' }));

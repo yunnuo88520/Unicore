@@ -4,8 +4,10 @@ package mailer
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"sync"
 	"time"
 
@@ -16,8 +18,26 @@ import (
 type Message struct {
 	To, Subject, Body, HTML, FromName string
 	Channel, Event                    string `json:",omitempty"`
+	Destination                       string `json:",omitempty"`
 	Logo                              []byte `json:",omitempty"`
 }
+
+// Stored only inside the encrypted payload. Signing key rotation does not
+// change the recipient. Legacy jobs without a binding cannot be safely sent.
+func destination(values map[string]string, provider string) string {
+	var target string
+	switch provider {
+	case "webhook":
+		target = values["notifications.webhook_url"]
+	case "wecom":
+		target = values["notifications.wecom_key"]
+	}
+	if target == "" {
+		return ""
+	}
+	return fmt.Sprintf("%x", sha256.Sum256([]byte(provider+"\x00"+target)))
+}
+
 type Config struct{ Host, Port, TLS, From, FromName, Username, Password string }
 type Sender interface {
 	Send(context.Context, Config, Message) error
@@ -195,6 +215,10 @@ func (s *Service) deliver(ctx context.Context, job Job, values map[string]string
 			case disabled:
 				job.Cancelled = true
 				job.CancelReason = cancelReason(message, c)
+				delivered = true
+			case message.Channel != "" && (message.Destination == "" || message.Destination != destination(values, message.Channel)):
+				job.Cancelled = true
+				job.CancelReason = "DESTINATION_CHANGED"
 				delivered = true
 			case message.Channel != "":
 				if s.Channels == nil {

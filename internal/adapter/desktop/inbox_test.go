@@ -12,7 +12,37 @@ import (
 	"github.com/yunnuo/unicore/internal/bootstrap/local"
 	"github.com/yunnuo/unicore/internal/contracts"
 	"github.com/yunnuo/unicore/internal/notify"
+	"github.com/yunnuo/unicore/internal/notifycontent"
 )
+
+func TestNativeModuleEvent(t *testing.T) {
+	ctx := context.Background()
+	store, settings, err := local.Open(ctx, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	bridge := NewLocal(bootstrap.Core(), settings, store)
+	if !notifycontent.Known("local_report") {
+		notifycontent.Register(notifycontent.Definition{ID: "local_report", Inbox: true, Label: "报表完成", LabelEN: "Report ready", Description: "报表已生成", DescriptionEN: "Report ready.", Template: contracts.NotifyTemplate{Title: "Report", Body: "Ready"}})
+	}
+	if err = bridge.Notifications.Registry.Register(notify.Definition{Type: "local_report", TitleZh: "报表完成", TitleEn: "Report ready"}); err != nil {
+		t.Fatal(err)
+	}
+	event := notify.Event{Kind: "local_report", RecipientID: "someone", Title: "Report", Body: "Ready", SourceID: "r-1"}
+	if bridge.Notifications.Emit(ctx, event) == nil {
+		t.Fatal("nonlocal recipient accepted")
+	}
+	event.RecipientID = notify.LocalRecipient
+	for range 2 {
+		if err = bridge.Notifications.Emit(ctx, event); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if inbox := bridge.SearchInbox(1, 20, "Ready", true); inbox.Data.Total != 1 {
+		t.Fatal(inbox)
+	}
+}
 
 func TestNativeInboxLifecycle(t *testing.T) {
 	ctx := context.Background()
@@ -58,6 +88,14 @@ func TestNativeInboxLifecycle(t *testing.T) {
 	id := first.Data.Items[0].ID
 	if read := bridge.ReadInbox(id); read.Code != "OK" || read.Data.Unread != 22 {
 		t.Fatal(read)
+	}
+	if filtered := bridge.SearchInbox(2, 20, "REPORT", true); filtered.Code != "OK" || filtered.Data.Total != 22 || len(filtered.Data.Items) != 2 {
+		t.Fatal(filtered)
+	}
+	for _, term := range []string{"%", "_", "Foreign", "hidden"} {
+		if filtered := bridge.SearchInbox(1, 20, term, false); filtered.Code != "OK" || filtered.Data.Total != 0 {
+			t.Fatal(filtered)
+		}
 	}
 	if second := bridge.Inbox(2, 20); second.Code != "OK" || len(second.Data.Items) != 3 {
 		t.Fatal(second)

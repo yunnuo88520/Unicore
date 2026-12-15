@@ -120,12 +120,13 @@ func TestModuleSettingsAndNotificationContributions(t *testing.T) {
 	item.Settings = []settings.GroupDefinition{{ID: "module_test", Label: "模块设置", LabelEN: "Module settings", Fields: []settings.FieldDefinition{{Key: "module_test.enabled", Type: "boolean", Label: "启用", LabelEN: "Enabled", Default: "true"}}}}
 	item.NotificationTypes = []notify.Definition{{Type: "report_ready", TitleZh: "报表完成", TitleEn: "Report ready"}}
 	item.NotificationEvents = []notifycontent.Definition{{ID: "module_report_ready", Label: "模块报表完成", LabelEN: "Module report ready", Description: "模块报表已生成。", DescriptionEN: "A module report is ready.", Template: contracts.NotifyTemplate{Title: "Report ready", Body: "{{site_name}}"}}}
+	item.NotificationEvents[0].Inbox = true
 	Register(item)
 	Register(item) // The composition root may be initialized twice in tests.
 	if settings.Defaults("web-platform")["module_test.enabled"] != "true" {
 		t.Fatal("module settings were not registered")
 	}
-	if len(NotificationTypes()) != 1 || NotificationTypes()[0].Type != "report_ready" {
+	if types := NotificationTypes(); len(types) != 2 || types[0].Type != "report_ready" || types[1].Type != "module_report_ready" {
 		t.Fatal("module types were not aggregated")
 	}
 	if _, ok := notifycontent.DefinitionFor("module_report_ready"); !ok {

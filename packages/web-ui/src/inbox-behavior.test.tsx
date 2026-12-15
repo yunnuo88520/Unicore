@@ -64,6 +64,20 @@ it('does not turn a sole action into an implicit message destination', async () 
   expect(inbox.readInbox).toHaveBeenCalledWith('notice');
   expect(within(panel).getByRole('button', { name: 'Review request' })).toBeVisible();
 });
+it('keeps an unread detail readable when its receipt removes the last result', async () => {
+  const { inbox, panel } = await mount({ ...entry, type: 'system' });
+  await userEvent.click(within(panel).getByRole('button', { name: '查看全部通知' }));
+  const history = within(await screen.findByRole('dialog', { name: '消息中心' }));
+  await userEvent.click(history.getByRole('tab', { name: '仅未读' }));
+  const body = await history.findByText(entry.body);
+  vi.mocked(inbox.inbox).mockResolvedValue({ items: [], unread: 0, total: 0, page: 1, page_size: 10 });
+  await userEvent.click(body);
+  await waitFor(() => expect(inbox.readInbox).toHaveBeenCalledWith(entry.id));
+  expect(history.getByText(entry.body)).toBeVisible();
+  await userEvent.click(history.getByRole('button', { name: '收起详情' }));
+  expect(await history.findByText('没有未读通知')).toBeVisible();
+  expect(inbox.readInbox).toHaveBeenCalledTimes(1);
+});
 it('keeps missing-resource messages informational and rejects conflicting type ownership', () => {
   expect(inboxPresentation({ ...entry, source_id: '' }).href).toBeUndefined();
   expect(inboxPresentation({ ...entry, type: 'toString' }).href).toBeUndefined();

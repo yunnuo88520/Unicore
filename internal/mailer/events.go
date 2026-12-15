@@ -56,20 +56,10 @@ func Plan(values map[string]string, event Event) ([]Message, error) {
 	}
 	vars := map[string]string{"site_name": values["site.name"], "site_url": values["site.base_url"], "username": event.Username, "ip": event.IP, "message": event.Detail, "event_time": time.Unix(int64(event.At), 0).UTC().Format(time.RFC3339)}
 	definition, known := notifycontent.DefinitionFor(event.Kind)
-	if !known {
+	if !known || !definition.Accepts(event.Vars) {
 		return nil, notifycontent.ErrInvalid
 	}
 	for key, value := range event.Vars {
-		allowed := false
-		for _, variable := range definition.Variables {
-			if variable.Key == key {
-				allowed = true
-				break
-			}
-		}
-		if !allowed {
-			return nil, notifycontent.ErrInvalid
-		}
 		vars[key] = value
 	}
 	rendered, err := notifycontent.Render(template, vars)
@@ -94,7 +84,7 @@ func Plan(values map[string]string, event Event) ([]Message, error) {
 		result = append(result, message)
 	}
 	if rule.AdminChannel && c.ChannelEnabled {
-		result = append(result, Message{Subject: rendered.Title, Body: rendered.Body, Channel: c.Provider, Event: event.Kind})
+		result = append(result, Message{Subject: rendered.Title, Body: rendered.Body, Channel: c.Provider, Event: event.Kind, Destination: destination(values, c.Provider)})
 	}
 	return result, nil
 }
@@ -150,6 +140,22 @@ func (s *Service) PreviewNotification(ctx context.Context, input contracts.Notif
 	if e != nil {
 		return contracts.NotifyPreview{}, e
 	}
+	preview, err := s.previewText(v, input)
+	if err != nil {
+		return contracts.NotifyPreview{}, err
+	}
+	// A broken mail shell must not prevent previewing a working channel.
+	v["site.base_url"] = settings.MailBaseURL(v, s.BaseURL)
+	logo, err := s.Settings.Logo(ctx)
+	if err == nil {
+		if msg, err := RenderConfigured(v, "notification", "", "", true, logo, map[string]string{"title": preview.Title, "detail": preview.Body}); err == nil {
+			preview.EmailSubject, preview.EmailHtml = &msg.Subject, &msg.HTML
+		}
+	}
+	return preview, nil
+}
+
+func (s *Service) previewText(v map[string]string, input contracts.NotifyTemplate) (contracts.NotifyPreview, error) {
 	vars := map[string]string{"site_name": v["site.name"], "site_url": settings.MailBaseURL(v, s.BaseURL), "username": "example_user", "event_time": "2026-01-01T12:00:00Z", "ip": "203.0.113.10", "message": "这是一条通知预览 / This is a notification preview."}
 	if definition, ok := notifycontent.DefinitionFor(input.Event); ok {
 		for _, variable := range definition.Variables {
@@ -159,13 +165,13 @@ func (s *Service) PreviewNotification(ctx context.Context, input contracts.Notif
 	return notifycontent.Render(input, vars)
 }
 func (s *Service) TestNotification(ctx context.Context, input contracts.NotifyTest, actor string) error {
-	preview, e := s.PreviewNotification(ctx, input.Template)
-	if e != nil {
-		return settings.ErrInvalid
-	}
 	v, e := s.Settings.Raw(ctx)
 	if e != nil {
 		return e
+	}
+	preview, e := s.previewText(v, input.Template)
+	if e != nil {
+		return settings.ErrInvalid
 	}
 	msg := Message{Subject: preview.Title, Body: preview.Body, Event: input.Template.Event}
 	if input.Destination == "email" {

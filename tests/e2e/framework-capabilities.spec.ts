@@ -141,7 +141,7 @@ test('published announcements refresh the live bell, inbox reads persist and for
     await api.web.login({ username: member.username, password, captcha_id: '', captcha_answer: '' });
     const user = await memberContext.newPage();
     const connected = user.waitForResponse(response => new URL(response.url()).pathname === operations.events.path && response.status() === 200);
-    await user.goto(instance.url);
+    await user.goto(`${instance.url}/workspace`);
     expect((await connected).headers()['content-type']).toContain('text/event-stream');
     const bell = user.getByRole('button', { name: '通知中心', exact: true });
     await expect(bell).toBeVisible();
@@ -150,23 +150,26 @@ test('published announcements refresh the live bell, inbox reads persist and for
     const notice = await admin.web.createAnnouncement({ title: '实时验收公告', content: '发布后立即收到的站内通知',
       format: 'markdown', type: 'info', note: '', status: 'published', publish_at: Math.floor(Date.now() / 1000) - 1,
       ends_at: 0, notify_mode: 'silent', audience: 'selected', recipient_ids: [member.id] });
-    await expect(bell).toContainText('2', { timeout: 10_000 });
+    // The delivered notice counts once even though it surfaces in both the
+    // announcement feed and the inbox history (no double-counted unread).
+    await expect(bell).toContainText('1', { timeout: 10_000 });
     await bell.click();
     const inbox = user.getByRole('dialog', { name: '通知中心', exact: true });
-    await expect(inbox.getByRole('button').filter({ hasText: '实时验收公告' })).toBeVisible();
-    await inbox.getByRole('tab', { name: /通知/ }).click();
+    // The published notice lives in the announcements tab; the module inbox
+    // stays empty because targeted announcements no longer mirror into it.
     await expect(inbox.getByText('1 条未读', { exact: true })).toBeVisible();
-    await inbox.getByRole('button').filter({ hasText: '实时验收公告' }).click();
+    await expect(inbox.getByRole('button').filter({ hasText: '实时验收公告' })).toBeVisible();
+    await inbox.getByRole('button', { name: '全部标为已读', exact: true }).click();
     await expect(inbox.getByText('没有未读通知', { exact: true })).toBeVisible();
-    await expect(inbox.getByLabel('未读')).toHaveCount(0);
+    await expect(bell).toHaveText('');
     await evidence(user, info, '实时通知已读');
     await user.reload();
     await user.getByRole('button', { name: '通知中心', exact: true }).click();
     const reopened = user.getByRole('dialog', { name: '通知中心', exact: true });
-    await reopened.getByRole('tab', { name: /通知/ }).click();
     await expect(reopened.getByText('没有未读通知', { exact: true })).toBeVisible();
-    const saved = await api.web.inbox();
-    expect(saved.items.find(item => item.source_id === notice.id)?.read_at).toBeGreaterThan(0);
+    // The read state persists on the announcement record itself.
+    const saved = await (await memberContext.request.get(`${instance.url}/api/v1/announcements/${notice.id}`)).json();
+    expect(saved.data.read_at).toBeGreaterThan(0);
     await user.keyboard.press('Escape');
     await user.goto(`${instance.url}/users`);
     await expect(user.getByRole('alert')).toContainText('没有访问权限');

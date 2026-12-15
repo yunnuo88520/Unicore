@@ -218,6 +218,12 @@ function AnnouncementEditor({ web, entry, onClose, onSaved }: { web: WebClient; 
   const { t } = useI18n();
   const message = useMessage();
   const [preview, setPreview] = useState(false);
+  const [publication, setPublication] = useState<AnnouncementInput | null>(null);
+  const save = useMutation({
+    mutationFn: (input: AnnouncementInput) => entry ? web.updateAnnouncement(entry.id, { ...input, version: entry.version }) : web.createAnnouncement(input),
+    onSuccess: () => { message.success(t('公告已保存')); onSaved(); },
+    onError: error => { setPublication(null); form.applyServerError(error); },
+  });
   const form = useAppForm<AnnouncementInput>({
     schema: 'AnnouncementInput',
     defaultValues: {
@@ -233,13 +239,8 @@ function AnnouncementEditor({ web, entry, onClose, onSaved }: { web: WebClient; 
     onSubmit: async values => {
       if (values.ends_at && values.ends_at <= values.publish_at) { form.setError('ends_at', { type: 'validate', message: t('结束时间必须晚于发布时间。') }); return; }
       if (values.audience === 'selected' && !values.recipient_ids.length) { form.setError('recipient_ids', { type: 'validate', message: t('请至少选择一位接收用户。') }); return; }
-      try {
-        await (entry ? web.updateAnnouncement(entry.id, { ...values, version: entry.version }) : web.createAnnouncement(values));
-        message.success(t('公告已保存'));
-        onSaved();
-      } catch (error) {
-        form.applyServerError(error);
-      }
+      if (values.status === 'published') setPublication(values);
+      else save.mutate(values);
     },
   });
   const values = useWatch({ control: form.control }) as Partial<AnnouncementInput>;
@@ -250,7 +251,8 @@ function AnnouncementEditor({ web, entry, onClose, onSaved }: { web: WebClient; 
     onSuccess: () => setPreview(true),
     onError: error => message.error(t(error.message)),
   });
-  const pending = form.formState.isSubmitting || render.isPending;
+  const pending = form.formState.isSubmitting || render.isPending || save.isPending;
+  const publishLabel = (time: number) => t(time > Date.now() / 1000 ? '定时发布' : '立即发布');
   const current = (): AnnouncementInput => ({ ...form.getValues() });
   return <FormDrawer title={t(entry ? '编辑公告' : '新增公告')} onClose={onClose} pending={pending} size="lg">
     <AppForm form={form} layout="panel"><AppFormBody>
@@ -322,8 +324,13 @@ function AnnouncementEditor({ web, entry, onClose, onSaved }: { web: WebClient; 
         </Button>
         <span className="flex-1" />
         <Button variant="secondary" disabled={pending} onClick={onClose}>{t('取消')}</Button>
-        <Button type="submit" pending={form.formState.isSubmitting}>{pending ? t('处理中…') : t('保存')}</Button>
+        <Button type="submit" disabled={pending} pending={save.isPending}>{values.status === 'draft' ? t('保存草稿') : values.status === 'published' ? publishLabel(values.publish_at ?? 0) : t('保存')}</Button>
     </AppFormFooter></AppForm>
+    {publication && <ConfirmDialog title={t('确认发布公告')} description={t('发布「{{title}}」给{{audience}}，{{mode}}。发布时间：{{time}}。', {
+      title: publication.title,
+      audience: publication.audience === 'all' ? t('全部用户') : t('{{count}} 位指定用户', { count: publication.recipient_ids.length }),
+      mode: t(notifyModes[publication.notify_mode]), time: new Date(publication.publish_at * 1000).toLocaleString(currentLocale()),
+    })} confirmLabel={t('确认发布')} cancelLabel={t('取消')} pending={save.isPending} onCancel={() => setPublication(null)} onConfirm={() => save.mutate(publication)} />}
   </FormDrawer>;
 }
 
@@ -349,12 +356,13 @@ function AnnouncementReaders({ web, entry, onClose }: { web: WebClient; entry: A
   const query = useQuery({ queryKey: ['announcement-read-status', entry.id, search, page], queryFn: () => web.announcementReadStatus(entry.id, page, 10, search), placeholderData: keepPreviousData });
   return <Modal title={t('阅读情况')} onClose={onClose}>
     <p className="mb-2 break-words text-sm font-semibold text-ink">{entry.title}</p>
-    <p className="mb-3 text-xs text-muted">{t('接收范围按当前配置判断；已读时间记录首次打开或确认，不代表完整阅读。')}</p>
+    <p className="mb-3 text-xs text-muted">{t('仅显示当前接收范围内的账号，已读时间为首次打开或确认时间。')}</p>
     <Input aria-label={t('搜索阅读用户')} placeholder={t('搜索')} maxLength={128} value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} />
+    {query.data?.read_count != null && !query.isFetching && <p className="mt-3 text-sm font-medium tabular-nums" role="status">{t('当前受众 {{total}} · 已读 {{read}} · 未读 {{unread}}', {total:query.data.total, read:query.data.read_count, unread:query.data.total-query.data.read_count})}</p>}
     {query.isError ? <div role="alert" className="mt-3"><span className="text-sm text-danger">{t(query.error.message)}</span><Button variant="link" onClick={() => void query.refetch()}>{t('重试')}</Button></div>
-      : <div className="mt-3 overflow-x-auto"><Table><TableHeader><TableRow><TableHead>{t('账号')}</TableHead><TableHead>{t('接收范围')}</TableHead><TableHead>{t('首次已读时间')}</TableHead></TableRow></TableHeader><TableBody>
-          {query.isPending ? <TableEmpty colSpan={3}>{t('加载中…')}</TableEmpty> : query.data.items.map(user => <TableRow key={user.id}><TableCell><span className="block">{user.username}</span><small className="text-muted">{user.email}</small></TableCell><TableCell>{t(user.eligible ? '符合条件' : '不符合条件')}</TableCell><TableCell><span className="whitespace-nowrap">{user.read_at ? new Date(user.read_at * 1000).toLocaleString(currentLocale()) : t('未读')}</span></TableCell></TableRow>)}
-          {!query.isPending && !query.data?.items.length && <TableEmpty colSpan={3}>{t('没有匹配的用户')}</TableEmpty>}
+      : <div className="mt-3 overflow-x-auto"><Table><TableHeader><TableRow><TableHead>{t('账号')}</TableHead><TableHead>{t('首次已读时间')}</TableHead></TableRow></TableHeader><TableBody>
+          {query.isPending ? <TableEmpty colSpan={2}>{t('加载中…')}</TableEmpty> : query.data.items.map(user => <TableRow key={user.id}><TableCell>{user.username}</TableCell><TableCell>{user.read_at ? new Date(user.read_at * 1000).toLocaleString(currentLocale()) : t('未读')}</TableCell></TableRow>)}
+          {!query.isPending && !query.data?.items.length && <TableEmpty colSpan={2}>{t('没有匹配的用户')}</TableEmpty>}
         </TableBody></Table></div>}
     <div className="mt-3 flex items-center justify-end gap-2 text-xs text-muted"><span>{page} / {Math.max(1, Math.ceil((query.data?.total ?? 0) / 10))}</span><Button variant="secondary" size="sm" disabled={page === 1 || query.isFetching} onClick={() => setPage(value => value - 1)}>{t('上一页')}</Button><Button variant="secondary" size="sm" disabled={page * 10 >= (query.data?.total ?? 0) || query.isFetching} onClick={() => setPage(value => value + 1)}>{t('下一页')}</Button></div>
   </Modal>;

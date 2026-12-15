@@ -84,7 +84,7 @@ test('management groups, modal creation, independent logins and avatar password 
  await login(member,'sharedname','changed-member-password');
  await expect(member.getByRole('heading',{name:'工作台概览'})).toBeVisible();
  await member.goto(`${instance.url}/notes`);await expect(member.getByRole('heading',{name:'我的笔记',exact:true})).toBeVisible();
- await member.getByRole('button',{name:'账号菜单',exact:true}).click();await member.getByRole('menuitem',{name:'退出登录',exact:true}).click();await expect(member).toHaveURL(/\/home$/);await memberContext.close();
+ await member.getByRole('button',{name:'账号菜单',exact:true}).click();await member.getByRole('menuitem',{name:'退出登录',exact:true}).click();await expect(member).toHaveURL(`${instance.url}/`);await memberContext.close();
  await page.reload();await expect(page.getByRole('button',{name:'账号菜单',exact:true})).toBeVisible();
  await nav(labelOf('users'));
  for(const scheme of ['light','dark'] as const){await page.evaluate(value=>localStorage.setItem('unicore.preferences.v1',JSON.stringify({...JSON.parse(localStorage.getItem('unicore.preferences.v1')??'{}'),theme:value})),scheme);await page.reload();await page.screenshot({path:`${directory}/management-${scheme}.png`,fullPage:true});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);}

@@ -1,25 +1,29 @@
 <!-- Author: yunnuo <ymz@ebox.vip> -->
 # 配置、生命周期、日志与监控
 
-Web 配置由 internal/config.LoadWeb 统一解析与验证：flag > APP_* 环境 > 显式 YAML/JSON 文件 > 默认值。默认生成 config.yaml，保留旧 JSON 兼容；文件仅在 --config / APP_CONFIG 指定时读取；未知字段拒绝，config generate（别名 generate-config）使用 0600、拒绝覆盖，字段见 [配置指南](../product/configuration.md)。已安装的 profile/数据库/设置以私有持久配置为准，启动 profile 只是安装初始选择。SecretKey、BootstrapToken、AdminPath 继续由组合根注入，不打印完整有效配置。
+Web 配置由 internal/config.LoadWeb 统一解析与验证：flag > APP_* 环境 > 显式 YAML/JSON 文件 > 默认值。默认生成带双语注释的分组 v1 config.yaml（默认 `app.data_dir: data`），保留旧平铺字段与 JSON 兼容；Web 文件仅在 --config / APP_CONFIG 指定时读取，桌面端（Standalone GUI）由 `internal/config.LoadDesktop` 在 `<data_dir>/config.yaml` 存在时可选读取 `logging`/`standalone`/`updates`/`modules` 段。未知字段、重复键、锚点别名与跨形态非法段拒绝，`config generate`（别名 `generate-config`，支持 `--profile`）使用 0600、拒绝覆盖；派生项目可通过 `config.RegisterSection` + `config.DecodeModule` 注册 `modules.<namespace>` 启动配置段（见 [ADR-0063](../adr/ADR-0063-grouped-startup-configuration.md) 与 [配置指南](../product/configuration.md)）。已安装的 profile/数据库/设置以私有持久配置为准，启动 profile 只是安装初始选择。SecretKey、BootstrapToken、AdminPath 继续由组合根注入，不打印完整有效配置。
 
-| Flag | 环境变量 | 默认/限制 |
-| --- | --- | --- |
-| --config | APP_CONFIG | 可选启动 YAML/JSON 文件 |
-| --listen | APP_LISTEN | 127.0.0.1:3000 |
-| --profile | APP_PROFILE | 空，由安装选择 web-platform/web-standalone |
-| --data-dir | APP_DATA_DIR | data |
-| --deployment | APP_DEPLOYMENT_KIND | development；另支持 tar/docker |
-| --log-level | APP_LOG_LEVEL | info；debug/info/warn/error |
-| --log-format | APP_LOG_FORMAT | json；json/text |
-| --log-file | APP_LOG_FILE | false；true 时同时写 APP_DATA_DIR/logs |
-| --log-max-age-days | APP_LOG_MAX_AGE_DAYS | 0=轮转文件永久保留；上限 36500 |
-| --log-max-size-mb | APP_LOG_MAX_SIZE_MB | 10；1–512，单文件轮转阈值 |
-| --log-max-total-mb | APP_LOG_MAX_TOTAL_MB | 500；0=不限，轮转文件总量上限 |
-| --shutdown-timeout | APP_SHUTDOWN_TIMEOUT | 5s；100ms–2m |
-| --readiness-timeout | APP_READINESS_TIMEOUT | 2s；100ms–10s |
-| --api-docs | APP_API_DOCS | false |
-| --monitor-listen | APP_MONITOR_LISTEN | 关闭；只允许字面量回环 IP:端口 |
+| Flag | 环境变量 | 分组配置路径 | 默认/限制 |
+| --- | --- | --- | --- |
+| --config | APP_CONFIG | 不适用 | 可选启动 YAML/JSON 文件 |
+| --listen | APP_LISTEN | server.listen | 127.0.0.1:3000 |
+| --profile | APP_PROFILE | app.profile | 空，由安装选择 web-platform/web-standalone |
+| --data-dir | APP_DATA_DIR | app.data_dir | data（当前工作目录下） |
+| --deployment | APP_DEPLOYMENT_KIND | app.deployment | development；另支持 tar/docker |
+| --log-level | APP_LOG_LEVEL | logging.level | info；debug/info/warn/error |
+| --log-format | APP_LOG_FORMAT | logging.format | json；json/text |
+| --log-file | APP_LOG_FILE | logging.file | false；true 时同时写 APP_DATA_DIR/logs |
+| --log-max-age-days | APP_LOG_MAX_AGE_DAYS | logging.max_age_days | 0=轮转文件永久保留；上限 36500 |
+| --log-max-size-mb | APP_LOG_MAX_SIZE_MB | logging.max_size_mb | 10；1–512，单文件轮转阈值 |
+| --log-max-total-mb | APP_LOG_MAX_TOTAL_MB | logging.max_total_mb | 500；0=不限，轮转文件总量上限 |
+| --upload-max-size-mb | APP_UPLOAD_MAX_SIZE_MB | standalone.upload.max_size_mb | 100；1–65536 MiB（仅 Standalone） |
+| --upload-part-size-mb | APP_UPLOAD_PART_SIZE_MB | standalone.upload.part_size_mb | 8；5–64 MiB（仅 Standalone） |
+| --upload-allowed-extensions | APP_UPLOAD_ALLOWED_EXTENSIONS | standalone.upload.allowed_extensions | 空=不限（仅 Standalone） |
+| --shutdown-timeout | APP_SHUTDOWN_TIMEOUT | server.shutdown_timeout | 5s；100ms–2m |
+| --readiness-timeout | APP_READINESS_TIMEOUT | server.readiness_timeout | 2s；100ms–10s |
+| --api-docs | APP_API_DOCS | server.api_docs | false |
+| --monitor-listen | APP_MONITOR_LISTEN | monitoring.listen | 关闭；只允许字面量回环 IP:端口 |
+| 不适用 | APP_UPDATE_* | updates.* | 可选更新渠道与重启模式（self/supervisor） |
 
 `build/bin/server --help` 查看参数。CLI/桌面共享日志的环境选项，日志发 stderr，CLI stdout 保持业务 JSON。Web 日志发 stdout，包含 event/service/profile、请求 ID、method、路由模板、状态码和耗时；不记录原始 URL/query、请求内容、凭据或 panic 值。安全审计仍通过既有持久审计记录处理，不以请求日志代替。
 

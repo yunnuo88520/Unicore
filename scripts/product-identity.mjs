@@ -67,6 +67,14 @@ export function ciSecretPrefix(slug) {
   return prefix;
 }
 
+// Product-scope HTTP cookies derive their prefix from the slug (my-product -> my_product),
+// matching internal/buildinfo.CookiePrefixFor so derived systems do not collide on localhost.
+export function cookiePrefix(slug) {
+  const prefix = slug.replaceAll('-', '_');
+  if (!/^[a-z][a-z0-9_]*$/.test(prefix)) throw new Error(`slug ${slug} cannot derive a cookie prefix`);
+  return prefix;
+}
+
 // Rewrite exactly one string field inside consistently indented JSON, leaving every other byte untouched.
 export function setJSONStringField(text, path, value) {
   const eol = text.includes('\r\n') ? '\r\n' : '\n';
@@ -134,12 +142,14 @@ const deploymentRenames = identity => [
 // Token replacements are bounded: explicit tokens on an explicit file list, longest-first.
 const tokenProjections = (identity, dir) => {
   const prefix = ciSecretPrefix(identity.product.slug);
+  const cookie = cookiePrefix(identity.product.slug);
   const docs = JSON.parse(readFileSync(`${dir}distribution/manifest.json`, 'utf8'))
     .documents.filter(document => document.audiences.includes('project-template')).map(document => document.target);
   const documentTokens = [
     ...['IMAGE','VERSION','COMMIT','BUILD_TIME','PORT'].map(name => [`UNICORE_${name}`, `${prefix}_${name}`]),
     ['unicore-source', `${identity.product.slug}-source`],
     ['unicore_postgres_data', `${identity.product.slug}_postgres_data`],
+    [/(?<![\w@.-])unicore_session(?![\w./-])/g, `${cookie}_session`],
     ['unicore-ops', identity.cli.opsCommand],
     ['unicore.exe', `${identity.cli.command}.exe`],
     ['unicore.env', `${identity.product.slug}.env`],
@@ -195,6 +205,12 @@ export function applyIdentityContent(base, identity, check) {
   field('cmd/desktop/wails.json', ['info', 'comments'], `${identity.product.name} · Go + React`);
   field('package.json', ['name'], identity.product.slug);
   field('packages/contracts/openapi.json', ['info', 'title'], `${identity.product.name} platform foundation API`);
+  const sessionCookie = `${cookiePrefix(identity.product.slug)}_session`;
+  if (read('packages/contracts/openapi.json').includes('"SessionCookie"')) {
+    field('packages/contracts/openapi.json', ['components', 'securitySchemes', 'SessionCookie', 'name'], sessionCookie);
+    field('packages/contracts/openapi.json', ['components', 'securitySchemes', 'AdministratorSession', 'name'], sessionCookie);
+    field('packages/contracts/openapi.json', ['components', 'securitySchemes', 'AdministratorSession', 'description'], `Management surface uses the same ${sessionCookie} Cookie and server-side RBAC as the user workspace.`);
+  }
   for (const app of ['apps/web', 'apps/desktop']) {
     const manifest = JSON.parse(read(`${app}/public/site.webmanifest`));
     manifest.name = identity.product.name;

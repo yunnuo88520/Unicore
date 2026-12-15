@@ -14,7 +14,7 @@ import (
 )
 
 func RenderConfigured(values map[string]string, purpose, code, recipient string, preview bool, image []byte, extra map[string]string) (Message, error) {
-	content, _, err := mailcontent.Read(values, purpose)
+	content, custom, err := mailcontent.Read(values, purpose)
 	if err != nil {
 		return Message{}, err
 	}
@@ -26,6 +26,9 @@ func RenderConfigured(values map[string]string, purpose, code, recipient string,
 		image = brand.EmailLogo
 	}
 	title := mailcontent.Expand(content.Subject, variables, false)
+	if purpose == "notification" && !custom && strings.HasPrefix(variables["title"], values["site.name"]+" · ") {
+		title = variables["title"]
+	}
 	if strings.ContainsAny(title, "\r\n\x00") || len([]rune(title)) > 320 {
 		return Message{}, mailcontent.ErrInvalid
 	}

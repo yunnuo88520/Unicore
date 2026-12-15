@@ -1,0 +1,36 @@
+/* Author: yunnuo <ymz@ebox.vip>
+ * Description: Account canvas and illustration surfaces follow the active brand and theme.
+ */
+.account-backdrop {
+  background:
+    linear-gradient(145deg, color-mix(in srgb, var(--primary) 19%, transparent), transparent 43%),
+    linear-gradient(320deg, color-mix(in srgb, var(--chart-1) 12%, transparent), transparent 42%),
+    linear-gradient(37deg, color-mix(in srgb, var(--primary) 29%, var(--bg)), var(--bg) 52%, color-mix(in srgb, var(--chart-4) 22%, var(--bg)));
+}
+
+.account-backdrop svg {
+  mask-image: linear-gradient(to top, transparent 2.5rem, var(--text) 7rem);
+}
+
+.account-backdrop ~ footer {
+  color: color-mix(in srgb, var(--text) 25%, var(--muted));
+}
+
+.account-panel {
+  box-shadow: 0 24px 64px -24px var(--primary-shadow), 0 8px 24px -12px var(--shadow-modal);
+}
+
+/* The panel paints --surface, so idle fields would share their canvas fill.
+ * Inset them with the page background to keep the fill distinguishable in
+ * both themes (mirrors the public-forms contrast regression). */
+.account-panel input {
+  background-color: var(--bg);
+}
+
+@media (width >= 768px) {
+  .account-scene {
+    background:
+      radial-gradient(circle, color-mix(in srgb, var(--primary) 15%, transparent) .8px, transparent 1px) center / 18px 18px,
+      linear-gradient(155deg, var(--primary-soft), color-mix(in srgb, var(--surface) 66%, var(--primary-soft)) 46%, color-mix(in srgb, var(--chart-4) 10%, var(--primary-soft)));
+  }
+}

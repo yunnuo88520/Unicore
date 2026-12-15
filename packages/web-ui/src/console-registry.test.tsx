@@ -96,7 +96,7 @@ it('switches between independently registered workspaces and clears each workspa
   expect(await screen.findByText('workspace value 1')).toBeVisible();
 
   await user.click(screen.getByRole('button', { name: 'Switch workspace' }));
-  expect(screen.getByRole('menuitem', { name: '工作空间' })).toHaveAttribute('href', '/');
+  expect(screen.getByRole('menuitem', { name: '工作空间' })).toHaveAttribute('href', '/workspace');
   expect(screen.getByRole('menuitem', { name: '管理工作台' })).toHaveAttribute('href', '/admin');
   expect(screen.queryByRole('menuitem', { name: 'Restricted console' })).toBeNull();
   expect(screen.getByRole('menuitem', { name: 'Partner console' })).toHaveAttribute('aria-disabled', 'true');
@@ -114,7 +114,7 @@ it('omits the administrator workspace when bootstrap has no admin path', async (
   await screen.findByText('workspace value 1');
   await user.click(screen.getByRole('button', { name: 'Switch workspace' }));
   expect(screen.queryByRole('menuitem', { name: '管理工作台' })).toBeNull();
-  expect(screen.getByRole('menuitem', { name: '工作空间' })).toHaveAttribute('href', '/');
+  expect(screen.getByRole('menuitem', { name: '工作空间' })).toHaveAttribute('href', '/workspace');
 });
 
 it('exports route builders through the public Workspace entry', () => {

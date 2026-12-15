@@ -167,3 +167,27 @@ it('keeps a page-level 403 with workspace exits for denied deep links', { timeou
   expect(screen.getByRole('button', { name: '返回我的工作台' })).toBeVisible();
   expect(screen.getByRole('button', { name: /退出登录/ })).toBeVisible();
 });
+
+it('serves the public homepage directly at / and points signed-in users to /workspace', { timeout: 20000 }, async () => {
+  const homeMetadata: Bootstrap = {
+    ...metadata,
+    profile: 'web-platform',
+    identity_realm: 'user',
+    home_enabled: true,
+    workspace_home: '/',
+    capabilities: { ...metadata.capabilities, authentication: true, database: true, installation: true, settings: true },
+    current_user: { id: 'u5', username: 'member', email: '', status: 'active', roles: ['user'], role_names: ['user'], permissions: ['notes:access'], created_at: 1, last_login_at: 1, version: 1, totp_enabled: false, menu_ids: ['overview'] },
+    navigation: {
+      version: 1,
+      sections: [{ id: 'business', name: '业务', surfaces: ['user', 'administrator'], visible: true, sort: 10, show_title: true }],
+      nodes: [{ id: 'overview', section_id: 'business', surfaces: ['user', 'administrator'], type: 'page', label: '', icon: 'LayoutDashboard', route_id: 'overview', visible: true, open_mode: 'same_tab', sort: 0, badge_text: '', badge_color: '', badge_dot: false, operation_ids: [], disabled: false }],
+    },
+  } as Bootstrap;
+  const api = client(); vi.mocked(api.bootstrap).mockResolvedValue(homeMetadata);
+  (api as unknown as { web: Record<string, unknown> }).web = { ...webClient(), authPolicy: vi.fn().mockResolvedValue({ registration_enabled: false }) };
+  window.history.replaceState(null, '', '/home');
+  render(<Workspace client={api} />);
+  await vi.waitFor(() => expect(window.location.pathname).toBe('/'), { timeout: 8000 });
+  expect(await screen.findByRole('heading', { name: '一份核心，多种工作方式' }, { timeout: 8000 })).toBeVisible();
+  expect(screen.getAllByRole('link', { name: '进入工作空间' })[0]).toHaveAttribute('href', '/workspace');
+});

@@ -3219,7 +3219,7 @@
   "输入用户名或邮箱搜索，再选择令牌所属用户": "Search by username or email, then select the token owner",
   "正在搜索…": "Searching…",
   "产品首页": "Product homepage",
-  "默认开启。未登录访问站点根路径进入 /home 产品首页；登录后仍可访问首页，并通过“进入工作空间”继续工作。": "Enabled by default. Guests visiting the site root see /home. Signed-in users can still visit the homepage and choose Enter workspace to continue.",
+  "默认开启。访问站点根路径展示产品首页，已登录用户可通过“进入工作空间”进入 /workspace；关闭后访问根路径直接进入工作空间或登录页。": "Enabled by default. Visiting the site root renders the product homepage; signed-in users can enter /workspace from there. When off, the root goes straight to the workspace or sign-in.",
   "单机": "Standalone",
   "还没有账号？": "Need an account?",
   "密码强度：尚未输入": "Password strength: not entered",

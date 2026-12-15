@@ -233,6 +233,8 @@ func mountOIDC(api chi.Router, config Config) {
 				result = "failed"
 				if errors.Is(err, platform.ErrOIDCLinkRequired) {
 					result = "link_required"
+				} else if errors.Is(err, platform.ErrForbidden) {
+					result = "forbidden"
 				}
 			} else if mode != "totp" {
 				setSession(m, w, token, session.ExpiresAt, r)
@@ -245,19 +247,29 @@ func mountOIDC(api chi.Router, config Config) {
 			// shell consumes ?oidc= and opens the modal's security page. The
 			// bind_ prefix separates these results from a plain login's, which
 			// the login page owns instead.
-			destination := "/?oidc=" + result
+			destination := "/workspace?oidc=" + result
+			if err != nil && mode == "login" {
+				destination = "/?oidc=" + result
+			}
 			if mode == "link" {
-				destination = "/?oidc=bind_" + result
+				destination = "/workspace?oidc=bind_" + result
 			}
 			if mode == "totp" {
 				result = "totp_failed"
 				if err == nil {
 					result = "totp_ready"
 				}
-				destination = "/?oidc=" + result
+				destination = "/workspace?oidc=" + result
 			}
 			if admin {
-				destination = strings.TrimSuffix(m.AdminPath(r.Context()), "/") + destination
+				adminDestination := "/?oidc=" + result
+				if mode == "link" {
+					adminDestination = "/?oidc=bind_" + result
+				}
+				if mode == "totp" {
+					adminDestination = "/?oidc=" + result
+				}
+				destination = strings.TrimSuffix(m.AdminPath(r.Context()), "/") + adminDestination
 			}
 			http.Redirect(w, r, destination, http.StatusSeeOther)
 		})

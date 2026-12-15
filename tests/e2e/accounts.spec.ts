@@ -137,7 +137,7 @@ test('verified registration enforces email proof before password login', async (
     await expect(page.getByRole('heading', { name: '工作台概览' })).toBeVisible();
     await page.getByRole('button', { name: '账号菜单', exact: true }).click();
     await page.getByRole('menuitem', { name: '退出登录', exact: true }).click();
-    await expect(page).toHaveURL(/\/home$/);
+    await expect(page).toHaveURL(`${instance.url}/`);
     await page.getByRole('link', { name: '登录工作空间', exact: true }).first().click();
     await expect(page.getByRole('heading', { name: '登录 Mail Unicore' })).toBeVisible();
   } finally { await smtp.close(); }
@@ -214,8 +214,6 @@ test('password recovery rejects every old session and accepts the replacement pa
     } finally { await recovery.close(); }
     expect(oldCookies.some(cookie => cookie.name === sessionCookieName)).toBe(true);
     await page.reload();
-    await expect(page).toHaveURL(/\/home$/);
-    await page.getByRole('link', { name: '登录工作空间', exact: true }).first().click();
     await expect(page.getByRole('heading', { name: '登录 Mail Unicore' })).toBeVisible();
     await capture(page, info, 'password-login');
   } finally { await smtp.close(); }

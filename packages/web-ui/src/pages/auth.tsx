@@ -7,6 +7,7 @@ import { Link, Navigate, useRouter, useRouterState } from '@tanstack/react-route
 import { ArrowRight, Building2, Check, CheckCircle2, KeyRound, Mail, MailWarning, MailX, UserRoundX } from 'lucide-react';
 import { AppError, validate, type EmailChallenge, type WebClient } from '@unicore/sdk';
 import { useRouteSearch, useSessionNotice, type PageProps } from '../router';
+import { workspaceHomePath } from '../shell-tools';
 import { AccountArtwork, type AccountScene } from '../components/public-artwork';
 import { BrandLockup } from '../brand';
 import { ClientControls } from '../client-controls';
@@ -42,16 +43,17 @@ function modeForPath(pathname: string): Mode {
 }
 
 function authHomeHref(metadata: PageProps['metadata']): string | undefined {
-  return metadata.identity_realm !== 'administrator' && metadata.home_enabled ? '/home' : undefined;
+  return metadata.identity_realm !== 'administrator' && metadata.home_enabled ? '/' : undefined;
 }
 
 export function LoginPage({ client, metadata, refresh }: PageProps) {
   const notice = useSessionNotice();
   if (!client.web) return null;
   const homeHref = authHomeHref(metadata);
+  const administrator = metadata.identity_realm === 'administrator';
   if (metadata.mfa_pending) return <MFAFlow web={client.web} siteName={metadata.site_name} homeHref={homeHref} onDone={refresh} />;
-  if (metadata.current_user) return <Navigate to="/" replace />;
-  return <AuthFlow web={client.web} siteName={metadata.site_name} homeHref={homeHref} administrator={metadata.identity_realm === 'administrator'} notice={notice} onDone={refresh} />;
+  if (metadata.current_user) return <Navigate to={administrator ? '/' : (workspaceHomePath(metadata) || '/workspace')} replace />;
+  return <AuthFlow web={client.web} siteName={metadata.site_name} homeHref={homeHref} administrator={administrator} notice={notice} onDone={refresh} />;
 }
 
 export function VerifyEmailPage({ client, metadata, refresh }: PageProps) {
@@ -230,7 +232,7 @@ function AuthFlow({ administrator = false, web, siteName, homeHref, onDone, noti
         onDone();
         // The OAuth consent wall renders at /authorize: refresh lifts it in
         // place instead of navigating away and dropping the request parameters.
-        if (location.pathname !== '/authorize') void router.navigate({ to: '/' });
+        if (location.pathname !== '/authorize') void router.navigate({ to: administrator ? '/' : '/workspace' });
         return;
       }
       if (result) acceptChallenge(result);
@@ -428,7 +430,8 @@ function EnterpriseLoginBlock({ web }: { web: WebClient }) {
   useLocale();
   const search = useRouteSearch<{ oidc: string }>();
   const result = search.oidc === 'failed' ? t('企业身份验证未完成或已过期，请重新发起。你仍可使用本地账号登录。')
-    : search.oidc === 'link_required' ? t('请先使用本地账号登录，再到「账号资料」绑定企业账号；新用户请联系管理员。') : '';
+    : search.oidc === 'link_required' ? t('请先使用本地账号登录，再到「账号资料」绑定企业账号；新用户请联系管理员。')
+    : search.oidc === 'forbidden' ? t('此账号没有管理工作台访问权限，请从用户入口登录。') : '';
   const query = useQuery({ queryKey: ['oidc-public'], queryFn: () => web.oidcInfo() });
   const start = useMutation({ mutationFn: () => web.oidcStart(), onSuccess: data => window.location.assign(data.authorization_url) });
   return <div className="mt-4 flex flex-col gap-2">

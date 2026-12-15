@@ -234,6 +234,8 @@ test('linked auth pages, confirmation, duplicate feedback and recovery preview',
     await page.evaluate(() => document.fonts.ready);
     const panel = page.getByRole('main');
     await expect(panel).toBeInViewport();
+    await expect(panel.getByRole('button', { name: '切换语言', exact: true })).toBeVisible();
+    await expect(panel.getByRole('button', { name: /^(主题设置|切换主题)$/ })).toHaveCount(0);
     if (info.project.name === 'chromium' && (name === 'login' || name === 'register')) {
       await expect(panel).toHaveCSS('width', '1056px');
       await expect(panel.getByRole('textbox').first()).toHaveCSS('width', '360px');

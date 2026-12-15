@@ -1,6 +1,6 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: User notification bell: anchored center popover over realtime inbox pushes, paginated announcements and acknowledged popup queue.
-import { useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useImperativeHandle, useState, type RefObject } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { AlertTriangle, Bell, CheckCheck, CheckCircle2, ChevronLeft, ChevronRight, Inbox, Info, Megaphone, OctagonAlert, Search, Settings2 } from 'lucide-react';
@@ -36,6 +36,12 @@ const inboxDisc: Record<string, { status: NotificationStatus; icon?: typeof Mega
   system: { status: 'neutral', icon: Settings2 },
 };
 
+// Keep a single detail dialog and acknowledgement queue for the bell and overview.
+export const OpenAnnouncement = createContext<RefObject<((id: string) => void) | null> | null>(null);
+export function announcementPage(web: WebClient, page: number) {
+  return { queryKey: ['announcements', 'inbox', page], queryFn: () => web.announcements(page, 10) };
+}
+
 export function AnnouncementCenter({ inbox: notifications, web, administrator = false, standalone = false }: { inbox: InboxClient; web?: WebClient; administrator?: boolean; standalone?: boolean }) {
   const { t } = useI18n();
   const cache = useQueryClient();
@@ -50,11 +56,13 @@ export function AnnouncementCenter({ inbox: notifications, web, administrator = 
   const [history, setHistory] = useState(false);
   const router = useRouter();
   const hasAnnouncements = !!web && !administrator && !standalone;
+  const openAnnouncement = useContext(OpenAnnouncement);
+  useImperativeHandle(hasAnnouncements ? openAnnouncement : null, () => setSelected, []);
   const refresh = () => cache.invalidateQueries({ queryKey: ['announcements'] });
   // Announcements stay a user-domain audience: administrators get the inbox tab
   // only, so their bell carries module/system notifications without the
   // announcement audience model.
-  const feed = useQuery({ queryKey: ['announcements', 'inbox', page], queryFn: () => web!.announcements(page, 10), placeholderData: keepPreviousData, refetchOnWindowFocus: 'always', enabled: hasAnnouncements });
+  const feed = useQuery({ ...announcementPage(web!, page), placeholderData: keepPreviousData, refetchOnWindowFocus: 'always', enabled: hasAnnouncements });
   // Fetch unread popup notices independently, so inbox pagination never drops notifications.
   const popups = useQuery({ queryKey: ['announcements', 'popups'], queryFn: () => web!.announcements(1, 1, true), refetchOnWindowFocus: 'always', enabled: hasAnnouncements });
   // Inbox loads accumulate pages instead of capping at the first page: every

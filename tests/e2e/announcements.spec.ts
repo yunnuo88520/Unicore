@@ -70,8 +70,8 @@ test('announcement bell: management, popup retry, pagination, receipts, audience
     const bootstrap = (await (await context.request.get(`${instance.url}/api/v1/bootstrap`)).json()).data;
     const userHeaders = { 'X-CSRF-Token': bootstrap.csrf_token };
     await user.route('**/announcements/*/read', route => route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ code: 'INTERNAL_ERROR', message: 'temporary failure', request_id: 'test' }) }));
-    await user.goto(instance.url);
-    await expect(user.locator('.announcement-card')).toHaveCount(0);
+    await user.goto(`${instance.url}/workspace`);
+    await expect(user.getByRole('heading', { name: '最新公告' })).toBeVisible();
     const notice = user.getByRole('dialog', { name: '重要通知', exact: true });
     await expect(notice).toBeVisible();
     await user.keyboard.press('Escape');

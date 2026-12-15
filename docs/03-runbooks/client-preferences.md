@@ -1,7 +1,7 @@
 <!-- Author: yunnuo <ymz@ebox.vip> -->
 # 语言与外观
 
-Platform、Standalone Web 和桌面应用都可在顶栏切换语言、明暗模式和主题。设置保存在当前浏览器或桌面 WebView，不上传服务器，也不影响其他设备或账号。
+Platform、Standalone Web 和桌面应用都可在工作台顶栏切换语言、明暗模式和主题。Platform 登录、注册和找回密码等认证页沿用当前外观，只提供语言切换。设置保存在当前浏览器或桌面 WebView，不上传服务器，也不影响其他设备或账号。
 
 ## 切换语言
 

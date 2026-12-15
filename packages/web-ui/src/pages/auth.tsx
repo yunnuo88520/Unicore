@@ -10,7 +10,7 @@ import { useRouteSearch, useSessionNotice, type PageProps } from '../router';
 import { workspaceHomePath } from '../shell-tools';
 import { AccountArtwork, type AccountScene } from '../components/public-artwork';
 import { BrandLockup } from '../brand';
-import { ClientControls } from '../client-controls';
+import { LanguageControl } from '../client-controls';
 import { HumanCheck, type HumanCheckProvider } from '../human-check';
 import { Alert, Button, Input, buttonVariants } from '@unicore/ui';
 import { AppField, AppForm, useAppForm } from '@unicore/form';
@@ -83,7 +83,7 @@ function AuthLayout({ siteName, homeHref, scene, caption, steps, current = 0, ch
           ? <a href={homeHref} aria-label={siteName} className="block rounded-lg focus-visible:ring-2 focus-visible:ring-focus"><BrandLockup name={siteName} size={32} /></a>
           : <BrandLockup name={siteName} size={32} />}
       </div>
-      <ClientControls />
+      <LanguageControl />
     </header>
     <div className="grid min-w-0 items-stretch gap-6 md:min-h-[min(48rem,66dvh)] md:grid-cols-[40%_minmax(0,1fr)] md:gap-0">
       <aside className={cn('account-scene min-w-0 flex-col justify-center gap-5 md:flex md:pb-8 md:pt-24', !steps && 'hidden')}>

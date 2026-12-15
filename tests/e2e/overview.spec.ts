@@ -132,10 +132,11 @@ test('platform governance and personal overviews expose different real data', as
   await adminLogin(page, instance.url, 'admin', 'administrator-password-strong');
   const stats = page.getByRole('region', { name: '平台统计' });
   await expect(stats.locator('article').filter({ hasText: '账号总量' }).locator('strong')).toHaveText('3');
-  await expect(stats).toHaveText(/需关注/);
+  await expect(stats.getByRole('button', { name: '查看关注事件' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '高频操作 Top 5', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: '继续工作', exact: true })).toHaveCount(0);
-  await chooseOption(page, '事件状态', '需关注');
+  await stats.getByRole('button', { name: '查看关注事件' }).click();
+  await expect(page.getByRole('combobox', { name: '事件状态' })).toContainText('需关注');
   await expect(page.getByRole('table')).toContainText('auth.login.failed');
   const search = page.getByRole('searchbox', { name: '搜索操作或操作人' });
   await search.fill('missing-operation'); await search.press('Enter');
@@ -173,6 +174,8 @@ test('platform governance and personal overviews expose different real data', as
   const personal = page.getByRole('region', { name: '笔记统计' });
   await expect(personal.locator('article').filter({ hasText: '全部笔记' }).locator('strong')).toHaveText('2');
   await expect(page.getByRole('heading', { name: '继续工作' })).toBeVisible();
+  await expect(page.getByRole('main').getByText('暂无公告', { exact: true })).toBeHidden();
+  await expect(page.getByRole('heading', { name: '最新公告' })).toHaveCount(0);
   await expect(page.getByText('Other private draft')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: '高频操作 Top 5' })).toHaveCount(0);
   await capture(page, info, 'personal');

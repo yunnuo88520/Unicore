@@ -11,7 +11,7 @@
 
 | 功能单元 | Platform | Standalone | CLI | 持久化 | 证据 |
 | --- | --- | --- | --- | --- | --- |
-| 登录认证（密码/邮箱验证码/MFA/验证码） | 已实现（用户与管理员登录、注册和找回密码共用随主题变化的认证背景与表单布局，统一账号与共享会话；MySQL 个人安全关联键由 platform@2 显式统一排序规则，保留旧数据） | 不装配 | 不装配 | unicore_sessions 等 | `internal/platform/service.go`、`internal/platform/security.go`、`migrations/platform/mysql/0002_personal_key_collations.sql`、`packages/web-ui/src/pages/auth.tsx` |
+| 登录认证（密码/邮箱验证码/MFA/验证码） | 已实现（用户与管理员登录、注册和找回密码共用随主题变化的认证背景与表单布局，右上只提供语言切换，统一账号与共享会话；MySQL 个人安全关联键由 platform@2 显式统一排序规则，保留旧数据） | 不装配 | 不装配 | unicore_sessions 等 | `internal/platform/service.go`、`internal/platform/security.go`、`migrations/platform/mysql/0002_personal_key_collations.sql`、`packages/web-ui/src/pages/auth.tsx` |
 | 注册 / 找回密码 / 邮箱验证 | 已实现，默认关闭，依赖 SMTP 测试通过；找回密码分为输入邮箱和验证码重置两步 | 不装配 | 不装配 | unicore_account_tokens | `internal/platform/accounts.go`、`packages/web-ui/src/pages/auth.tsx` |
 | OIDC 企业登录与账号绑定 | 已实现，默认关闭 | 不装配 | 不装配 | unicore_oidc_flows | `internal/platform/oidc.go`、[OIDC 需求](feature-oidc.md) |
 | 用户管理（含 XLSX 导入导出） | 已实现，users:*；列表突出账号/归属/角色/状态，手机合并组织摘要；角色与岗位为可搜索多选下拉；支持组合筛选、当前页多选及逐账号 CAS 的批量启停/部门/岗位调整，逐项结果不自动重试；详情按需加载权限诊断；XLSX 导出复用全部筛选与既有列 | 不装配 | 不装配 | unicore_users | `internal/adapter/http/accounts.go`、`internal/adapter/http/xlsx.go`、`packages/web-ui/src/pages/admin/users.tsx`、[ADR-0059](../adr/ADR-0059-role-catalog-status-and-login-methods.md) |
@@ -68,7 +68,7 @@
 | 定时任务管理 | 已实现（内置任务 + 白名单执行器） | 不装配（web 仅 localCron 日志保留¹；desktop 无²） | 不装配 | unicore_scheduled_jobs | `internal/scheduler/scheduler.go`、`cmd/server/main.go` |
 | 系统更新 | 条件支持：编译期 updater；管理端（updates:read/apply），配置来源后每 6 小时检查；tar 可更新、Docker 仅检查 | 条件支持：同一编译开关与后台检查；web `/updates` 仅 loopback¹；desktop 原生更新²；关闭时两载体只保留版本号 | 不装配 | 更新缓存（含检查尝试时间）+ 任务状态；日志展开与语言选择不持久化 | `packages/web-ui/src/pages/edition.tsx`、`internal/updates/service.go`、`internal/adapter/http/updates.go`、[更新指南](../product/updates.md) |
 | 审计日志 | 已实现（写入 + 元数据 + 查询/导出/流式跟踪） | 受限：仅写 core 审计表，无查询面（D17 已裁决为设计现状） | 不装配 | unicore_audit_logs(+metadata) | `internal/adapter/storage/sqlstore/audit.go`、`internal/adapter/http/logs.go` |
-| 管理工作台概览 | 已实现：super_admin 全站账号/新增/事件/安全关注，7/30/90 日面积趋势、行背景条 Top 5、按操作/账号名搜索和筛选分页明细，操作人使用可读名称，时间左对齐；受限管理员仅已授权入口 | 不装配 | 不适用 | 现有账号与审计表只读聚合，无新增持久化 | `internal/adapter/http/dashboard.go`、`internal/adapter/storage/platformsql/dashboard.go` |
+| 管理工作台概览 | 已实现：super_admin 全站账号/新增/事件/安全关注，7/30/90 日柱线趋势，Top 5 和安全关注可筛选明细，按操作/账号名搜索和筛选分页明细，操作人使用可读名称，时间左对齐；受限管理员仅已授权入口 | 不装配 | 不适用 | 现有账号与审计表只读聚合，无新增持久化 | `internal/adapter/http/dashboard.go`、`internal/adapter/storage/platformsql/dashboard.go` |
 | 角色高级 API 目录（无独立页面） | 已实现（roles:read；授权需超管） | 不装配 | 不适用 | 契约派生 | `internal/platform/operations.go` |
 | Prometheus 指标 | 条件支持（--monitor-listen） | 条件支持（web 载体 --monitor-listen，仅 loopback；GUI 无指标面）¹ | 不适用 | 内存 | `internal/observability/metrics.go`、`internal/config/config.go` |
 | 日志保留策略 | 已实现（logging.retention_days 设置） | 受限：启动时限值¹；desktop 固定保留² | 不适用 | 日志文件 | `internal/settings/logging.go`、`cmd/server/main.go` |
@@ -94,7 +94,7 @@
 | 健康检查 | 已实现 | 已实现¹ | 不适用 | 无 | `internal/adapter/http/policy.go` |
 | Notes 业务模块 | 「我的笔记」只列本人；「笔记管理」按标题、作者及状态即时筛选，列显隐使用设备偏好，列表不返回正文或附件；按权限和数据范围预览正文、编辑标题和正文、修改状态、软删除；写入留审计；管理入口仅在管理员工作台业务区；用户工作区只呈现「我的笔记」；FEATURE_NOTES 可裁剪；应用模板由 clean `framework-template` 导出，不含 Notes（框架源码保留 demo） | 已实现（local scope）；两载体同开关¹²，不提供管理页 | 不装配（模块特性关闭） | unicore_example_notes（复用，无迁移） | `internal/modules/notes/`、[业务样板](../03-runbooks/business-example.md)、[ADR-0055](../adr/ADR-0055-clean-application-template-baseline.md) |
 | Notes demo 概览（可裁剪示例） | Notes 能力与显式授权下只统计本人，含本期 KPI、继续工作卡片、快捷筛选、最近 5 篇更新及明细；不扩大部门范围 | 已实现，local scope；Web 与 Wails 等效，随 Notes 一并裁剪 | 不适用 | 现有笔记表只读聚合，无迁移 | `internal/modules/notes/storage/notessql/overview.go`、`packages/web-ui/src/modules/notes/overview.tsx` |
-| 工作台概览外壳与扩展 | 已实现：按管理/用户上下文装配，与其他页面共享工作区底色，复用主题、权限入口与 DashboardWidgetRegistry | 已实现，两载体共享本地工作台与统一底色；Notes 裁剪后仍保留外壳、可用入口及应用组件 | 不适用 | 无新增持久化 | `packages/web-ui/src/pages/overview.tsx`、`packages/web-ui/src/components/overview/shared.tsx`、`packages/web-ui/src/registry.tsx` |
+| 工作台概览外壳与扩展 | 已实现：双工作台支持 DashboardWidgetRegistry 主区与末尾组件，用户端展示最新公告，复用通知中心详情及回执 | 已实现，两载体共享本地工作台与主区、末尾扩展；Notes 裁剪后仍保留外壳、可用入口及应用组件 | 不适用 | 无新增持久化 | `packages/web-ui/src/pages/overview.tsx`、`packages/web-ui/src/components/overview/shared.tsx`、`packages/web-ui/src/registry.tsx` |
 | 可注册业务控制台 | Platform 派生应用可注册独立入口、布局、导航和页面准入；`ConsoleShellProps.workspaces` 与 `WorkspaceSwitcher` 提供会话权限过滤后的 user/admin/custom 工作台切换目标；复用统一会话与既有 API 权限 | 不装配 | 不装配 | 代码注册，无新持久化 | `packages/web-ui/src/console-registry.tsx`、`packages/web-ui/src/workspace-switcher.tsx` |
 
 ### 共享设计系统（UI 基础能力，非新增业务）

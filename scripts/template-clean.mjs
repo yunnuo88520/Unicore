@@ -596,9 +596,9 @@ export function applyCleanTemplate(root) {
     .replace("const NotesOverview = __FEATURE_NOTES__ ? lazy(() => import('../modules/notes/overview').then(module => ({ default: module.NotesOverview }))) : null;\n\n", '')
     .replace("  const available = NotesOverview && canAccess('notes', metadata) && !!client.notes?.notesOverview && metadata.identity_realm !== 'administrator';\n", '')
     .replace("  const permitted = metadata.profile !== 'web-platform' || !!metadata.current_user?.roles.includes('super_admin') || !!metadata.current_user?.operation_ids?.includes('notesOverview');\n", '')
-    .replace("    {available && permitted ? <Suspense fallback={<><OverviewHeader description={description} /><OverviewLoading variant=\"personal\" /></>}><NotesOverview {...props} /></Suspense>\n      : <><OverviewHeader description={description} /><EntryOverview metadata={metadata} /></>}\n", "    <OverviewHeader description={description} /><EntryOverview metadata={metadata} />\n"));
-  edit(root, 'packages/web-ui/src/components/overview/shared.tsx', text => text
-    .replace("  const pages: Page[] = administrator ? ['users', 'roles', 'note-management', 'announcements', 'logs', 'site', 'tasks'] : ['notes', 'monitor'];", "  const pages: Page[] = administrator ? ['users', 'roles', 'announcements', 'logs', 'site', 'tasks'] : ['monitor'];"));
+    .replace("import { canAccess } from '../routes';\n", '')
+    .replace('OverviewHeader, OverviewLoading', 'OverviewHeader')
+    .replace('      {available && permitted ? <Suspense fallback={<OverviewLoading variant="personal" />}><NotesOverview {...props} /></Suspense> :\n        !personal', '      {!personal'));
   edit(root, 'packages/web-ui/src/components/page-loader.tsx', text => text
     .replace("  notes: 'cards', 'note-management': 'list', 'ai-tools': 'list', 'ai-calls': 'list', 'ai-oauth': 'list',", "  'ai-tools': 'list', 'ai-calls': 'list', 'ai-oauth': 'list',"));
   edit(root, 'packages/web-ui/src/navigation-status.ts', text => text

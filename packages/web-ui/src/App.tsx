@@ -2,7 +2,7 @@
  * Description: Shared responsive workspace shell on TanStack Router. All business calls use AppClient.
  */
 import { useQuery } from '@tanstack/react-query';
-import { AnnouncementCenter } from './announcement-center';
+import { AnnouncementCenter, OpenAnnouncement } from './announcement-center';
 import { ClientControls } from './client-controls';
 import { VersionBadge, workspaceHomePath, workspaceLinks } from './shell-tools';
 import { useLocale, t } from './i18n';
@@ -13,7 +13,7 @@ export { defineConsoles, consoleHref, consolePageHref, type ConsoleDefinition, t
 export { WorkspaceSwitcher } from './workspace-switcher';
 import { Breadcrumb, BreadcrumbItem, BreadcrumbSeparator, MessageProvider, PageHeader } from '@unicore/ui';
 import { SiteFooter } from './site-footer';
-import { Suspense, lazy, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { RouterProvider, Outlet, Navigate, createBrowserHistory, useRouter, useRouterState, type RouterHistory } from '@tanstack/react-router';
 import { ChevronRight, ChevronsUpDown, ExternalLink, FlaskConical, Info, KeyRound, LayoutDashboard, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Radio, RotateCcw, Settings2, ShieldCheck, UserRound } from 'lucide-react';
 import { buildNavigation, isLinkEntry, routePath, type NavEntry } from './navigation';
@@ -104,6 +104,7 @@ function WorkspaceShell() {
   // land here with their one-shot result.
   const [account, setAccount] = useState<{ open: boolean; page: AccountSettingsPage; oidc?: string }>({ open: false, page: 'profile' });
   const [accountLoaded, setAccountLoaded] = useState(false);
+  const openAnnouncement = useRef<((id: string) => void) | null>(null);
   const openAccount = (page: AccountSettingsPage = 'profile', oidc?: string) => {
     setAccountLoaded(true);
     setAccount({ open: true, page, oidc });
@@ -268,6 +269,7 @@ function WorkspaceShell() {
     }
     const props: PageProps = { page, client, metadata: data, registry, theme, setTheme, refresh };
     return <PagePropsProvider value={props}>
+      <OpenAnnouncement.Provider value={openAnnouncement}>
       <WorkspaceLayout footer={<SiteFooter metadata={data} />}
         canvas={page === 'overview' ? 'overview' : 'default'}
         navigationOpen={mobileOpen}
@@ -292,6 +294,7 @@ function WorkspaceShell() {
                 <Outlet />
               </div>}
       </WorkspaceLayout>
+      </OpenAnnouncement.Provider>
     </PagePropsProvider>;
   })();
   // Keep one modal at a stable position outside page gates. Enrollment pins it

@@ -2,13 +2,13 @@
 // Description: Scheduled task console: builtin registry plus administrator-created custom tasks over a whitelisted executor set.
 import { useState, useId, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ListChecks, Play } from 'lucide-react';
+import { ListChecks, Play, Plus } from 'lucide-react';
 import { AppError } from '@unicore/sdk';
 import type { TaskEntry, WebClient } from '@unicore/sdk';
 import { AppControllerField, AppField, AppForm, AppFormBody, AppFormFooter, useAppForm } from '@unicore/form';
 import { Badge, Button, ConfirmDialog, FormDrawer, Input, Modal, SimpleSelect, PageHeader, Switch as Toggle, Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow, Textarea, useMessage, selectOptions } from '@unicore/ui';
 import { currentLocale, t, useI18n, useLocale } from '../../i18n';
-import { DataTableEmpty } from '../../components/data-table';
+import { DataTableEmpty, DataTableToolbar } from '../../components/data-table';
 import { invalidateAfter } from '../../queries';
 import { usePermissions } from '../../permissions';
 import type { PageProps } from '../../router';
@@ -66,13 +66,10 @@ export function AdminTasksPage({ client, metadata }: PageProps) {
   </div>);
   const items = list.data?.items ?? [];
   const executors = list.data?.executors ?? [];
-  return <div className="flex min-w-0 flex-col gap-6">
-      <PageHeader title={t('定时任务')} description={t('关闭的任务不再按计划执行，已保存的配置保持不变。自建任务只能调度已注册的执行器。')}
-        actions={<>
-          <span className="text-xs text-muted">{t('{{count}} 个任务', { count: items.length })}</span>
-          {can('createTask') && <Button onClick={() => setEditor('new')}>{t('新增任务')}</Button>}
-        </>} />
-    <div className="flex min-w-0 flex-col gap-4">
+  return render(<div className="flex min-w-0 flex-col gap-4">
+      <DataTableToolbar actions={can('createTask') && <Button onClick={() => setEditor('new')}><Plus size={16} />{t('新增任务')}</Button>}>
+        <span className="text-sm text-muted">{t('{{count}} 个任务', { count: items.length })}</span>
+      </DataTableToolbar>
       <div className="min-w-0 overflow-x-auto rounded-lg border border-line" aria-busy={list.isFetching || pending}>
         <Table className="min-w-[860px]">
           <TableHeader>
@@ -111,11 +108,10 @@ export function AdminTasksPage({ client, metadata }: PageProps) {
           </TableBody>
         </Table>
       </div>
-    </div>
     {editor && <TaskEditor web={web} executors={executors} entry={editor === 'new' ? undefined : editor} onClose={() => setEditor(null)} onSaved={() => { setEditor(null); refresh(); }} />}
     {history && <TaskRuns web={web} entry={history} onClose={() => setHistory(null)} />}
     {removing && <ConfirmDialog danger title={t('删除任务')} description={t('确定删除任务「{{name}}」？它的运行历史会一并删除。', { name: removing.name })} confirmLabel={t('确认删除')} cancelLabel={t('取消')} pending={remove.isPending} onConfirm={() => remove.mutate(removing)} onCancel={() => setRemoving(null)} />}
-  </div>;
+  </div>);
 }
 
 function TaskEditor({ web, executors, entry, onClose, onSaved }: {

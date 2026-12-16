@@ -40,7 +40,7 @@ M3b 运行时图片使用 [实例品牌规范](../00-product/feature-branding.md
 
 `@unicore/ui` 的原语与 `controls/charts/calendar/composites/data-grid` 子入口共享设计令牌。family 登记以 `packages/web-ui/src/pages/ui-preview/catalog.ts` 为准，不以导出数量、变体或预览卡片数声称组件覆盖率。公开 API、数据协议与限制见 [UI 组件参考](../product/ui-components.md)；可导入不代表业务后端已提供，也不代表视觉验收通过。
 
-- 正文页首统一使用 PageHeader，默认 h1；标题、description 与 actions 由页面提供并翻译。顶栏面包屑/标题承担导航上下文，不能因此省去正文标题。分节可用 `as="h2"/"h3"`，组件无表面外壳，放置到容器或 Card 内由调用方决定。
+- 页面统一使用 PageHeader，默认 h1；标题、description 与 actions 由页面提供并翻译。工作区将唯一 h1 与全局工具放在同一行，不显示默认面包屑、装饰图标或描述行。业务操作随正文滚动，实时状态就近放在相应控件旁。分节可用 `as="h2"/"h3"`，保留原位排版。
 - WorkspaceLayout 是工作区壳层与占位的唯一所有者；业务页和 Sidebar 组合件不添加第二套固定侧栏、内容偏移或方向开关。
 - 工作区顶栏与正文统一使用 `workspace` 背景，工作台概览与其他页面一致，所有布局均无顶栏底线或独立色带，macOS 原生标题栏也继承同一底色。Card 默认采用 16px 基础圆角、`surface-soft` 表面，无可见边框和阴影；`outlined` 变体用于需要边界的独立区域。通用 StatCard 默认使用 `variant="soft"` 的纵向图标与指标布局；概览数据卡片采用 `outlined`、`overview-border` 细边框、12px 圆角和 `elevation-overview` 极轻阴影区分层次，不单独覆盖页面底色。图表与交互继承当前品牌/设备主色（浅深主题统一派生），不覆盖为固定蓝色；KPI 的轻图标与有语义的趋势胶囊复用相同规范，具体呈现见[功能呈现规范](../00-product/feature-presentation.md)。表面由共享主题映射，页面不写浅深色分支。
 - 标准侧栏为带外侧留白的圆角面板，导航行高 36px、图标 18px，选中项使用实色主按钮令牌；品牌区与导航折叠按钮在同一行，收起后为 60px 图标栏。语言、明暗切换及主题设置继续位于顶栏。共享下拉菜单使用圆角浮层、36px 操作行和语义悬停/危险态；两处账号菜单复用同一身份摘要与操作分组，侧栏账号菜单向上展开。导航搜索只筛选已有授权树，匹配子项时保留并展开祖先，清空后恢复目录折叠状态。

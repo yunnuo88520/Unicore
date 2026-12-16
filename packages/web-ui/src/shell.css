@@ -58,9 +58,13 @@ body { overflow-x: clip; }
   :root:not([data-layout=full]) .app-shell.nav-collapsed { --shell-sidebar-width: 60px; }
   :root:not([data-layout=full]) .app-shell.nav-collapsed > .sidebar { padding-inline: 11px; }
 }
-:root[data-layout=compact] .topbar { height: 60px; }
-:root[data-content=full] .main-content { max-inline-size: none; }
-:root[data-content=centered] .main-content { max-inline-size: var(--content-max); }
+:root[data-layout=compact] .workspace-heading { padding-block-start: 12px; }
+:root[data-content=centered] .main-shell { --workspace-max: var(--content-max); }
+.main-content, .workspace-heading { max-inline-size: var(--workspace-max, 100%); }
+/* Match the centered settings canvas inside the same horizontal gutters. */
+.topbar:has(+ .main-content [data-slot=page-container][data-width=wide]) .workspace-heading {
+  max-inline-size: min(var(--workspace-max, 100%), calc(96rem + 6 * var(--spacing)));
+}
 :root[data-sidebar=inset] .app-shell > .sidebar { background: var(--workspace-background); border-color: transparent; box-shadow: none; }
 :root[data-sidebar=floating] .app-shell { --shell-sidebar-gap: 28px; }
 :root[data-sidebar=floating] .app-shell > .sidebar {
@@ -96,7 +100,7 @@ body { overflow-x: clip; }
   overflow: hidden;
 }
 :root[data-desktop=mac] .app-shell .main-content { overflow-y: auto; }
-:root[data-desktop=mac] .app-shell > .main-shell > .topbar { position: relative; top: auto; }
+:root[data-desktop=mac] .app-shell > .main-shell .topbar { position: relative; top: auto; }
 /* Keep the inset geometry without framing the header and content as separate panels. */
 @media (min-width: 768px) {
   :root:not([data-layout=full]):is([data-sidebar=inset], [data-sidebar=floating]) .main-shell {
@@ -166,8 +170,6 @@ body { overflow-x: clip; }
 .sidebar-header.collapsed-mode .brand-info,
 .sidebar-header.collapsed-mode .sidebar-header-toggle { display: none; }
 
-/* Page headings live in the content flow. Breadcrumbs remain visible regardless
- * of scroll position; shell styling never infers page structure from the DOM. */
 @media (prefers-reduced-motion: reduce) {
   .app-shell > .sidebar { transition: none; }
 }

@@ -3,6 +3,24 @@
 import { mkdir } from 'node:fs/promises';
 import { test, expect, installPlatform, adminLogin } from './fixtures';
 
+test('admin list actions share the first toolbar and stay on its trailing side', async ({ page, instance }) => {
+  await installPlatform(instance);
+  await adminLogin(page, instance.url, 'admin', 'administrator-password-strong');
+  for (const [route, action] of [['tasks', '新增任务'], ['access-tokens', '创建访问令牌'], ['announcements', '新增公告'], ['users', '新增用户']]) {
+    await page.goto(`${instance.url}/admin/${route}`);
+    const toolbar = page.locator('[data-slot="data-table-toolbar"]').first();
+    const button = toolbar.getByRole('button', { name: action, exact: true });
+    await expect(button).toBeVisible();
+    const bounds = (await toolbar.boundingBox())!;
+    const primary = (await button.boundingBox())!;
+    const header = (await page.locator('.topbar').boundingBox())!;
+    expect(bounds.y, route).toBeCloseTo(header.y + header.height, 0);
+    expect(primary.x + primary.width / 2, route).toBeGreaterThan(bounds.x + bounds.width / 2);
+    if (page.viewportSize()!.width >= 1280) expect(bounds.height, route).toBeLessThanOrEqual(primary.height + 2);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), route).toBe(true);
+  }
+});
+
 for (const locale of ['zh-CN', 'en'] as const) {
   for (const theme of ['light', 'dark'] as const) {
     test(`entity drawers preserve fixed actions and table layout (${locale}, ${theme})`, async ({ page, instance }, info) => {

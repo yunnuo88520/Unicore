@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { columnVisibilityFeature, createColumnHelper, createPaginatedRowModel, rowPaginationFeature, tableFeatures, useTable, type PaginationState } from '@tanstack/react-table';
-import { MoreHorizontal, UserPlus } from 'lucide-react';
+import { Funnel, MoreHorizontal, UserPlus } from 'lucide-react';
 import { AppError, type UserListFilters, type Bootstrap, type User, type UserCreate, type UserUpdate, type WebClient } from '@unicore/sdk';
 import { currentLocale, defineMessages, t, useLocale } from '../../i18n';
 import { invalidateAfter, useDepartmentsQuery, usePostsQuery } from '../../queries';
@@ -13,7 +13,7 @@ import { roleDisplayLabels, roleDisplayLabel } from '../../role-display';
 import { UserAvatar, displayLabel } from '../../user-avatar';
 import { useColumnVisibility } from '../../column-visibility';
 import { AppControllerField, AppField, AppForm, AppFormBody, AppFormFooter, useAppForm } from '@unicore/form';
-import { Alert, Badge, Button, Checkbox, ConfirmDialog, FormDrawer, Input, Modal, RadioGroup, RadioGroupItem, SimpleSelect, DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, Popover, PopoverTrigger, PopoverContent, useMessage } from '@unicore/ui';
+import { Alert, Badge, Button, Checkbox, ConfirmDialog, FormDrawer, Input, Modal, RadioGroup, RadioGroupItem, SimpleSelect, DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, Popover, PopoverClose, PopoverTrigger, PopoverContent, Tooltip, useMessage } from '@unicore/ui';
 import { DataTableRowActions, useDataTableSelection } from '../../components/data-table';
 import { UserRoleSelect, UserPostSelect, UserFormSection } from './user-selects';
 import { UserDetailsDialog } from './user-details';
@@ -168,9 +168,11 @@ function UserListPanel({ web, metadata, administrators, routeSearch, setRouteSea
   const postFilter = filterState.post_id ?? '';
   const statusFilter = filterState.status ?? '';
   const loginMethodFilter = filterState.login_method ?? '';
-  const includeDescendants = filterState.include_descendants === 'true';
+  const includeDescendants = !!departmentFilter && filterState.include_descendants === 'true';
+  const filterCount = [departmentFilter, roleFilter, postFilter, statusFilter, loginMethodFilter].filter(Boolean).length;
   const setFilter = (name: string, value: string) => {
     const next = { ...filterState, [name]: value, page: '1' };
+    if (name === 'department_id' && !value) delete next.include_descendants;
     setLocalFilters(next); setRouteSearch?.(next);
     setPagination(current => ({ ...current, pageIndex: 0 }));
   };
@@ -286,13 +288,14 @@ function UserListPanel({ web, metadata, administrators, routeSearch, setRouteSea
     title={t('{{kind}}列表', { kind })}
     description={administrators ? t('管理后台账号及其启用状态') : t('维护账号、组织归属与角色，选择用户后可批量操作。')}
     actions={<>
-      {!administrators && <>
-        {can('exportUsers') && <SpreadsheetDownload label={t('导出用户')} filename="users.xlsx" load={() => web.exportUsers(search, filters)} />}
-        {(can('userImportTemplate') || can('importUsers')) && <DropdownMenu><DropdownMenuTrigger asChild><Button variant="secondary" aria-label={t('更多操作')}><MoreHorizontal size={16} />{t('更多操作')}</Button></DropdownMenuTrigger><DropdownMenuContent align="end">
+      {!administrators && (can('exportUsers') || can('userImportTemplate') || can('importUsers')) && <DropdownMenu>
+        <Tooltip label={t('更多操作')}><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label={t('更多操作')}><MoreHorizontal size={17} /></Button></DropdownMenuTrigger></Tooltip>
+        <DropdownMenuContent align="end">
+          {can('exportUsers') && <SpreadsheetDownload label={t('导出用户')} filename="users.xlsx" load={() => web.exportUsers(search, filters)} />}
           {can('importUsers') && <DropdownMenuItem onSelect={() => setImporting(true)}>{t('导入用户')}</DropdownMenuItem>}
-          {can('userImportTemplate') && <SpreadsheetDownload menu label={t('下载导入模板')} filename="users-import-template.xlsx" load={() => web.usersImportTemplate()} />}
-        </DropdownMenuContent></DropdownMenu>}
-      </>}
+          {can('userImportTemplate') && <SpreadsheetDownload label={t('下载导入模板')} filename="users-import-template.xlsx" load={() => web.usersImportTemplate()} />}
+        </DropdownMenuContent>
+      </DropdownMenu>}
       {canCreate && <Button onClick={() => setCreating(true)}><UserPlus size={15} />{t('新增{{kind}}', { kind })}</Button>}
     </>}
     toolbar={{
@@ -302,32 +305,33 @@ function UserListPanel({ web, metadata, administrators, routeSearch, setRouteSea
         value: search,
         maxLength: 128,
         onChange: value => setFilter('search', value),
+        action: !administrators && <Popover>
+          <PopoverTrigger asChild><Button variant="secondary" className="shrink-0" aria-label={t('筛选')}>
+            <Funnel size={15} />{t('筛选')}{filterCount > 0 && <Badge size="sm">{filterCount}</Badge>}
+          </Button></PopoverTrigger>
+          <PopoverContent aria-label={t('筛选')} className="flex max-h-[var(--radix-popover-content-available-height)] w-72 max-w-[calc(100vw-2rem)] flex-col gap-3 overflow-y-auto p-4">
+            <SimpleSelect aria-label={t('筛选状态')} value={statusFilter} onChange={value => setFilter('status', value)} options={[
+              { value: '', label: t('全部状态') }, { value: 'active', label: t('已启用') },
+              { value: 'pending', label: t('待验证') }, { value: 'disabled', label: t('已禁用') },
+            ]} />
+            {canDepartments && <DepartmentSelect label={t('筛选部门')} value={departmentFilter} mode="filter"
+              onChange={id => setFilter('department_id', id)} items={departments.data?.items} emptyLabel={t('全部部门')} />}
+            {canDepartments && departmentFilter && <label className="flex items-center gap-2 text-sm"><Checkbox checked={includeDescendants} onChange={checked => setFilter('include_descendants', String(checked))} />{t('包含下级部门')}</label>}
+            {roleOptions.data && <SimpleSelect aria-label={t('筛选角色')} value={roleFilter} onChange={value => setFilter('role_id', value)} options={[{ value: '', label: t('全部角色') }, ...roleOptions.data.items.map(role => ({ value: role.id, label: roleDisplayLabel(role) }))]} />}
+            {canPosts && <SimpleSelect aria-label={t('筛选岗位')} value={postFilter} onChange={value => setFilter('post_id', value)} options={[{ value: '', label: t('全部岗位') }, ...(posts.data?.items ?? []).map(post => ({ value: post.id, label: post.name }))]} />}
+            <SimpleSelect aria-label={t('筛选登录方式')} value={loginMethodFilter} onChange={value => setFilter('login_method', value)} options={[
+              { value: '', label: t('全部登录方式') }, { value: 'local_password', label: t('本地密码') }, { value: 'enterprise_sso', label: t('企业登录') },
+            ]} />
+            <div className="flex items-center justify-between gap-2">
+              <Button size="sm" variant="ghost" disabled={!filterCount} onClick={() => {
+                const next = { search, page_size: String(pagination.pageSize) };
+                setLocalFilters(next); setRouteSearch?.(next); setPagination(current => ({ ...current, pageIndex: 0 }));
+              }}>{t('清除筛选')}</Button>
+              <PopoverClose asChild><Button size="sm" variant="secondary">{t('完成')}</Button></PopoverClose>
+            </div>
+          </PopoverContent>
+        </Popover>,
       },
-      filters: !administrators && <>
-        {canDepartments && <DepartmentSelect label={t('筛选部门')} className="w-40" value={departmentFilter} mode="filter"
-          onChange={id => setFilter('department_id', id)} items={departments.data?.items} emptyLabel={t('全部部门')} />}
-        {canDepartments && departmentFilter && <label className="flex items-center gap-2 text-sm"><Checkbox checked={includeDescendants} onChange={checked => setFilter('include_descendants', String(checked))} />{t('包含下级部门')}</label>}
-        {roleOptions.data && <SimpleSelect aria-label={t('筛选角色')} className="w-40" value={roleFilter} onChange={value => setFilter('role_id', value)} options={[{ value: '', label: t('全部角色') }, ...(roleOptions.data?.items ?? []).map(role => ({ value: role.id, label: roleDisplayLabel(role) }))]} />}
-        <SimpleSelect aria-label={t('筛选状态')} className="w-32" value={statusFilter}
-          onChange={event => setFilter('status', event)}
-          options={[
-            { value: '', label: t('全部状态') },
-            { value: 'active', label: t('已启用') },
-            { value: 'pending', label: t('待验证') },
-            { value: 'disabled', label: t('已禁用') },
-          ]} />
-        <Popover><PopoverTrigger asChild><Button variant="secondary" size="sm">{t('更多筛选')}{(postFilter || loginMethodFilter) && <span className="size-1.5 rounded-full bg-button" />}</Button></PopoverTrigger><PopoverContent className="flex flex-col gap-4">
-          {canPosts && <SimpleSelect aria-label={t('筛选岗位')} className="w-40" value={postFilter} onChange={value => setFilter('post_id', value)} options={[{ value: '', label: t('全部岗位') }, ...(posts.data?.items ?? []).map(post => ({ value: post.id, label: post.name }))]} />}
-          <SimpleSelect aria-label={t('筛选登录方式')} className="w-36" value={loginMethodFilter}
-          onChange={event => setFilter('login_method', event)}
-          options={[
-            { value: '', label: t('全部登录方式') },
-            { value: 'local_password', label: t('本地密码') },
-            { value: 'enterprise_sso', label: t('企业登录') },
-          ]} />
-        </PopoverContent></Popover>
-        {(search || departmentFilter || roleFilter || postFilter || statusFilter || loginMethodFilter || includeDescendants) && <Button size="sm" variant="ghost" onClick={() => { setLocalFilters({}); setRouteSearch?.({ page_size: String(pagination.pageSize) }); setPagination(current => ({ ...current, pageIndex: 0 })); }}>{t('清除筛选')}</Button>}
-      </>,
       columnMenu: { entries: menu, onToggle: toggle },
     }}
     table={{
@@ -541,13 +545,13 @@ function PasswordResetDialog({ web, user, onClose, onSaved }: { web: WebClient; 
   </Modal>;
 }
 
-function SpreadsheetDownload({ label, filename, load, menu = false }: { label: string; filename: string; load: () => Promise<Blob>; menu?: boolean }) {
+function SpreadsheetDownload({ label, filename, load }: { label: string; filename: string; load: () => Promise<Blob> }) {
   const download = useMutation({ mutationFn: load, onSuccess: blob => {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a'); link.href = url; link.download = filename;
     document.body.append(link); link.click(); link.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   } });
-  return menu ? <DropdownMenuItem disabled={download.isPending} onSelect={() => download.mutate()}>{label}</DropdownMenuItem> : <Button variant="secondary" pending={download.isPending} onClick={() => download.mutate()}>{label}</Button>;
+  return <DropdownMenuItem disabled={download.isPending} onSelect={() => download.mutate()}>{label}</DropdownMenuItem>;
 }
 
 function UserImportDialog({ web, onClose, onImported }: { web: WebClient; onClose: () => void; onImported: () => void }) {

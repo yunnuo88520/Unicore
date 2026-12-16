@@ -13,6 +13,8 @@ export type DataTableSearch = {
   placeholder: string;
   value: string;
   onChange: (value: string) => void;
+  /** A compact filter trigger that stays beside search even on narrow screens. */
+  action?: ReactNode;
   /** When provided the field submits on Enter and renders a submit button. */
   onSubmit?: () => void;
   maxLength?: number;
@@ -46,23 +48,24 @@ export function DataTableColumnMenu({ entries, onToggle }: { entries: readonly C
 }
 
 export function DataTableToolbar({ search, filters, children, actions, columnMenu, className }: DataTableToolbarProps) {
-  const field = search && <div className="flex w-full min-w-0 items-center sm:w-64 sm:max-w-xs">
-    <SearchField label={search.label} maxLength={search.maxLength ?? 128} autoComplete="off" value={search.value} onValueChange={search.onChange} className="min-w-0 flex-1 [&_input]:h-9" />
+  const field = search && <div className="flex min-w-0 items-center gap-2 max-sm:w-full">
+    <SearchField label={search.label} maxLength={search.maxLength ?? 128} autoComplete="off" value={search.value} onValueChange={search.onChange} className="min-w-0 flex-1 sm:w-56 sm:flex-none [&_input]:h-9" />
+    {search.action}
   </div>;
   const searchNode = search?.onSubmit
     ? <form className="contents" onSubmit={event => { event.preventDefault(); search.onSubmit?.(); }}>{field}</form>
     : field;
   const filterContent = <>{filters}{children}</>;
   const hasFilters = filters != null || children != null;
-  const hasTrailing = actions != null || columnMenu != null;
+  const hasTrailing = !!actions || columnMenu != null;
   return <div className={cn('flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2.5', className)} data-slot="data-table-toolbar">
-    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5">
+    <div className="flex min-w-0 flex-auto flex-wrap items-center gap-2.5">
       {searchNode}
       {hasFilters && <div className="flex min-w-0 flex-wrap items-center gap-2 max-sm:w-full [&_[data-slot=select-trigger]]:h-9 [&_[data-slot=select-trigger]]:max-sm:w-full [&_[data-slot=select-trigger]]:sm:w-auto [&_[data-slot=select-trigger]]:sm:min-w-36 [&_[data-slot=select-trigger]]:sm:max-w-56">
         {filterContent}
       </div>}
     </div>
-    {hasTrailing && <div className="ms-auto flex shrink-0 flex-wrap items-center justify-end gap-2 max-sm:w-full">
+    {hasTrailing && <div className="ms-auto flex max-w-full flex-wrap items-center justify-end gap-2">
       {actions}
       {columnMenu && <DataTableColumnMenu entries={columnMenu.entries} onToggle={columnMenu.onToggle} />}
     </div>}

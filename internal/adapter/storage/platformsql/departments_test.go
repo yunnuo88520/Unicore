@@ -614,9 +614,19 @@ func exerciseDepartmentScopeValidation(t *testing.T, ctx context.Context, reposi
 	if _, err := repository.CreateRole(ctx, missing, admin.ID); !errors.Is(err, platform.ErrInput) {
 		t.Fatal("unknown custom department accepted", err)
 	}
-	// The builtin user role keeps its personal-only scope.
-	if _, err := repository.UpdateRole(ctx, "user", contracts.RoleSaveInput{Version: currentRoleVersion(t, ctx, repository, "user"), Name: "user", Permissions: []string{"notes:access"}, DataScope: scopeString(platform.ScopeAll)}, admin.ID); !errors.Is(err, platform.ErrForbidden) {
-		t.Fatal("builtin scope widening accepted", err)
+	// The builtin user role's data scope is an operator decision (issue #162);
+	// widening and narrowing reuse the custom-role validation path. Grants and
+	// the suite's baseline state stay untouched.
+	current, err := repository.role(ctx, repository.Store.DB, "user")
+	if err != nil {
+		t.Fatal(err)
+	}
+	widened, err := repository.UpdateRole(ctx, "user", contracts.RoleSaveInput{Version: currentRoleVersion(t, ctx, repository, "user"), Name: current.Name, Permissions: current.Permissions, DataScope: scopeString(platform.ScopeAll)}, admin.ID)
+	if err != nil {
+		t.Fatal("builtin scope widening rejected", err)
+	}
+	if _, err = repository.UpdateRole(ctx, "user", contracts.RoleSaveInput{Version: &widened.Version, Name: widened.Name, Permissions: widened.Permissions, DataScope: scopeString(platform.ScopeSelf)}, admin.ID); err != nil {
+		t.Fatal("restore builtin scope", err)
 	}
 	// Non-custom scopes clear the configured departments.
 	role, err := repository.CreateRole(ctx, contracts.RoleSaveInput{Name: "切换范围", Realm: &userRealm, DataScope: scopeString(platform.ScopeCustom), DepartmentIds: &[]string{}}, admin.ID)

@@ -118,8 +118,9 @@ export function RoleEditor({ web, realm, role, source, permissions, mode = 'prof
   const authorizing = mode === 'authorization';
   // Edits mutate the role itself; copies start from the source's grants but
   // always create a new role, so the strict create-time validation applies.
+  // The builtin user role's data scope is an ordinary operator decision; its
+  // code and status stay locked while super_admin never opens this editor.
   const baseline = role ?? source;
-  const scopeLocked = role?.id === 'user';
   const [storedName, setStoredName] = useState(role?.name ?? '');
   const [version, setVersion] = useState(role?.version);
   const [conflicted, setConflicted] = useState(false);
@@ -224,7 +225,7 @@ export function RoleEditor({ web, realm, role, source, permissions, mode = 'prof
     setOperationIds(selection.operations);
     setActionIds(selection.actions);
   };
-  const departments = useDepartmentsQuery(web, { enabled: !authorizing && !scopeLocked && dataScope === 'custom' });
+  const departments = useDepartmentsQuery(web, { enabled: !authorizing && dataScope === 'custom' });
   const departmentTree = useMemo(() => buildDepartmentTree(departments.data?.items ?? []), [departments.data]);
   const departmentStatus = useMemo(() => departmentEffectiveEnabled(departmentTree), [departmentTree]);
   const departmentItems = useMemo(() => flattenDepartmentTree(departmentTree).filter(({ department }) => {
@@ -273,8 +274,8 @@ export function RoleEditor({ web, realm, role, source, permissions, mode = 'prof
       setSortError('');
       setEnabled(fresh.enabled !== false);
       setGrants(fresh.permissions);
-      setDataScope(scopeLocked ? 'self' : fresh.data_scope);
-      setDepartmentIds(scopeLocked ? [] : fresh.department_ids ?? []);
+      setDataScope(fresh.data_scope);
+      setDepartmentIds(fresh.department_ids ?? []);
       setMenuIds(fresh.menu_ids); setActionIds(fresh.action_ids); setOperationIds(fresh.operation_ids);
       setConflicted(false); setConfirmRefresh(false); save.reset();
     },
@@ -329,8 +330,8 @@ export function RoleEditor({ web, realm, role, source, permissions, mode = 'prof
       description: description.trim(),
       sort,
       enabled,
-      data_scope: scopeLocked ? 'self' : dataScope,
-      department_ids: !scopeLocked && dataScope === 'custom' ? departmentIds : [],
+      data_scope: dataScope,
+      department_ids: dataScope === 'custom' ? departmentIds : [],
     };
     let input: RoleSaveInput;
     if (authorizing && role) {
@@ -560,13 +561,13 @@ export function RoleEditor({ web, realm, role, source, permissions, mode = 'prof
           </section>
           <section className="flex min-w-0 flex-col gap-2">
             <label htmlFor="role-data-scope" className="text-sm font-medium text-ink">{t('数据范围')}</label>
-            <SimpleSelect id="role-data-scope" aria-describedby="role-data-scope-description" label={t('数据范围')} name="role-data-scope" presentation="dropdown" disabled={pending || scopeLocked}
-              value={scopeLocked ? 'self' : dataScope} onChange={value => setDataScope(value as Role['data_scope'])}
+            <SimpleSelect id="role-data-scope" aria-describedby="role-data-scope-description" label={t('数据范围')} name="role-data-scope" presentation="dropdown" disabled={pending}
+              value={dataScope} onChange={value => setDataScope(value as Role['data_scope'])}
               options={DATA_SCOPES.map(scope => ({ value: scope, label: t(dataScopeLabels[scope]) }))} />
-            <p id="role-data-scope-description" className="text-xs leading-5 text-muted">{t(dataScopeDescriptions[scopeLocked ? 'self' : dataScope])}</p>
-            {scopeLocked && <p className="text-xs leading-5 text-muted">{t('内置用户角色的数据范围固定为仅本人；复制为自定义角色后可调整。')}</p>}
+            <p id="role-data-scope-description" className="text-xs leading-5 text-muted">{t(dataScopeDescriptions[dataScope])}</p>
+            {role?.id === 'user' && <p className="text-xs leading-5 text-muted">{t('该角色是公开注册账号的默认角色；放宽数据范围会让注册成员看到所选范围内的资源。')}</p>}
 
-            {!scopeLocked && dataScope === 'custom' && <div className="flex flex-col gap-2 rounded-lg border border-primary-line bg-primary-soft/40 p-3">
+            {dataScope === 'custom' && <div className="flex flex-col gap-2 rounded-lg border border-primary-line bg-primary-soft/40 p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2">
                   <h3 className="text-xs font-semibold text-accent">{t('自定义部门')}</h3>

@@ -32,6 +32,7 @@ import (
 	"github.com/yunnuo/unicore/internal/contracts"
 	"github.com/yunnuo/unicore/internal/files"
 	"github.com/yunnuo/unicore/internal/mailer"
+	"github.com/yunnuo/unicore/internal/module"
 	"github.com/yunnuo/unicore/internal/platform"
 	"github.com/yunnuo/unicore/internal/runtime"
 	"github.com/yunnuo/unicore/internal/secret"
@@ -351,6 +352,10 @@ func (m *Manager) recover(ctx context.Context) error {
 					_ = store.Close()
 					return fmt.Errorf("%w: %v", ErrDatabase, err)
 				}
+				if err = repo.EnsureRoles(ctx, moduleRoleSeeds()); err != nil {
+					_ = store.Close()
+					return fmt.Errorf("%w: %v", ErrDatabase, err)
+				}
 			}
 		}
 		return m.save()
@@ -365,6 +370,28 @@ func (m *Manager) recover(ctx context.Context) error {
 	m.config.State = "INSTALL_FAILED"
 	return m.save()
 }
+
+// moduleRoleSeeds maps registered module role declarations into storage
+// seeds. Definitions and the permission catalogue ship in the same binary, so
+// a seed rejection is a deterministic build-level authoring bug.
+func moduleRoleSeeds() []platformsql.RoleSeed {
+	definitions := module.RoleDefinitions()
+	seeds := make([]platformsql.RoleSeed, 0, len(definitions))
+	for _, definition := range definitions {
+		seeds = append(seeds, platformsql.RoleSeed{
+			ID:          definition.ID,
+			Code:        definition.Code,
+			Name:        definition.Name,
+			Description: definition.Description,
+			Realm:       definition.Realm,
+			DataScope:   definition.DataScope,
+			Sort:        definition.Sort,
+			Permissions: definition.Permissions,
+		})
+	}
+	return seeds
+}
+
 func (m *Manager) Close() error {
 	if m.store != nil {
 		_ = m.store.Close()
@@ -661,6 +688,9 @@ func (m *Manager) Complete(ctx context.Context, token string, input contracts.In
 	if input.Profile == runtime.WebPlatform {
 		if repo, ok := m.identity.Store.(*platformsql.Repository); ok {
 			if err = repo.EnsureNavigation(ctx); err != nil {
+				return result, user, completeFailed(err)
+			}
+			if err = repo.EnsureRoles(ctx, moduleRoleSeeds()); err != nil {
 				return result, user, completeFailed(err)
 			}
 		}

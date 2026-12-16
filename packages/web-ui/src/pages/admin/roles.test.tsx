@@ -469,12 +469,16 @@ it('keeps create disabled on initial role catalogue failure until a successful r
   expect(screen.getByRole('button', { name: '新建角色' })).toBeEnabled();
 });
 
-it('locks builtin user scope and lets a copy choose its own scope without a create version', async () => {
+it('lets the builtin user role choose its data scope and lets a copy start from it without a create version', async () => {
+  const updateRole = vi.fn().mockResolvedValue({});
   const createRole = vi.fn().mockResolvedValue({});
-  mount(metadata(['roles:read', 'roles:write']), baseWeb({ createRole }));
+  mount(metadata(['roles:read', 'roles:write']), baseWeb({ updateRole, createRole }));
   const edit = await openEditor('编辑角色 用户');
-  expect(within(edit).getByRole('combobox', { name: '数据范围' })).toBeDisabled();
-  expect(within(edit).getByLabelText('数据范围')).toHaveTextContent('仅本人');
+  expect(within(edit).getByRole('combobox', { name: '数据范围' })).toBeEnabled();
+  expect(within(edit).getByText('该角色是公开注册账号的默认角色；放宽数据范围会让注册成员看到所选范围内的资源。')).toBeVisible();
+  await chooseScope(edit, '全部');
+  await submitEditor(edit);
+  await vi.waitFor(() => expect(updateRole).toHaveBeenCalledWith('user', expect.objectContaining({ data_scope: 'all', department_ids: [] })));
   await userEvent.click(within(edit).getByRole('button', { name: '取消' }));
   await userEvent.click(screen.getByRole('button', { name: '复制角色 用户' }));
   const copy = screen.getByRole('dialog', { name: '新建角色' });

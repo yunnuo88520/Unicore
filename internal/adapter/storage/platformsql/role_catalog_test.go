@@ -174,7 +174,6 @@ func TestBuiltinUserRoleRename(t *testing.T) {
 	for _, mutate := range []func(*contracts.RoleSaveInput){
 		func(input *contracts.RoleSaveInput) { code := "MEMBER"; input.Code = &code },
 		func(input *contracts.RoleSaveInput) { enabled := false; input.Enabled = &enabled },
-		func(input *contracts.RoleSaveInput) { scope := platform.ScopeAll; input.DataScope = &scope },
 		func(input *contracts.RoleSaveInput) { input.Permissions = []string{"users:read"} },
 	} {
 		input := contracts.RoleSaveInput{Name: after.Name, Version: &after.Version, Permissions: after.Permissions}
@@ -202,6 +201,47 @@ func TestBuiltinUserRoleRename(t *testing.T) {
 		if option.ID == "user" && option.Name != after.Name {
 			t.Fatalf("role option lost renamed label: %+v", option)
 		}
+	}
+}
+
+// TestBuiltinUserRoleDataScope pins the registration role's data scope as an
+// operator decision (issue #162): a roles:write actor may widen it to any
+// stored scope, custom departments persist, unknown ones stay rejected and a
+// scope change revokes member sessions exactly like custom roles.
+func TestBuiltinUserRoleDataScope(t *testing.T) {
+	ctx := t.Context()
+	store, repo, owner := navigationFixture(t, ctx)
+	root, err := repo.CreateDepartment(ctx, contracts.DepartmentSaveInput{Name: "研发部"}, owner.ID)
+	if err != nil {
+		t.Fatal("department", err)
+	}
+	member, err := repo.CreateUser(ctx, contracts.UserCreate{Username: "scope-member", Email: "scope-member@example.test", Role: "user"}, "hash", owner.ID)
+	if err != nil {
+		t.Fatal("member", err)
+	}
+	if err = repo.CreateSession(ctx, platform.Hash("scope-member-session"), member.ID, int(time.Now().Add(time.Hour).Unix()), "", false); err != nil {
+		t.Fatal("session", err)
+	}
+	dept := platform.ScopeDept
+	after, err := repo.UpdateRole(ctx, "user", contracts.RoleSaveInput{Name: "user", Version: currentRoleVersion(t, ctx, repo, "user"), Permissions: []string{"notes:access"}, DataScope: &dept}, owner.ID)
+	if err != nil || !after.Builtin || after.DataScope != platform.ScopeDept {
+		t.Fatalf("widen user scope: %+v %v", after, err)
+	}
+	var sessions int
+	if err = repo.Store.Row(ctx, repo.Store.DB, "SELECT COUNT(*) FROM unicore_sessions WHERE user_id=?", member.ID).Scan(&sessions); err != nil || sessions != 0 {
+		t.Fatalf("sessions after scope change: %d %v", sessions, err)
+	}
+	custom := platform.ScopeCustom
+	if _, err = repo.UpdateRole(ctx, "user", contracts.RoleSaveInput{Name: "user", Version: currentRoleVersion(t, ctx, repo, "user"), Permissions: []string{"notes:access"}, DataScope: &custom, DepartmentIds: &[]string{root.ID}}, owner.ID); err != nil {
+		t.Fatal("custom scope", err)
+	}
+	stored, err := repo.role(ctx, store.DB, "user")
+	if err != nil || stored.DataScope != platform.ScopeCustom || !slices.Equal(stored.DepartmentIds, []string{root.ID}) {
+		t.Fatalf("custom scope persisted: %+v %v", stored, err)
+	}
+	unknown := contracts.RoleSaveInput{Name: "user", Version: currentRoleVersion(t, ctx, repo, "user"), Permissions: []string{"notes:access"}, DataScope: &custom, DepartmentIds: &[]string{"missing-department"}}
+	if _, err = repo.UpdateRole(ctx, "user", unknown, owner.ID); !errors.Is(err, platform.ErrInput) {
+		t.Fatalf("unknown custom department accepted: %v", err)
 	}
 }
 

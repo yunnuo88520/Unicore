@@ -145,3 +145,64 @@ func TestModuleSettingsAndNotificationContributions(t *testing.T) {
 		t.Fatal("disabled module contributed notification types")
 	}
 }
+
+func TestModuleRoleDefinitions(t *testing.T) {
+	reset(t)
+	item := sample("notes")
+	item.Edition = "notes"
+	item.Roles = []RoleDefinition{{
+		ID: "dept_admin", Name: "部门管理员", Description: "管理部门资源",
+		Realm: "user", DataScope: "dept_and_below", Sort: 5,
+		Permissions: []string{"notes:access"},
+	}}
+	Register(item)
+	Register(item) // The composition root may be initialized twice in tests.
+	definitions := RoleDefinitions()
+	if len(definitions) != 1 || definitions[0].ID != "dept_admin" || definitions[0].DataScope != "dept_and_below" {
+		t.Fatalf("role aggregation: %v", definitions)
+	}
+	// Two enabled modules claiming one stable id would make seeding
+	// order-dependent: the registration re-scan refuses the collision.
+	mu.Lock()
+	modules["other"] = Module{Slug: "other", Enabled: true, Roles: []RoleDefinition{{ID: "dept_admin", Name: "重复"}}}
+	mu.Unlock()
+	defer func() {
+		if recovered := recover(); recovered == nil {
+			t.Fatal("cross-module role id collision accepted")
+		}
+	}()
+	Register(Module{Slug: "notes", Edition: "notes", Title: "我的笔记"})
+}
+
+func TestModuleRoleDefinitionGuards(t *testing.T) {
+	cases := []struct {
+		name   string
+		mutate func(*RoleDefinition)
+	}{
+		{"uppercase id", func(d *RoleDefinition) { d.ID = "DeptAdmin" }},
+		{"reserved id", func(d *RoleDefinition) { d.ID = "user" }},
+		{"empty name", func(d *RoleDefinition) { d.Name = " " }},
+		{"invalid code", func(d *RoleDefinition) { d.Code = "bad code" }},
+		{"unknown realm", func(d *RoleDefinition) { d.Realm = "guest" }},
+		{"custom scope", func(d *RoleDefinition) { d.DataScope = "custom" }},
+		{"negative sort", func(d *RoleDefinition) { d.Sort = -1 }},
+		{"empty permission", func(d *RoleDefinition) { d.Permissions = []string{" "} }},
+		{"duplicate permission", func(d *RoleDefinition) { d.Permissions = []string{"notes:access", "notes:access"} }},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			reset(t)
+			item := sample("notes")
+			item.Edition = "notes"
+			definition := RoleDefinition{ID: "dept_admin", Name: "部门管理员", Permissions: []string{"notes:access"}}
+			tc.mutate(&definition)
+			item.Roles = []RoleDefinition{definition}
+			defer func() {
+				if recovered := recover(); recovered == nil {
+					t.Fatal("invalid role definition accepted")
+				}
+			}()
+			Register(item)
+		})
+	}
+}

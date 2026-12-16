@@ -91,7 +91,7 @@ test('renamed builtin user role persists after restart and appears in the user d
   const editor = page.getByRole('dialog', { name: '编辑角色', exact: true });
   await expect(editor.getByLabel('角色名称', { exact: true })).toBeEnabled();
   await expect(editor.getByLabel('角色编码', { exact: true })).toBeDisabled();
-  await expect(editor.getByRole('combobox', { name: '数据范围', exact: true })).toBeDisabled();
+  await expect(editor.getByRole('combobox', { name: '数据范围', exact: true })).toBeEnabled();
   await editor.getByLabel('角色名称', { exact: true }).fill('普通成员');
   await editor.getByRole('button', { name: '保存', exact: true }).click();
   await expect(editor).toHaveCount(0);

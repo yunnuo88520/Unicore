@@ -803,6 +803,8 @@
     "internal/adapter/storage/platformsql/repository_test.go",
     "internal/adapter/storage/platformsql/role_catalog_test.go",
     "internal/adapter/storage/platformsql/roles.go",
+    "internal/adapter/storage/platformsql/role_seeds.go",
+    "internal/adapter/storage/platformsql/role_seeds_test.go",
     "internal/adapter/storage/platformsql/roles_test.go",
     "internal/adapter/storage/platformsql/scope.go",
     "internal/adapter/storage/platformsql/scope_security_test.go",

@@ -256,13 +256,24 @@ test('department leaders select stable accounts, preserve legacy names and allow
   const before = await sort.boundingBox();
   await picker.click();
   await expect(page.getByRole('option')).toHaveCount(20);
-  await page.getByRole('button', { name: '下一页', exact: true }).click();
+  await picker.press('Tab');
+  await expect(dialog.getByRole('button', { name: '清除选择', exact: true })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: '下一页', exact: true })).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(page.getByRole('option')).toHaveCount(2);
+  await expect(picker).toBeFocused();
   await expect(page.getByRole('option').filter({ hasText: 'owner.19' })).toContainText('同名负责人');
   await expect(page.getByRole('option').filter({ hasText: 'owner.20' })).toContainText('同名负责人');
   const after = await sort.boundingBox();
   expect(Math.abs(after!.y - before!.y)).toBeLessThanOrEqual(1);
   await evidence(page, info, 'department-leader-options');
+  await picker.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: '上一页', exact: true })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(sort).toBeFocused();
+  await expect(picker).toHaveAttribute('aria-expanded', 'false');
   // Search and keyboard selection keep the popup anchored inside the drawer.
   await picker.fill('owner.20');
   await expect(page.getByRole('option')).toHaveCount(1);
@@ -293,4 +304,30 @@ test('department leaders select stable accounts, preserve legacy names and allow
   expect(stored.leader_user_id).toBeUndefined();
   expect(stored.leader_name).toBe('');
   await evidence(page, info, 'department-leader-cleared');
+});
+
+test('department leader names refresh after saving the account profile without reloading', async ({ page, instance }, info) => {
+  await installPlatform(instance, { username: 'admin', email: 'admin@example.test', password: adminPassword });
+  const admin = sdkClient(instance.url, 'administrator');
+  await loginClient(admin, 'admin', adminPassword);
+  const self = (await admin.bootstrap()).current_user!;
+  const department = await admin.web!.createDepartment({ name: '负责人资料更新', code: 'LIVE-LEADER', leader_user_id: self.id });
+  await adminLogin(page, instance.url, 'admin', adminPassword);
+  await page.goto(`${instance.url}/admin/departments`);
+  const profile = detailPanel(page, department.name);
+  await expect(profile.getByText(self.username, { exact: true }).first()).toBeVisible();
+  await page.getByRole('button', { name: '账号菜单', exact: true }).click();
+  await page.getByRole('menuitem', { name: '个人中心', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: '个人中心', exact: true });
+  const nickname = dialog.getByLabel('昵称', { exact: true });
+  await nickname.fill('负责人新昵称');
+  await nickname.press('Tab');
+  await expect(page.getByText('已保存', { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).not.toBeVisible();
+  await expect(profile.getByText('负责人新昵称', { exact: true })).toBeVisible();
+  const stored = (await admin.web!.listDepartments()).items.find(item => item.id === department.id)!;
+  expect(stored.leader_user_id).toBe(self.id);
+  expect(stored.leader?.display_name).toBe('负责人新昵称');
+  await evidence(page, info, 'department-leader-live-name');
 });

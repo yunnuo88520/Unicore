@@ -54,20 +54,25 @@ for (const change of ['role save', 'menu assignment'] as const) {
   });
 }
 
-test('builtin user scope is read-only while its copy can select a custom scope', async ({ page, instance }, info) => {
+test('builtin user scope is an operator decision while its copy can select a custom scope', async ({ page, instance }, info) => {
   await installPlatform(instance);
   await adminLogin(page, instance.url, 'admin', 'administrator-password-strong');
   await page.goto(`${instance.url}/admin/roles`);
   await page.getByRole('button', { name: '编辑角色 用户', exact: true }).click();
   const editor = page.getByRole('dialog', { name: '编辑角色', exact: true });
-  // Builtin roles keep a locked scope but their display name is editable.
+  // The registration role's data scope is an ordinary operator decision;
+  // its code and status stay locked and the display name is editable.
   await expect(editor.getByLabel('角色名称', { exact: true })).toBeEnabled();
   const scope = editor.getByRole('combobox', { name: '数据范围', exact: true });
-  await expect(scope).toBeDisabled();
+  await expect(scope).toBeEnabled();
   await expect(scope).toContainText('仅本人');
-  await expect(editor.getByText('内置用户角色的数据范围固定为仅本人；复制为自定义角色后可调整。', { exact: true })).toBeVisible();
-  await page.screenshot({ path: info.outputPath('builtin-user-scope.png'), fullPage: true });
-  await editor.getByRole('button', { name: '取消', exact: true }).click();
+  await expect(editor.getByText('该角色是公开注册账号的默认角色；放宽数据范围会让注册成员看到所选范围内的资源。', { exact: true })).toBeVisible();
+  await chooseOption(page, '数据范围', '全部', editor);
+  await editor.getByRole('button', { name: '保存', exact: true }).click();
+  await expect(editor).toHaveCount(0);
+  const owner = sdkClient(instance.url);
+  await loginClient(owner, 'admin', 'administrator-password-strong');
+  expect((await owner.roles()).items.find(item => item.id === 'user')?.data_scope).toBe('all');
   await page.getByRole('button', { name: '复制角色 用户', exact: true }).click();
   const copy = page.getByRole('dialog', { name: '新建角色', exact: true });
   await expect(copy.getByRole('combobox', { name: '数据范围', exact: true })).toBeEnabled();
@@ -75,10 +80,7 @@ test('builtin user scope is read-only while its copy can select a custom scope',
   await chooseOption(page, '数据范围', '全部', copy);
   await copy.getByRole('button', { name: '保存', exact: true }).click();
   await expect(copy).toHaveCount(0);
-  const owner = sdkClient(instance.url);
-  await loginClient(owner, 'admin', 'administrator-password-strong');
   const roles = await owner.roles();
-  expect(roles.items.find(item => item.id === 'user')?.data_scope).toBe('self');
   expect(roles.items.find(item => item.name === 'Custom user copy')).toMatchObject({ builtin: false, data_scope: 'all' });
   await page.goto(`${instance.url}/admin/menus`);
   // The menus console defaults to the administrator surface; the personal

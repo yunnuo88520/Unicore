@@ -249,6 +249,8 @@ const rowSelection = useDataTableSelection(features, {
 
 `@unicore/ui/controls` 新增 RangeSlider（双端+数值同步）、TagInput（回车/IME/删除）和 Cascader（相邻层级列）。Combobox 支持 `query/onQueryChange` 交由宿主异步检索，`loading/error/onRetry/footer` 保持在锚定浮层；`translateOptions={false}` 保留业务姓名，匹配内容高亮。`selectedOption` 保留不在当前远程结果页的选中身份；`clearOnSearch={false}` 让替换搜索在明确选中或清除前保留原值，`options[].icon` 提供候选及已选标识。FileUploadDropzone 的受控 `files/onRemove` 展示真实进度；未接上传服务时仅显示等待状态，不制造进度。
 
+Combobox 的 Tab/Shift+Tab 顺序连接输入框、可聚焦的清除按钮与浮层操作；越过最后一个浮层操作时继续表单顺序，不困在浮层中。键盘执行重试或 footer 按钮后回到输入框，异步加载隐藏按钮时不会丢失焦点；Escape 关闭浮层并恢复输入框焦点。
+
 `@unicore/ui/calendar` 的 BirthDatePicker 提供年/月/日三列滚动选择、闰日校正与日期范围限制，仍不附带业务资料存储。DatePicker 手输和快捷日期同步日历月份。以上组件可在开发目录的 slider、tag-group、tree-view、date-picker family 中交互检查。
 
 表格排序复用 `useTableRowDrag` 与 `TableDragHandle`：主页面提供 `canDrop`、`onDrop` 与 `onKeyboardMove`，行接 `rowProps(target)`，手柄接 `handleProps(id)`。支持鼠标原生拖拽、触屏/笔指针和方向键，只有手柄可发起移动，普通输入/点击不触发拖动。`DataTable.rowProps` 可连接同一能力；层级、循环、持久化与权限由业务页验证，拖动本身不请求 API。

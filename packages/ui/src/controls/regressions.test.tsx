@@ -3,6 +3,7 @@
 import '@testing-library/jest-dom/vitest';
 import { createRef } from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { setLocale } from '../i18n';
 import { ColorPicker, Combobox, CommandPalette, ContextMenu, InputOTP, NumberField, SearchField, SegmentedControl, TimeField, TreeView } from './index';
@@ -171,4 +172,49 @@ it('remote replacement searches keep a committed identity outside the result pag
   expect(input).toHaveValue('Current owner');
   fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
   expect(change).toHaveBeenCalledWith('');
+});
+
+it('combobox tabs through enabled popup actions and resumes the surrounding form order', async () => {
+  const next = vi.fn();
+  render(<><button>Before</button><Combobox label="Owner" options={options} footer={<><button disabled>Previous</button><button onClick={next}>Next</button></>} /><button>After</button></>);
+  const input = screen.getByRole('combobox');
+  await userEvent.click(input);
+  await userEvent.tab();
+  expect(screen.getByRole('button', { name: 'Next' })).toHaveFocus();
+  expect(input).toHaveAttribute('aria-expanded', 'true');
+  await userEvent.tab({ shift: true });
+  expect(input).toHaveFocus();
+  await userEvent.tab();
+  await userEvent.keyboard('{Enter}');
+  expect(next).toHaveBeenCalledOnce();
+  expect(input).toHaveFocus();
+  await userEvent.tab();
+  await userEvent.tab();
+  expect(screen.getByRole('button', { name: 'After' })).toHaveFocus();
+  expect(input).toHaveAttribute('aria-expanded', 'false');
+  await userEvent.click(input);
+  await userEvent.tab({ shift: true });
+  expect(screen.getByRole('button', { name: 'Before' })).toHaveFocus();
+  expect(input).toHaveAttribute('aria-expanded', 'false');
+});
+
+it('combobox keeps clear and retry keyboard actions reachable and restores focus on Escape', async () => {
+  const retry = vi.fn();
+  render(<><Combobox label="Owner" options={options} defaultValue="a" clearOnSearch={false} error="Offline" onRetry={retry} /><button>After</button></>);
+  const input = screen.getByRole('combobox');
+  await userEvent.click(input);
+  await userEvent.tab();
+  expect(screen.getByRole('button', { name: 'Clear selection' })).toHaveFocus();
+  expect(input).toHaveAttribute('aria-expanded', 'true');
+  await userEvent.tab();
+  expect(screen.getByRole('button', { name: 'Retry' })).toHaveFocus();
+  await userEvent.keyboard('{Enter}');
+  expect(retry).toHaveBeenCalledOnce();
+  expect(input).toHaveFocus();
+  await userEvent.tab();
+  await userEvent.tab();
+  await userEvent.keyboard('{Escape}');
+  expect(input).toHaveFocus();
+  expect(input).toHaveValue('Apple');
+  expect(input).toHaveAttribute('aria-expanded', 'false');
 });

@@ -135,6 +135,7 @@ export function TokenManager({ web, userID, manage = false }: { web: WebClient; 
     </div>}
     <div className="flex min-w-0 flex-col gap-4">
       <DataTableToolbar
+        actions={manage && <Button onClick={() => setCreating(true)}>{t('创建访问令牌')}</Button>}
         search={{ label: t('搜索访问令牌'), placeholder: t(manage ? '搜索名称、用户或备注' : '搜索名称或备注'), value: search, onChange: value => { setSearch(value); setPage(1); } }}
         columnMenu={{ entries: menu, onToggle: toggle }} />
       <DataTable table={table} actionLayout="menu" selection={{ ...selection.selection, align: manage ? 'content' : 'viewport', busy: !!bulk || query.isFetching, actions: [
@@ -156,8 +157,7 @@ export function TokenManager({ web, userID, manage = false }: { web: WebClient; 
     {renewing && <RenewToken web={web} token={renewing} manage={manage} onClose={() => setRenewing(undefined)} onSaved={() => { setRenewing(undefined); void query.refetch(); }} />}
     {revoking && <ConfirmDialog title={t('作废访问令牌')} description={t('作废后立即失效，且无法通过续期恢复。')} confirmLabel={t('确认作废')} cancelLabel={t('取消')} danger pending={revoke.isPending} onConfirm={() => revoke.mutate(revoking.id)} onCancel={() => setRevoking(undefined)} />}
   </div>;
-  return manage ? <ListPageShell title={t('访问令牌管理')} description={t('管理所有用户的访问令牌，或选择用户为其签发。')}
-    actions={<Button onClick={() => setCreating(true)}>{t('创建访问令牌')}</Button>}>{content}</ListPageShell> : content;
+  return manage ? <ListPageShell title={t('访问令牌管理')}>{content}</ListPageShell> : content;
 }
 function LifetimeField() {
   return <AppControllerField name="expires_in_days" label={t('有效期')}>{field => <SimpleSelect label={t('有效期')} value={String(field.value)} onChange={value => field.onChange(Number(value))} options={lifetimes.map(option => ({ ...option, label: t(option.label) }))} />}</AppControllerField>;

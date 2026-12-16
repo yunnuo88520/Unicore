@@ -53,8 +53,9 @@ func mountRoles(api chi.Router, config Config) {
 		if !decode(w, r, &input) {
 			return
 		}
-		// A role never moves between realms; the realm and the builtin self
-		// scope of the builtin user role stay as stored.
+		// A role never moves between realms; the builtin user role's data scope
+		// is an ordinary operator decision while its code and status stay
+		// protected server-side.
 		_, _, identity, _ := manager.Services()
 		data, err := identity.Store.UpdateRole(r.Context(), chi.URLParam(r, "id"), input, actor.User.ID)
 		if err != nil {

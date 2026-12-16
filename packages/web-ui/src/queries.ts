@@ -5,7 +5,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import type { Department, WebClient } from '@unicore/sdk';
 const affected = {
  branding: ['branding', 'bootstrap', 'mail-templates'],
-  users: ['user-access', 'users', 'posts', 'roles', 'role-options', 'user-role-options', 'admin-role-options', 'administrators', 'bootstrap'],
+  users: ['user-access', 'users', 'posts', 'roles', 'role-options', 'user-role-options', 'admin-role-options', 'administrators', 'account-profile', 'departments', 'department-leader-options', 'bootstrap'],
   roles: ['user-access', 'roles', 'menu-config', 'role-options', 'user-role-options', 'admin-role-options', 'users', 'administrators', 'bootstrap', 'files'],
   departments: ['user-access', 'departments', 'roles', 'users', 'bootstrap', 'files'],
   posts: ['posts', 'users', 'bootstrap'],

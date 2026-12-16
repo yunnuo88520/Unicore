@@ -694,6 +694,7 @@
     "internal/adapter/storage/platformsql/recovery.go",
     "internal/adapter/storage/platformsql/repository.go",
     "internal/adapter/storage/platformsql/roles.go",
+    "internal/adapter/storage/platformsql/role_seeds.go",
     "internal/adapter/storage/platformsql/scope.go",
     "internal/adapter/storage/platformsql/session_policy.go",
     "internal/adapter/storage/platformsql/tokens.go",

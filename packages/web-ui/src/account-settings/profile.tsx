@@ -3,7 +3,7 @@
 // an identity card (avatar, nickname, username, mailbox) and an account card (status, 2FA shortcut, logout),
 // with every row committing on its own and floating the shared saved toast.
 import { useEffect, useRef, useState } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { KeyRound, LogOut, Mail, UserRound } from 'lucide-react';
 import type { AccountProfile, AppClient, Bootstrap } from '@unicore/sdk';
@@ -13,6 +13,7 @@ import { AppOTPField } from '@unicore/form/fields';
 import { t, useLocale } from '../i18n';
 import { FileUploadDialog } from '../file-upload-dialog';
 import { displayLabel, UserAvatar } from '../user-avatar';
+import { invalidateAfter } from '../queries';
 import type { AccountSettingsPage } from './modal';
 import { SavableInput, SettingsCard, SettingsRow, SettingsValueField } from './rows';
 
@@ -20,6 +21,7 @@ export function AccountProfilePage({ client, metadata, refresh, onSaved, onNavig
   client: AppClient; metadata: Bootstrap; refresh: () => void; onSaved: () => void; onNavigate: (page: AccountSettingsPage) => void;
 }) {
   useLocale();
+  const cache = useQueryClient();
   const query = useQuery({ queryKey: ['account-profile'], queryFn: () => client.web!.accountProfile() });
   if (!client.web || !metadata.current_user) return null;
   if (query.isPending) return <p role="status" className="py-10 text-sm text-muted">{t('正在读取个人资料…')}</p>;
@@ -28,7 +30,7 @@ export function AccountProfilePage({ client, metadata, refresh, onSaved, onNavig
     <Button variant="secondary" size="sm" onClick={() => void query.refetch()}>{t('重试')}</Button>
   </div>;
   return <div className="flex w-full flex-col gap-6">
-    <IdentityCard client={client} profile={query.data} onChanged={() => { void query.refetch(); refresh(); }} onSaved={onSaved} />
+    <IdentityCard client={client} profile={query.data} onChanged={() => { void invalidateAfter(cache, 'users'); refresh(); }} onSaved={onSaved} />
     <AccountCard web={client.web} profile={query.data} administrator={metadata.identity_realm === 'administrator'} onNavigate={onNavigate} onSignedOut={refresh} />
   </div>;
 }

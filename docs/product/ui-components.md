@@ -27,7 +27,7 @@ setTranslator(t);
 | Drawer | `@unicore/ui` | 侧滑面板（start/end），替代 Dialog 手改侧栏 |
 | Popover | `@unicore/ui` | 锚定浮层，宽度 288px 起步可覆盖 |
 | RadioGroup | `@unicore/ui` | 胶囊单选组（少量互斥项） |
-| Breadcrumb | `@unicore/ui` | 顶栏面包屑（current 项强调） |
+| Breadcrumb | `@unicore/ui` | 可选层级导航（current 项强调），工作区不默认渲染 |
 | Kbd | `@unicore/ui` | 快捷键键帽 |
 | Badge | `@unicore/ui` | 状态/计数标签（badgeVariants 语义色） |
 | AlertDialog / Avatar / Separator / Skeleton / Progress / Label | `@unicore/ui` | 告警确认弹窗、头像、分隔线、骨架屏、进度条与控件关联标签（Label 与 Input 控制面同源导出） |
@@ -81,7 +81,7 @@ message.success(t('已保存'));
 - 显示文案由调用方翻译后传入（或传目录 key 由翻译桩处理）；业务数据（文件名、用户内容）不经过翻译。
 - 消息 `content` 渲染调用方传入的原文，组件不做目录查找。
 - 组件不负责权限与数据获取；键盘与焦点行为（焦点圈、焦点返回、Esc 抑制）内建。
-- 工作区固定 LTR，忽略旧阅读方向偏好；WorkspaceLayout 独占导航与内容占位。正文页首使用 PageHeader（默认 `as="h1"`），需要分节时用 h2/h3；顶栏面包屑或标题不能替代正文标题，业务页不自行增加侧栏偏移。
+- 工作区固定 LTR，忽略旧阅读方向偏好；WorkspaceLayout 独占导航与内容占位。PageHeader 的唯一 h1 自动进入工作区顶栏，不再单列页面描述。操作和 h2/h3 分节留在正文。业务页不自行增加侧栏偏移。
 - 独立图表从 `@unicore/ui/charts` 导入；已有业务 Recharts widget 仍由业务层装配，管理员近七天活动继续读取真实统计 API，不向单机/桌面注入平台请求。
 
 ### 自定义控制台工作台切换
@@ -248,6 +248,8 @@ const rowSelection = useDataTableSelection(features, {
 共享表单按[表单交互规范](form-interaction.md)组合。新建/编辑实体默认使用 `FormDrawer` + `AppForm layout="panel"`；`AppFormBody` 独立滚动，`AppFormFooter` 固定取消/提交操作。业务页面不自行拼滚动区域、sticky footer 或抽屉宽度。默认单列；只将语义相关的短字段放入 `grid-cols-1 sm:grid-cols-2`，375px 单列；复杂表单可选 `size="lg"`。确认、查看和短临时任务使用 Modal，危险动作使用 ConfirmDialog。FormDrawer 通过 ControlLabelProvider 统一使 Input/Textarea 的 `label` 上置，不预留浮动标签空白；独立流程仍支持浮动标签。输入采用 surface 底色与细边框、字段间距 16px。普通列表不重复套 Card/CardContent。密码 Input 在 new-password 场景默认显示强度条并提供显隐；秘密配置传 `strength={false}`。SimpleSelect 默认少于 5 项平铺单选、5–20 项下拉、超过 20 项可搜索，`presentation` 可指定搜索或紧凑下拉；ref 指向当前真实可聚焦控件。
 
 `@unicore/ui/controls` 新增 RangeSlider（双端+数值同步）、TagInput（回车/IME/删除）和 Cascader（相邻层级列）。Combobox 支持 `query/onQueryChange` 交由宿主异步检索，`loading/error/onRetry/footer` 保持在锚定浮层；`translateOptions={false}` 保留业务姓名，匹配内容高亮。`selectedOption` 保留不在当前远程结果页的选中身份；`clearOnSearch={false}` 让替换搜索在明确选中或清除前保留原值，`options[].icon` 提供候选及已选标识。FileUploadDropzone 的受控 `files/onRemove` 展示真实进度；未接上传服务时仅显示等待状态，不制造进度。
+
+Combobox 的 Tab/Shift+Tab 顺序连接输入框、可聚焦的清除按钮与浮层操作；越过最后一个浮层操作时继续表单顺序，不困在浮层中。键盘执行重试或 footer 按钮后回到输入框，异步加载隐藏按钮时不会丢失焦点；Escape 关闭浮层并恢复输入框焦点。
 
 `@unicore/ui/calendar` 的 BirthDatePicker 提供年/月/日三列滚动选择、闰日校正与日期范围限制，仍不附带业务资料存储。DatePicker 手输和快捷日期同步日历月份。以上组件可在开发目录的 slider、tag-group、tree-view、date-picker family 中交互检查。
 

@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState, type ComponentProps, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Activity, AlertTriangle, ArrowRight, BellRing, CheckCircle2, Cpu, Database, HardDrive, MemoryStick, Network, Pause, Play, Radar, RefreshCw, Server, XCircle } from 'lucide-react';
-import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, ControlLabelProvider, Input, Modal, PageContainer, PageHeader, SimpleSelect, Skeleton, Switch, Tabs, useMessage } from '@unicore/ui';
+import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, ControlLabelProvider, Input, Modal, PageContainer, PageHeader, SimpleSelect, Skeleton, Switch, Tabs, Tooltip, useMessage } from '@unicore/ui';
 import { cn } from '@unicore/ui/cn';
 import { currentLocale, defineMessages, t, useI18n, useLocale } from '../i18n';
 import { MeterBar, RingGauge, Sparkline, TrendArea, type TrendPoint, type TrendSeries } from '../widgets/monitor-charts';
@@ -130,15 +130,19 @@ function SectionShell({ client, title, description, loadingVariant = 'monitor', 
   const cache = useQueryClient();
   const { query, history, paused, setPaused } = useMonitorHistory(client);
   return <PageContainer gap="sm" className="max-w-[1600px]" data-slot="monitor-page">
-    <PageHeader title={title} description={description} actions={<>
+    <PageHeader title={title} description={description} />
+    <div data-slot="monitor-toolbar">
+      <DataTableToolbar filters={<div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+        <Tooltip label={t('每 5 秒自动刷新；趋势图为页面打开期间的快照序列。')}>
+          <span className="inline-flex items-center gap-2" tabIndex={0}><span aria-hidden="true" className={cn('size-1.5 rounded-full', paused ? 'bg-subtle' : 'bg-success')} />{paused ? t('自动刷新已暂停，可手动刷新。') : t('每 5 秒自动刷新')}</span>
+        </Tooltip>
+        {!!query.dataUpdatedAt && <time className="whitespace-nowrap tabular-nums" dateTime={new Date(query.dataUpdatedAt).toISOString()}>{t('更新于 {{time}}', { time: new Date(query.dataUpdatedAt).toLocaleTimeString(currentLocale(), { hour12: false }) })}</time>}
+      </div>} actions={<>
         <Button variant="secondary" aria-pressed={paused} onClick={() => setPaused(value => !value)}>
           {paused ? <Play size={13} aria-hidden="true" /> : <Pause size={13} aria-hidden="true" />}{paused ? t('恢复自动刷新') : t('暂停自动刷新')}
         </Button>
         <Button variant="secondary" pending={query.isFetching} onClick={() => { void query.refetch(); void cache.invalidateQueries({ queryKey: ['monitor-events'] }); }}><RefreshCw size={13} />{t('刷新')}</Button>
-    </>} />
-    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
-      <span>{paused ? t('自动刷新已暂停，可手动刷新。') : t('每 5 秒自动刷新；趋势图为页面打开期间的快照序列。')}</span>
-      {!!query.dataUpdatedAt && <time className="whitespace-nowrap tabular-nums" dateTime={new Date(query.dataUpdatedAt).toISOString()}>{t('更新于 {{time}}', { time: new Date(query.dataUpdatedAt).toLocaleTimeString(currentLocale(), { hour12: false }) })}</time>}
+      </>} />
     </div>
     {query.isPending
       ? <PageLoader variant={loadingVariant} showHeading={false} className="gap-4 py-0" />

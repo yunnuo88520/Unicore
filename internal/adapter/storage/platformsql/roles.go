@@ -502,11 +502,12 @@ func (r *Repository) CreateRole(ctx context.Context, input contracts.RoleSaveInp
 	return role, tx.Commit()
 }
 
-// UpdateRole edits name, grants and the data scope. The builtin user role keeps
-// its personal-only scope but may be renamed and re-granted; super_admin is
-// immutable; a role never moves between realms. Omitted grant arrays keep the
-// current authorization; an explicit empty array clears it, so an empty
-// authorization is a real state and never "all".
+// UpdateRole edits name, grants and the data scope. The builtin user role may
+// be renamed, re-granted and given a wider data scope; its code, enabled state
+// and membership stay protected. super_admin is immutable; a role never moves
+// between realms. Omitted grant arrays keep the current authorization; an
+// explicit empty array clears it, so an empty authorization is a real state
+// and never "all".
 func (r *Repository) UpdateRole(ctx context.Context, id string, input contracts.RoleSaveInput, actor string) (contracts.Role, error) {
 	if input.Version == nil || *input.Version <= 0 {
 		return contracts.Role{}, platform.ErrInput
@@ -605,11 +606,10 @@ func (r *Repository) UpdateRole(ctx context.Context, id string, input contracts.
 	if err != nil {
 		return contracts.Role{}, err
 	}
-	// The builtin user role keeps its self-only behaviour; only custom roles may
-	// widen row visibility.
-	if before.Builtin && scope != platform.ScopeSelf {
-		return contracts.Role{}, platform.ErrForbidden
-	}
+	// The user role's data scope is an operator decision (issue #162): widening
+	// it is a deliberate roles:write action that reuses the same validation,
+	// audit trail and session revocation as custom roles. Only super_admin
+	// stays immutable, and it is rejected above.
 	departmentIDs := before.DepartmentIds
 	if input.DepartmentIds != nil {
 		departmentIDs = *input.DepartmentIds

@@ -1,7 +1,7 @@
 <!-- Author: yunnuo <ymz@ebox.vip> -->
 # 前端基础封装与新增功能
 
-共享层按包拆分：组件原语 `@unicore/ui`（packages/ui）、表单层 `@unicore/form`（packages/form）、令牌与偏好 `@unicore/theme`（packages/theme），业务 Workspace 仍在 packages/web-ui，Web 用户/管理员和 Wails 只负责装配 transport、允许的页面与全局样式。新增业务先组合下面的公共入口，不复制布局、请求、主题、翻译或表单实现。工作区顶栏仅显示导航面包屑与全局工具，不承载 h1。正文以唯一 PageHeader h1 开始，必要描述与页面主操作随标题呈现；正文不再重复品牌、页面标题或核心就绪状态横幅。页面已有 PageHeader 时由页面拥有，否则 Workspace 根据路由 label 提供共享标题，归属在 App.tsx 显式登记，不以 DOM 查询或滚动状态决定语义层级。
+共享层按包拆分：组件原语 `@unicore/ui`（packages/ui）、表单层 `@unicore/form`（packages/form）、令牌与偏好 `@unicore/theme`（packages/theme），业务 Workspace 仍在 packages/web-ui，Web 用户/管理员和 Wails 只负责装配 transport、允许的页面与全局样式。新增业务先组合下面的公共入口，不复制布局、请求、主题、翻译或表单实现。WorkspaceLayout 在 main 内提供 PageTitleTarget，PageHeader 将唯一 h1 渲染在全局工具左侧，不显示默认面包屑、标题装饰图标或描述行。标准列表的主操作与搜索筛选合并到同一工具栏，窄屏自动换行，分节 h2/h3 和工作区外的 PageHeader 原位显示。页面已有 PageHeader 时由页面拥有，否则 Workspace 根据路由 label 提供共享标题，归属在 routes.ts 显式登记，不以 DOM 查询或滚动状态决定语义层级。
 
 | 职责 | 入口 | 新功能约定 |
 | --- | --- | --- |

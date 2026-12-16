@@ -9,7 +9,7 @@ import { Eye, Megaphone, Pencil, Plus, Trash2 } from 'lucide-react';
 import type { AnnouncementEntry, AnnouncementInput, AnnouncementQuery, AnnouncementSelection, WebClient } from '@unicore/sdk';
 import { currentLocale, defineMessages, t, useI18n } from '../../i18n';
 import { AppField, AppForm, AppFormBody, AppFormFooter, useAppForm } from '@unicore/form';
-import { Badge, Button, Card, CardContent, Checkbox, ConfirmDialog, FormDrawer, Input, Label, Modal, SimpleSelect, PageHeader, Switch, Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow, Textarea, useMessage, selectOptions } from '@unicore/ui';
+import { Badge, Button, Checkbox, ConfirmDialog, FormDrawer, Input, Label, Modal, SimpleSelect, PageHeader, Switch, Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow, Textarea, Tooltip, useMessage, selectOptions } from '@unicore/ui';
 import { RichTextEditor } from '@unicore/ui/editor';
 import { DataTable, DataTablePagination, DataTableToolbar, selectionDeleteAction, useDataTableSelection } from '../../components/data-table';
 import { RichContent } from '../../rich-content';
@@ -175,23 +175,19 @@ function AnnouncementPanel({ web, metadata }: { web: WebClient; metadata: Bootst
     },
   } as TableOptions<typeof features, AnnouncementEntry>);
   return <div className="flex min-w-0 flex-col gap-6">
-    <PageHeader title={t('平台公告')} description={t('集中管理通知、发布计划与内部备注。')}
-      actions={can('createAnnouncement') && <Button onClick={() => setEditor('new')}><Plus size={16} />{t('新增公告')}</Button>} />
-    <Card>
-      <CardContent className="flex items-center gap-4">
-        <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-accent"><Megaphone size={22} aria-hidden="true" /></span>
-        <div className="min-w-0">
-          <h2 className="text-md font-semibold text-ink">{t('公告展示')}</h2>
-          <p className="mt-0.5 text-xs text-muted">{t('开启后，用户可通过顶部铃铛查看公告，并接收弹窗提醒。')}</p>
-        </div>
-        <div className="ms-auto">
-          <Switch id="announcements-enabled" checked={switchValue ?? list.data?.enabled ?? true} disabled={!can('saveAnnouncementSettings') || !list.data || toggle.isPending}
-            onChange={value => { setSwitchValue(value); toggle.mutate(value); }} />
-        </div>
-      </CardContent>
-    </Card>
+    <PageHeader title={t('平台公告')} />
     <div className="flex min-w-0 flex-col gap-4">
         <DataTableToolbar
+          actions={<>
+            <Tooltip label={t('开启后，用户可通过顶部铃铛查看公告，并接收弹窗提醒。')}>
+              <div className="me-2 flex items-center gap-2">
+                <Label htmlFor="announcements-enabled">{t('公告展示')}</Label>
+                <Switch id="announcements-enabled" checked={switchValue ?? list.data?.enabled ?? true} disabled={!can('saveAnnouncementSettings') || !list.data || toggle.isPending}
+                  onChange={value => { setSwitchValue(value); toggle.mutate(value); }} />
+              </div>
+            </Tooltip>
+            {can('createAnnouncement') && <Button onClick={() => setEditor('new')}><Plus size={16} />{t('新增公告')}</Button>}
+          </>}
           search={{ label: t('搜索公告'), placeholder: t('搜索公告标题、内容或备注…'), value: search, maxLength: 128,
             onChange: value => setSearch(value), onSubmit: () => setFilter({ search }) }}>
           <SimpleSelect aria-label={t('公告状态')} className="h-9 w-auto border-line bg-surface" value={query.status} disabled={list.isFetching}

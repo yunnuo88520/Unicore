@@ -347,10 +347,11 @@ it('gates create and import on users:create and row actions on users:update', as
   const row = await screen.findByRole('row', { name: /member/ });
   // Readers keep the list; every mutating button hides without its own point.
   expect(screen.queryByRole('button', { name: '新增用户' })).toBeNull();
-  expect(screen.queryByRole('button', { name: '导入用户' })).toBeNull();
   await expectRowActionUnavailable(row, '编辑');
   // The catalogue stays exported for readers.
-  expect(screen.getByRole('button', { name: '导出用户' })).toBeEnabled();
+  await userEvent.click(screen.getByRole('button', { name: '更多操作' }));
+  expect(screen.getByRole('menuitem', { name: '导出用户' })).toBeEnabled();
+  expect(screen.queryByRole('menuitem', { name: '导入用户' })).toBeNull();
 });
 
 it('does not turn users:update into credential management and omits unchanged email', async () => {
@@ -528,6 +529,9 @@ it('sends department, status and derived sign-in filters with the users query', 
   const listUsers = vi.fn().mockResolvedValue(users('d2'));
   mount(metadata(['departments:read', 'users:read']), { users: listUsers, roleOptions, listDepartments: vi.fn().mockResolvedValue(departments()) });
   await screen.findByRole('row', { name: /member/ });
+  const filter = screen.getByRole('button', { name: '筛选' });
+  expect(screen.queryByLabelText('筛选部门')).toBeNull();
+  await userEvent.click(filter);
   await userEvent.click(screen.getByLabelText('筛选部门'));
   expect(screen.getByRole('treeitem', { name: '归档组（已停用）' })).not.toHaveAttribute('aria-disabled');
   await userEvent.type(screen.getByRole('textbox', { name: '搜索部门名称 / 编码' }), 'rd-fe');
@@ -538,12 +542,18 @@ it('sends department, status and derived sign-in filters with the users query', 
   await userEvent.click(screen.getByLabelText('筛选状态'));
   await userEvent.click(screen.getByRole('option', { name: '已禁用' }));
   await vi.waitFor(() => expect(listUsers).toHaveBeenLastCalledWith('', 1, { departmentId: 'd2', status: 'disabled' }, 20));
-  await userEvent.click(screen.getByRole('button', { name: '更多筛选' }));
   await userEvent.click(screen.getByLabelText('筛选登录方式'));
   await userEvent.click(screen.getByRole('option', { name: '企业登录' }));
   await vi.waitFor(() => expect(listUsers).toHaveBeenLastCalledWith('', 1, {
     departmentId: 'd2', status: 'disabled', loginMethod: 'enterprise_sso',
   }, 20));
+  await userEvent.click(screen.getByRole('button', { name: '完成' }));
+  expect(filter).toHaveTextContent('3');
+  await userEvent.type(screen.getByRole('searchbox', { name: '搜索用户' }), 'member');
+  await userEvent.click(filter);
+  await userEvent.click(screen.getByRole('button', { name: '清除筛选' }));
+  await vi.waitFor(() => expect(listUsers).toHaveBeenLastCalledWith('member', 1, {}, 20));
+  expect(filter).toHaveTextContent(/^筛选$/);
 });
 
 it('does not request diagnostics until the explicit tab is opened', async () => {

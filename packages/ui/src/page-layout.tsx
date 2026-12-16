@@ -30,6 +30,7 @@ export type PageContainerProps = HTMLAttributes<HTMLDivElement> & {
 export function PageContainer({ width = 'default', gap = 'md', className, children, ...props }: PageContainerProps) {
   return <div
     data-slot="page-container"
+    data-width={width}
     className={cn('flex w-full min-w-0 flex-col', containerWidths[width], containerGaps[gap], className)}
     {...props}
   >

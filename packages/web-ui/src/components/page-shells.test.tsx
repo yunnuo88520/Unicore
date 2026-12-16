@@ -29,6 +29,7 @@ function SampleList() {
 it('renders ListPageShell with a count only in the persistent pagination footer', () => {
   render(<SampleList />);
   expect(screen.getByRole('heading', { level: 1, name: '镜像库' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: '上传镜像' }).closest('[data-slot="data-table-toolbar"]')).not.toBeNull();
   expect(screen.queryByText('镜像总数')).not.toBeInTheDocument();
   expect(screen.getByRole('cell', { name: 'node-1' })).toBeInTheDocument();
   expect(screen.getByText('共 1 条')).toBeInTheDocument();

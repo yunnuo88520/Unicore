@@ -2,7 +2,22 @@
 // Description: PageHeader layout, optional description and the actions slot.
 import { render, screen } from '@testing-library/react';
 import { expect, it } from 'vitest';
-import { PageHeader } from './page-header';
+import { PageHeader, PageTitleTarget } from './page-header';
+
+it('moves only the page heading into the shell and clears it on unmount', () => {
+  const target = document.createElement('div');
+  const { container, unmount } = render(<PageTitleTarget.Provider value={target}>
+    <PageHeader title="Users" description="Accounts" actions={<button>New</button>} />
+    <PageHeader as="h2" title="Details" />
+  </PageTitleTarget.Provider>);
+  expect(target.querySelector('h1')).toHaveTextContent('Users');
+  expect(container.querySelector('h1')).toBeNull();
+  expect(container).not.toHaveTextContent('Accounts');
+  expect(container.querySelector('button')).toHaveTextContent('New');
+  expect(container.querySelector('h2')).toHaveTextContent('Details');
+  unmount();
+  expect(target).toBeEmptyDOMElement();
+});
 
 it('renders title, optional description and the actions slot', () => {
   render(<PageHeader title="用户列表" description="统一账号与角色" actions={<button type="button">新增用户</button>} />);

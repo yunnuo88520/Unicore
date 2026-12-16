@@ -24,7 +24,8 @@ it('keeps local preferences in the top bar and removes demo navigation', async (
   expect(brandHeader?.querySelector('.version-badge')).toHaveTextContent('v0.1.0');
   expect(brandHeader?.querySelector('.version-badge')).not.toHaveClass('bg-primary-soft');
   expect(brandHeader?.querySelector('.version-badge')).toHaveClass('text-2xs', 'text-muted', 'hover:text-ink');
-  expect(document.querySelector('.topbar h1')).toBeNull();
+  expect(document.querySelector('.topbar h1')).toBe(heading);
+  expect(document.querySelector('.topbar nav')).toBeNull();
   expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
   for (const name of ['核心实验室', '文件管理', '外观设置']) expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
   expect(document.querySelector('.sidebar-utilities')).toBeNull();

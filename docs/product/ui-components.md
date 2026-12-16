@@ -27,7 +27,7 @@ setTranslator(t);
 | Drawer | `@unicore/ui` | 侧滑面板（start/end），替代 Dialog 手改侧栏 |
 | Popover | `@unicore/ui` | 锚定浮层，宽度 288px 起步可覆盖 |
 | RadioGroup | `@unicore/ui` | 胶囊单选组（少量互斥项） |
-| Breadcrumb | `@unicore/ui` | 顶栏面包屑（current 项强调） |
+| Breadcrumb | `@unicore/ui` | 可选层级导航（current 项强调），工作区不默认渲染 |
 | Kbd | `@unicore/ui` | 快捷键键帽 |
 | Badge | `@unicore/ui` | 状态/计数标签（badgeVariants 语义色） |
 | AlertDialog / Avatar / Separator / Skeleton / Progress / Label | `@unicore/ui` | 告警确认弹窗、头像、分隔线、骨架屏、进度条与控件关联标签（Label 与 Input 控制面同源导出） |
@@ -81,7 +81,7 @@ message.success(t('已保存'));
 - 显示文案由调用方翻译后传入（或传目录 key 由翻译桩处理）；业务数据（文件名、用户内容）不经过翻译。
 - 消息 `content` 渲染调用方传入的原文，组件不做目录查找。
 - 组件不负责权限与数据获取；键盘与焦点行为（焦点圈、焦点返回、Esc 抑制）内建。
-- 工作区固定 LTR，忽略旧阅读方向偏好；WorkspaceLayout 独占导航与内容占位。正文页首使用 PageHeader（默认 `as="h1"`），需要分节时用 h2/h3；顶栏面包屑或标题不能替代正文标题，业务页不自行增加侧栏偏移。
+- 工作区固定 LTR，忽略旧阅读方向偏好；WorkspaceLayout 独占导航与内容占位。PageHeader 的唯一 h1 自动进入工作区顶栏，不再单列页面描述。操作和 h2/h3 分节留在正文。业务页不自行增加侧栏偏移。
 - 独立图表从 `@unicore/ui/charts` 导入；已有业务 Recharts widget 仍由业务层装配，管理员近七天活动继续读取真实统计 API，不向单机/桌面注入平台请求。
 
 ### 自定义控制台工作台切换

@@ -1,16 +1,18 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Single structural shell for Web and Wails; pages supply content without owning navigation offsets.
 // Geometry variants (data-layout/sidebar) live in shell.css; surfaces share semantic theme utilities.
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { PageTitleTarget } from '@unicore/ui';
 import { useI18n } from './i18n';
 import './shell.css';
 
 type WorkspaceLayoutProps = {
-  navigation: ReactNode; header: ReactNode; children: ReactNode; footer?: ReactNode; overlays?: ReactNode;
+  navigation: ReactNode; header: (title: ReactNode) => ReactNode; children: ReactNode; footer?: ReactNode; overlays?: ReactNode;
   navigationOpen: boolean; onNavigationClose: () => void; contentClassName?: string; navigationCollapsed?: boolean; canvas?: 'default' | 'overview';
 };
 export function WorkspaceLayout({ navigation, header, children, footer, overlays, navigationOpen, onNavigationClose, contentClassName = '', navigationCollapsed = false, canvas = 'default' }: WorkspaceLayoutProps) {
   const { t } = useI18n();
+  const [titleTarget, setTitleTarget] = useState<HTMLDivElement | null>(null);
   useEffect(() => {
     if (!navigationOpen) return;
     const close = (event: KeyboardEvent) => { if (event.key === 'Escape') onNavigationClose(); };
@@ -28,8 +30,16 @@ export function WorkspaceLayout({ navigation, header, children, footer, overlays
       {navigation}
     </aside>
     <div data-canvas={canvas} className="main-shell flex min-h-dvh min-w-0 w-full flex-col bg-workspace">
-      <header className="topbar sticky top-0 z-20 flex h-16 shrink-0 min-w-0 items-center justify-between gap-4 bg-workspace px-3 max-md:px-4">{header}</header>
-      <main id="main-content" tabIndex={-1} className={`main-content mx-auto flex min-h-0 w-full min-w-0 flex-1 flex-col px-3 outline-none max-md:px-4 max-md:pt-2 ${contentClassName}`}>{children}</main>
+      <main id="main-content" tabIndex={-1} className="flex min-h-0 min-w-0 flex-1 flex-col outline-none">
+        <header className="topbar sticky top-0 z-20 shrink-0 bg-workspace">
+          <div className="workspace-heading mx-auto flex w-full items-center justify-between gap-3 px-3 py-4 max-md:gap-1.5 max-md:px-4 max-md:py-3">
+            {header(<div className="min-w-0" ref={setTitleTarget} />)}
+          </div>
+        </header>
+        <div className={`main-content mx-auto flex min-h-0 w-full min-w-0 flex-1 flex-col px-3 max-md:px-4 ${contentClassName}`}>
+          <PageTitleTarget.Provider value={titleTarget}>{children}</PageTitleTarget.Provider>
+        </div>
+      </main>
       {footer && <div className="shrink-0">{footer}</div>}
     </div>
     {overlays}

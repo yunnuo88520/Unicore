@@ -14,12 +14,15 @@ test('filtered export and duplicate email errors stay consistent with the accoun
   await api.web!.updateUser(target.id, { version: target.version, status: 'disabled' });
   await adminLogin(page, instance.url, 'admin', password);
   await page.goto(`${instance.url}/admin/users`);
+  await page.getByRole('button', { name: '筛选', exact: true }).click();
   await chooseOption(page, '筛选状态', '已禁用');
+  await page.getByRole('button', { name: '完成', exact: true }).click();
   const row = page.getByRole('row').filter({ hasText: 'filter-disabled' });
   await expect(row).toBeVisible();
   await expect(page.getByRole('row').filter({ hasText: 'filter-active' })).toHaveCount(0);
   const response = page.waitForResponse(r => r.url().includes('/users/export.xlsx'));
-  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: '导出用户', exact: true }).click()]);
+  await page.getByRole('button', { name: '更多操作', exact: true }).click();
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('menuitem', { name: '导出用户', exact: true }).click()]);
   expect(new URL((await response).url()).searchParams.get('status')).toBe('disabled');
   expect(download.suggestedFilename()).toBe('users.xlsx');
   await openUserEditor(page, row);

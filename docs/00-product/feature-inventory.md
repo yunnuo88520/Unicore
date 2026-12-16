@@ -14,7 +14,7 @@
 | 登录认证（密码/邮箱验证码/MFA/验证码） | 已实现（用户与管理员登录、注册和找回密码共用随主题变化的认证背景与表单布局，右上只提供语言切换，统一账号与共享会话；MySQL 个人安全关联键由 platform@2 显式统一排序规则，保留旧数据） | 不装配 | 不装配 | unicore_sessions 等 | `internal/platform/service.go`、`internal/platform/security.go`、`migrations/platform/mysql/0002_personal_key_collations.sql`、`packages/web-ui/src/pages/auth.tsx` |
 | 注册 / 找回密码 / 邮箱验证 | 已实现，默认关闭，依赖 SMTP 测试通过；找回密码分为输入邮箱和验证码重置两步 | 不装配 | 不装配 | unicore_account_tokens | `internal/platform/accounts.go`、`packages/web-ui/src/pages/auth.tsx` |
 | OIDC 企业登录与账号绑定 | 已实现，默认关闭 | 不装配 | 不装配 | unicore_oidc_flows | `internal/platform/oidc.go`、[OIDC 需求](feature-oidc.md) |
-| 用户管理（含 XLSX 导入导出） | 已实现，users:*；列表突出账号/归属/角色/状态，手机合并组织摘要；角色与岗位为可搜索多选下拉；支持组合筛选、当前页多选及逐账号 CAS 的批量启停/部门/岗位调整，逐项结果不自动重试；详情按需加载权限诊断；XLSX 导出复用全部筛选与既有列 | 不装配 | 不装配 | unicore_users | `internal/adapter/http/accounts.go`、`internal/adapter/http/xlsx.go`、`packages/web-ui/src/pages/admin/users.tsx`、[ADR-0059](../adr/ADR-0059-role-catalog-status-and-login-methods.md) |
+| 用户管理（含 XLSX 导入导出） | 已实现，users:*；列表突出账号/归属/角色/状态，手机合并组织摘要；角色与岗位为可搜索多选下拉；支持组合筛选面板、当前页多选及逐账号 CAS 的批量启停/部门/岗位调整，逐项结果不自动重试；详情按需加载权限诊断；XLSX 操作集中在“更多操作”，导出复用全部筛选与既有列 | 不装配 | 不装配 | unicore_users | `internal/adapter/http/accounts.go`、`internal/adapter/http/xlsx.go`、`packages/web-ui/src/pages/admin/users.tsx`、[ADR-0059](../adr/ADR-0059-role-catalog-status-and-login-methods.md) |
 | 管理员账号管理 | 已实现，保护实际可登录的超管及本地密码恢复入口 | 不装配 | 不装配 | unicore_users 与 unicore_user_roles | `internal/platform/roles.go` |
 | 管理端凭据委派 | 已实现：users:credentials:write 独立范围，邮箱另需 users:update 范围；完整管理目标（含停用的管理角色）仅超管，PAT 禁止，旧角色不自动授予 | 不装配 | 不装配 | 复用 unicore_users 与安全状态表 | `internal/adapter/storage/platformsql/repository.go`、[ADR-0046](../adr/ADR-0046-credential-delegation-role-concurrency.md) |
 | 角色与操作级授权（RBAC） | 已实现：基础资料（含可编辑名称及数据范围下拉）与独立授权抽屉分开保存 + 支持搜索/半选/展开折叠的菜单树 + 完整高级 API 选择器 + 显式撤销；更新强制 version CAS，内置 user 可改显示名称与数据范围（治理决策，编码/启停仍保护）；模块可声明预置角色并按“只补缺失”幂等种子（永不改写既有角色）；角色目录含编码/说明/排序/状态/时间与成员数，停用立即停止权限投影并撤销成员会话，不能新分配或绑定 PAT，超管可直接移除既有停用角色 | 不装配 | 不装配 | unicore_roles 等（platform@5 增补目录列） | `internal/platform/roles.go`、`internal/platform/operations.go`、`internal/adapter/storage/platformsql/role_seeds.go`、[角色需求](feature-roles.md)、[ADR-0059](../adr/ADR-0059-role-catalog-status-and-login-methods.md)、[ADR-0064](../adr/ADR-0064-module-preset-roles-and-user-data-scope.md)、[权限契约](../api/permissions.md) |
@@ -105,7 +105,7 @@
 
 这是共享呈现基础能力，不新增 operation、权限点、设置键、数据库表、业务菜单或仪表盘 widget。Agent/Composer/认证/通知/预约等组件名称不代表相应服务已装配；由业务页提供真实数据、SDK 调用与授权。Standalone 两载体仅在开发环境注册 `/ui-preview` 直达路由，默认菜单不显示该页面。预览支持跨类别搜索本地化名称、组件 ID 与实现名，设置示例仅在页面内存保留草稿及已保存值。family 范围以 `packages/web-ui/src/pages/ui-preview/catalog.ts` 显式登记为准，不把变体计为新业务功能或把登记视为视觉验收。
 
-Platform 两工作台与 Standalone 两载体共用连续的顶栏/正文背景、圆角侧栏与本地菜单筛选，以及工作台 Card/StatCard 的柔和表面变体；不新增外观设置或持久化，CLI 不适用。几何与表面规范见 [设计系统](../02-standards/design-system.md)。
+Platform 两工作台与 Standalone 两载体共用紧凑页头（单一页面标题与全局工具同行，无默认面包屑和副标题）、连续的顶栏/正文背景、圆角侧栏与本地菜单筛选，以及工作台 Card/StatCard 的柔和表面变体；不新增外观设置或持久化，CLI 不适用。几何与表面规范见 [设计系统](../02-standards/design-system.md)。
 
 ## H. 桌面载体专属（Standalone GUI 实现层）
 
@@ -121,7 +121,7 @@ Platform 两工作台与 Standalone 两载体共用连续的顶栏/正文背景�
 
 | 功能单元 | Platform | Standalone | CLI | 持久化 | 证据 |
 | --- | --- | --- | --- | --- | --- |
-| 运行概览（状态/版本/时长/核心健康/最近失败） | 已实现（super_admin，「运行监控」目录） | 已实现（两载体等效单页「概览」Tab） | 不适用 | 无（拉取式快照） | `internal/monitor/`、`internal/adapter/http/monitor.go` |
+| 运行概览（状态/版本/时长/核心健康/最近失败） | 已实现（super_admin，「运行监控」目录；刷新状态与操作共用紧凑工具栏） | 已实现（两载体等效单页「概览」Tab） | 不适用 | 无（拉取式快照） | `internal/monitor/`、`internal/adapter/http/monitor.go` |
 | 服务健康（HTTP/数据库/存储/后台任务） | 已实现（HTTP/DB 全量；存储卡、任务卡按装配呈现；任务管理仍在定时任务页） | 已实现（HTTP/DB；Web 显示 HTTP，桌面隐藏 HTTP；两载体均隐藏平台存储与任务卡，本地业务附件服务不启用存储位置管理监控） | 不适用 | 无 | 同上 + `internal/observability/metrics.go` |
 | 资源监控（进程/Go Runtime） | 已实现（Prometheus Go/Process collectors 同源；图表卡片） | 已实现（desktop 经 stdlib 等效；RSS/CPU 桌面不适用） | 不适用 | 无 | `internal/observability/metrics.go`、`monitor.StdlibRuntime` |
 | 运行事件流（环形缓冲 + 事件页；任务事件由调度器源头投递） | 已实现（super_admin「运行事件」页，容量 200 仅内存） | 已实现（单机「运行事件」Tab 等效） | 不适用 | 无（重启即清） | `internal/monitor/events.go`、`GET /api/v1/admin/monitor/events` |

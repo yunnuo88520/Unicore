@@ -37,10 +37,10 @@
 
 ## 组合模式
 
-- 列表页骨架：优先使用 `@unicore/web-ui/shells` 的 `ListPageShell`（内置 `PageContainer` + `PageHeader` + `DataTableToolbar` + `DataTable` + `DataTablePagination`）。页面标题与主操作不藏在列表容器内；搜索、筛选（`filters` 槽内的 `SimpleSelect` 自动紧凑排版，无需手写魔法宽度）与列菜单留在工具栏；行选择后的批量操作进入共享浮动选择条（`DataTable` 的 `selection` 或 `SelectionActionBar`，见 [ADR-0057](../adr/ADR-0057-floating-table-selection-actions.md)），不得在列表流中插入已选块或页面自拼 fixed 底条；行操作留在行内。普通数据列表不再外包 `Card`/`CardContent`；表格自身已带单层边框与 surface 表面。
+- 列表页骨架：优先使用 `@unicore/web-ui/shells` 的 `ListPageShell`（内置 `PageContainer` + `PageHeader` + `DataTableToolbar` + `DataTable` + `DataTablePagination`）。标准工具栏合并页面主操作、搜索、筛选（`filters` 槽内的 `SimpleSelect` 自动紧凑排版，无需手写魔法宽度）与列菜单；行选择后的批量操作进入共享浮动选择条（`DataTable` 的 `selection` 或 `SelectionActionBar`，见 [ADR-0057](../adr/ADR-0057-floating-table-selection-actions.md)），不得在列表流中插入已选块或页面自拼 fixed 底条；行操作留在行内。普通数据列表不再外包 `Card`/`CardContent`；表格自身已带单层边框与 surface 表面。
 - 配置与页面表单骨架：优先使用 `FormPageShell` + `FormSection` + `FormGrid` + `FormActionsBar`。`FormPageShell` 默认限制 `max-w-5xl`（`width="form"`）并注入 `ControlLabelProvider layout="stacked"`，防止超宽屏拉伸与标签高度不一致；`FormSection` 默认 `layout="split"`（左标题说明、右 `outlined` 卡片），`FormGrid` 在 `sm` 以上双列、375px 自动单列。
 - 页面内子分节与状态详情：带标题/操作的页面子区域用 `PageSection`；基础设施、端口、节点等只读键值信息用 `DescriptionList`。
-- 顶栏只承载导航面包屑和全局工具，不含 h1，不随滚动隐藏当前路径。页面自带 PageHeader 时由页面拥有标题；其余注册页由 Workspace 依据路由 label 提供共享 PageHeader。标题归属采用显式路由元数据，不通过 DOM 查询或 CSS `:has` 猜测；加载与错误态同样保留标题，独立认证/安装/状态页各自拥有唯一 h1。
+- 工作区顶栏并排展示唯一 h1 与全局工具，不显示默认面包屑或页面描述；业务操作留在正文。页面自带 PageHeader 时由页面拥有标题；其余注册页由 Workspace 依据路由 label 提供共享 PageHeader。标题归属采用显式路由元数据，不通过 DOM 查询或 CSS `:has` 猜测；独立认证/安装/状态页各自拥有唯一 h1。
 - WorkspaceLayout 唯一管理正文 gutter、导航占位与断点，固定 LTR。页面只组合内容和响应式栅格，窄屏主操作可换行，宽表格在自身容器内滚动。
 - 普通数据列表由工具栏、单层细边框表格和分页直接组成，不再套 Card/CardContent 形成多层底色与内边距；表头保持透明或同 surface，行分隔线承担阅读分组。
 - 反馈分层：行内校验用 AppField 错误、操作结果用 `useMessage`、阻断性错误用 `Alert`、确认用 `ConfirmDialog`。不要混用。

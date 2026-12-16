@@ -56,9 +56,7 @@ test('menu handles sort safely and MCP call tables stay readable in Chinese/Engl
   const candidates = original.nodes.filter(node => node.type === 'page' && node.surfaces.includes('administrator') && !node.disabled);
   const siblingsOf = (node: typeof candidates[number]) => candidates.filter(other => other.id !== node.id && other.parent_id === node.parent_id && other.section_id === node.section_id);
   const source = candidates.find(node => siblingsOf(node).some(other => other.sort < node.sort) && siblingsOf(node).some(other => other.sort > node.sort))!;
-  const target = siblingsOf(source).filter(node => node.sort < source.sort).sort((a, b) => b.sort - a.sort)[0];
   const from = page.locator(`tr[data-node="${source.id}"]`);
-  const to = page.locator(`tr[data-node="${target.id}"]`);
   await from.scrollIntoViewIfNeeded();
   const handle = from.locator('[draggable="true"]');
   // Arrow keys and native mouse drag both use the same protected subtree move.
@@ -67,10 +65,19 @@ test('menu handles sort safely and MCP call tables stay readable in Chinese/Engl
   await handle.focus();
   await page.keyboard.press('ArrowDown');
   await expect.poll(rowIndex).toBeGreaterThan(beforeKeyboard);
+  // Read the keyboard-updated sibling order and drag across the immediately
+  // preceding row. A stale, distant target made the touch branch scroll the
+  // source handle out of the viewport before pointerdown.
+  const afterKeyboard = await owner.web!.menuConfig();
+  const movedSource = afterKeyboard.nodes.find(node => node.id === source.id)!;
+  const movedSiblings = afterKeyboard.nodes.filter(node => node.type === 'page' && node.section_id === movedSource.section_id && node.parent_id === movedSource.parent_id).sort((a, b) => a.sort - b.sort);
+  const movedIndex = movedSiblings.findIndex(node => node.id === source.id);
+  const target = movedSiblings[movedIndex - 1];
+  expect(target).toBeDefined();
+  const to = page.locator(`tr[data-node="${target.id}"]`);
   if (info.project.name === 'chromium') {
-    // Keep adjacent rows in view and wait for the keyboard reorder first:
-    // auto-scrolling a distant target can put another row under the mouse.
-    await handle.scrollIntoViewIfNeeded();
+    // Keep adjacent rows in view after the keyboard reorder.
+    await to.scrollIntoViewIfNeeded();
     const start = (await handle.boundingBox())!;
     const end = (await to.boundingBox())!;
     await expect(handle).toBeInViewport();
@@ -82,8 +89,11 @@ test('menu handles sort safely and MCP call tables stay readable in Chinese/Engl
     await page.mouse.up();
   } else {
     await to.scrollIntoViewIfNeeded();
+    await handle.scrollIntoViewIfNeeded();
     const start = (await handle.boundingBox())!;
     const end = (await to.boundingBox())!;
+    await expect(handle).toBeInViewport();
+    await expect(to).toBeInViewport();
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: start.x + start.width / 2, y: start.y + start.height / 2 }] });
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: end.x + 90, y: end.y + 2 }] });

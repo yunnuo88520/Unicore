@@ -23,6 +23,18 @@ for (const locale of ['zh-CN', 'en'] as const) {
       await page.goto(`${instance.url}/admin/${path}`);
       await expect(page.locator('#main-content').getByRole('heading', { name: title, exact: true })).toBeVisible();
       await expect(page.getByText(content, { exact: true }).first()).toBeVisible();
+      const controls = page.locator('[data-slot="monitor-toolbar"]');
+      const monitor = page.locator('[data-slot="monitor-page"]');
+      const controlsBox = (await controls.boundingBox())!;
+      const firstPanelBox = (await monitor.locator(':scope > *').last().boundingBox())!;
+      expect(firstPanelBox.y - (controlsBox.y + controlsBox.height)).toBeLessThanOrEqual(17);
+      if (info.project.name === 'chromium') {
+        expect(controlsBox.height).toBeLessThan(48);
+        const pause = (await controls.getByRole('button', { name: en ? 'Pause auto-refresh' : '暂停自动刷新', exact: true }).boundingBox())!;
+        const time = (await controls.locator('time').boundingBox())!;
+        expect(time.y).toBeGreaterThanOrEqual(pause.y);
+        expect(time.y + time.height).toBeLessThanOrEqual(pause.y + pause.height);
+      }
       if (path === 'monitor-services') {
         const services = page.locator('[data-slot="monitor-services"]');
         await expect(services.getByRole('heading', { name: en ? 'Database' : '数据库', exact: true })).toBeVisible();

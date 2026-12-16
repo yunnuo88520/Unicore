@@ -84,6 +84,6 @@ message.success(t('已保存')); // success/info/warning/error/loading
 - 图表为独立 SVG/HTML 卡片，支持可关闭的入场/径向弧线动效及减少动态效果；没有通用数值插值能力。不自动请求统计、聚合数据或生成业务样本。现有业务 Recharts widget 不会因新增入口而自动迁移。
 - DataGrid 是客户端固定行高窗口化网格，不提供服务端分页/查询或持久化；删除只发出 `onDeleteRows` 请求，不进入编辑撤销栈。宿主替换数据会使旧编辑历史失效。
 - 日历不提供重复事件引擎或预约服务；Agent/Composer/Search 等组合件不提供模型调用、检索、认证、配额或上传服务。
-- 工作区固定 LTR，只由 WorkspaceLayout 负责壳层占位；Sidebar 组合件不能成为第二套工作区布局。正文页首使用 PageHeader（默认 h1），顶栏标题/面包屑不能替代正文标题。
+- 工作区固定 LTR，只由 WorkspaceLayout 负责壳层占位；Sidebar 组合件不能成为第二套工作区布局。PageHeader 通过 PageTitleTarget 将唯一 h1 放入顶栏，不渲染页面描述和装饰图标；未提供目标时在原位展示完整页头。
 - 组件不负责权限与数据获取，页面层（`@unicore/web-ui`）负责；Platform 与 Standalone 两载体共享 UI，不向 CLI 引入图形依赖。
 - `SelectionActionBar` 只呈现计数、清空和动作描述符，不持有选择状态、不提交业务变更；固定层不进入列表文档流。行选择列、选中记录与 DataTable 接线在 `@unicore/web-ui/data-table`，页面仍需提供权限、确认与 mutation。

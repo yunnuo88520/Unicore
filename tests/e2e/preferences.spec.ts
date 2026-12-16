@@ -89,7 +89,17 @@ test('English administrator pages retain appearance settings while authenticatio
     await page.goto(`${instance.url}/admin/${route}`);
     await expect(page.locator('#main-content h1')).toHaveCount(1);
     await expect(page.locator('#main-content h1')).toBeVisible();
-    await expect(page.locator('.topbar h1')).toHaveCount(0);
+    await expect(page.locator('.topbar h1')).toBeVisible();
+    await expect(page.locator('.topbar nav')).toHaveCount(0);
+    await expect(page.locator('[data-page-header] > p')).toHaveCount(0);
+    if (route === 'site' && info.project.name === 'chromium') {
+      const viewport = page.viewportSize()!;
+      await page.setViewportSize({ width: 2048, height: viewport.height });
+      const title = await page.locator('.topbar h1').boundingBox();
+      const form = await page.locator('[data-shell="form-page"]').boundingBox();
+      expect(title!.x).toBeCloseTo(form!.x, 0);
+      await page.setViewportSize(viewport);
+    }
     await expect(page.locator('[role=status]').filter({hasText:/Loading/})).toHaveCount(0);
     const leftovers = await untranslated(page);
     expect(leftovers, route).toEqual([]);

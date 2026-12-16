@@ -18,13 +18,13 @@ export function OverviewHeader({ description, days, onDays, onRefresh, busy, gen
   description?: string; days?: number; onDays?: (days: 7 | 30 | 90) => void; onRefresh?: () => void; busy?: boolean; generatedAt?: number; actions?: ReactNode; section?: string;
 }) {
   const { t } = useI18n();
-  return <div className="flex flex-col gap-2">
-    <PageHeader as={section ? 'h2' : 'h1'} title={section ?? t('工作台概览')} description={onDays ? <span title={description}>{generatedAt ? t('更新于 {{time}} · 按 UTC 日期统计', { time: timeText(generatedAt) }) : t('按 UTC 日期统计')}</span> : description} actions={<>
+  const status = onDays && <span className="text-sm text-muted" title={description}>{generatedAt ? t('更新于 {{time}} · 按 UTC 日期统计', { time: timeText(generatedAt) }) : t('按 UTC 日期统计')}</span>;
+  return <PageHeader as={section ? 'h2' : 'h1'} title={section ?? t('工作台概览')} description={section && status ? status : description} actions={(onDays || onRefresh || actions) && <>
+      {!section && status}
       {onDays && <SimpleSelect label={t('统计范围')} value={String(days)} onChange={value => onDays(Number(value) as 7 | 30 | 90)} className="w-36" options={[7, 30, 90].map(value => ({ value: String(value), label: t('最近 {{count}} 天', { count: value }) }))} />}
       {onRefresh && <Button variant="secondary" aria-label={t('刷新概览')} disabled={busy} onClick={onRefresh}><RefreshCw size={14} className={busy ? 'animate-spin' : ''} aria-hidden="true" />{t('刷新')}</Button>}
       {actions}
     </>} />
-  </div>;
 }
 
 export function Metric({ label, value, previous, detail, status, icon: Icon, attention = false, decreaseIsGood = false }: {

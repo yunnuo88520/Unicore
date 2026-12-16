@@ -63,11 +63,12 @@ export function ListPageShell<TFeatures extends TableFeatures, TData extends Row
   className,
 }: ListPageShellProps<TFeatures, TData>) {
   useLocale();
-  const toolbarNode = toolbar
-    ? (isToolbarProps(toolbar) ? <DataTableToolbar {...toolbar} /> : toolbar)
-    : null;
+  const standardToolbar = isToolbarProps(toolbar);
+  const toolbarNode = standardToolbar
+    ? <DataTableToolbar {...toolbar} actions={actions ? <>{toolbar.actions}{actions}</> : toolbar.actions} />
+    : toolbar;
   return <PageContainer width={width} gap="md" className={className} data-shell="list-page">
-    <PageHeader title={title} description={description} actions={actions} />
+    <PageHeader title={title} description={description} actions={standardToolbar ? undefined : actions} />
     {beforeTable}
     <div className="flex min-w-0 flex-col gap-4">
       {toolbarNode}

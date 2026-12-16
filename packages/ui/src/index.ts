@@ -6,7 +6,7 @@ export { Badge, badgeVariants, type BadgeProps } from './badge';
 export { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from './card';
 export { StatCard, type StatCardProps } from './stat-card';
 export { EmptyState, type EmptyStateProps } from './empty-state';
-export { PageHeader, type PageHeaderProps } from './page-header';
+export { PageHeader, PageTitleTarget, type PageHeaderProps } from './page-header';
 export {
   PageContainer,
   PageSection,

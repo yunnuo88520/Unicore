@@ -11,7 +11,7 @@ import { WorkspaceLayout } from './workspace-layout';
 import { consoleAccess, consoleHref, consoleRoute, ConsoleView, type ConsoleDefinition } from './console-registry';
 export { defineConsoles, consoleHref, consolePageHref, type ConsoleDefinition, type ConsoleShellProps, type ConsolePageProps, type WorkspaceDestination } from './console-registry';
 export { WorkspaceSwitcher } from './workspace-switcher';
-import { Breadcrumb, BreadcrumbItem, BreadcrumbSeparator, MessageProvider, PageHeader } from '@unicore/ui';
+import { MessageProvider, PageHeader } from '@unicore/ui';
 import { SiteFooter } from './site-footer';
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { RouterProvider, Outlet, Navigate, createBrowserHistory, useRouter, useRouterState, type RouterHistory } from '@tanstack/react-router';
@@ -240,8 +240,6 @@ function WorkspaceShell() {
     }
 
     const administration = data.identity_realm === 'administrator';
-    const settingsLabel = t('基础设置');
-    const PageIcon = routes[page].icon;
     const permitted = canAccess(page, data);
     // Permission denials render as standalone status pages without shell chrome,
     // like the shared error routes. They resolve through the account's landing
@@ -276,7 +274,7 @@ function WorkspaceShell() {
         onNavigationClose={() => setMobileOpen(false)}
         navigationCollapsed={navCollapsed}
         navigation={<SideNavigation page={page} data={data} client={client} onNavigate={() => setMobileOpen(false)} onAbout={() => { setMobileOpen(false); setAbout(true); }} administration={administration} onOpenAccount={() => openAccount('profile')} onOpenPassword={() => setPasswordOpen(true)} refresh={refresh} />}
-        header={<TopBar page={page} data={data} client={client} settingsLabel={settingsLabel} connection={metadata.isSuccess ? 'connected' : metadata.isPending ? 'pending' : 'error'} mobileOpen={mobileOpen} onOpenMobile={() => setMobileOpen(true)} onOpenAccount={() => openAccount('profile')} onOpenPassword={() => setPasswordOpen(true)} refresh={refresh} navToggleVisible={layout !== 'full'} />}
+        header={title => <TopBar title={title} data={data} client={client} connection={metadata.isSuccess ? 'connected' : metadata.isPending ? 'pending' : 'error'} mobileOpen={mobileOpen} onOpenMobile={() => setMobileOpen(true)} onOpenAccount={() => openAccount('profile')} onOpenPassword={() => setPasswordOpen(true)} refresh={refresh} navToggleVisible={layout !== 'full'} />}
         overlays={<>
           {passwordOpen && client.web && <Suspense fallback={null}><PasswordDialog web={client.web} onClose={() => setPasswordOpen(false)} /></Suspense>}
           {about && <About onClose={() => setAbout(false)} />}
@@ -290,7 +288,7 @@ function WorkspaceShell() {
                 action={<Button onClick={() => void metadata.refetch()}><RotateCcw size={15} />{t('重新连接')}</Button>} />
             : enrollment ? <StateCard tone="pending" icon={<ShieldCheck size={24}/>} title={t('正在打开安全设置')} detail={t('实例要求启用双重验证，请先完成安全设置。')}/>
             : <div className="flex min-w-0 flex-col gap-3">
-                {!pageOwnsHeading(page) && <PageHeader icon={<PageIcon size={20} aria-hidden="true" />} title={t(routes[page].label)} description={t(routes[page].description)} />}
+                {!pageOwnsHeading(page) && <PageHeader title={t(routes[page].label)} />}
                 <Outlet />
               </div>}
       </WorkspaceLayout>
@@ -435,8 +433,8 @@ function useMinWidth(px: number) {
   return match;
 }
 
-function TopBar({ page, data, client, settingsLabel, connection, mobileOpen, onOpenMobile, onOpenAccount, onOpenPassword, refresh, navToggleVisible }: {
-  page: Page; data: Bootstrap; client: AppClient; settingsLabel: string; connection: 'connected' | 'pending' | 'error';
+function TopBar({ title, data, client, connection, mobileOpen, onOpenMobile, onOpenAccount, onOpenPassword, refresh, navToggleVisible }: {
+  title: ReactNode; data: Bootstrap; client: AppClient; connection: 'connected' | 'pending' | 'error';
   mobileOpen: boolean; onOpenMobile: () => void; onOpenAccount: () => void; onOpenPassword: () => void; refresh: () => void; navToggleVisible: boolean;
 }) {
   useLocale();
@@ -447,18 +445,14 @@ function TopBar({ page, data, client, settingsLabel, connection, mobileOpen, onO
   const user = data.current_user;
   const profile = useQuery({ queryKey: ['account-profile'], queryFn: () => client.web!.accountProfile(), enabled: data.profile === 'web-platform' && !!user && !!client.web && !data.mfa_enrollment_required, staleTime: 60_000 });
   return <>
-    <div className="flex min-w-0 items-center gap-2 text-[length:var(--font-11)] text-muted max-md:gap-1.5">
-      {(!desktop || !navToggleVisible) && <button className="mobile-menu size-8 items-center justify-center rounded-md text-muted hover:bg-surface-hover hover:text-ink max-md:-ms-1" aria-label={t('打开导航')} aria-expanded={mobileOpen} aria-controls="workspace-navigation" onClick={onOpenMobile}><Menu size={18} /></button>}
+    <div className="flex min-w-0 items-center gap-2 max-md:gap-1.5">
+      {(!desktop || !navToggleVisible) && <button className="mobile-menu size-8 shrink-0 items-center justify-center rounded-md text-muted hover:bg-surface-hover hover:text-ink max-md:-ms-1" aria-label={t('打开导航')} aria-expanded={mobileOpen} aria-controls="workspace-navigation" onClick={onOpenMobile}><Menu size={18} /></button>}
       {desktop && navToggleVisible && navCollapsed && <Tooltip label={t('展开导航')}>
         <button type="button" className="flex size-8 shrink-0 items-center justify-center rounded-md text-muted outline-none hover:bg-surface-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-focus" aria-label={t('展开导航')} aria-expanded="false" aria-controls="workspace-navigation" onClick={() => setPreferences({ navCollapsed: false })}>
           <PanelLeftOpen size={18} aria-hidden="true" />
         </button>
       </Tooltip>}
-      <Breadcrumb>
-        <BreadcrumbItem className="max-w-32 truncate">{data.site_name}</BreadcrumbItem>
-        <BreadcrumbSeparator />
-        <BreadcrumbItem aria-current="page" className="min-w-0 truncate font-medium text-ink">{page === 'site' ? settingsLabel : t(routes[page].label)}</BreadcrumbItem>
-      </Breadcrumb>
+      {title}
     </div>
     <div className="flex shrink-0 items-center gap-2 max-md:gap-1.5">
       <span className="flex items-center gap-1.5 text-[length:var(--font-10)] text-muted max-sm:hidden">

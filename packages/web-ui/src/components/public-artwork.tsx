@@ -5,6 +5,20 @@ import { Check, KeyRound, Mail, ShieldCheck, UserRound, UserRoundPlus } from 'lu
 const symbols = { account: UserRound, register: UserRoundPlus, mail: Mail, recover: KeyRound, secure: ShieldCheck, done: Check };
 export type AccountScene = keyof typeof symbols;
 
+/** The two contour fans scale with the page, including long registration forms. */
+export function AccountBackdrop() {
+  return <div aria-hidden="true" className="account-backdrop pointer-events-none absolute inset-0 -z-10 overflow-hidden">
+    <svg viewBox="0 0 1440 960" preserveAspectRatio="none" className="size-full" fill="none">
+      {Array.from({ length: 29 }, (_, i) => <g key={i} strokeWidth="1">
+        <path className="stroke-accent" strokeOpacity=".18" vectorEffect="non-scaling-stroke"
+          d={`M-40 ${425 + i * 17} C225 ${910 + i * 3} 382 ${692 + i * 12} ${770 + i * 15} 1010`} />
+        <path className="stroke-chart-4" strokeOpacity=".23" vectorEffect="non-scaling-stroke"
+          d={`M${300 + i * 23} -40 C870 ${310 - i * 9} 1230 ${-135 + i * 10} 1480 ${375 + i * 12}`} />
+      </g>)}
+    </svg>
+  </div>;
+}
+
 // All faces share one projection so the stack, windows and connector paths line up.
 function Platform({ x, y, width, active = false }: { x: number; y: number; width: number; active?: boolean }) {
   return <g transform={`translate(${x} ${y}) scale(${width / 200})`} strokeLinejoin="round">

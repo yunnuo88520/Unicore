@@ -6,7 +6,8 @@ import { columnVisibilityFeature, createColumnHelper, createPaginatedRowModel, r
 import { MoreHorizontal, UserPlus } from 'lucide-react';
 import { AppError, type UserListFilters, type Bootstrap, type User, type UserCreate, type UserUpdate, type WebClient } from '@unicore/sdk';
 import { currentLocale, defineMessages, t, useLocale } from '../../i18n';
-import { buildDepartmentTree, departmentEffectiveEnabled, flattenDepartmentTree, invalidateAfter, useDepartmentsQuery, usePostsQuery } from '../../queries';
+import { invalidateAfter, useDepartmentsQuery, usePostsQuery } from '../../queries';
+import { DepartmentSelect } from './department-select';
 import { usePermissions } from '../../permissions';
 import { roleDisplayLabels, roleDisplayLabel } from '../../role-display';
 import { UserAvatar, displayLabel } from '../../user-avatar';
@@ -139,7 +140,7 @@ export function AdminAdministratorsPage({ client, metadata }: PageProps) {
 }
 
 function UserListPanel({ web, metadata, administrators, routeSearch, setRouteSearch }: { web: WebClient; metadata: Bootstrap; administrators: boolean; routeSearch?: Record<string,string>; setRouteSearch?: PageProps['setRouteSearch'] }) {
-  const locale = useLocale();
+  useLocale();
   const message = useMessage();
   const cache = useQueryClient();
   const { can } = usePermissions(metadata);
@@ -213,17 +214,6 @@ function UserListPanel({ web, metadata, administrators, routeSearch, setRouteSea
     () => new Map((departments.data?.items ?? []).map(department => [department.id, department.name])),
     [departments.data],
   );
-  const departmentFilterOptions = useMemo(() => {
-    const tree = buildDepartmentTree(departments.data?.items ?? []);
-    const effective = departmentEffectiveEnabled(tree);
-    return [
-      { value: '', label: t('全部部门') },
-      ...flattenDepartmentTree(tree).map(({ department, depth }) => ({
-        value: department.id,
-        label: `${'\u3000'.repeat(depth)}${department.name}${(effective.get(department.id) ?? department.enabled) ? '' : `（${t('已停用')}）`}`,
-      })),
-    ];
-  }, [departments.data, locale]);
   const posts = usePostsQuery(web, { enabled: canPosts });
   const postNames = useMemo(() => new Map((posts.data?.items ?? []).map(post => [post.id, post.name])), [posts.data]);
   // Keep the opened target until explicit close. Background list refreshes can
@@ -314,8 +304,8 @@ function UserListPanel({ web, metadata, administrators, routeSearch, setRouteSea
         onChange: value => setFilter('search', value),
       },
       filters: !administrators && <>
-        {canDepartments && <SimpleSelect aria-label={t('筛选部门')} className="w-40" value={departmentFilter}
-          onChange={event => setFilter('department_id', event)} options={departmentFilterOptions} />}
+        {canDepartments && <DepartmentSelect label={t('筛选部门')} className="w-40" value={departmentFilter} mode="filter"
+          onChange={id => setFilter('department_id', id)} items={departments.data?.items} emptyLabel={t('全部部门')} />}
         {canDepartments && departmentFilter && <label className="flex items-center gap-2 text-sm"><Checkbox checked={includeDescendants} onChange={checked => setFilter('include_descendants', String(checked))} />{t('包含下级部门')}</label>}
         {roleOptions.data && <SimpleSelect aria-label={t('筛选角色')} className="w-40" value={roleFilter} onChange={value => setFilter('role_id', value)} options={[{ value: '', label: t('全部角色') }, ...(roleOptions.data?.items ?? []).map(role => ({ value: role.id, label: roleDisplayLabel(role) }))]} />}
         <SimpleSelect aria-label={t('筛选状态')} className="w-32" value={statusFilter}
@@ -387,7 +377,7 @@ function UserCreateDialog({ web, kind, role, administrators, departmentsEnabled,
   const adminOptions = useQuery({ queryKey: ['admin-role-options'], queryFn: () => web.adminRoleOptions(), enabled: administrators });
   const userOptions = useQuery({ queryKey: ['role-options'], queryFn: () => web.roleOptions(), enabled: !administrators });
   const options = administrators ? adminOptions : userOptions;
-  const departmentOptions = useDepartmentOptions(web, departmentsEnabled);
+  const departmentOptions = useDepartmentsQuery(web, { enabled: departmentsEnabled });
   const posts = usePostsQuery(web, { enabled: postsEnabled });
   const form = useAppForm<UserCreate>({
     schema: 'UserCreate',
@@ -411,7 +401,8 @@ function UserCreateDialog({ web, kind, role, administrators, departmentsEnabled,
         <AppField name="password" label={t('初始密码')} hint={t('密码至少 12 位。')}><Input required type="password" minLength={12} maxLength={128} autoComplete="new-password" /></AppField>
       </UserFormSection>
       {!administrators && <UserFormSection title={t('组织归属')}>
-        <AppControllerField name="department_id" label={t('部门')}>{field => <SimpleSelect {...field} aria-label={t('部门')} disabled={!departmentsEnabled || departmentOptions.isLoading || departmentOptions.isError} value={String(field.value ?? '')} onChange={field.onChange} options={[{ value: '', label: t('未分配') }, ...departmentOptions.items]} />}</AppControllerField>
+        <AppControllerField name="department_id" label={t('部门')}>{field => <DepartmentSelect {...field} label={t('部门')} value={String(field.value ?? '')}
+          disabled={!departmentsEnabled || departmentOptions.isLoading || departmentOptions.isError} items={departmentOptions.data?.items} emptyLabel={t('未分配')} />}</AppControllerField>
         {(!departmentsEnabled || departmentOptions.isError) && <DirectoryNotice allowed={departmentsEnabled} error={departmentOptions.error} retry={() => void departmentOptions.refetch()} />}
         <AppControllerField name="post_ids" label={t('岗位')}>{({ value, onChange, ...field }) => <UserPostSelect field={field} posts={(posts.data?.items ?? []).filter(post => post.enabled)} value={(value ?? []) as string[]} onChange={onChange} disabled={!postsEnabled} loading={postsEnabled && posts.isLoading} error={postsEnabled ? posts.error : undefined} retry={() => void posts.refetch()} />}</AppControllerField>
         {!postsEnabled && <DirectoryNotice allowed={false} error={null} retry={() => {}} />}
@@ -445,7 +436,7 @@ function UserEditForm({ web, administrators, user, rolesEditable, canCredentials
   const adminOptions = useQuery({ queryKey: ['admin-role-options'], queryFn: () => web.adminRoleOptions(), enabled: administrators && rolesEditable });
   const userOptions = useQuery({ queryKey: ['role-options'], queryFn: () => web.roleOptions(), enabled: !administrators && rolesEditable });
   const options = administrators ? adminOptions : userOptions;
-  const departmentOptions = useDepartmentOptions(web, departmentsEnabled, user.department_id);
+  const departmentOptions = useDepartmentsQuery(web, { enabled: departmentsEnabled });
   const posts = usePostsQuery(web, { enabled: postsEnabled });
   const form = useAppForm<UserUpdate>({
     schema: 'UserUpdate',
@@ -480,10 +471,9 @@ function UserEditForm({ web, administrators, user, rolesEditable, canCredentials
         <AppField name="email" label={t('邮箱')} hint={!credentialsEnabled ? t('修改邮箱需要凭据管理权限；管理权限账号仅超级管理员可修改。') : undefined}><Input type="email" maxLength={254} readOnly={!credentialsEnabled} aria-readonly={!credentialsEnabled} /></AppField>
       </UserFormSection>
       {!administrators && <UserFormSection title={t('组织归属')}>
-        <AppControllerField name="department_id" label={t('部门')}>{field => <SimpleSelect {...field} aria-label={t('部门')} disabled={!departmentsEnabled || departmentOptions.isLoading || departmentOptions.isError} value={String(field.value ?? '')} onChange={field.onChange} options={[
-          { value: '', label: t('未分配') }, ...departmentOptions.items,
-          ...(user.department_id && !departmentOptions.items.some(item => item.value === user.department_id) ? [{ value: user.department_id, label: user.department_name || user.department_id }] : []),
-        ]} />}</AppControllerField>
+        <AppControllerField name="department_id" label={t('部门')}>{field => <DepartmentSelect {...field} label={t('部门')} value={String(field.value ?? '')}
+          disabled={!departmentsEnabled || departmentOptions.isLoading || departmentOptions.isError} items={departmentsEnabled ? departmentOptions.data?.items : undefined}
+          emptyLabel={t('未分配')} fallbackLabel={user.department_name} />}</AppControllerField>
         {(!departmentsEnabled || departmentOptions.isError) && <DirectoryNotice allowed={departmentsEnabled} error={departmentOptions.error} retry={() => void departmentOptions.refetch()} />}
         <AppControllerField name="post_ids" label={t('岗位')}>{({ value, onChange, ...field }) => <UserPostSelect field={field} posts={posts.data?.items ?? []} value={(value ?? []) as string[]} retained={user.post_ids} retainedNames={user.post_names} onChange={onChange} disabled={!postsEnabled || posts.isError} loading={postsEnabled && posts.isLoading} />}</AppControllerField>
         {(!postsEnabled || posts.isError) && <DirectoryNotice allowed={postsEnabled} error={posts.error} retry={() => void posts.refetch()} />}
@@ -549,30 +539,6 @@ function PasswordResetDialog({ web, user, onClose, onSaved }: { web: WebClient; 
       </div>
     </div>}
   </Modal>;
-}
-
-// Indented department options for the user forms; roots keep their plain name
-// and children indent one full-width step per level so the hierarchy reads.
-// Effective disabled departments stay hidden from new assignments. The one
-// already assigned to the edited account stays visible for clearing but cannot
-// be picked again.
-function useDepartmentOptions(web: WebClient, enabled: boolean, currentDepartment = '') {
-  const locale = useLocale();
-  const departments = useDepartmentsQuery(web, { enabled });
-  const items = useMemo(() => {
-    const tree = buildDepartmentTree(departments.data?.items ?? []);
-    const effective = departmentEffectiveEnabled(tree);
-    return flattenDepartmentTree(tree).flatMap(({ department, depth }) => {
-      const departmentEnabled = effective.get(department.id) ?? department.enabled;
-      if (!departmentEnabled && department.id !== currentDepartment) return [];
-      return [{
-        value: department.id,
-        label: `${'\u3000'.repeat(depth)}${department.name}${departmentEnabled ? '' : `（${t('已停用')}）`}`,
-        disabled: !departmentEnabled,
-      }];
-    });
-  }, [departments.data, currentDepartment, locale]);
-  return { items, isLoading: departments.isLoading, isError: departments.isError, error: departments.error, refetch: departments.refetch };
 }
 
 function SpreadsheetDownload({ label, filename, load, menu = false }: { label: string; filename: string; load: () => Promise<Blob>; menu?: boolean }) {

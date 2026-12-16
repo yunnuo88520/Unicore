@@ -1594,6 +1594,10 @@
     &quot;items&quot;
   ],
   &quot;properties&quot;: {
+    &quot;total&quot;: {
+      &quot;type&quot;: &quot;integer&quot;,
+      &quot;minimum&quot;: 0
+    },
     &quot;items&quot;: {
       &quot;type&quot;: &quot;array&quot;,
       &quot;items&quot;: {
@@ -4682,6 +4686,10 @@
     &quot;page_size&quot;
   ],
   &quot;properties&quot;: {
+    &quot;read_count&quot;: {
+      &quot;type&quot;: &quot;integer&quot;,
+      &quot;minimum&quot;: 0
+    },
     &quot;items&quot;: {
       &quot;type&quot;: &quot;array&quot;,
       &quot;items&quot;: {
@@ -4860,6 +4868,14 @@
       },
       &quot;maxItems&quot;: 32,
       &quot;description&quot;: &quot;Server-owned event catalog. Supplied values are ignored on write.&quot;
+    },
+    &quot;mail_ready&quot;: {
+      &quot;type&quot;: &quot;boolean&quot;,
+      &quot;description&quot;: &quot;Server-only SMTP readiness, never persisted.&quot;
+    },
+    &quot;admin_email_ready&quot;: {
+      &quot;type&quot;: &quot;boolean&quot;,
+      &quot;description&quot;: &quot;Valid site administrator mailbox configured.&quot;
     }
   }
 }</pre></details><details id="schema-NotifyPreview"><summary>NotifyPreview</summary><pre>{
@@ -4870,6 +4886,12 @@
     &quot;body&quot;
   ],
   &quot;properties&quot;: {
+    &quot;email_subject&quot;: {
+      &quot;type&quot;: &quot;string&quot;
+    },
+    &quot;email_html&quot;: {
+      &quot;type&quot;: &quot;string&quot;
+    },
     &quot;title&quot;: {
       &quot;type&quot;: &quot;string&quot;,
       &quot;maxLength&quot;: 512
@@ -7375,6 +7397,9 @@
     &quot;variables&quot;
   ],
   &quot;properties&quot;: {
+    &quot;default_template&quot;: {
+      &quot;$ref&quot;: &quot;#/components/schemas/NotifyTemplate&quot;
+    },
     &quot;id&quot;: {
       &quot;type&quot;: &quot;string&quot;,
       &quot;maxLength&quot;: 40

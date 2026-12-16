@@ -50,6 +50,17 @@ export function buildDepartmentTree(items: readonly Department[]): DepartmentNod
   return roots;
 }
 
+/** Keep matching departments and their ancestors so the path stays readable. */
+export function filterDepartmentTree(nodes: readonly DepartmentNode[], query: string): DepartmentNode[] {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return [...nodes];
+  return nodes.flatMap(node => {
+    const children = filterDepartmentTree(node.children, needle);
+    const matches = node.name.toLowerCase().includes(needle) || node.code.toLowerCase().includes(needle);
+    return matches || children.length ? [{ ...node, children }] : [];
+  });
+}
+
 /** Depth-first flatten of the ordered tree, for indented selects and lookups. */
 export function flattenDepartmentTree(nodes: readonly DepartmentNode[], depth = 0): { department: Department; depth: number }[] {
   return nodes.flatMap(node => [{ department: node, depth }, ...flattenDepartmentTree(node.children, depth + 1)]);

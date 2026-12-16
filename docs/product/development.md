@@ -142,6 +142,8 @@ make build-web build-cli
 
 ## 扩展概览
 
+需要优先展示的业务组件在注册时指定 `placement: 'primary'`，放在概览标题下、公告或管理统计前。省略该字段或指定 `placement: 'footer'` 则显示在末尾。无可用内容时让 `render` 返回 `null`，不保留空卡片。
+
 框架提供按管理、个人及本地上下文区分的概览外壳和共享可视化。管理页在 `pages/admin/overview.tsx` 单独装配，通用个人/本地入口在 `pages/overview.tsx`，共享 KPI、趋势、面板和表面规范位于 `components/overview/`。
 
 接入自己的业务时，通过 `DashboardWidgetRegistry` 注册唯一 id 的 widget，并将 registry 传入对应的 `Workspace` 或 `AdminWorkspace`。widget 在组件内经 AppClient/Query 读取真实数据，自行依据形态、工作台和授权判断呈现；服务端独立鉴权。完整业务工作台也可使用前述独立控制台扩展。不要用运行正常常量、样例指标或重复活动图填补生产空态；新增指标先确定主体、时间口径和数据源，按各工作台职责组织内容。

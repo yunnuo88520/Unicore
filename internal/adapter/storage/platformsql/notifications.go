@@ -10,6 +10,7 @@ import (
 	"github.com/yunnuo/unicore/internal/audit"
 	"github.com/yunnuo/unicore/internal/contracts"
 	"github.com/yunnuo/unicore/internal/mailer"
+	"github.com/yunnuo/unicore/internal/notify"
 	"github.com/yunnuo/unicore/internal/platform"
 	"github.com/yunnuo/unicore/internal/settings"
 	"strings"
@@ -132,6 +133,22 @@ func (r *Repository) queueEvent(ctx context.Context, tx sqlstore.Runner, kind, s
 	m, _ := audit.From(ctx)
 	now := int(time.Now().Unix())
 	return r.persistNotificationEvent(ctx, tx, values, mailer.Event{Kind: kind, Username: user.Username, Email: user.Email, IP: m.IP, Detail: detail, Administrator: platform.HasManagementAccess(user), At: now})
+}
+
+// QueueModuleEvent resolves the actual account even when external routing is off.
+func (r *Repository) QueueModuleEvent(ctx context.Context, tx *sql.Tx, event notify.Event) error {
+	user, err := r.user(ctx, tx, event.RecipientID)
+	if err != nil {
+		return err
+	}
+	if user.Status != "active" || user.ID != event.RecipientID {
+		return notify.ErrInvalidEvent
+	}
+	return r.QueueNotificationEvent(ctx, tx, mailer.Event{
+		Kind: event.Kind, Username: user.Username, Email: user.Email,
+		Administrator: platform.HasManagementAccess(user), At: int(time.Now().Unix()),
+		Detail: event.Detail, Vars: event.Vars,
+	})
 }
 
 // QueueNotificationEvent uses the caller's business transaction. It never commits

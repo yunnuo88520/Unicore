@@ -7,14 +7,16 @@ import { Link, Navigate, useRouter, useRouterState } from '@tanstack/react-route
 import { ArrowRight, Building2, Check, CheckCircle2, KeyRound, Mail, MailWarning, MailX, UserRoundX } from 'lucide-react';
 import { AppError, validate, type EmailChallenge, type WebClient } from '@unicore/sdk';
 import { useRouteSearch, useSessionNotice, type PageProps } from '../router';
+import { workspaceHomePath } from '../shell-tools';
 import { AccountArtwork, type AccountScene } from '../components/public-artwork';
 import { BrandLockup } from '../brand';
-import { ClientControls } from '../client-controls';
+import { LanguageControl } from '../client-controls';
 import { HumanCheck, type HumanCheckProvider } from '../human-check';
 import { Alert, Button, Input, buttonVariants } from '@unicore/ui';
 import { AppField, AppForm, useAppForm } from '@unicore/form';
 import { AppOTPField } from '@unicore/form/fields';
 import { cn } from '@unicore/ui/cn';
+import './auth.css';
 
 type Mode = 'login' | 'email' | 'register' | 'forgot' | 'resend';
 type AuthValues = { username: string; email: string; phone: string; password: string; confirm_password: string; code: string; captcha_answer: string };
@@ -41,16 +43,17 @@ function modeForPath(pathname: string): Mode {
 }
 
 function authHomeHref(metadata: PageProps['metadata']): string | undefined {
-  return metadata.identity_realm !== 'administrator' && metadata.home_enabled ? '/home' : undefined;
+  return metadata.identity_realm !== 'administrator' && metadata.home_enabled ? '/' : undefined;
 }
 
 export function LoginPage({ client, metadata, refresh }: PageProps) {
   const notice = useSessionNotice();
   if (!client.web) return null;
   const homeHref = authHomeHref(metadata);
+  const administrator = metadata.identity_realm === 'administrator';
   if (metadata.mfa_pending) return <MFAFlow web={client.web} siteName={metadata.site_name} homeHref={homeHref} onDone={refresh} />;
-  if (metadata.current_user) return <Navigate to="/" replace />;
-  return <AuthFlow web={client.web} siteName={metadata.site_name} homeHref={homeHref} administrator={metadata.identity_realm === 'administrator'} notice={notice} onDone={refresh} />;
+  if (metadata.current_user) return <Navigate to={administrator ? '/' : (workspaceHomePath(metadata) || '/workspace')} replace />;
+  return <AuthFlow web={client.web} siteName={metadata.site_name} homeHref={homeHref} administrator={administrator} notice={notice} onDone={refresh} />;
 }
 
 export function VerifyEmailPage({ client, metadata, refresh }: PageProps) {
@@ -73,17 +76,17 @@ function AuthLink({ children, to, onNavigate, disabled = false, secondary = fals
 function AuthLayout({ siteName, homeHref, scene, caption, steps, current = 0, children }: {
   siteName: string; homeHref?: string; scene: AccountScene; caption: string; steps?: string[]; current?: number; children: ReactNode;
 }) {
-  return <main className="relative flex w-full min-w-0 flex-col gap-7 md:gap-0 md:overflow-hidden md:rounded-3xl md:border md:border-line md:bg-surface/50 md:shadow-card">
+  return <main className="account-panel relative m-auto flex w-full min-w-0 max-w-lg flex-col gap-7 rounded-3xl border border-line bg-surface px-4 py-6 sm:px-8 md:max-w-[min(66rem,88vw)] md:gap-0 md:overflow-hidden md:p-0">
     <header className="flex min-w-0 items-center justify-between gap-4 md:absolute md:inset-x-0 md:top-0 md:z-20 md:px-6 md:py-4">
       <div className="flow-brand min-w-0 text-xl font-medium text-ink">
         {homeHref
           ? <a href={homeHref} aria-label={siteName} className="block rounded-lg focus-visible:ring-2 focus-visible:ring-focus"><BrandLockup name={siteName} size={32} /></a>
           : <BrandLockup name={siteName} size={32} />}
       </div>
-      <ClientControls />
+      <LanguageControl />
     </header>
     <div className="grid min-w-0 items-stretch gap-6 md:min-h-[min(48rem,66dvh)] md:grid-cols-[40%_minmax(0,1fr)] md:gap-0">
-      <aside className={cn('min-w-0 flex-col justify-center gap-5 md:flex md:bg-primary-soft/70 md:pb-8 md:pt-24', !steps && 'hidden')}>
+      <aside className={cn('account-scene min-w-0 flex-col justify-center gap-5 md:flex md:pb-8 md:pt-24', !steps && 'hidden')}>
         <div className="hidden md:block"><AccountArtwork scene={scene} /></div>
         {steps ? <ol aria-label={caption} className="flex flex-wrap items-center gap-x-4 gap-y-2 md:flex-col md:items-start md:gap-4 md:self-center">
           {steps.map((label, index) => <li key={label} aria-current={index === current ? 'step' : undefined}
@@ -96,7 +99,7 @@ function AuthLayout({ siteName, homeHref, scene, caption, steps, current = 0, ch
         </ol> : caption ? <p className="text-center text-base font-medium text-muted">{caption}</p> : null}
       </aside>
       <div className="flex min-w-0 flex-col justify-center md:px-8 md:pb-8 md:pt-24 lg:px-12 lg:pb-10 lg:pt-24">
-        <div className="mx-auto flex w-full min-w-0 max-w-[26rem] flex-col">
+        <div className="mx-auto flex w-full min-w-0 max-w-[26rem] flex-col md:max-w-[22.5rem]">
           {children}
         </div>
       </div>
@@ -229,7 +232,7 @@ function AuthFlow({ administrator = false, web, siteName, homeHref, onDone, noti
         onDone();
         // The OAuth consent wall renders at /authorize: refresh lifts it in
         // place instead of navigating away and dropping the request parameters.
-        if (location.pathname !== '/authorize') void router.navigate({ to: '/' });
+        if (location.pathname !== '/authorize') void router.navigate({ to: administrator ? '/' : '/workspace' });
         return;
       }
       if (result) acceptChallenge(result);
@@ -427,7 +430,8 @@ function EnterpriseLoginBlock({ web }: { web: WebClient }) {
   useLocale();
   const search = useRouteSearch<{ oidc: string }>();
   const result = search.oidc === 'failed' ? t('企业身份验证未完成或已过期，请重新发起。你仍可使用本地账号登录。')
-    : search.oidc === 'link_required' ? t('请先使用本地账号登录，再到「账号资料」绑定企业账号；新用户请联系管理员。') : '';
+    : search.oidc === 'link_required' ? t('请先使用本地账号登录，再到「账号资料」绑定企业账号；新用户请联系管理员。')
+    : search.oidc === 'forbidden' ? t('此账号没有管理工作台访问权限，请从用户入口登录。') : '';
   const query = useQuery({ queryKey: ['oidc-public'], queryFn: () => web.oidcInfo() });
   const start = useMutation({ mutationFn: () => web.oidcStart(), onSuccess: data => window.location.assign(data.authorization_url) });
   return <div className="mt-4 flex flex-col gap-2">

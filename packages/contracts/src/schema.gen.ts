@@ -413,6 +413,7 @@ export interface MailJob {
 }
 
 export interface MailJobList {
+  total?: number;
   items: Array<MailJob>;
 }
 
@@ -1172,6 +1173,7 @@ export interface AnnouncementReader {
 }
 
 export interface AnnouncementReadStatus {
+  read_count?: number;
   items: Array<AnnouncementReader>;
   total: number;
   page: number;
@@ -1215,9 +1217,13 @@ export interface NotifyConfiguration {
   templates: Array<NotifyTemplate>;
   section?: "channels" | "templates" | "system";
   catalog?: Array<NotifyEvent>;
+  mail_ready?: boolean;
+  admin_email_ready?: boolean;
 }
 
 export interface NotifyPreview {
+  email_subject?: string;
+  email_html?: string;
   title: string;
   body: string;
 }
@@ -1876,6 +1882,7 @@ export interface NotifyVariable {
 }
 
 export interface NotifyEvent {
+  default_template?: NotifyTemplate;
   id: string;
   label: string;
   label_en: string;

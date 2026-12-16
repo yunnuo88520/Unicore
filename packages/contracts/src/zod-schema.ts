@@ -82,17 +82,19 @@ function stringSchema(schema: Schema, required: boolean): z.ZodType {
 }
 
 function integerSchema(schema: Schema, required: boolean): z.ZodType {
-  const base = z.number({ error: requiredError(required, '应为整数') }).int('应为整数');
-  if (schema.minimum !== undefined) base.min(schema.minimum, '数值低于最小值');
-  if (schema.maximum !== undefined) base.max(schema.maximum, '数值超过最大值');
+  // Zod 4's .min()/.max()/.refine() are immutable: they return a new schema, so each
+  // result must be kept — dropping one silently loses that constraint (issue #159).
+  let base = z.number({ error: requiredError(required, '应为整数') }).int('应为整数');
+  if (schema.minimum !== undefined) base = base.min(schema.minimum, '数值低于最小值');
+  if (schema.maximum !== undefined) base = base.max(schema.maximum, '数值超过最大值');
   return base.refine(Number.isSafeInteger, '应为整数');
 }
 
 function arraySchema(schema: Schema, required: boolean): z.ZodType {
-  const base = z.array(schema.items ? adapt(schema.items, false) : z.unknown(), { error: requiredError(required, '应为列表') });
-  if (schema.minItems !== undefined) base.min(schema.minItems, '列表项目不足');
-  if (schema.maxItems !== undefined) base.max(schema.maxItems, '列表项目过多');
-  if (schema.uniqueItems) base.refine(items => new Set(items.map(item => JSON.stringify(item))).size === items.length, '列表项目不能重复');
+  let base = z.array(schema.items ? adapt(schema.items, false) : z.unknown(), { error: requiredError(required, '应为列表') });
+  if (schema.minItems !== undefined) base = base.min(schema.minItems, '列表项目不足');
+  if (schema.maxItems !== undefined) base = base.max(schema.maxItems, '列表项目过多');
+  if (schema.uniqueItems) return base.refine(items => new Set(items.map(item => JSON.stringify(item))).size === items.length, '列表项目不能重复');
   return base;
 }
 

@@ -21,7 +21,10 @@ export type NavigationConfig = Pick<MenuList, 'version' | 'sections' | 'nodes'>;
 export function isLinkEntry(entry: NavEntry): entry is NavEntry & { url: string } { return entry.type === 'link' && !!entry.url; }
 // The consent page is a standalone flow destination, never a menu entry.
 export function isRegisteredPage(id: string | undefined): id is Page { return !!id && id !== 'not-found' && id !== 'authorize' && Object.hasOwn(routes, id); }
-export function routePath(id: Page): string { return id === 'overview' ? '/' : `/${id}`; }
+export function routePath(id: Page, data?: Pick<Bootstrap, 'profile' | 'identity_realm'>): string {
+  if (id === 'overview') return data?.profile === 'web-platform' && data.identity_realm !== 'administrator' ? '/workspace' : '/';
+  return `/${id}`;
+}
 export function registeredPath(url: string): Page | undefined {
   try {
     if (!url.startsWith('/') || url.startsWith('//')) return undefined;

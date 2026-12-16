@@ -78,15 +78,17 @@ func renderContent(site, copyright, title, intro, action, notice, code, category
 	if err := emailTemplate.Execute(&body, data); err != nil {
 		panic(err)
 	}
-	text := site + " · " + title + "\n\n" + intro + "\n"
+	subject := site + " · " + title
+	text := subject + "\n\n" + intro + "\n"
 	if code != "" {
 		text += "\n验证码：" + code + "\n10 分钟内有效，仅限本次" + action + "使用。请勿向他人透露。\n"
 	}
 	if len(custom) > 0 {
-		text = site + " · " + title + "\n\n" + custom[1] + "\n"
+		subject = title
+		text = subject + "\n\n" + custom[1] + "\n"
 	}
 	text += "\n" + notice + "\n" + site + " · " + copyright
-	return Message{To: recipient, FromName: site, Subject: site + " · " + title, Body: text, HTML: body.String(), Logo: append([]byte(nil), image...)}
+	return Message{To: recipient, FromName: site, Subject: subject, Body: text, HTML: body.String(), Logo: append([]byte(nil), image...)}
 }
 func Previews(site, copyright string, logos ...[]byte) contracts.MailTemplateList {
 	result := contracts.MailTemplateList{Items: []contracts.MailTemplate{}}

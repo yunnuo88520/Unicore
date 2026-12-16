@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Unicore platform foundation API",
-    "version": "0.2.3",
+    "version": "0.2.4",
     "description": "Unified accounts with multiple roles and independent API grants. Browser clients use a shared session Cookie plus CSRF; native/API clients may use JWT access tokens or scoped personal Bearer tokens. Credential-management endpoints require a browser session.",
     "contact": {
       "name": "yunnuo",
@@ -3333,6 +3333,58 @@
     "/api/v1/admin/mail/jobs": {
       "get": {
         "operationId": "mailJobs",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000,
+              "default": 1
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 30
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "sending",
+                "sent",
+                "dead",
+                "cancelled"
+              ]
+            }
+          },
+          {
+            "name": "channel",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "email",
+                "wecom",
+                "webhook"
+              ]
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Success",
@@ -3363,7 +3415,7 @@
             "BearerToken": []
           }
         ],
-        "x-permission": "settings:read; administrator only",
+        "x-permission": "logs:read; administrator only",
         "x-unicore": {
           "profiles": [
             "web-platform"
@@ -3376,10 +3428,9 @@
           "superAdmin": false,
           "csrf": false,
           "identityRealm": "administrator",
-          "uiPage": "mail"
+          "uiPage": "logs"
         },
-        "summary": "mailJobs",
-        "parameters": []
+        "summary": "mailJobs"
       }
     },
     "/api/v1/account/password": {
@@ -12167,6 +12218,32 @@
         "summary": "inbox",
         "parameters": [
           {
+            "name": "messages_only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "Exclude announcement copies before counting and pagination."
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "unread_only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "page",
             "in": "query",
             "required": false,
@@ -18880,6 +18957,10 @@
           "items"
         ],
         "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
           "items": {
             "type": "array",
             "items": {
@@ -22072,6 +22153,10 @@
           "page_size"
         ],
         "properties": {
+          "read_count": {
+            "type": "integer",
+            "minimum": 0
+          },
           "items": {
             "type": "array",
             "items": {
@@ -22254,6 +22339,14 @@
             },
             "maxItems": 32,
             "description": "Server-owned event catalog. Supplied values are ignored on write."
+          },
+          "mail_ready": {
+            "type": "boolean",
+            "description": "Server-only SMTP readiness, never persisted."
+          },
+          "admin_email_ready": {
+            "type": "boolean",
+            "description": "Valid site administrator mailbox configured."
           }
         }
       },
@@ -22265,6 +22358,12 @@
           "body"
         ],
         "properties": {
+          "email_subject": {
+            "type": "string"
+          },
+          "email_html": {
+            "type": "string"
+          },
           "title": {
             "type": "string",
             "maxLength": 512
@@ -24852,6 +24951,9 @@
           "variables"
         ],
         "properties": {
+          "default_template": {
+            "$ref": "#/components/schemas/NotifyTemplate"
+          },
           "id": {
             "type": "string",
             "maxLength": 40

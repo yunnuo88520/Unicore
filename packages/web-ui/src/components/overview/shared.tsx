@@ -1,12 +1,12 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Quiet, accessible overview building blocks shared across product contexts.
-import { useId, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { ArrowDownRight, ArrowRight, ArrowUpRight, Minus, RefreshCw, type LucideIcon } from 'lucide-react';
-import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Badge, Button, Card, EmptyState, PageHeader, SimpleSelect, Skeleton, StatCard } from '@unicore/ui';
 import { currentLocale, useI18n } from '../../i18n';
-import { canAccess, routes, type Page } from '../../routes';
+import { buildNavigation, flattenNavigation, routePath } from '../../navigation';
 import type { PageProps } from '../../router';
 
 export const numberText = (value: number) => value.toLocaleString(currentLocale());
@@ -14,21 +14,20 @@ export const timeText = (seconds: number) => new Date(seconds * 1000).toLocaleSt
 export const dayText = (value: string) => new Date(`${value}T00:00:00Z`).toLocaleDateString(currentLocale(), { month: 'short', day: 'numeric', timeZone: 'UTC' });
 export const overviewCardClass = 'rounded-xl border-overview-line/80 shadow-overview';
 
-export function OverviewHeader({ description, days, onDays, onRefresh, busy, generatedAt, actions }: {
-  description: string; days?: number; onDays?: (days: 7 | 30 | 90) => void; onRefresh?: () => void; busy?: boolean; generatedAt?: number; actions?: ReactNode;
+export function OverviewHeader({ description, days, onDays, onRefresh, busy, generatedAt, actions, section }: {
+  description?: string; days?: number; onDays?: (days: 7 | 30 | 90) => void; onRefresh?: () => void; busy?: boolean; generatedAt?: number; actions?: ReactNode; section?: string;
 }) {
   const { t } = useI18n();
   return <div className="flex flex-col gap-2">
-    <PageHeader title={t('工作台概览')} description={description} actions={<>
+    <PageHeader as={section ? 'h2' : 'h1'} title={section ?? t('工作台概览')} description={onDays ? <span title={description}>{generatedAt ? t('更新于 {{time}} · 按 UTC 日期统计', { time: timeText(generatedAt) }) : t('按 UTC 日期统计')}</span> : description} actions={<>
       {onDays && <SimpleSelect label={t('统计范围')} value={String(days)} onChange={value => onDays(Number(value) as 7 | 30 | 90)} className="w-36" options={[7, 30, 90].map(value => ({ value: String(value), label: t('最近 {{count}} 天', { count: value }) }))} />}
       {onRefresh && <Button variant="secondary" aria-label={t('刷新概览')} disabled={busy} onClick={onRefresh}><RefreshCw size={14} className={busy ? 'animate-spin' : ''} aria-hidden="true" />{t('刷新')}</Button>}
       {actions}
     </>} />
-    {onDays && <p className="min-h-4 text-xs tabular-nums text-muted">{generatedAt ? t('更新于 {{time}} · 按 UTC 日期统计', { time: timeText(generatedAt) }) : t('按 UTC 日期统计')}</p>}
   </div>;
 }
 
-export function Metric({ label, value, previous, detail, status, icon, attention = false, decreaseIsGood = false }: {
+export function Metric({ label, value, previous, detail, status, icon: Icon, attention = false, decreaseIsGood = false }: {
   label: string; value: number; previous?: number; detail?: string; status?: ReactNode; icon: LucideIcon; attention?: boolean; decreaseIsGood?: boolean;
 }) {
   const { t } = useI18n();
@@ -36,20 +35,21 @@ export function Metric({ label, value, previous, detail, status, icon, attention
   const Arrow = change > 0 ? ArrowUpRight : change < 0 ? ArrowDownRight : Minus;
   const tone = decreaseIsGood && change !== 0 ? change > 0 ? 'bg-warning-soft text-warning' : 'bg-success-soft text-success' : 'bg-surface-hover text-muted';
   // Counts measure activity, not success. A zero baseline never yields a percentage.
-  const delta = previous === 0 && change > 0 ? t('新增 {{count}}', { count: numberText(value) }) : change === 0 ? t('持平')
-    : `${change > 0 ? '+' : '−'}${(Math.abs(change) / previous! * 100).toLocaleString(currentLocale(), { maximumFractionDigits: 1 })}%`;
+  const delta = change === 0 ? t('持平') : !previous ? t('上期为 0')
+    : `${change > 0 ? '+' : '−'}${(Math.abs(change) / previous * 100).toLocaleString(currentLocale(), { maximumFractionDigits: 1 })}%`;
   const comparison = previous === undefined ? detail : <span className="flex flex-wrap items-center gap-1.5">
     <span className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 tabular-nums ${tone}`}><Arrow size={12} aria-hidden="true" />{delta}</span>
-    <span>{previous === 0 && change > 0 ? t('上期为 0') : t('较上期')}</span>
+    {(previous !== 0 || change === 0) && <span>{t('较上期')}</span>}
   </span>;
-  return <StatCard variant="outlined" icon={icon} className={`overview-stat relative min-h-36 min-w-0 ${overviewCardClass} [&>span]:absolute [&>span]:end-5 [&>span]:top-5 [&>span]:bg-primary/8 [&>span]:text-primary [&>div]:w-full [&>div>p]:min-h-8 [&>div>p]:pe-10 [&_strong]:mt-2 [&_strong]:text-3xl [&_strong]:tabular-nums [&_small]:mt-3 [&_small]:overflow-visible [&_small]:whitespace-normal [&_small]:text-muted ${attention ? 'before:absolute before:inset-y-4 before:start-0 before:w-[3px] before:rounded-e-full before:bg-warning' : ''}`}
-    label={<span className="flex flex-wrap items-center gap-2">{label}{status}</span>} value={<span title={numberText(value)}>{numberText(value)}</span>} detail={comparison} />;
+  return <StatCard variant="outlined" className={`overview-stat min-w-0 p-4 ${overviewCardClass} [&>div]:w-full [&_strong]:mt-3 [&_strong]:text-3xl [&_strong]:tabular-nums [&_small]:mt-2 [&_small]:overflow-visible [&_small]:whitespace-normal [&_small]:text-muted ${attention ? 'border-warning-line bg-warning-soft/40' : ''}`}
+    label={<span className="flex flex-wrap items-center gap-2 text-sm font-medium text-ink"><Icon size={17} className={attention ? 'shrink-0 text-warning' : 'shrink-0 text-accent'} aria-hidden="true" />{label}{status}</span>}
+    value={<span title={numberText(value)}>{numberText(value)}</span>} detail={comparison} />;
 }
 
 export function Panel({ title, hint, children, className = '', action }: { title: string; hint?: string; children: ReactNode; className?: string; action?: ReactNode }) {
   return <Card variant="outlined" className={`min-w-0 ${overviewCardClass} ${className}`}>
     <div className="flex items-start justify-between gap-3 px-5 pt-5">
-      <div className="min-w-0"><h2 className="text-sm font-semibold text-ink">{title}</h2>{hint && <p className="mt-1 text-xs leading-relaxed text-muted">{hint}</p>}</div>{action}
+      <div className="min-w-0"><h2 className="text-md font-semibold text-ink">{title}</h2>{hint && <p className="mt-1 text-xs leading-relaxed text-muted">{hint}</p>}</div>{action}
     </div>{children}
   </Card>;
 }
@@ -77,24 +77,22 @@ export function OverviewError({ retry }: { retry: () => void }) {
 type TrendRow = { date: string; primary: number; secondary: number };
 export function Trend({ data, primary, secondary, title, hint }: { data: TrendRow[]; primary: string; secondary: string; title: string; hint: string }) {
   const { t } = useI18n();
-  const fillId = useId();
-  const total = data.reduce((sum, row) => sum + row.primary + row.secondary, 0);
+  const total = data.reduce((sum, row) => sum + row.primary, 0);
   return <Panel title={title} hint={hint} className="lg:col-span-8">
     <div className="flex flex-wrap gap-5 px-5 pt-4 text-xs text-muted" aria-hidden="true">
-      <span className="inline-flex items-center gap-2"><span className="h-0.5 w-5 bg-primary" />{primary}</span>
-      <span className="inline-flex items-center gap-2"><span className="w-5 border-t-2 border-dashed border-muted" />{secondary}</span>
+      <span className="inline-flex items-center gap-2"><span className="size-2.5 rounded-sm bg-primary" />{primary}</span>
+      <span className="inline-flex items-center gap-2"><span className="h-0.5 w-4 bg-warning" />{secondary}</span>
     </div>
     {total === 0 ? <div className="flex h-64 items-center justify-center p-5"><EmptyState title={t('本期暂无活动')} description={t('新的活动会在这里形成趋势。')} /></div> : <>
       <div className="h-64 min-w-0 px-2 pb-2 pt-4" role="img" aria-label={t('{{primary}}与{{secondary}}的每日趋势', { primary, secondary })}>
         <ResponsiveContainer width="100%" height="100%" minWidth={0}>
           <ComposedChart data={data} margin={{ top: 8, right: 20, bottom: 4, left: -12 }} accessibilityLayer>
-            <defs><linearGradient id={fillId} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--primary)" stopOpacity={0.12} /><stop offset="100%" stopColor="var(--primary)" stopOpacity={0} /></linearGradient></defs>
             <CartesianGrid vertical={false} stroke="var(--overview-border)" strokeOpacity={0.6} strokeDasharray="3 4" />
-            <XAxis dataKey="date" tickFormatter={dayText} padding={{ left: 8, right: 16 }} minTickGap={40} axisLine={false} tickLine={false} tick={{ fill: 'var(--muted)', fontSize: 11 }} />
+            <XAxis dataKey="date" tickFormatter={dayText} minTickGap={20} axisLine={false} tickLine={false} tick={{ fill: 'var(--muted)', fontSize: 11 }} />
             <YAxis allowDecimals={false} axisLine={false} tickLine={false} tick={{ fill: 'var(--muted)', fontSize: 11 }} width={50} />
             <Tooltip labelFormatter={value => dayText(String(value))} contentStyle={{ background: 'var(--surface)', border: '1px solid var(--overview-border)', boxShadow: 'var(--elevation-overview)', borderRadius: 12, color: 'var(--text)', fontSize: 12, fontVariantNumeric: 'tabular-nums' }} />
-            <Area name={primary} type="monotone" dataKey="primary" stroke="var(--primary)" fill={`url(#${fillId})`} strokeWidth={2} dot={false} activeDot={{ r: 4, stroke: 'var(--surface)', strokeWidth: 2 }} isAnimationActive={false} />
-            <Line name={secondary} type="monotone" dataKey="secondary" stroke="var(--muted)" strokeWidth={1.5} strokeDasharray="4 4" dot={false} isAnimationActive={false} />
+            <Bar name={primary} dataKey="primary" fill="var(--primary)" fillOpacity={0.85} maxBarSize={36} radius={[5, 5, 0, 0]} isAnimationActive={false} />
+            <Line name={secondary} type="linear" dataKey="secondary" stroke="var(--warning)" strokeWidth={2} dot={data.length <= 7 ? { r: 3, fill: 'var(--surface)' } : false} isAnimationActive={false} />
           </ComposedChart>
         </ResponsiveContainer>
       </div>
@@ -105,20 +103,25 @@ export function Trend({ data, primary, secondary, title, hint }: { data: TrendRo
   </Panel>;
 }
 
-export function Extensions({ registry, metadata }: Pick<PageProps, 'registry' | 'metadata'>) {
-  return <>{registry.entries().map(widget => { const content = widget.render(metadata); return content ? <Card key={widget.id} variant="outlined" className={`dashboard-widget ${overviewCardClass}`}>{content}</Card> : null; })}</>;
+export function Extensions({ registry, metadata, placement = 'footer' }: Pick<PageProps, 'registry' | 'metadata'> & { placement?: 'primary' | 'footer' }) {
+  return <>{registry.entries().filter(widget => (widget.placement ?? 'footer') === placement).map(widget => { const content = widget.render(metadata); return content ? <Card key={widget.id} variant="outlined" className={`dashboard-widget ${overviewCardClass}`}>{content}</Card> : null; })}</>;
 }
 
 export function EntryOverview({ metadata, administrator }: Pick<PageProps, 'metadata'> & { administrator?: boolean }) {
   const { t } = useI18n();
-  const pages: Page[] = administrator ? ['users', 'roles', 'announcements', 'logs', 'site', 'tasks'] : ['monitor'];
-  const allowed = pages.filter(page => canAccess(page, metadata));
-  return <Panel title={administrator ? t('管理工作台') : metadata.profile === 'web-platform' ? t('我的工作台') : t('本地工作台')}
-    hint={administrator ? t('从已授权的入口开始处理管理工作。全站统计仅向超级管理员开放。') : t('当前没有可展示的数据概览，可从已开放的功能开始工作。')}>
-    <div className="grid gap-3 p-5 sm:grid-cols-2 lg:grid-cols-3">{allowed.map(page => { const route = routes[page]; const Icon = route.icon; return <Link key={page} to={`/${page}`} className="flex min-w-0 items-start gap-3 rounded-lg border border-line p-4 transition-colors hover:bg-surface-hover">
-      <Icon size={18} className="mt-0.5 shrink-0 text-muted" aria-hidden="true" /><div className="min-w-0"><h3 className="text-sm font-medium text-ink">{t(route.label)}</h3><p className="mt-1 text-xs leading-relaxed text-muted">{t(route.description)}</p></div><ArrowRight size={14} className="ms-auto shrink-0 text-subtle" aria-hidden="true" />
-    </Link>; })}</div>
-    {!allowed.length && <p className="px-5 pb-5 text-sm text-muted">{administrator ? t('尚未分配管理页面，请联系权限管理员。') : t('暂无可用的业务模块。')}</p>}
-  </Panel>;
+  const entries = buildNavigation(metadata).sections.flatMap(section => flattenNavigation(section.entries))
+    .map(({ node }) => node).filter(node => node.type !== 'directory' && node.routeId !== 'overview' && node.url !== '/' && node.url !== '/workspace');
+  return <section className="min-w-0">
+    <h2 className="text-md font-semibold text-ink">{administrator ? t('管理工作台') : metadata.profile === 'web-platform' ? t('我的工作台') : t('本地工作台')}</h2>
+    {administrator && <p className="mt-1 text-sm text-muted">{t('从已授权的入口开始处理管理工作。全站统计仅向超级管理员开放。')}</p>}
+    <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">{entries.map(node => {
+      const Icon = node.icon;
+      const to = node.routeId ? routePath(node.routeId, metadata) : node.url!;
+      const props = { className: 'group flex min-w-0 items-center gap-3 rounded-xl border border-overview-line bg-surface p-3 text-sm font-medium text-ink transition-colors hover:border-primary-line hover:bg-primary-soft focus-visible:ring-2 focus-visible:ring-focus', target: node.openMode === 'new_tab' ? '_blank' : undefined, rel: 'noopener noreferrer' };
+      const content = <><span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-accent"><Icon size={18} aria-hidden="true" /></span><span className="min-w-0 truncate" title={t(node.label)}>{t(node.label)}</span><ArrowRight size={14} className="ms-auto shrink-0 text-muted group-hover:text-accent max-sm:hidden" aria-hidden="true" /></>;
+      return to.startsWith('/') ? <Link key={node.id} {...props} to={to}>{content}</Link> : <a key={node.id} {...props} href={to}>{content}</a>;
+    })}</div>
+    {!entries.length && <p className="text-sm text-muted">{administrator ? t('尚未分配管理页面，请联系权限管理员。') : t('暂无可用的业务模块。')}</p>}
+  </section>;
 }
 export function SnapshotBadge() { const { t } = useI18n(); return <Badge variant="subtle">{t('当前')}</Badge>; }

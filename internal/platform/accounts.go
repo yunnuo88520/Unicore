@@ -56,7 +56,7 @@ func (a *Accounts) Policy(ctx context.Context) (contracts.AuthPolicy, error) {
 		RegisterCaptcha:           values["security.register_captcha"] == "true",
 		MailReady:                 ready,
 		PhoneRequired:             values["account.phone_required"] == "true",
-		HumanCheckEnabled:         values["security.human_check_enabled"] == "true",
+		HumanCheckEnabled:         !a.Administrator && values["security.human_check_enabled"] == "true",
 		HumanCheckProvider:        provider,
 		HumanCheckSiteKey:         strPtr(humanCheckSiteKey(values)),
 		HumanCheckRegion:          strPtr(humanCheckRegion),

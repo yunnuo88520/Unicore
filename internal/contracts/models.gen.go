@@ -415,6 +415,7 @@ type MailJob struct {
 }
 
 type MailJobList struct {
+	Total *int      `json:"total,omitempty"`
 	Items []MailJob `json:"items"`
 }
 
@@ -1174,10 +1175,11 @@ type AnnouncementReader struct {
 }
 
 type AnnouncementReadStatus struct {
-	Items    []AnnouncementReader `json:"items"`
-	Total    int                  `json:"total"`
-	Page     int                  `json:"page"`
-	PageSize int                  `json:"page_size"`
+	ReadCount *int                 `json:"read_count,omitempty"`
+	Items     []AnnouncementReader `json:"items"`
+	Total     int                  `json:"total"`
+	Page      int                  `json:"page"`
+	PageSize  int                  `json:"page_size"`
 }
 
 type AnnouncementReadStatusResponse struct {
@@ -1217,11 +1219,15 @@ type NotifyConfiguration struct {
 	Templates          []NotifyTemplate `json:"templates"`
 	Section            *string          `json:"section,omitempty"`
 	Catalog            *[]NotifyEvent   `json:"catalog,omitempty"`
+	MailReady          *bool            `json:"mail_ready,omitempty"`
+	AdminEmailReady    *bool            `json:"admin_email_ready,omitempty"`
 }
 
 type NotifyPreview struct {
-	Title string `json:"title"`
-	Body  string `json:"body"`
+	EmailSubject *string `json:"email_subject,omitempty"`
+	EmailHtml    *string `json:"email_html,omitempty"`
+	Title        string  `json:"title"`
+	Body         string  `json:"body"`
 }
 
 type NotifyTest struct {
@@ -1878,6 +1884,7 @@ type NotifyVariable struct {
 }
 
 type NotifyEvent struct {
+	DefaultTemplate  *NotifyTemplate  `json:"default_template,omitempty"`
 	ID               string           `json:"id"`
 	Label            string           `json:"label"`
 	LabelEn          string           `json:"label_en"`

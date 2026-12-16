@@ -11,11 +11,16 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/yunnuo/unicore/internal/buildinfo"
 	"github.com/yunnuo/unicore/internal/contracts"
 	"github.com/yunnuo/unicore/internal/platform"
 )
 
-const oidcCookie = "unicore_oidc_browser"
+var (
+	oidcCookie              = buildinfo.CookieName("oidc_browser")
+	administratorOIDCCookie = buildinfo.CookieName("administrator_oidc_browser")
+	oidcBindCookie          = buildinfo.CookieName("oidc_bind")
+)
 
 func mountOIDC(api chi.Router, config Config) {
 	m := config.Install
@@ -29,7 +34,7 @@ func mountOIDC(api chi.Router, config Config) {
 	cookie := func(w http.ResponseWriter, r *http.Request, value string, age int) {
 		name, path := oidcCookie, "/api/v1/auth/oidc/callback"
 		if administratorRequest(r) {
-			name, path = "unicore_administrator_oidc_browser", "/api/v1/admin/auth/oidc/callback"
+			name, path = administratorOIDCCookie, "/api/v1/admin/auth/oidc/callback"
 		}
 		http.SetCookie(w, &http.Cookie{Name: name, Value: value, Path: path, HttpOnly: true, Secure: strings.HasPrefix(m.BaseURL(), "https://"), SameSite: http.SameSiteLaxMode, MaxAge: age})
 	}
@@ -170,13 +175,13 @@ func mountOIDC(api chi.Router, config Config) {
 			return
 		}
 		proof := ""
-		if c, err := r.Cookie("unicore_oidc_bind"); err == nil {
+		if c, err := r.Cookie(oidcBindCookie); err == nil {
 			proof = c.Value
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 		defer cancel()
 		session, token, err := s.BindLogin(ctx, input.State, proof, input.Email, input.Password, ip(r))
-		http.SetCookie(w, &http.Cookie{Name: "unicore_oidc_bind", Value: "", Path: "/api/v1/auth/oidc", HttpOnly: true, Secure: strings.HasPrefix(m.BaseURL(), "https://"), SameSite: http.SameSiteLaxMode, MaxAge: -1})
+		http.SetCookie(w, &http.Cookie{Name: oidcBindCookie, Value: "", Path: "/api/v1/auth/oidc", HttpOnly: true, Secure: strings.HasPrefix(m.BaseURL(), "https://"), SameSite: http.SameSiteLaxMode, MaxAge: -1})
 		if err != nil {
 			webError(w, err)
 			return
@@ -206,7 +211,7 @@ func mountOIDC(api chi.Router, config Config) {
 			proof := ""
 			name := oidcCookie
 			if admin {
-				name = "unicore_administrator_oidc_browser"
+				name = administratorOIDCCookie
 			}
 			if c, err := r.Cookie(name); err == nil {
 				proof = c.Value
@@ -217,7 +222,7 @@ func mountOIDC(api chi.Router, config Config) {
 			cookie(w, r, "", -1)
 			if err == nil && complete.BindState != "" && !admin {
 				// A colliding identity turns into a one-shot bind offer on the login page.
-				http.SetCookie(w, &http.Cookie{Name: "unicore_oidc_bind", Value: complete.BindBrowser, Path: "/api/v1/auth/oidc", HttpOnly: true, Secure: strings.HasPrefix(m.BaseURL(), "https://"), SameSite: http.SameSiteLaxMode, MaxAge: 300})
+				http.SetCookie(w, &http.Cookie{Name: oidcBindCookie, Value: complete.BindBrowser, Path: "/api/v1/auth/oidc", HttpOnly: true, Secure: strings.HasPrefix(m.BaseURL(), "https://"), SameSite: http.SameSiteLaxMode, MaxAge: 300})
 				w.Header().Set("Referrer-Policy", "no-referrer")
 				http.Redirect(w, r, "/login?oidc=bind&state="+complete.BindState, http.StatusSeeOther)
 				return
@@ -228,6 +233,8 @@ func mountOIDC(api chi.Router, config Config) {
 				result = "failed"
 				if errors.Is(err, platform.ErrOIDCLinkRequired) {
 					result = "link_required"
+				} else if errors.Is(err, platform.ErrForbidden) {
+					result = "forbidden"
 				}
 			} else if mode != "totp" {
 				setSession(m, w, token, session.ExpiresAt, r)
@@ -240,19 +247,29 @@ func mountOIDC(api chi.Router, config Config) {
 			// shell consumes ?oidc= and opens the modal's security page. The
 			// bind_ prefix separates these results from a plain login's, which
 			// the login page owns instead.
-			destination := "/?oidc=" + result
+			destination := "/workspace?oidc=" + result
+			if err != nil && mode == "login" {
+				destination = "/?oidc=" + result
+			}
 			if mode == "link" {
-				destination = "/?oidc=bind_" + result
+				destination = "/workspace?oidc=bind_" + result
 			}
 			if mode == "totp" {
 				result = "totp_failed"
 				if err == nil {
 					result = "totp_ready"
 				}
-				destination = "/?oidc=" + result
+				destination = "/workspace?oidc=" + result
 			}
 			if admin {
-				destination = strings.TrimSuffix(m.AdminPath(r.Context()), "/") + destination
+				adminDestination := "/?oidc=" + result
+				if mode == "link" {
+					adminDestination = "/?oidc=bind_" + result
+				}
+				if mode == "totp" {
+					adminDestination = "/?oidc=" + result
+				}
+				destination = strings.TrimSuffix(m.AdminPath(r.Context()), "/") + adminDestination
 			}
 			http.Redirect(w, r, destination, http.StatusSeeOther)
 		})

@@ -1,7 +1,7 @@
 <!-- Author: yunnuo <ymz@ebox.vip> -->
 # 客户端与 API 认证
 
-此能力仅属于 Platform。浏览器继续使用统一的 `unicore_session` Cookie，写请求附带 `X-CSRF-Token`；原生客户端和脚本可显式使用 Bearer。Standalone Web、桌面和独立 CLI 没有平台身份，不装配这些接口。
+此能力仅属于 Platform。浏览器使用按 `product.slug` 派生的统一会话 Cookie（当前产品为 `unicore_session`，派生系统按自身 slug 隔离以避免同域多端口会话冲突），写请求附带 `X-CSRF-Token`；原生客户端和脚本可显式使用 Bearer。Standalone Web、桌面和独立 CLI 没有平台身份，不装配这些接口。
 
 ## 小程序 / App 客户端
 

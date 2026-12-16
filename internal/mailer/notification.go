@@ -25,9 +25,18 @@ type NotificationStore interface {
 	EnqueueNotification(ctx context.Context, encrypted, actor string, now, expires int) error
 }
 
-// Notify queues a trusted product event. An empty recipient uses the configured administrator mailbox.
+// Notify always requires an explicit recipient, including for legacy callers.
 func (s *Service) Notify(ctx context.Context, input Notification, actor string) error {
-	if (input.To != "" && !settings.ValidEmail(input.To)) || strings.TrimSpace(input.Title) == "" || strings.ContainsAny(input.Title, "\r\n\x00") || !utf8.ValidString(input.Title+input.Detail) || utf8.RuneCountInString(input.Title) > 80 || strings.TrimSpace(input.Detail) == "" || utf8.RuneCountInString(input.Detail) > 2000 {
+	return s.queueMail(ctx, input, actor, false)
+}
+
+// NotifyAdmin targets only the configured site mailbox, never the initiating actor.
+func (s *Service) NotifyAdmin(ctx context.Context, title, detail, actor string) error {
+	return s.queueMail(ctx, Notification{Title: title, Detail: detail}, actor, true)
+}
+
+func (s *Service) queueMail(ctx context.Context, input Notification, actor string, admin bool) error {
+	if (!admin && !settings.ValidEmail(input.To)) || strings.TrimSpace(input.Title) == "" || strings.ContainsAny(input.Title, "\r\n\x00") || !utf8.ValidString(input.Title+input.Detail) || utf8.RuneCountInString(input.Title) > 80 || strings.TrimSpace(input.Detail) == "" || utf8.RuneCountInString(input.Detail) > 2000 {
 		return settings.ErrInvalid
 	}
 	store, ok := s.Store.(NotificationStore)
@@ -38,7 +47,7 @@ func (s *Service) Notify(ctx context.Context, input Notification, actor string) 
 	if err != nil {
 		return err
 	}
-	if input.To == "" {
+	if admin {
 		input.To = values["site.admin_email"]
 	}
 	if !settings.ValidEmail(input.To) {

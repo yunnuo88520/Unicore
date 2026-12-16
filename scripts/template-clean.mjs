@@ -548,7 +548,10 @@ export function applyCleanTemplate(root) {
     .replace('\tnotesmodule "github.com/yunnuo/unicore/internal/modules/notes"\n', '')
     .replace('\t_ "github.com/yunnuo/unicore/internal/modules/notes/desktop"\n', '')
     .replace('\t"github.com/yunnuo/unicore/internal/module"\n', '')
-    .replace('\t\tmodule.Register(notesmodule.Module)\n', ''));
+    // The registration call moved between indentation depths across framework
+    // changes (852170dc lifted it to the runDesktop top level), so strip it at
+    // any depth instead of matching an exact leading-tab count.
+    .replace(/^[ \t]*module\.Register\(notesmodule\.Module\)\n/gm, ''));
   remove(root, 'internal/adapter/desktop/notes.go');
   edit(root, 'internal/adapter/http/web.go', text => text.replace('\tmountNotes(api, config)\n', ''));
   edit(root, 'internal/adapter/http/storage.go', text => text
@@ -596,9 +599,9 @@ export function applyCleanTemplate(root) {
     .replace("const NotesOverview = __FEATURE_NOTES__ ? lazy(() => import('../modules/notes/overview').then(module => ({ default: module.NotesOverview }))) : null;\n\n", '')
     .replace("  const available = NotesOverview && canAccess('notes', metadata) && !!client.notes?.notesOverview && metadata.identity_realm !== 'administrator';\n", '')
     .replace("  const permitted = metadata.profile !== 'web-platform' || !!metadata.current_user?.roles.includes('super_admin') || !!metadata.current_user?.operation_ids?.includes('notesOverview');\n", '')
-    .replace("    {available && permitted ? <Suspense fallback={<><OverviewHeader description={description} /><OverviewLoading variant=\"personal\" /></>}><NotesOverview {...props} /></Suspense>\n      : <><OverviewHeader description={description} /><EntryOverview metadata={metadata} /></>}\n", "    <OverviewHeader description={description} /><EntryOverview metadata={metadata} />\n"));
-  edit(root, 'packages/web-ui/src/components/overview/shared.tsx', text => text
-    .replace("  const pages: Page[] = administrator ? ['users', 'roles', 'note-management', 'announcements', 'logs', 'site', 'tasks'] : ['notes', 'monitor'];", "  const pages: Page[] = administrator ? ['users', 'roles', 'announcements', 'logs', 'site', 'tasks'] : ['monitor'];"));
+    .replace("import { canAccess } from '../routes';\n", '')
+    .replace('OverviewHeader, OverviewLoading', 'OverviewHeader')
+    .replace('      {available && permitted ? <Suspense fallback={<OverviewLoading variant="personal" />}><NotesOverview {...props} /></Suspense> :\n        !personal', '      {!personal'));
   edit(root, 'packages/web-ui/src/components/page-loader.tsx', text => text
     .replace("  notes: 'cards', 'note-management': 'list', 'ai-tools': 'list', 'ai-calls': 'list', 'ai-oauth': 'list',", "  'ai-tools': 'list', 'ai-calls': 'list', 'ai-oauth': 'list',"));
   edit(root, 'packages/web-ui/src/navigation-status.ts', text => text

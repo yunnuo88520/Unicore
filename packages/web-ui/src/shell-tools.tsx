@@ -21,7 +21,8 @@ export const workspaceLinks = {
 export function workspaceHomePath(metadata?: Bootstrap): string {
   const home = metadata?.workspace_home;
   if (!home) return '';
-  if (home === '/') return canAccess('overview', metadata) ? '/' : '';
+  const overviewPath = metadata?.profile === 'web-platform' && metadata.identity_realm !== 'administrator' ? '/workspace' : '/';
+  if (home === '/' || home === '/workspace') return canAccess('overview', metadata) ? overviewPath : '';
   const id = home.replace(/^\//, '').split('?')[0] as Page;
   return Object.hasOwn(routes, id) && canAccess(id, metadata) ? home : '';
 }

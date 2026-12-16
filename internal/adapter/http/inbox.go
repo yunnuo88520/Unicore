@@ -4,14 +4,12 @@
 package httpadapter
 
 import (
-	"context"
+	"errors"
 	"net/http"
 	"strconv"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/yunnuo/unicore/internal/adapter/storage/inboxsql"
-	"github.com/yunnuo/unicore/internal/adapter/storage/platformsql"
-	"github.com/yunnuo/unicore/internal/contracts"
 	"github.com/yunnuo/unicore/internal/install"
 	"github.com/yunnuo/unicore/internal/notify"
 	"github.com/yunnuo/unicore/internal/platform"
@@ -25,13 +23,7 @@ import (
 // reads through the neutral inbox repository; the identity service stays
 // an assembly omission on that profile. Administrative surfaces are
 // platform-only.
-type inboxRepository interface {
-	InboxFeed(context.Context, string, int, int) (contracts.InboxList, error)
-	InboxRead(context.Context, string, string) (contracts.InboxList, error)
-	InboxReadAll(context.Context, string) (contracts.InboxList, error)
-}
-
-func inboxRecipient(manager *install.Manager, w http.ResponseWriter, r *http.Request) (string, inboxRepository, bool) {
+func inboxRecipient(manager *install.Manager, w http.ResponseWriter, r *http.Request) (string, *inboxsql.Repository, bool) {
 	store, _, _, profile := manager.Services()
 	if administratorRequest(r) && profile != runtime.WebPlatform {
 		failure(w, 404, "NOT_AVAILABLE", "此运行形态不提供管理端")
@@ -42,7 +34,7 @@ func inboxRecipient(manager *install.Manager, w http.ResponseWriter, r *http.Req
 		if !ok {
 			return "", nil, false
 		}
-		return actor.User.ID, &platformsql.Repository{Store: store}, true
+		return actor.User.ID, &inboxsql.Repository{Store: store, Announcements: true}, true
 	}
 	if profile != runtime.WebStandalone {
 		failure(w, 404, "NOT_FOUND", "此运行形态不提供平台接口")
@@ -60,7 +52,7 @@ func inboxRecipient(manager *install.Manager, w http.ResponseWriter, r *http.Req
 
 func mountInbox(api chi.Router, config Config) {
 	manager := config.Install
-	owner := func(w http.ResponseWriter, r *http.Request) (string, inboxRepository, bool) {
+	owner := func(w http.ResponseWriter, r *http.Request) (string, *inboxsql.Repository, bool) {
 		return inboxRecipient(manager, w, r)
 	}
 	api.Get("/inbox", func(w http.ResponseWriter, r *http.Request) {
@@ -84,7 +76,18 @@ func mountInbox(api chi.Router, config Config) {
 				return
 			}
 		}
-		data, err := repo.InboxFeed(r.Context(), recipient, page, size)
+		q := r.URL.Query()
+		for _, key := range []string{"messages_only", "unread_only"} {
+			if v := q.Get(key); v != "" && v != "true" && v != "false" {
+				webError(w, platform.ErrInput)
+				return
+			}
+		}
+		repo.Announcements = repo.Announcements && q.Get("messages_only") != "true"
+		data, err := repo.List(r.Context(), recipient, page, size, q.Get("search"), q.Get("unread_only") == "true")
+		if errors.Is(err, inboxsql.ErrInvalid) {
+			err = platform.ErrInput
+		}
 		if err != nil {
 			webError(w, err)
 			return

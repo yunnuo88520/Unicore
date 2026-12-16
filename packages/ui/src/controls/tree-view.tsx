@@ -6,14 +6,16 @@ import { cn } from '../cn';
 import { useControlI18n } from './messages';
 import { assignRef, useControllable } from './utils';
 
-export interface TreeNode { id: string; label: string; icon?: ReactNode; disabled?: boolean; children?: readonly TreeNode[] }
+export interface TreeNode { id: string; label: string; icon?: ReactNode; trailing?: ReactNode; disabled?: boolean; children?: readonly TreeNode[] }
 export type TreeViewProps = Omit<HTMLAttributes<HTMLDivElement>, 'onChange'> & {
   label: string; nodes: readonly TreeNode[]; selectionMode?: 'none' | 'single' | 'multiple'; selectedIds?: string[]; defaultSelectedIds?: string[]; onSelectionChange?: (ids: string[]) => void;
   expandedIds?: string[]; defaultExpandedIds?: string[]; onExpandedChange?: (ids: string[]) => void; disabled?: boolean;
+  translateOptions?: boolean;
 };
 interface Row { node: TreeNode; level: number; position: number; size: number; parent?: string }
-export const TreeView = forwardRef<HTMLDivElement, TreeViewProps>(function TreeView({ label, nodes, selectionMode = 'single', selectedIds, defaultSelectedIds = [], onSelectionChange, expandedIds, defaultExpandedIds = [], onExpandedChange, disabled, className, onKeyDown, onBlur, ...props }, ref) {
+export const TreeView = forwardRef<HTMLDivElement, TreeViewProps>(function TreeView({ label, nodes, selectionMode = 'single', selectedIds, defaultSelectedIds = [], onSelectionChange, expandedIds, defaultExpandedIds = [], onExpandedChange, translateOptions = true, disabled, className, onKeyDown, onBlur, ...props }, ref) {
   const { t, locale } = useControlI18n();
+  const text = (value: string) => translateOptions ? t(value) : value;
   const base = useId();
   const [selected, setSelected] = useControllable(selectedIds, defaultSelectedIds, onSelectionChange);
   const [expanded, setExpanded] = useControllable(expandedIds, defaultExpandedIds, onExpandedChange);
@@ -89,15 +91,15 @@ export const TreeView = forwardRef<HTMLDivElement, TreeViewProps>(function TreeV
         const prefix = [...typed].every(character => character === typed[0]) ? typed[0] : typed;
         const continuing = previous.length > 0 && prefix.length > 1;
         const ordered = continuing ? [...enabled.slice(index), ...enabled.slice(0, index)] : [...enabled.slice(index + 1), ...enabled.slice(0, index + 1)];
-        const match = ordered.find(entry => t(entry.node.label).toLocaleLowerCase(locale).startsWith(prefix));
+        const match = ordered.find(entry => text(entry.node.label).toLocaleLowerCase(locale).startsWith(prefix));
         if (match) { event.preventDefault(); focus(match.node.id); }
       }
     }}>
-    {rows.map(({ node, level, position, size }) => <div key={node.id} ref={element => { if (element) elements.current.set(node.id, element); else elements.current.delete(node.id); }} id={`${base}-${encodeURIComponent(node.id)}`} role="treeitem" aria-label={t(node.label)} aria-level={level} aria-posinset={position} aria-setsize={size} aria-expanded={node.children?.length ? expanded.includes(node.id) : undefined} aria-selected={selectionMode === 'none' ? undefined : selected.includes(node.id)} aria-disabled={disabled || node.disabled || undefined} tabIndex={node.id === tabId ? 0 : -1}
+    {rows.map(({ node, level, position, size }) => <div key={node.id} ref={element => { if (element) elements.current.set(node.id, element); else elements.current.delete(node.id); }} id={`${base}-${encodeURIComponent(node.id)}`} role="treeitem" aria-label={text(node.label)} aria-level={level} aria-posinset={position} aria-setsize={size} aria-expanded={node.children?.length ? expanded.includes(node.id) : undefined} aria-selected={selectionMode === 'none' ? undefined : selected.includes(node.id)} aria-disabled={disabled || node.disabled || undefined} tabIndex={node.id === tabId ? 0 : -1}
       className={cn('flex cursor-default items-center gap-2 rounded-md py-1.5 pe-3 outline-none focus-visible:ring-2 focus-visible:ring-focus', selected.includes(node.id) && selectionMode !== 'none' && 'bg-surface-alt font-medium', (disabled || node.disabled) && 'opacity-55')}
       style={{ paddingInlineStart: `${(level - 1) * 20 + 8}px` }} onFocus={() => { focusWithin.current = true; setFocused(node.id); }} onClick={() => { if (!disabled && !node.disabled) { focus(node.id); select(node); } }}>
-      {node.children?.length ? <button type="button" tabIndex={-1} aria-label={t(expanded.includes(node.id) ? 'Collapse {{label}}' : 'Expand {{label}}', { label: t(node.label) })} disabled={disabled || node.disabled} className="inline-flex size-5 items-center justify-center rounded-sm" onClick={event => { event.stopPropagation(); focus(node.id); toggle(node); }}>{expanded.includes(node.id) ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}</button> : <span className="size-5 shrink-0" aria-hidden="true" />}
-      {node.icon && <span aria-hidden="true">{node.icon}</span>}<span className="truncate">{t(node.label)}</span>
+      {node.children?.length ? <button type="button" tabIndex={-1} aria-label={t(expanded.includes(node.id) ? 'Collapse {{label}}' : 'Expand {{label}}', { label: text(node.label) })} disabled={disabled || node.disabled} className="inline-flex size-5 shrink-0 items-center justify-center rounded-sm" onClick={event => { event.stopPropagation(); focus(node.id); toggle(node); }}>{expanded.includes(node.id) ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}</button> : <span className="size-5 shrink-0" aria-hidden="true" />}
+      {node.icon && <span aria-hidden="true">{node.icon}</span>}<span className="truncate" title={text(node.label)}>{text(node.label)}</span>{node.trailing}
     </div>)}
   </div>;
 });

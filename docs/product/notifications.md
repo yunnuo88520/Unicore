@@ -9,7 +9,8 @@
 | --- | --- | --- |
 | 任务完成后通知当前单机使用者 | `Notifier.NotifyLocal` | 本地收件箱已提交，Wails / SSE 刷新铃铛 |
 | 给平台指定账号发站内通知 | `Notifier.NotifyUsers` / 事务内 `Deliver` | 对应账号收件箱已提交，不代表外部渠道送达 |
-| 给指定邮箱或管理员邮箱发一封业务邮件 | 服务端 `mailer.Service.Notify` | 加密任务已持久入队，尚未保证送达 |
+| 同时发站内消息并按策略外发 | `Notifier.Emit` / 事务内 `EmitTx` | 同一账号、事件和来源只创建一次；单机仅落本地收件箱 |
+| 给指定邮箱或管理员邮箱发一封业务邮件 | 服务端 `mailer.Service.Notify` / `NotifyAdmin` | 加密任务已持久入队，尚未保证送达 |
 | 根据管理员配置，把事件发给用户、管理员或通知渠道 | `platformsql.Repository.QueueNotificationEvent` + 业务事务 | 业务和通知任务一起提交，worker 后续投递 |
 | 验证 SMTP 配置 | 邮件设置的测试发送 / `Mail().Test` | SMTP 接受测试邮件，随后保存配置指纹 |
 | 验证邮件模板草稿 | 邮件模板页的测试发送 | SMTP 接受当前草稿，不保存模板 |
@@ -65,7 +66,7 @@ SMTP 设置的完整参数表见 [配置说明](configuration.md)。注册开关
 | 通知模板 | 每个业务事件的纯文本标题和正文 | `site_name`、`site_url`、`username`、`event_time`、`ip`、`message` |
 | 系统通知 | 决定每个事件的用户邮件 / 管理员邮件 / 管理员渠道 | 无模板内容，仅路由开关 |
 
-邮件事件先渲染通知模板，再将结果作为 `title` / `detail` 交给邮件系统通知模板；渠道消息直接使用纯文本。业务输入经过一次变量替换和必要转义，不执行任意模板逻辑。邮件模板内容不因界面切换语言而自动翻译。
+邮件事件先渲染通知模板，再将结果作为 `title` / `detail` 交给邮件系统通知模板；渠道消息直接使用纯文本。通知模板可切换企业微信文本、套用已保存外壳的邮件预览和 Webhook JSON，也可单独向指定邮箱发送测试邮件。恢复默认只更新当前场景草稿，保存后生效。业务输入经过一次变量替换和必要转义，不执行任意模板逻辑。邮件模板内容不因界面切换语言而自动翻译。
 
 当前已有事件：`login`、`ip_banned`、`password_changed`、`totp_enabled`、`totp_disabled`、`account_disabled`、`account_enabled`、`registered`、`user_created`、`admin_created`、`sessions_revoked`、`email_changed`、`alert_triggered`、`alert_recovered`。2FA 登录在第二因素通过后通知；注册在账户激活后通知；状态重复保存不重复通知。IP 封禁无法确认目标账户，仅通知管理员。
 
@@ -98,7 +99,7 @@ func QueueReportReady(ctx context.Context, service *mailer.Service, recipient, a
 }
 ```
 
-在组合根以 `manager.Mail()` 注入 `service`，`actorID` 必须来自可信的服务端身份；定时任务应按自身审计约定提供固定服务身份。`recipient` 为空时使用 `site.admin_email`；非空时必须是合法邮箱。标题非空、最多 80 字符、禁止换行；详情非空、最多 2000 字符。内容不要包含密码、验证码、恢复码、私密下载 URL 或未经授权披露的个人信息。
+在组合根以 `manager.Mail()` 注入 `service`，`actorID` 必须来自可信的服务端身份；定时任务应按自身审计约定提供固定服务身份。`recipient` 必须是合法邮箱。**升级时检查以前省略 `To` 的调用**：需要发给 `site.admin_email` 时改用 `service.NotifyAdmin(ctx, title, detail, actorID)`，缺失收件人不再回退。标题非空、最多 80 字符、禁止换行；详情非空、最多 2000 字符。内容不要包含密码、验证码、恢复码、私密下载 URL 或未经授权披露的个人信息。
 
 返回 `nil` 只表示入队。`settings.ErrMailNotReady` 表示 SMTP 尚未配置并测试通过；`settings.ErrInvalid` 表示参数或收件地址无效；`mailer.ErrUnavailable` 表示缺少所需队列能力。持久化失败向调用方返回错误。不要把 SMTP 错误中的地址或密钥拼进对用户响应。
 
@@ -110,8 +111,8 @@ func QueueReportReady(ctx context.Context, service *mailer.Service, recipient, a
 
 ```go
 // Author: yunnuo <ymz@ebox.vip>
-notifycontent.Register(notifycontent.Definition{
-    ID: "report_ready",
+NotificationEvents: []notifycontent.Definition{{
+    ID: "report_ready", Inbox: true,
     Label: "报表完成", LabelEN: "Report ready",
     Description: "报表生成完成。", DescriptionEN: "A report is ready.",
     UserEmailAllowed: true,
@@ -122,7 +123,7 @@ notifycontent.Register(notifycontent.Definition{
     Variables: []notifycontent.Variable{
         {Key: "report_id", Label: "报表编号", LabelEN: "Report ID", Sample: "R-001"},
     },
-})
+}},
 ```
 
 省略 `Rule` 时三个事件投递开关均默认关闭，由管理员选择是否开启。`UserEmailAllowed` 指普通用户邮件对象是否适用；管理员邮件与渠道单独选择。已有保存配置会补入新事件，保留原有事件模板和开关。事件正文是业务内容，不随界面语言自动翻译。
@@ -151,7 +152,7 @@ helper 使用传入的 `*sql.Tx` 读取同一事务的设置快照、解密配�
 
 ## 开发者：任务完成后写入收件箱
 
-模块描述符登记站内通知类型，组合根自动加入 Web 和桌面各自的 `notify.Registry`；外部事件和站内类型分别登记，即使使用同名 ID 也不会互相发送。下面是描述符字段片段：
+只需要站内信时，在模块描述符单独登记类型，组合根自动加入 Web 和桌面各自的 `notify.Registry`。这是上面 `Inbox: true` 的替代写法，不能重复登记同一个类型。普通站内信方法不会自动外发：
 
 ```go
 // Author: yunnuo <ymz@ebox.vip>
@@ -197,21 +198,25 @@ const reports: UiModule = {
 
 ## 开发者：同一业务事务触发站内与站外通知
 
-平台业务需要两种通知时，在自己的 SQL adapter 内完成以下步骤。`tx` 是已经写入业务结果与审计的同一个 `*sql.Tx`，`recipients` 与 `member` 都由服务器确定：
+使用上方模块描述符的 `Inbox: true`（事件键最长 32 字节）即可同时登记站内类型。业务服务端先校验访问权限，在 SQL adapter 中传入已写入业务结果与审计的 `*sql.Tx`，收件人取自业务数据，不接受客户端任意指定：
 
 ```go
 // Author: yunnuo <ymz@ebox.vip>
-if err := notifier.Deliver(ctx, tx, recipients, "report_ready", report.ID,
-    "报表已完成", "请打开报表列表查看结果。", nil); err != nil { return err }
-if err := notifications.QueueNotificationEvent(ctx, tx, mailer.Event{
-    Kind: "report_ready", Username: member.Username, Email: member.Email,
-    At: int(time.Now().Unix()), Vars: map[string]string{"report_id": report.ID},
-}); err != nil { return err }
+defer tx.Rollback()
+event := notify.Event{
+    Kind: "report_ready", RecipientID: member.ID, SourceID: report.ID,
+    Title: "报表已完成", Body: "请打开报表列表查看结果。",
+    Detail: "报表已生成", Vars: map[string]string{"report_id": report.ID},
+}
+refresh, err := notifier.EmitTx(ctx, tx, event)
+if err != nil { return err }
 if err := tx.Commit(); err != nil { return err }
-notifier.Hub.PublishMany(recipients, realtime.Event{Name: "inbox.new"})
+refresh()
 ```
 
-调用方持有 `defer tx.Rollback()`，任一步失败都回滚；只在成功提交后广播。提交后站内消息立即可查，站外消息由 worker 按管理员事件矩阵异步发送；矩阵关闭时仍可产生站内消息。已有事务必须用 `Deliver`，不要调用会自行开事务的 `NotifyLocal` / `NotifyUsers` / 邮件 `Notify` / `EnqueueEvent`。Standalone 只调用 `Deliver` 写 `[]string{notify.LocalRecipient}`，提交后经注入门面的 `Hub` 刷新，不装配站外事件队列服务。
+没有业务事务时用 `notifier.Emit(ctx, event)`，由门面提交并刷新。平台在事务中查有效账号及其邮箱、管理身份，按事件矩阵生成外发任务；矩阵关闭时仍可产生站内消息。`Title/Body/Actions` 仅供本人查看，`Detail` 和 `Vars` 可能进入管理员邮箱及群消息，须脱敏。Standalone 两个载体传 `RecipientID: notify.LocalRecipient`，仅持久化本地消息。
+
+`SourceID` 必填且不超过 64 字符。收件箱记录存在时，相同账号、类型、来源的重放不会覆盖内容、重复入队或重新广播。需要再次发送时使用新的业务发生编号；仅更新站内快照用 `Deliver`。不要对同一来源混用两者。幂等范围是每位收件人，群消息也按人规划；批量通知只需一份群摘要时请将摘要作为独立事件。
 
 接入回归应覆盖：登记类型与外部事件目录、未授权收件人隔离、错误 actions 整批拒绝、业务失败不留消息/任务且不广播、重复来源保留已读、分页/全部已读、重启恢复。共享 UI 验证中英文与窄屏；原生桌面使用真实 Wails 桥接验证，不以 HTTP 服务代替。
 
@@ -223,17 +228,18 @@ notifier.Hub.PublishMany(recipients, realtime.Event{Name: "inbox.new"})
 | --- | --- |
 | `notificationSettings()` | 读取通知配置与中英文事件目录，凭据只返回 configured 状态 |
 | `saveNotificationSettings(config)` | 原子保存；页面传 `section=channels/templates/system`，只修改所属部分，避免覆盖其他页面的新配置 |
-| `previewNotification(template)` | 用示例数据渲染纯文本草稿 |
-| `testNotification({template,destination,recipient})` | 兼容接口支持显式 `channel` / `email`；渠道页仅传 `channel`，recipient 为空，邮件页使用邮件测试接口 |
+| `previewNotification(template)` | 用示例数据渲染纯文本草稿与可选的邮件主题、HTML |
+| `testNotification({template,destination,recipient})` | `channel` 测试已保存的渠道，`email` 需显式收件人和已验证 SMTP |
 | `mailTemplates()` / `saveMailTemplate(input)` | 读取 / 保存邮件模板 |
 | `previewMailTemplate(input)` / `testMailTemplate(input)` | 预览 / 实发邮件模板草稿 |
-| `mailJobs()` | 读取最近投递任务，包含渠道类型与脱敏状态 |
+| `mailJobs({page,page_size,state,channel})` | 服务端筛选与分页，默认每页 30，最大 50 |
+| `inbox(page,size,{messages_only:true,search,unread_only})` | 仅本人站内消息，按标题或正文搜索，关键词最多 128 字符 |
 
 测试接口每个管理员限流 5 次/分钟。测试动作会真实外发，自动化使用本地 SMTP 或注入的渠道 fixture，不配置真实机器人 Key。编写端到端业务测试时还应验证匿名/普通用户拒绝访问、CSRF、密钥不回显、关闭开关不发送、业务失败不留任务、重启恢复及重复投递处理。不要在业务请求内自行调用 worker 的 `Tick`；它由进程生命周期统一驱动。
 
 ## 投递、排错与恢复
 
-操作日志 → **通知投递** 展示最近 30 个任务和邮件 / 企业微信 / Webhook 渠道，不返回载荷、收件人或凭据。每次队列调度最多认领 8 个任务，并发上限为 4，同一渠道串行发送；账号验证邮件优先。最大 5 次尝试，失败延迟 10/20/40/80 秒，租约 60 秒，事件任务有效期 24 小时；终态清除载荷，元信息最多保留 7 天。至少一次投递不等于严格一次。
+操作日志 → **通知投递** 可按状态和邮件 / 企业微信 / Webhook 渠道筛选、翻页，查看取消原因及下次重试时间，不返回载荷、收件人或凭据。每次队列调度最多认领 8 个任务，并发上限为 4，同一渠道串行发送；账号验证邮件优先。最大 5 次尝试，失败延迟 10/20/40/80 秒，租约 60 秒，事件任务有效期 24 小时；终态清除载荷，元信息最多保留 7 天。至少一次投递不等于严格一次。
 
 | 状态 / 现象 | 排查方式 |
 | --- | --- |
@@ -247,5 +253,6 @@ notifier.Hub.PublishMany(recipients, realtime.Event{Name: "inbox.new"})
 | `dead` / `DELIVERY_FAILED` | 检查 SMTP 参数、机器人 Key、Webhook 网络和响应；修复后用测试发送确认，再触发新的业务事件 |
 | `EXPIRED` | 超过任务有效期，不再投递 |
 | `cancelled` / `MASTER_DISABLED` / `CHANNEL_DISABLED` / `PROVIDER_CHANGED` | 系统/渠道关闭或渠道类型切换，旧任务跳过且不会自动补发 |
+| `DESTINATION_CHANGED` | 回调地址或机器人 Key 已更换，或旧载荷缺少目的地指纹。任务取消；只轮换签名密钥不影响投递。升级前先排空需保留的旧渠道任务 |
 
 事件内的单独路由开关影响新建任务；已经入队的内容和收件人保持快照，凭据使用投递时的当前配置。系统/渠道总开关在投递时复核。数据库和实例密钥必须成套备份；详见 [备份指南](backup.md)。通知队列和设置随数据库一并保存。降级前关闭事件并排空渠道任务，旧程序不理解新版渠道载荷。

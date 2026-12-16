@@ -21,6 +21,7 @@ import (
 	"github.com/yunnuo/unicore/internal/adapter/storage/inboxsql"
 	"github.com/yunnuo/unicore/internal/audit"
 	"github.com/yunnuo/unicore/internal/branding"
+	"github.com/yunnuo/unicore/internal/buildinfo"
 	"github.com/yunnuo/unicore/internal/contracts"
 	"github.com/yunnuo/unicore/internal/domain"
 	"github.com/yunnuo/unicore/internal/files"
@@ -34,8 +35,8 @@ import (
 	apispec "github.com/yunnuo/unicore/packages/contracts"
 )
 
-const sessionCookie = "unicore_session"
-const administratorSessionCookie = sessionCookie
+var sessionCookie = buildinfo.CookieName("session")
+var administratorSessionCookie = sessionCookie
 
 func failure(w http.ResponseWriter, status int, code, message string) {
 	writeJSON(w, status, contracts.ErrorResponse{Code: code, Message: message, RequestID: w.Header().Get("X-Request-ID")})

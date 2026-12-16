@@ -169,7 +169,7 @@ func (s *Service) LoginForWorkspace(ctx context.Context, input contracts.LoginIn
 	if !s.Limiter.Allow("ip:"+ip, 40, time.Minute) || !s.Limiter.Allow("account:"+key, 8, 15*time.Minute) {
 		return contracts.Session{}, "", ErrRateLimited
 	}
-	if humanCheck {
+	if humanCheck && !administrator {
 		if err := s.verifyHumanCheck(ctx, derefString(input.HumanCheckToken), derefString(input.HumanCheckRandstr), ip); err != nil {
 			return contracts.Session{}, "", err
 		}

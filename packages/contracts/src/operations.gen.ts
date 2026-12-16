@@ -988,7 +988,7 @@ export const operations = {
     "superAdmin": false,
     "csrf": false,
     "identityRealm": "administrator",
-    "uiPage": "mail"
+    "uiPage": "logs"
   },
   "changePassword": {
     "method": "POST",

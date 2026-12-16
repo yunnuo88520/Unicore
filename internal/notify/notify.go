@@ -147,9 +147,10 @@ func validateActions(actions []contracts.InboxAction) error {
 
 // Notifier is the module-facing delivery facade.
 type Notifier struct {
-	Registry *Registry
-	Inbox    InboxDeliverer
-	Hub      Broadcaster
+	Registry   *Registry
+	Inbox      InboxDeliverer
+	Hub        Broadcaster
+	EventStore func() (*sqlstore.Store, EventQueue)
 }
 
 // Deliver stores one notification batch inside the caller's transaction.
@@ -164,18 +165,19 @@ func (n *Notifier) Deliver(ctx context.Context, runner sqlstore.Runner, recipien
 	if _, ok := n.Registry.registered(messageType); !ok {
 		return fmt.Errorf("%w: %q", ErrUnregisteredType, messageType)
 	}
-	if err := validateActions(actions); err != nil {
+	payload, err := encodeActions(actions)
+	if err != nil {
 		return err
 	}
-	payload := ""
-	if len(actions) > 0 {
-		encoded, err := json.Marshal(actions)
-		if err != nil {
-			return err
-		}
-		payload = string(encoded)
-	}
 	return n.Inbox.DeliverInbox(ctx, runner, recipients, messageType, sourceID, title, body, payload)
+}
+
+func encodeActions(actions []contracts.InboxAction) (string, error) {
+	if err := validateActions(actions); err != nil || len(actions) == 0 {
+		return "", err
+	}
+	encoded, err := json.Marshal(actions)
+	return string(encoded), err
 }
 
 // BatchTransactor optionally wraps a convenience delivery in one transaction;

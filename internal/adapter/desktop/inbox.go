@@ -61,8 +61,11 @@ func (b *Bridge) inboxResponse(load func() (contracts.InboxList, error)) contrac
 // Inbox never accepts a recipient from the frontend: a native instance owns
 // exactly the local inbox, including when historical account rows exist.
 func (b *Bridge) Inbox(page, size int) contracts.InboxListResponse {
+	return b.SearchInbox(page, size, "", false)
+}
+func (b *Bridge) SearchInbox(page, size int, search string, unread bool) contracts.InboxListResponse {
 	return b.inboxResponse(func() (contracts.InboxList, error) {
-		return b.inbox.InboxFeed(context.Background(), notify.LocalRecipient, page, size)
+		return b.inbox.List(context.Background(), notify.LocalRecipient, page, size, search, unread)
 	})
 }
 func (b *Bridge) ReadInbox(id string) contracts.InboxListResponse {

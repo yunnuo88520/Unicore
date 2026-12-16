@@ -47,7 +47,9 @@ func NewLocal(core usecase.Executor, service *settings.Service, store *sqlstore.
 				panic(err)
 			}
 		}
-		b.Notifications = &notify.Notifier{Registry: registry, Inbox: b.inbox, Hub: &b.inboxEvents}
+		b.Notifications = &notify.Notifier{Registry: registry, Inbox: b.inbox, Hub: &b.inboxEvents,
+			EventStore: func() (*sqlstore.Store, notify.EventQueue) { return store, nil },
+		}
 	}
 	if len(fileServices) > 0 {
 		b.files = fileServices[0]

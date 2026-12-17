@@ -27,7 +27,7 @@
     "@unicore/sdk": "workspace:*",
     "@unicore/theme": "workspace:*",
     "@unicore/ui": "workspace:*",
-    "lucide-react": "^1.89.0",
+    "lucide-react": "^1.91.0",
     "qrcode": "^1.5.4",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",

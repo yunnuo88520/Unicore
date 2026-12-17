@@ -253,7 +253,16 @@ test('department leaders select stable accounts, preserve legacy names and allow
   const dialog = page.getByRole('dialog', { name: '编辑部门', exact: true });
   const picker = dialog.getByRole('combobox', { name: '负责人', exact: true });
   const sort = dialog.getByLabel('显示排序', { exact: true });
-  const before = await sort.boundingBox();
+  // The popup must never push the form around. Measure the sort field relative
+  // to its scroll container (scroll-compensated): reveal scrolls from focusing
+  // fields are legitimate, while a pushed or resized form still moves the field
+  // inside the content and fails the 1px bound.
+  const sortContentY = () => sort.evaluate(element => {
+    let container = element.parentElement as HTMLElement | null;
+    while (container && container.scrollHeight <= container.clientHeight + 1) container = container.parentElement;
+    return element.getBoundingClientRect().top - (container?.getBoundingClientRect().top ?? 0) + (container?.scrollTop ?? 0);
+  });
+  const before = await sortContentY();
   await picker.click();
   await expect(page.getByRole('option')).toHaveCount(20);
   await picker.press('Tab');
@@ -265,8 +274,8 @@ test('department leaders select stable accounts, preserve legacy names and allow
   await expect(picker).toBeFocused();
   await expect(page.getByRole('option').filter({ hasText: 'owner.19' })).toContainText('同名负责人');
   await expect(page.getByRole('option').filter({ hasText: 'owner.20' })).toContainText('同名负责人');
-  const after = await sort.boundingBox();
-  expect(Math.abs(after!.y - before!.y)).toBeLessThanOrEqual(1);
+  const after = await sortContentY();
+  expect(Math.abs(after - before)).toBeLessThanOrEqual(1);
   await evidence(page, info, 'department-leader-options');
   await picker.press('Tab');
   await page.keyboard.press('Tab');

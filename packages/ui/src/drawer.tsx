@@ -42,9 +42,9 @@ export const DrawerContent = forwardRef<HTMLDivElement, DrawerContentProps>(func
   // surface so focus returns there on close, like DialogContent.
   const opener = useRef<HTMLElement | null>(null);
   return <DialogPrimitive.Portal>
-    <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-scrim/50" />
+    <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-scrim/50 backdrop-blur-[1px] ui-motion-overlay" />
     <DialogPrimitive.Content ref={ref}
-      className={cn(drawerVariants({ size }), SIDES[side], className)}
+      className={cn(drawerVariants({ size }), SIDES[side], side === 'start' ? 'ui-motion-drawer-start' : 'ui-motion-drawer-end', className)}
       {...(!description ? { 'aria-describedby': undefined } : {})}
       aria-busy={pending || undefined}
       onOpenAutoFocus={event => {

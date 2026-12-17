@@ -192,3 +192,17 @@ it('serves the public homepage directly at / and points signed-in users to /work
   expect(await screen.findByRole('heading', { name: '一份核心，多种工作方式' }, { timeout: 8000 })).toBeVisible();
   expect(screen.getAllByRole('link', { name: '进入工作空间' })[0]).toHaveAttribute('href', '/workspace');
 });
+
+it('preserves the mounted workspace page when a background bootstrap revalidation fails', { timeout: 20000 }, async () => {
+  const api = client();
+  api.subscribeSession = () => () => {};
+  window.history.replaceState(null, '', '/');
+  render(<Workspace client={api} />);
+  expect(await screen.findByRole('heading', { name: '本地工作台' }, { timeout: 5000 })).toBeVisible();
+  vi.mocked(api.bootstrap).mockRejectedValueOnce(new AppError('NETWORK_ERROR', '瞬时抖动'));
+  Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+  document.dispatchEvent(new Event('visibilitychange'));
+  await waitFor(() => expect(screen.getByText('连接失败')).toBeInTheDocument());
+  expect(screen.getByRole('heading', { name: '本地工作台' })).toBeVisible();
+  expect(screen.queryByRole('heading', { name: '暂时无法连接核心' })).toBeNull();
+});

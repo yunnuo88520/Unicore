@@ -3,6 +3,37 @@
 import { mkdir } from 'node:fs/promises';
 import { test, expect, installPlatform, sdkClient, loginClient, adminLogin, memberPassword, toggleMultiOption, chooseOption } from './fixtures';
 
+test('bulk actions stay in the viewport while a long directory scrolls', async ({ page, instance }) => {
+  test.setTimeout(120000);
+  await installPlatform(instance);
+  const api = sdkClient(instance.url);
+  await loginClient(api, 'admin', 'administrator-password-strong');
+  for (let n = 0; n < 16; n++) {
+    await api.web!.createUser({ username: `scroll-member-${n}`, email: `scroll-${n}@example.test`, password: memberPassword, role_ids: ['user'] });
+  }
+  await adminLogin(page, instance.url, 'admin', 'administrator-password-strong');
+  for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+    await page.emulateMedia({ reducedMotion });
+    await page.goto(`${instance.url}/admin/users`);
+    await page.getByRole('checkbox', { name: '选择本页用户', exact: true }).check();
+    const bar = page.getByRole('region', { name: '批量操作', exact: true });
+    await expect(bar).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    // Check after entry animation settles: a retained transform used to make
+    // the fixed bar follow page content and fall outside a long directory.
+    await expect.poll(() => bar.evaluate(node => node.getAnimations().some(animation => animation.playState === 'running'))).toBe(false);
+    const before = (await bar.boundingBox())!;
+    expect(before.y).toBeGreaterThanOrEqual(0);
+    expect(before.y + before.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+    await page.evaluate(() => window.scrollBy(0, 300));
+    expect(await page.evaluate(() => scrollY)).toBeGreaterThan(0);
+    const after = (await bar.boundingBox())!;
+    expect(Math.abs(after.y - before.y)).toBeLessThanOrEqual(1);
+    await bar.getByRole('button', { name: '取消选择', exact: true }).click();
+    await expect(bar).toHaveCount(0);
+  }
+});
+
 for (const locale of ['zh-CN', 'en'] as const) {
   test(`account dropdowns and bulk organization changes (${locale})`, async ({ page, instance }, info) => {
     test.setTimeout(120000);

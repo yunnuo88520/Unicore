@@ -98,3 +98,20 @@ it('a keyed cache scope tears its queries and state down when the key changes', 
   expect(fetches).toHaveBeenCalledTimes(2);
   view.unmount();
 });
+
+it('seeds initialBootstrap without issuing a duplicate boot fetch while preserving tab revalidation', async () => {
+  const initial = metadata('seeded', 'administrator');
+  const { client, bootstrap } = probeClient([metadata('refreshed', 'administrator')]);
+  render(
+    <MessageProvider>
+      <SessionBoundary client={client} initialBootstrap={initial as never}>
+        {() => <Probe client={client} />}
+      </SessionBoundary>
+    </MessageProvider>,
+  );
+  expect(screen.getByText('seeded')).toBeInTheDocument();
+  expect(bootstrap).not.toHaveBeenCalled();
+  await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+  await waitFor(() => expect(screen.getByText('refreshed')).toBeTruthy());
+  expect(bootstrap).toHaveBeenCalledTimes(1);
+});

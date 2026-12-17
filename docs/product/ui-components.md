@@ -30,6 +30,7 @@ setTranslator(t);
 | Breadcrumb | `@unicore/ui` | 可选层级导航（current 项强调），工作区不默认渲染 |
 | Kbd | `@unicore/ui` | 快捷键键帽 |
 | Badge | `@unicore/ui` | 状态/计数标签（badgeVariants 语义色） |
+| Icon / IconBadge | `@unicore/ui` | 统一光学尺寸（`xs=14`..`xl=24`）与语义衬底图标容器，兼容 Lucide 与自定义 SVG 组件，默认装饰态 `aria-hidden`、传入 `label` 时切换为 `role="img"` |
 | AlertDialog / Avatar / Separator / Skeleton / Progress / Label | `@unicore/ui` | 告警确认弹窗、头像、分隔线、骨架屏、进度条与控件关联标签（Label 与 Input 控制面同源导出） |
 | Card | `@unicore/ui` | 面板表面与 Header/Title/Description/Content/Footer 组合；`asChild` 可渲染为链接瓦片；默认及 `variant="soft"` 提供无可见边框/阴影的柔和表面，`outlined` 提供边框表面 |
 | Input | `@unicore/ui` | FormDrawer 内固定上置标签、36px 输入与细边框；独立流程支持浮动标签；`appearance="search"` 提供导航快速筛选，外部 label 必须关联 |

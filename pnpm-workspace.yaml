@@ -6,7 +6,7 @@ packages:
 allowBuilds:
   esbuild: true
   '@scarf/scarf': false # swagger-ui-dist telemetry; deny its postinstall script explicitly.
-# VitePress 1.6 declares Vite 5; use the patched compatible Vite 6 line.
+# VitePress 1.6 declares Vite 5; pin its compatible patched Vite 6 line.
 overrides:
-  'vitepress>vite': 6.4.5
+  'vitepress>vite': 6.4.6
 pmOnFail: ignore # The pinned @pnpm/exe@11.25.0 ships no darwin-x64 binary; hosts on pnpm 12 skip the version switch.

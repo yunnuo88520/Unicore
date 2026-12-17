@@ -86,7 +86,7 @@ export function SelectionActionBar({
       data-slot="selection-action-bar"
       role="region"
       aria-label={t(regionLabel)}
-      className={cn('pointer-events-auto flex max-w-full min-w-0 flex-wrap items-center gap-2 rounded-xl border border-line bg-surface p-1.5 shadow-floating', className)}
+      className={cn('pointer-events-auto flex max-w-full min-w-0 flex-wrap items-center gap-2 rounded-xl border border-line bg-surface p-1.5 shadow-floating motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2', className)}
     >
       <Button variant="ghost" size="icon" aria-label={t(clearLabel)} disabled={busy} onClick={onClear}>
         <X size={16} aria-hidden="true" />

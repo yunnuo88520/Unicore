@@ -2,96 +2,115 @@
  * Description: Administrator-only entry composition; the router basepath follows the configured admin path.
  * Products can override any administration page through the administratorPage injection point.
  */
-import { Suspense, lazy, useEffect, useState } from 'react';
-import { t, useLocale } from './i18n';
+import { Suspense, lazy, useEffect, useState, type ComponentType } from 'react';
+import type { AppClient, Bootstrap } from '@unicore/sdk';
 import { Workspace, type PageProps } from './App';
+import { PageLoader, pageSkeletonForPage, pageWidthForPage } from './components/page-loader';
+import { t, useLocale } from './i18n';
 import { DashboardWidgetRegistry } from './registry';
-import type { AppClient } from '@unicore/sdk';
-import type { PageComponent } from './router';
+import type { PageComponent, PageLoaderMap } from './router';
+import type { Page } from './routes';
 
-// Administration pages load on demand: the admin entry must not pull the
-// whole console before the first screen renders.
-const lazyPage = (loader: () => Promise<{ default: PageComponent }>) => lazy(loader);
-const AdminOverviewPage = lazyPage(() => import('./pages/admin/overview').then(m => ({ default: m.AdminOverviewPage })));
-const AdminStoragePage = lazyPage(() => import('./pages/admin/storage').then(m => ({ default: m.AdminStoragePage })));
-const AdminFilesPage = lazyPage(() => import('./pages/admin/files').then(m => ({ default: m.AdminFilesPage })));
-const AdminUsersPage = lazyPage(() => import('./pages/admin/users').then(m => ({ default: m.AdminUsersPage })));
-const AdminAdministratorsPage = lazyPage(() => import('./pages/admin/users').then(m => ({ default: m.AdminAdministratorsPage })));
-const AdminMailSettingsPage = lazyPage(() => import('./pages/appearance').then(m => ({ default: m.AdminMailSettingsPage })));
-const AdminEditionPage = lazyPage(() => import('./pages/edition').then(m => ({ default: m.AdminEditionPage })));
-const AdminNotificationsPage = lazyPage(() => import('./pages/admin/notifications').then(m => ({ default: m.AdminNotificationsPage })));
-const AdminMailTemplatesPage = lazyPage(() => import('./pages/admin/mail-templates').then(m => ({ default: m.AdminMailTemplatesPage })));
-const AdminAnnouncementsPage = lazyPage(() => import('./pages/admin/announcements').then(m => ({ default: m.AdminAnnouncementsPage })));
-const AdminLogsPage = lazyPage(() => import('./pages/admin/logs').then(m => ({ default: m.AdminLogsPage })));
-const AdminRolesPage = lazyPage(() => import('./pages/admin/roles').then(m => ({ default: m.AdminRolesPage })));
-const AdminDepartmentsPage = lazyPage(() => import('./pages/admin/departments').then(m => ({ default: m.AdminDepartmentsPage })));
-const AdminTasksPage = lazyPage(() => import('./pages/admin/tasks').then(m => ({ default: m.AdminTasksPage })));
-const AdminMenusPage = lazyPage(() => import('./pages/admin/menus').then(m => ({ default: m.AdminMenusPage })));
-const AdminAccessTokensPage = lazyPage(() => import('./pages/admin/access-tokens').then(m => ({ default: m.AdminAccessTokensPage })));
-const AdminPostsPage = lazyPage(() => import('./pages/admin/posts').then(m => ({ default: m.AdminPostsPage })));
-const AdminDictionariesPage = lazyPage(() => import('./pages/admin/dictionaries').then(m => ({ default: m.AdminDictionariesPage })));
-const AdminMonitorPage = lazyPage(() => import('./pages/monitor').then(m => ({ default: m.AdminMonitorPage })));
-const AdminMonitorServicesPage = lazyPage(() => import('./pages/monitor').then(m => ({ default: m.AdminMonitorServicesPage })));
-const AdminMonitorResourcesPage = lazyPage(() => import('./pages/monitor').then(m => ({ default: m.AdminMonitorResourcesPage })));
-const AdminMonitorEventsPage = lazyPage(() => import('./pages/monitor').then(m => ({ default: m.AdminMonitorEventsPage })));
-const AdminAiAccessPage = lazyPage(() => import('./pages/admin/ai/access').then(m => ({ default: m.AdminAiAccessPage })));
-const AdminAiCallsPage = lazyPage(() => import('./pages/admin/ai/calls').then(m => ({ default: m.AdminAiCallsPage })));
-const AdminAiOauthPage = lazyPage(() => import('./pages/admin/ai/oauth').then(m => ({ default: m.AdminAiOauthPage })));
-const AdminAiToolsPage = lazyPage(() => import('./pages/admin/ai/tools').then(m => ({ default: m.AdminAiToolsPage })));
-const AdminNoteManagementPage = __FEATURE_NOTES__ ? lazyPage(() => import('./modules/notes/management')) : null;
+const resolvedAdminPages = new Map<Page, PageComponent>();
+const lazyAdminPages = new Map<Page, ComponentType<PageProps>>();
+
+function registerAdminLoader(page: Page, loader: () => Promise<{ default: PageComponent }>) {
+  return async () => {
+    const existing = resolvedAdminPages.get(page);
+    if (existing) return { default: existing };
+    const loaded = await loader();
+    resolvedAdminPages.set(page, loaded.default);
+    return loaded;
+  };
+}
+
+const settingsLoader = () => import('./pages/appearance').then(m => ({ default: m.AdminMailSettingsPage }));
+const notificationsLoader = () => import('./pages/admin/notifications').then(m => ({ default: m.AdminNotificationsPage }));
+
+// Shared loader table: the workspace router preloads the real administrator chunk
+// during navigation, and AdministrationPage renders synchronously once settled.
+export const adminPageLoaders: PageLoaderMap = {
+  overview: registerAdminLoader('overview', () => import('./pages/admin/overview').then(m => ({ default: m.AdminOverviewPage }))),
+  ...( __FEATURE_NOTES__ ? { 'note-management': registerAdminLoader('note-management', () => import('./modules/notes/management')) } : {}),
+  site: registerAdminLoader('site', settingsLoader),
+  mail: registerAdminLoader('mail', settingsLoader),
+  'account-policy': registerAdminLoader('account-policy', settingsLoader),
+  storage: registerAdminLoader('storage', () => import('./pages/admin/storage').then(m => ({ default: m.AdminStoragePage }))),
+  files: registerAdminLoader('files', () => import('./pages/admin/files').then(m => ({ default: m.AdminFilesPage }))),
+  users: registerAdminLoader('users', () => import('./pages/admin/users').then(m => ({ default: m.AdminUsersPage }))),
+  administrators: registerAdminLoader('administrators', () => import('./pages/admin/users').then(m => ({ default: m.AdminAdministratorsPage }))),
+  roles: registerAdminLoader('roles', () => import('./pages/admin/roles').then(m => ({ default: m.AdminRolesPage }))),
+  departments: registerAdminLoader('departments', () => import('./pages/admin/departments').then(m => ({ default: m.AdminDepartmentsPage }))),
+  'access-tokens': registerAdminLoader('access-tokens', () => import('./pages/admin/access-tokens').then(m => ({ default: m.AdminAccessTokensPage }))),
+  posts: registerAdminLoader('posts', () => import('./pages/admin/posts').then(m => ({ default: m.AdminPostsPage }))),
+  menus: registerAdminLoader('menus', () => import('./pages/admin/menus').then(m => ({ default: m.AdminMenusPage }))),
+  dictionaries: registerAdminLoader('dictionaries', () => import('./pages/admin/dictionaries').then(m => ({ default: m.AdminDictionariesPage }))),
+  'notification-channels': registerAdminLoader('notification-channels', notificationsLoader),
+  'notification-templates': registerAdminLoader('notification-templates', notificationsLoader),
+  'system-notifications': registerAdminLoader('system-notifications', notificationsLoader),
+  'mail-templates': registerAdminLoader('mail-templates', () => import('./pages/admin/mail-templates').then(m => ({ default: m.AdminMailTemplatesPage }))),
+  announcements: registerAdminLoader('announcements', () => import('./pages/admin/announcements').then(m => ({ default: m.AdminAnnouncementsPage }))),
+  logs: registerAdminLoader('logs', () => import('./pages/admin/logs').then(m => ({ default: m.AdminLogsPage }))),
+  tasks: registerAdminLoader('tasks', () => import('./pages/admin/tasks').then(m => ({ default: m.AdminTasksPage }))),
+  edition: registerAdminLoader('edition', () => import('./pages/edition').then(m => ({ default: m.AdminEditionPage }))),
+  monitor: registerAdminLoader('monitor', () => import('./pages/monitor').then(m => ({ default: m.AdminMonitorPage }))),
+  'monitor-services': registerAdminLoader('monitor-services', () => import('./pages/monitor').then(m => ({ default: m.AdminMonitorServicesPage }))),
+  'monitor-resources': registerAdminLoader('monitor-resources', () => import('./pages/monitor').then(m => ({ default: m.AdminMonitorResourcesPage }))),
+  'monitor-events': registerAdminLoader('monitor-events', () => import('./pages/monitor').then(m => ({ default: m.AdminMonitorEventsPage }))),
+  'ai-access': registerAdminLoader('ai-access', () => import('./pages/admin/ai/access').then(m => ({ default: m.AdminAiAccessPage }))),
+  'ai-tools': registerAdminLoader('ai-tools', () => import('./pages/admin/ai/tools').then(m => ({ default: m.AdminAiToolsPage }))),
+  'ai-calls': registerAdminLoader('ai-calls', () => import('./pages/admin/ai/calls').then(m => ({ default: m.AdminAiCallsPage }))),
+  'ai-oauth': registerAdminLoader('ai-oauth', () => import('./pages/admin/ai/oauth').then(m => ({ default: m.AdminAiOauthPage }))),
+};
+
+function lazyFallbackFor(page: Page): ComponentType<PageProps> | null {
+  const loader = adminPageLoaders[page];
+  if (!loader) return null;
+  const cached = lazyAdminPages.get(page);
+  if (cached) return cached;
+  const component = lazy(loader);
+  lazyAdminPages.set(page, component);
+  return component;
+}
 
 export function AdministrationPage(props: PageProps) {
   useLocale();
   if (!props.client.web) return null;
-  // The route boundary owns the pending skeleton (its pendingComponent renders
-  // the same variant), so this inner fallback stays hook-free: no
-  // data-page-skeleton / status role that a second hidden boundary copy could
-  // duplicate in the DOM while a chunk load is pending. It only serves mounts
-  // outside the router (the dispatcher guard test) and carries the loader text
-  // so those mounts are never blank.
-  return <Suspense fallback={<div aria-busy="true" className="flex w-full min-w-0 flex-col gap-6 py-6"><span className="sr-only">{t('页面加载中…')}</span></div>}>{renderAdminPage(props)}</Suspense>;
-}
-
-function renderAdminPage(props: PageProps) {
-  switch (props.page) {
-    case 'overview': return <AdminOverviewPage {...props} />;
-    case 'note-management': return AdminNoteManagementPage && <AdminNoteManagementPage {...props} />;
-    case 'site': case 'mail': case 'account-policy': return <AdminMailSettingsPage {...props} />;
-    case 'storage': return props.client.storage && <AdminStoragePage {...props} />;
-    case 'files': return props.client.fileCatalog && <AdminFilesPage {...props} />;
-    case 'users': case 'administrators': return props.page === 'administrators' ? <AdminAdministratorsPage {...props} /> : <AdminUsersPage {...props} />;
-    case 'roles': return <AdminRolesPage {...props} />;
-    case 'departments': return <AdminDepartmentsPage {...props} />;
-    case 'access-tokens': return <AdminAccessTokensPage {...props} />;
-    case 'posts': return <AdminPostsPage {...props} />;
-    case 'menus': return <AdminMenusPage {...props} />;
-    case 'dictionaries': return <AdminDictionariesPage {...props} />;
-    case 'notification-channels': case 'notification-templates': case 'system-notifications': return <AdminNotificationsPage {...props} />;
-    case 'mail-templates': return <AdminMailTemplatesPage {...props} />;
-    case 'announcements': return <AdminAnnouncementsPage {...props} />;
-    case 'logs': return <AdminLogsPage {...props} />;
-    case 'tasks': return <AdminTasksPage {...props} />;
-    case 'edition': return <AdminEditionPage {...props} />;
-    case 'monitor': return <AdminMonitorPage {...props} />;
-    case 'monitor-services': return <AdminMonitorServicesPage {...props} />;
-    case 'monitor-resources': return <AdminMonitorResourcesPage {...props} />;
-    case 'monitor-events': return <AdminMonitorEventsPage {...props} />;
-    case 'ai-access': return <AdminAiAccessPage {...props} />;
-    case 'ai-tools': return <AdminAiToolsPage {...props} />;
-    case 'ai-calls': return <AdminAiCallsPage {...props} />;
-    case 'ai-oauth': return <AdminAiOauthPage {...props} />;
-    default: return null;
-  }
+  if (props.page === 'storage' && !props.client.storage) return null;
+  if (props.page === 'files' && !props.client.fileCatalog) return null;
+  if (props.page === 'note-management' && !__FEATURE_NOTES__) return null;
+  const resolved = resolvedAdminPages.get(props.page);
+  if (resolved) return <>{resolved(props)}</>;
+  const LazyComponent = lazyFallbackFor(props.page);
+  if (!LazyComponent) return null;
+  return <Suspense fallback={<PageLoader variant={pageSkeletonForPage(props.page)} width={pageWidthForPage(props.page)} showHeading={false} />}>
+    <LazyComponent {...props} />
+  </Suspense>;
 }
 
 export function AdminWorkspace({ client, registry }: { client: AppClient; registry?: DashboardWidgetRegistry }) {
   useLocale();
-  const [adminPath, setAdminPath] = useState('');
+  const [boot, setBoot] = useState<{ adminPath: string; initial?: Bootstrap } | null>(null);
   useEffect(() => {
     let alive = true;
-    client.bootstrap().then(data => { if (alive) setAdminPath(data.admin_path || '/admin'); }, () => { if (alive) setAdminPath('/admin'); });
+    client.bootstrap().then(
+      data => { if (alive) setBoot({ adminPath: data.admin_path || '/admin', initial: data }); },
+      () => { if (alive) setBoot({ adminPath: '/admin' }); },
+    );
     return () => { alive = false; };
   }, [client]);
-  if (!adminPath) return <div className="flex min-h-dvh items-center justify-center bg-background text-sm text-muted" role="status">{t('正在连接 Go 核心')}</div>;
-  return <Workspace client={client} registry={registry} administratorPage={AdministrationPage} basepath={adminPath} />;
+  if (!boot) {
+    return <div className="flex min-h-dvh flex-col items-center justify-center bg-[radial-gradient(circle_at_50%_46%,color-mix(in_srgb,var(--brand-accent)_7%,transparent),transparent_48%)] bg-background p-6 text-[13px] tracking-[0.03em] text-muted" role="status">
+      <span className="ui-bounce-dots-lg" aria-hidden="true"><span /><span /><span /><span /></span>
+      <span className="mt-5">{t('正在加载…')}</span>
+    </div>;
+  }
+  return <Workspace
+    client={client}
+    registry={registry}
+    administratorPage={AdministrationPage}
+    adminLoaders={adminPageLoaders}
+    basepath={boot.adminPath}
+    initialBootstrap={boot.initial}
+  />;
 }

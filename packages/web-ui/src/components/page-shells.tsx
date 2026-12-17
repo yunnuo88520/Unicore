@@ -1,16 +1,14 @@
 // Author: yunnuo <ymz@ebox.vip>
-// Description: Opinionated page-level archetypes (ListPageShell, FormPageShell) combining PageHeader, DataTable, forms, and loading/error states.
+// Description: Opinionated page-level archetypes (ListPageShell, FormPageShell) combining PageHeader, DataTable, forms, and unified loading/error states.
 import { isValidElement, type FormEventHandler, type ReactNode } from 'react';
 import type { RowData, TableFeatures } from '@tanstack/react-table';
 import { RotateCcw } from 'lucide-react';
 import {
+  Alert,
   Button,
-  Card,
-  CardContent,
   ControlLabelProvider,
   PageContainer,
   PageHeader,
-  Skeleton,
   type PageContainerProps,
 } from '@unicore/ui';
 import { cn } from '@unicore/ui/cn';
@@ -23,6 +21,7 @@ import {
   type DataTableProps,
   type DataTableToolbarProps,
 } from './data-table';
+import { FormFieldsSkeleton } from './page-loader';
 
 function isToolbarProps(value: DataTableToolbarProps | ReactNode): value is DataTableToolbarProps {
   return typeof value === 'object' && value !== null && !isValidElement(value) && ('search' in value || 'filters' in value || 'actions' in value || 'columnMenu' in value || 'children' in value);
@@ -40,6 +39,10 @@ export type ListPageShellProps<TFeatures extends TableFeatures, TData extends Ro
   table?: DataTableProps<TFeatures, TData>;
   /** Custom list body when not using the standard single `table` prop. */
   children?: ReactNode;
+  /** Optional error state for custom non-table `children` views. */
+  error?: { message: string } | null;
+  onRetry?: () => void;
+  busy?: boolean;
   pagination?: DataTablePaginationProps;
   footer?: ReactNode;
   overlays?: ReactNode;
@@ -56,6 +59,9 @@ export function ListPageShell<TFeatures extends TableFeatures, TData extends Row
   toolbar,
   table,
   children,
+  error,
+  onRetry,
+  busy = false,
   pagination,
   footer,
   overlays,
@@ -72,6 +78,19 @@ export function ListPageShell<TFeatures extends TableFeatures, TData extends Row
     {beforeTable}
     <div className="flex min-w-0 flex-col gap-4">
       {toolbarNode}
+      {!table && error && (
+        <Alert
+          variant="danger"
+          action={onRetry && (
+            <Button variant="secondary" size="sm" pending={busy} onClick={onRetry}>
+              {!busy && <RotateCcw size={14} />}
+              {t('重试')}
+            </Button>
+          )}
+        >
+          {t(error.message)}
+        </Alert>
+      )}
       {table ? <DataTable {...table} /> : children}
       {pagination && <DataTablePagination {...pagination} />}
       {footer}
@@ -101,7 +120,7 @@ export type FormPageShellProps = {
   className?: string;
 };
 
-/** Canonical configuration/form page layout: bounded width, stacked labels, unified loading/error cards and section rhythm. */
+/** Canonical configuration/form page layout: bounded width, stacked labels, unified loading/error surfaces and section rhythm. */
 export function FormPageShell({
   title,
   description,
@@ -120,24 +139,22 @@ export function FormPageShell({
 }: FormPageShellProps) {
   useLocale();
   const body = pending
-    ? <Card variant="outlined">
-        <CardContent className="flex flex-col gap-4 p-5 sm:p-6" role="status" aria-label={t('正在加载…')}>
-          <Skeleton className="h-5 w-40" />
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Skeleton className="h-9 w-full" />
-            <Skeleton className="h-9 w-full" />
-            <Skeleton className="h-9 w-full" />
-            <Skeleton className="h-9 w-full" />
-          </div>
-        </CardContent>
-      </Card>
+    ? <div role="status" aria-label={t('正在加载…')} aria-busy="true">
+        <FormFieldsSkeleton />
+      </div>
     : error
-      ? <Card variant="outlined">
-          <CardContent className="flex flex-col items-start gap-3 p-5 sm:p-6" role="alert">
-            <p className="text-sm text-danger">{t(error.message)}</p>
-            {onRetry && <Button variant="secondary" size="sm" onClick={onRetry}><RotateCcw size={14} />{t('重试')}</Button>}
-          </CardContent>
-        </Card>
+      ? <Alert
+          variant="danger"
+          className="px-4 py-3"
+          action={onRetry && (
+            <Button variant="secondary" size="sm" pending={busy} onClick={onRetry}>
+              {!busy && <RotateCcw size={14} />}
+              {t('重试')}
+            </Button>
+          )}
+        >
+          {t(error.message)}
+        </Alert>
       : <ControlLabelProvider layout="stacked">
           {banner}
           {onSubmit

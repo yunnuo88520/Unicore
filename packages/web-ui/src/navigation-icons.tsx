@@ -1,6 +1,7 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Explicit named Lucide imports resolved from the curated navigation catalog; the product's registered names ride the same map and unknown persisted names fall back to Circle.
 import type { LucideIcon } from 'lucide-react';
+import type { IconComponent } from '@unicore/ui';
 import {
   Circle,
   Bot,
@@ -22,6 +23,8 @@ import {
   PackageCheck,
   Network,
   ListChecks,
+  ListTree,
+  SquarePen,
   BookOpen,
   Monitor,
   Users,
@@ -644,6 +647,8 @@ const catalogIcons = {
   PackageCheck,
   Network,
   ListChecks,
+  ListTree,
+  SquarePen,
   BookOpen,
   Monitor,
   Users,
@@ -1242,6 +1247,135 @@ const catalogIcons = {
   CircleDollarSign,
 } as const satisfies Record<string, LucideIcon>;
 
-export const navigationIcons: Record<string, LucideIcon> = catalogIcons;
+import { navigationIconCatalog } from './navigation-icon-catalog';
+import iconKeywords from './navigation-icon-keywords.json';
+
+export type NavigationIconCategory =
+  | 'recommended'
+  | 'layout'
+  | 'identity'
+  | 'files'
+  | 'communication'
+  | 'engineering'
+  | 'business'
+  | 'custom';
+
+/** Derived projects may register either a bare Lucide/SVG component or enrich it with search keywords and category. */
+export type NavigationIconSpec =
+  | IconComponent
+  | {
+      icon: IconComponent;
+      keywords?: string;
+      category?: NavigationIconCategory;
+    };
+
+export type NavigationIconEntry = {
+  name: string;
+  icon: IconComponent;
+  keywords: string;
+  category: NavigationIconCategory;
+  custom?: boolean;
+};
+
+const RECOMMENDED_ICONS = new Set<string>([
+  'LayoutDashboard', 'ListTree', 'Users', 'UserRound', 'UserCog', 'UserLock',
+  'ShieldCheck', 'KeyRound', 'KeySquare', 'Settings2', 'Cloud', 'Files',
+  'FolderOpen', 'FileText', 'BookMarked', 'NotebookPen', 'Mail', 'MailCheck',
+  'Bell', 'Megaphone', 'Webhook', 'Activity', 'Radar', 'Cpu', 'FileClock',
+  'ScrollText', 'History', 'ListChecks', 'Network', 'Bot', 'Wrench', 'PackageCheck',
+]);
+
+function inferCategory(name: string): NavigationIconCategory {
+  if (RECOMMENDED_ICONS.has(name)) return 'recommended';
+  if (/^(Layout|Panel|Sidebar|Column|Row|Grid|List|Menu|AppWindow|Frame|Compass|Map|Route|Milestone|Signpost|Navigation|Locate|Arrow|Chevron|Move|Expand|Shrink|Maximize|Minimize)/.test(name)) {
+    return 'layout';
+  }
+  if (/^(User|Contact|IdCard|CircleUser|Person|Accessibility|Fingerprint|ScanFace|Shield|Key|Lock|BadgeCheck)/.test(name)) {
+    return 'identity';
+  }
+  if (/^(File|Folder|Archive|HardDrive|Database|Save|Download|Upload|Import|Clipboard|Copy|Paperclip|StickyNote|Notebook|Book|Library|Bookmark|Newspaper|Scroll)/.test(name)) {
+    return 'files';
+  }
+  if (/^(Mail|Send|Message|AtSign|Phone|Smartphone|Headphone|Headset|Mic|Volume|Radio|Podcast|Rss|Megaphone|Bell|Alarm)/.test(name)) {
+    return 'communication';
+  }
+  if (/^(Code|Brace|Bracket|Terminal|SquareTerminal|Command|Git|Bug|Binary|Cog|Cpu|Circuit|Memory|Microchip|Server|Cloud|Wifi|Cable|Ethernet|Plug|Unplug|Router|Monitor|Laptop|Activity|Gauge|Radar|Wrench|Settings|Sliders|Filter|TestTube|Beaker|Flask|Atom)/.test(name)) {
+    return 'engineering';
+  }
+  return 'business';
+}
+
+const keywordTable = iconKeywords as Record<string, string>;
+const customSpecs = new globalThis.Map<string, { icon: IconComponent; keywords: string; category: NavigationIconCategory }>();
+const registryListeners = new Set<() => void>();
+let cachedEntries: NavigationIconEntry[] | null = null;
+
+export const navigationIcons: Record<string, IconComponent> = { ...catalogIcons };
 export const navigationIconNames = Object.keys(navigationIcons).sort();
-export function resolveNavigationIcon(name: string): LucideIcon { return navigationIcons[name] ?? Circle; }
+
+/**
+ * Register product- or module-specific icons (extra Lucide glyphs or custom SVG components)
+ * without editing framework catalog files. Names must be 1..64 characters to match backend persistence.
+ */
+export function registerNavigationIcons(entries: Record<string, NavigationIconSpec>): void {
+  let changed = false;
+  for (const [rawName, spec] of Object.entries(entries)) {
+    const name = rawName.trim();
+    if (!name || name.length > 64) {
+      throw new Error(`Invalid navigation icon name: ${rawName}`);
+    }
+    const normalized = 'icon' in spec
+      ? { icon: spec.icon, keywords: spec.keywords ?? '', category: spec.category ?? 'custom' }
+      : { icon: spec, keywords: '', category: 'custom' as NavigationIconCategory };
+    navigationIcons[name] = normalized.icon;
+    customSpecs.set(name, normalized);
+    if (!navigationIconNames.includes(name)) {
+      navigationIconNames.push(name);
+    }
+    changed = true;
+  }
+  if (changed) {
+    navigationIconNames.sort();
+    cachedEntries = null;
+    registryListeners.forEach(notify => notify());
+  }
+}
+
+export function subscribeNavigationIcons(listener: () => void): () => void {
+  registryListeners.add(listener);
+  return () => { registryListeners.delete(listener); };
+}
+
+/** Ordered catalog entries (custom module icons first, followed by the curated Lucide catalog). */
+export function navigationIconEntries(): readonly NavigationIconEntry[] {
+  if (cachedEntries) return cachedEntries;
+  const seen = new Set<string>();
+  const custom: NavigationIconEntry[] = [];
+  for (const [name, spec] of customSpecs.entries()) {
+    seen.add(name);
+    custom.push({
+      name,
+      icon: spec.icon,
+      keywords: spec.keywords || keywordTable[name] || '',
+      category: spec.category,
+      custom: true,
+    });
+  }
+  const builtin: NavigationIconEntry[] = [];
+  for (const name of navigationIconCatalog) {
+    if (seen.has(name)) continue;
+    seen.add(name);
+    builtin.push({
+      name,
+      icon: navigationIcons[name] ?? Circle,
+      keywords: keywordTable[name] ?? '',
+      category: inferCategory(name),
+    });
+  }
+  cachedEntries = [...custom, ...builtin];
+  return cachedEntries;
+}
+
+export function resolveNavigationIcon(name: string): IconComponent {
+  return navigationIcons[name] ?? Circle;
+}

@@ -68,7 +68,11 @@ test('admin site settings show form skeleton while the route chunk loads', async
   const release = await holdChunk(page, 'appearance');
   await navigate(page, '基础设置');
   await expectSkeleton(page, info, 'admin-site-form', 'form', 'form-fields');
+  const skeletonBox = (await page.locator('[data-page-skeleton="form"]').boundingBox())!;
   await release();
   await expect(page.locator('[data-page-skeleton]')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: '基础设置', exact: true })).toBeVisible();
+  const pageBox = (await page.locator('[data-slot="page-container"][data-width="wide"]').boundingBox())!;
+  expect(Math.abs(pageBox.width - skeletonBox.width)).toBeLessThanOrEqual(1);
+  expect(Math.abs(pageBox.x - skeletonBox.x)).toBeLessThanOrEqual(1);
 });

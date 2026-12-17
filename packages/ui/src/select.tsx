@@ -32,14 +32,14 @@ export const SelectTrigger = forwardRef<HTMLButtonElement, React.ComponentPropsW
     className={cn(selectTriggerVariants({ width }), className)}
     {...props}>
     {children}
-    <SelectPrimitive.Icon asChild><ChevronDown size={15} className="shrink-0 opacity-60" aria-hidden="true" /></SelectPrimitive.Icon>
+    <SelectPrimitive.Icon asChild><ChevronDown size={15} className="shrink-0 opacity-60 transition-transform duration-150 [[data-state=open]>&]:rotate-180" aria-hidden="true" /></SelectPrimitive.Icon>
   </SelectPrimitive.Trigger>;
 });
 
 export const SelectContent = forwardRef<HTMLDivElement, React.ComponentPropsWithoutRef<typeof SelectPrimitive.Content>>(function SelectContent({ className, children, position = 'popper', ...props }, ref) {
   return <SelectPrimitive.Portal>
     <SelectPrimitive.Content ref={ref} position={position} sideOffset={4}
-      className={cn('z-50 max-h-[min(18rem,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-2xl border border-line bg-surface p-2 text-base shadow-floating', className)} {...props}>
+      className={cn('z-50 max-h-[min(18rem,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-2xl border border-line bg-surface p-2 text-base shadow-floating ui-motion-floating', className)} {...props}>
       <SelectPrimitive.Viewport className="max-h-[min(18rem,var(--radix-select-content-available-height))] overscroll-contain">{children}</SelectPrimitive.Viewport>
     </SelectPrimitive.Content>
   </SelectPrimitive.Portal>;

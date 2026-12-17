@@ -125,7 +125,7 @@ function MonitorPanel({ className, ...props }: ComponentProps<typeof Card>) {
   return <Card {...props} variant="outlined" className={cn('min-w-0 rounded-xl', className)} />;
 }
 
-function SectionShell({ client, title, description, loadingVariant = 'monitor', children }: { client: AppClient; title: string; description: string; loadingVariant?: PageSkeletonVariant; children: (client: AppClient, snapshot: MonitorSnapshot, history: TrendPoint[], paused: boolean) => ReactNode }) {
+function SectionShell({ client, title, description, loadingVariant = 'dashboard', children }: { client: AppClient; title: string; description: string; loadingVariant?: PageSkeletonVariant; children: (client: AppClient, snapshot: MonitorSnapshot, history: TrendPoint[], paused: boolean) => ReactNode }) {
   useLocale();
   const cache = useQueryClient();
   const { query, history, paused, setPaused } = useMonitorHistory(client);
@@ -149,7 +149,7 @@ function SectionShell({ client, title, description, loadingVariant = 'monitor', 
       : query.isError
         ? <MonitorPanel><CardContent className="flex flex-wrap items-center justify-center gap-3 py-10 text-sm text-danger" role="alert">
             <AlertTriangle size={16} aria-hidden="true" />{t(query.error.message)}
-            <Button variant="secondary" onClick={() => void query.refetch()}>{t('重试')}</Button>
+            <Button variant="secondary" pending={query.isFetching} onClick={() => void query.refetch()}>{t('重试')}</Button>
           </CardContent></MonitorPanel>
         : children(client, query.data!, history, paused)}
   </PageContainer>;
@@ -777,10 +777,10 @@ export function AdminMonitorPage({ client }: PageProps) {
   return <SectionShell client={client} title={t('运行概览')} description={t('实例运行状态、版本与核心健康。')}>{(innerClient, snapshot, history) => <OverviewSection client={innerClient} snapshot={snapshot} history={history} />}</SectionShell>;
 }
 export function AdminMonitorServicesPage({ client }: PageProps) {
-  return <SectionShell client={client} title={t('服务健康')} description={t('HTTP、数据库、存储与后台任务状态。')} loadingVariant="monitor-services">{(innerClient, snapshot, history, paused) => <ServicesSection client={innerClient} snapshot={snapshot} history={history} paused={paused} />}</SectionShell>;
+  return <SectionShell client={client} title={t('服务健康')} description={t('HTTP、数据库、存储与后台任务状态。')} loadingVariant="cards">{(innerClient, snapshot, history, paused) => <ServicesSection client={innerClient} snapshot={snapshot} history={history} paused={paused} />}</SectionShell>;
 }
 export function AdminMonitorResourcesPage({ client }: PageProps) {
-  return <SectionShell client={client} title={t('资源监控')} description={t('主机硬件、进程与 Go Runtime 资源。')} loadingVariant="monitor-resources">{(innerClient, snapshot, history, paused) => <ResourcesSection client={innerClient} snapshot={snapshot} history={history} paused={paused} />}</SectionShell>;
+  return <SectionShell client={client} title={t('资源监控')} description={t('主机硬件、进程与 Go Runtime 资源。')} loadingVariant="cards">{(innerClient, snapshot, history, paused) => <ResourcesSection client={innerClient} snapshot={snapshot} history={history} paused={paused} />}</SectionShell>;
 }
 
 /** Platform super-admin events page: the fourth monitor directory entry. */

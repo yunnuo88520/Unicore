@@ -12,7 +12,7 @@ export const Separator = forwardRef<HTMLDivElement, React.ComponentPropsWithoutR
 });
 
 export function Skeleton({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div aria-hidden="true" className={cn('animate-pulse rounded-md bg-surface-alt', className)} {...props} />;
+  return <div aria-hidden="true" data-slot="skeleton" className={cn('ui-skeleton rounded-md bg-surface-alt', className)} {...props} />;
 }
 
 export const Avatar = forwardRef<HTMLSpanElement, React.ComponentPropsWithoutRef<typeof AvatarPrimitive.Root> & { initials?: string }>(function Avatar({ className, initials, ...props }, ref) {

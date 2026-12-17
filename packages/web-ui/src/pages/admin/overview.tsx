@@ -69,7 +69,7 @@ function GovernanceOverview({ web, widgets }: { web: WebClient; widgets: React.R
   return <>
     <OverviewHeader description={t('平台治理 · 账号增长、操作活动与安全关注')} days={query.days} onDays={days => setQuery(current => ({ ...current, days, page: 1 }))} generatedAt={data?.generated_at} busy={summary.isFetching} onRefresh={() => void summary.refetch()} />
     {widgets}
-    {summary.isPending ? <OverviewLoading /> : summary.isError ? <OverviewError retry={() => void summary.refetch()} /> : data && <>
+    {summary.isPending ? <OverviewLoading /> : summary.isError ? <OverviewError busy={summary.isFetching} retry={() => void summary.refetch()} /> : data && <>
       <section aria-label={t('平台统计')} className="grid grid-cols-2 gap-4 xl:grid-cols-4">
         <Metric icon={Users} label={t('账号总量')} value={data.total_users} detail={t('统一账号，包含管理成员')} status={<SnapshotBadge />} />
         <Metric icon={UserPlus} label={t('本期新增账号')} value={data.new_users} previous={data.previous_new_users} />

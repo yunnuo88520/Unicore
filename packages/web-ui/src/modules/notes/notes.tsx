@@ -83,7 +83,7 @@ export function NotesPage({ client, metadata, routeSearch }: PageProps) {
         </div>
       : list.isError
         ? <Card variant="outlined"><EmptyState role="alert" description={t(list.error.message)} className="py-10"
-            action={<Button variant="secondary" onClick={() => void list.refetch()}>{t('重试')}</Button>} /></Card>
+            action={<Button variant="secondary" pending={list.isFetching} onClick={() => void list.refetch()}>{t('重试')}</Button>} /></Card>
         : !list.data.items.length
           ? <Card variant="outlined"><EmptyState icon={NotebookPen} title={query.search || query.status ? t('没有符合条件的笔记') : t('让第一条想法落在这里')} description={t('新建一条笔记，记录值得跟进的事。')} /></Card>
           : <>

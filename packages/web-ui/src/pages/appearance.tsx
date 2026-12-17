@@ -76,7 +76,7 @@ function AdminSettings({ section = 'base', title, pageDescription, icon, client,
     },
   });
   if (query.isPending) return <FormPageShell title={title} description={pageDescription} icon={icon} width="wide" pending />;
-  if (query.isError) return <FormPageShell title={title} description={pageDescription} icon={icon} width="wide" error={query.error} onRetry={() => void query.refetch()} />;
+  if (query.isError) return <FormPageShell title={title} description={pageDescription} icon={icon} width="wide" busy={query.isFetching} error={query.error} onRetry={() => void query.refetch()} />;
   const registered = query.data.groups ?? [];
   const businessSections = registered.map(group => ({ id: group.id, label: locale === 'en' ? group.label_en : group.label, groups: [group.id] }));
   const groupLabel = (group: string) => { const definition = registered.find(item => item.id === group); return definition ? locale === 'en' ? definition.label_en : definition.label : t(groupNames[group] ?? group); };

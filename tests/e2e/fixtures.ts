@@ -349,8 +349,12 @@ export async function saveRoleEditor(scope: Locator, page: Page) {
 /** Toggle one value in a searchable multi-choice field without submitting its containing form. */
 export async function toggleMultiOption(page: Page, label: string, option: string) {
   await page.getByRole('combobox', { name: label, exact: true }).click();
-  await page.getByRole('option', { name: option, exact: false }).click();
+  const list = page.getByRole('listbox', { name: label, exact: true });
+  await list.getByRole('option', { name: option, exact: false }).click();
   await page.keyboard.press('Escape');
+  // Radix retains the panel during its exit animation; finish this field's
+  // interaction before the next searchable field opens.
+  await expect(list).toBeHidden();
 }
 
 /** Real public MCP protocol client for producing metadata without database fixtures. Never persist secrets. */

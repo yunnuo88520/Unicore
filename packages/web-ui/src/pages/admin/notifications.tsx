@@ -38,7 +38,7 @@ function NotificationPanel({web,section,title,description,related}:{web:WebClien
  const SectionIcon = section==='channels'?Webhook:section==='templates'?FileText:Bell;
  const pageIcon=<SectionIcon size={20} aria-hidden="true" />;
  if(query.isPending)return <FormPageShell title={title} description={description} icon={pageIcon} width="wide" pending />;
- if(query.isError)return <FormPageShell title={title} description={description} icon={pageIcon} width="wide" error={query.error} onRetry={()=>void query.refetch()} />;
+ if(query.isError)return <FormPageShell title={title} description={description} icon={pageIcon} width="wide" busy={query.isFetching} error={query.error} onRetry={()=>void query.refetch()} />;
  // The key remounts the draft form per section, mirroring the former per-section draft reset.
  return <FormPageShell title={title} description={description} icon={pageIcon} width="wide" banner={related}><NotificationForm key={section} web={web} section={section} initial={query.data}/></FormPageShell>;
 }

@@ -3,11 +3,11 @@
 import { t, useLocale } from './i18n';
 import { useEffect, useState, type ReactNode } from 'react';
 import { MutationCache, QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AppError, type AppClient, type SessionEvent } from '@unicore/sdk';
+import { AppError, type AppClient, type Bootstrap, type SessionEvent } from '@unicore/sdk';
 import { useMessage } from './message';
 
 const sessionKey = 'unicore.session.changed';
-export function SessionBoundary({ client, children }: { client: AppClient; children: (notice: string) => ReactNode }) {
+export function SessionBoundary({ client, initialBootstrap, children }: { client: AppClient; initialBootstrap?: Bootstrap; children: (notice: string) => ReactNode }) {
   useLocale();
   const [generation, setGeneration] = useState(0);
   const [notice, setNotice] = useState('');
@@ -25,7 +25,7 @@ export function SessionBoundary({ client, children }: { client: AppClient; child
     window.addEventListener('storage', external);
     return () => { unsubscribe?.(); window.removeEventListener('storage', external); };
   }, [client]);
-  return <QueryScope key={generation} client={client}>{children(notice)}</QueryScope>;
+  return <QueryScope key={generation} client={client} initialBootstrap={generation === 0 ? initialBootstrap : undefined}>{children(notice)}</QueryScope>;
 }
 
 // A keyed query cache scope: everything mounted inside resolves against its
@@ -36,22 +36,29 @@ export function CacheScope({ client, children }: { client: AppClient; children: 
   return <QueryScope client={client}>{children}</QueryScope>;
 }
 
-function QueryScope({ client, children }: { client: AppClient; children: ReactNode }) {
+function QueryScope({ client, initialBootstrap, children }: { client: AppClient; initialBootstrap?: Bootstrap; children: ReactNode }) {
   useLocale();
   const message = useMessage();
-  const [queries] = useState(() => new QueryClient({ mutationCache: new MutationCache({
-    // The cache toast is only a fallback: mutations with their own onError
-    // surface the failure in context, and the page-level message must always
-    // render — so the cache yields whenever a page handles the error itself.
-    onMutate: () => message.destroy('mutation-error'),
-    onError: (error, _variables, _context, mutation) => {
-      if (error instanceof AppError && error.code === 'SESSION_CHANGED') return;
-      // Mutations with their own onError surface the failure in context; the
-      // cache toast only covers the ones that don't.
-      if (mutation?.options?.onError) return;
-      message.open({ id: 'mutation-error', type: 'error', content: error.message });
-    },
-  }), defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false }, mutations: { retry: false } } }));
+  const [queries] = useState(() => {
+    const queryClient = new QueryClient({
+      mutationCache: new MutationCache({
+        // The cache toast is only a fallback: mutations with their own onError
+        // surface the failure in context, and the page-level message must always
+        // render — so the cache yields whenever a page handles the error itself.
+        onMutate: () => message.destroy('mutation-error'),
+        onError: (error, _variables, _context, mutation) => {
+          if (error instanceof AppError && error.code === 'SESSION_CHANGED') return;
+          if (mutation?.options?.onError) return;
+          message.open({ id: 'mutation-error', type: 'error', content: error.message });
+        },
+      }),
+      defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false }, mutations: { retry: false } },
+    });
+    if (initialBootstrap) {
+      queryClient.setQueryData(['bootstrap', client.transport], initialBootstrap);
+    }
+    return queryClient;
+  });
   useEffect(() => () => { void queries.cancelQueries(); queries.clear(); }, [queries]);
   return <QueryClientProvider client={queries}><BootstrapRevalidator client={client} />{children}</QueryClientProvider>;
 }
@@ -76,7 +83,15 @@ function BootstrapRevalidator({ client }: { client: AppClient }) {
 }
 
 export function useSession(client: AppClient) {
-  const metadata = useQuery({ queryKey: ['bootstrap', client.transport], queryFn: ({ signal }) => client.bootstrap({ signal }), refetchInterval: query => query.state.data?.profile === 'web-platform' && query.state.data.identity_realm !== 'administrator' ? 30000 : false });
+  const metadata = useQuery({
+    queryKey: ['bootstrap', client.transport],
+    queryFn: ({ signal }) => client.bootstrap({ signal }),
+    // Short freshness window avoids an immediate duplicate bootstrap when
+    // AdminWorkspace seeds the initial response, while explicit invalidations
+    // (tab visibilitychange, refresh) still refetch immediately.
+    staleTime: 2_000,
+    refetchInterval: query => query.state.data?.profile === 'web-platform' && query.state.data.identity_realm !== 'administrator' ? 30000 : false,
+  });
   const status = metadata.isPending ? 'loading' : metadata.isError ? 'error' : !metadata.data.capabilities.authentication ? 'unavailable' : metadata.data.current_user ? 'authenticated' : 'anonymous';
   return { metadata, status } as const;
 }

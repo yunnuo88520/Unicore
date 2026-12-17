@@ -63,7 +63,7 @@ function StoragePanel({ client, storage }: { client: AppClient; storage: Storage
     onSettled: () => setPending(''),
   });
   if (locations.isPending) return <FormPageShell title={t(routes.storage.title)} description={t(routes.storage.description)} icon={pageIcon} width="wide" pending />;
-  if (locations.isError) return <FormPageShell title={t(routes.storage.title)} description={t(routes.storage.description)} icon={pageIcon} width="wide" error={locations.error} onRetry={() => void locations.refetch()} />;
+  if (locations.isError) return <FormPageShell title={t(routes.storage.title)} description={t(routes.storage.description)} icon={pageIcon} width="wide" busy={locations.isFetching} error={locations.error} onRetry={() => void locations.refetch()} />;
   const active = locations.data.items.find(item => item.id === locations.data.active_id);
   const requested = search.provider ?? '';
   const provider = providers.some(item => item.id === requested) ? requested : active?.provider ?? 'local';

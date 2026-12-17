@@ -1,7 +1,7 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Platform file governance: catalog views plus asynchronous storage migration control.
-import { useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { Upload } from 'lucide-react';
 import type { FileCatalogEntry } from '@unicore/sdk';
@@ -70,7 +70,17 @@ function FileCatalogPanel({ client, metadata }: Pick<PageProps, 'client' | 'meta
   const cache = useQueryClient();
   const catalog = client.fileCatalog!;
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [page, setPage] = useState(1);
+  useEffect(() => {
+    const trimmed = search.trim();
+    if (!trimmed) {
+      setDebouncedSearch('');
+      return;
+    }
+    const timer = setTimeout(() => setDebouncedSearch(trimmed), 200);
+    return () => clearTimeout(timer);
+  }, [search]);
   const [locationID, setLocationID] = useState('');
   const [purpose, setPurpose] = useState('');
   const [type, setType] = useState('');
@@ -82,8 +92,9 @@ function FileCatalogPanel({ client, metadata }: Pick<PageProps, 'client' | 'meta
   const locations = useQuery({ queryKey: ['storage-locations'], queryFn: () => client.storage!.storageLocations() });
   const listLocation = locationID === 'legacy-brand' ? 'legacy-brand' : locationID || undefined;
   const list = useQuery({
-    queryKey: ['file-catalog', { search: search.trim(), page, locationID: listLocation, purpose, type }],
-    queryFn: () => catalog.catalog({ search: search.trim() || undefined, page, location_id: listLocation, purpose: purpose || undefined, type: type || undefined }),
+    queryKey: ['file-catalog', { search: debouncedSearch, page, locationID: listLocation, purpose, type }],
+    queryFn: () => catalog.catalog({ search: debouncedSearch || undefined, page, location_id: listLocation, purpose: purpose || undefined, type: type || undefined }),
+    placeholderData: keepPreviousData,
   });
   const entries = list.data?.items ?? [];
   const canModify = canAction(metadata, 'deleteCatalogFile');
@@ -151,7 +162,7 @@ function FileCatalogPanel({ client, metadata }: Pick<PageProps, 'client' | 'meta
   const resetPage = (apply: (value: string) => void) => (value: string) => { apply(value); setPage(1); rowSelection.clear(); };
   return <div className="flex min-w-0 flex-col gap-4">
     <DataTableToolbar
-      search={{ label: t('搜索文件'), placeholder: t('文件名、文件 ID 或上传者'), value: search, maxLength: 200, onChange: value => { setSearch(value); setPage(1); rowSelection.clear(); } }}
+      search={{ label: t('搜索文件'), placeholder: t('文件名、文件 ID 或上传者'), value: search, maxLength: 200, onChange: value => { setSearch(value); setPage(1); rowSelection.clear(); }, onSubmit: () => { setDebouncedSearch(search.trim()); setPage(1); } }}
       actions={<FilesViewSwitch view={view} onView={next => { setView(next); rowSelection.clear(); }} />}>
       <FilesFilters locationID={locationID} onLocation={resetPage(setLocationID)}
         purpose={purpose} onPurpose={resetPage(setPurpose)}
@@ -161,7 +172,8 @@ function FileCatalogPanel({ client, metadata }: Pick<PageProps, 'client' | 'meta
       ? <FilesTable entries={entries} locations={locations_} catalog={catalog} pending={list.isPending} busy={list.isFetching} error={list.error ? { message: list.error.message } : null}
           onRetry={() => void list.refetch()} selectionColumn={canModify ? rowSelection.column : undefined} selection={tableSelection}
           onPreview={openPreview} onDetail={setDetail} onDelete={setConfirmDelete} onDownload={entry => download.mutate(entry)} />
-      : <FilesGrid entries={entries} catalog={catalog} onPreview={openPreview} onDetail={setDetail} onDelete={setConfirmDelete} onDownload={entry => download.mutate(entry)} />}
+      : <FilesGrid entries={entries} catalog={catalog} pending={list.isPending} busy={list.isFetching} error={list.error ? { message: list.error.message } : null}
+          onRetry={() => void list.refetch()} onPreview={openPreview} onDetail={setDetail} onDelete={setConfirmDelete} onDownload={entry => download.mutate(entry)} />}
     <DataTablePagination page={page} pageSize={list.data?.page_size ?? 20} total={list.data?.total ?? 0} onPageChange={setPage} disabled={list.isFetching || removeMany.isPending} />
     {preview && <FilePreviewModal entry={preview.entry} url={previewLink.data?.url} onClose={() => setPreview(null)} onDownload={entry => download.mutate(entry)} />}
     {detail && <FileDetailDrawer entry={detail} locations={locations_} catalog={catalog} onClose={() => setDetail(null)} onPreview={openPreview} onDownload={entry => download.mutate(entry)} onDelete={setConfirmDelete} />}

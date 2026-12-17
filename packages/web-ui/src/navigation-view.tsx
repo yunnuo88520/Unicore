@@ -1,7 +1,7 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Normal, rail and mobile navigation consume the same ordered section tree and route targets.
 import { useEffect, useId, useRef, useState } from 'react';
-import { ChevronRight, Search, type LucideIcon } from 'lucide-react';
+import { ChevronRight, Search } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger, Input, Tooltip } from '@unicore/ui';
 import { flattenNavigation, navEntryActive, subtreeContains, type NavEntry, type Navigation } from './navigation';
 import { useI18n } from './i18n';
@@ -43,7 +43,7 @@ export function NavigationTree({ navigation, page, rail, onNavigate, onExpand }:
   </div>;
 }
 function IconLabel({ node, size = 18 }: { node: NavEntry; size?: number }) {
-  const { t } = useI18n(); const Icon: LucideIcon = node.icon;
+  const { t } = useI18n(); const Icon = node.icon;
   return <><Icon size={size} aria-hidden="true" className="shrink-0" /><span className="truncate">{t(node.label)}</span><NavigationBadge node={node} /></>;
 }
 function TreeNode({ node, page, onNavigate, depth = 0, searching = false }: { node: NavEntry; page: Page; onNavigate: (node: NavEntry) => void; depth?: number; searching?: boolean }) {
@@ -64,11 +64,11 @@ function TreeNode({ node, page, onNavigate, depth = 0, searching = false }: { no
   return <div data-nav-node={node.id} data-nav-target={node.routeId ?? node.url}>
     <div className="flex items-center">
       {node.type === 'directory'
-        ? <button type="button" className={rowClass} aria-expanded={open} disabled={node.disabled} onClick={toggle}><IconLabel node={node} /><ChevronRight size={15} className={`ms-auto shrink-0 ${open ? 'rotate-90' : ''}`} /></button>
+        ? <button type="button" className={rowClass} aria-expanded={open} disabled={node.disabled} onClick={toggle}><IconLabel node={node} /><ChevronRight size={15} className={`ms-auto shrink-0 transition-transform duration-150 ${open ? 'rotate-90' : ''}`} /></button>
         : <><button type="button" className={rowClass} aria-current={active ? 'page' : undefined} disabled={node.disabled} onClick={() => onNavigate(node)}><IconLabel node={node} size={depth ? 16 : 18} /></button>
-          {node.children.length > 0 && <button type="button" aria-label={t('展开或收起 {{name}}', { name: t(node.label) })} aria-expanded={open} onClick={toggle} className="p-2"><ChevronRight size={15} className={open ? 'rotate-90' : ''} /></button>}</>}
+          {node.children.length > 0 && <button type="button" aria-label={t('展开或收起 {{name}}', { name: t(node.label) })} aria-expanded={open} onClick={toggle} className="p-2"><ChevronRight size={15} className={`transition-transform duration-150 ${open ? 'rotate-90' : ''}`} /></button>}</>}
     </div>
-    {node.children.length > 0 && <div hidden={!open} className={`ms-4 flex-col gap-1 border-s border-line ps-2 ${open ? 'flex' : 'hidden'}`}>{node.children.map(child => <TreeNode key={child.id} node={child} page={page} depth={depth + 1} onNavigate={onNavigate} searching={searching} />)}</div>}
+    {node.children.length > 0 && <div hidden={!open} className={`ms-4 mt-0.5 flex-col gap-1 border-s border-line ps-2 ${open ? 'flex ui-motion-fade' : 'hidden'}`}>{node.children.map(child => <TreeNode key={child.id} node={child} page={page} depth={depth + 1} onNavigate={onNavigate} searching={searching} />)}</div>}
   </div>;
 }
 function RailNode({ node, page, onNavigate }: { node: NavEntry; page: Page; onNavigate: (node: NavEntry) => void }) {

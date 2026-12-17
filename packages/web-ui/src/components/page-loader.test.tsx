@@ -22,8 +22,16 @@ it('shows the bar after the reveal delay and sweeps out on finish', () => {
   expect(bar()).toBeNull();
   act(() => { vi.advanceTimersByTime(150); });
   expect(bar()).not.toBeNull();
+  const initialProgress = Number(bar()?.getAttribute('data-progress'));
+  expect(initialProgress).toBeGreaterThan(0);
+  expect(initialProgress).toBeLessThan(50);
+  act(() => { vi.advanceTimersByTime(720); });
+  const trickledProgress = Number(bar()?.getAttribute('data-progress'));
+  expect(trickledProgress).toBeGreaterThan(initialProgress);
+  expect(trickledProgress).toBeLessThanOrEqual(92);
   act(() => navigationFinish());
   expect(bar()).not.toBeNull();
+  expect(bar()?.getAttribute('data-progress')).toBe('100');
   act(() => { vi.advanceTimersByTime(320); });
   expect(bar()).toBeNull();
 });

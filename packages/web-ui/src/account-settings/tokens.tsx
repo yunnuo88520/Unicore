@@ -2,7 +2,7 @@
 // Description: Role-bound personal credentials on the shared data table kit, with bounded editors and one-time secret disclosure.
 // Lives inside the account settings modal; the admin access-token console reuses TokenManager with manage=true.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
 import { createColumnHelper, tableFeatures, useTable } from '@tanstack/react-table';
 import { Combobox } from '@unicore/ui/controls';
 import { Bot, Copy, KeyRound } from 'lucide-react';
@@ -99,7 +99,11 @@ export function TokenManager({ web, userID, manage = false }: { web: WebClient; 
   const [renewing, setRenewing] = useState<PersonalToken>();
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
-  const query = useQuery({ queryKey: ['personal-tokens', userID, manage, search, page], queryFn: () => manage ? web.adminPersonalTokens(search, page) : web.personalTokens(search, page) });
+  const query = useQuery({
+    queryKey: ['personal-tokens', userID, manage, search, page],
+    queryFn: () => manage ? web.adminPersonalTokens(search, page) : web.personalTokens(search, page),
+    placeholderData: keepPreviousData,
+  });
   useEffect(() => {
     if (!query.data) return;
     const last = Math.max(1, Math.ceil(query.data.total / query.data.page_size));
@@ -141,7 +145,7 @@ export function TokenManager({ web, userID, manage = false }: { web: WebClient; 
       <DataTable table={table} actionLayout="menu" selection={{ ...selection.selection, align: manage ? 'content' : 'viewport', busy: !!bulk || query.isFetching, actions: [
         { id: 'revoke', label: t('批量作废'), disabled: !selection.selected.some(token => !token.revoked), onSelect: () => setBulk({ action: 'revoke', tokens: [...selection.selected] }) },
         { id: 'delete', label: t('删除选中项'), variant: 'danger', onSelect: () => setBulk({ action: 'delete', tokens: [...selection.selected] }) },
-      ] }} pending={query.isPending} error={query.error} onRetry={() => void query.refetch()}
+      ] }} pending={query.isPending} busy={query.isFetching} error={query.error} onRetry={() => void query.refetch()}
         empty={{ icon: KeyRound, title: t('暂无访问令牌'), hint: t('创建访问令牌，按绑定角色调用开放 API。') }} />
       {query.data && <DataTablePagination page={page} pageSize={query.data.page_size} total={query.data.total} onPageChange={setPage} disabled={query.isFetching} />}
     </div>

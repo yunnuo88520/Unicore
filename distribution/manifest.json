@@ -1222,6 +1222,8 @@
     "packages/ui/src/empty-state.test.tsx",
     "packages/ui/src/empty-state.tsx",
     "packages/ui/src/i18n.ts",
+    "packages/ui/src/icon.test.tsx",
+    "packages/ui/src/icon.tsx",
     "packages/ui/src/index.ts",
     "packages/ui/src/input.test.tsx",
     "packages/ui/src/input.tsx",

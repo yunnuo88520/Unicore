@@ -3,6 +3,7 @@
 export { Button, buttonVariants, type ButtonProps } from './button';
 export { Input, Textarea, NativeSelect, Label, ControlLabelProvider, controlSurface, controlVariants } from './input';
 export { Badge, badgeVariants, type BadgeProps } from './badge';
+export { Icon, IconBadge, iconSizes, type IconBadgeProps, type IconComponent, type IconProps, type IconSize } from './icon';
 export { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from './card';
 export { StatCard, type StatCardProps } from './stat-card';
 export { EmptyState, type EmptyStateProps } from './empty-state';

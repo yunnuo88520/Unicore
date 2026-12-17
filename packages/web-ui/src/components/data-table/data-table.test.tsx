@@ -63,7 +63,23 @@ it('keeps loading skeletons aligned to the visible columns', () => {
   expect(screen.getByRole('columnheader', { name: '名称' })).toBeInTheDocument();
   expect(screen.queryByRole('columnheader', { name: '数量' })).not.toBeInTheDocument();
   expect(screen.getByRole('columnheader', { name: '状态' })).toBeInTheDocument();
-  expect(screen.getAllByRole('row').at(-1)?.querySelector('td')).toHaveAttribute('colspan', '2');
+  expect(screen.getAllByRole('row').at(-1)?.querySelectorAll('td')).toHaveLength(2);
+});
+
+it('renders a busy progress hairline, loading overlay and preserves placeholder rows on refetch errors', () => {
+  const onRetry = vi.fn();
+  const view = render(<CoreTable rows={ROWS} busy />);
+  expect(view.container.querySelector('[data-slot="data-table-busy"]')).toBeInTheDocument();
+  expect(view.container.querySelector('[data-slot="data-table-overlay"]')).toBeInTheDocument();
+  expect(screen.getByRole('cell', { name: 'alpha' })).toBeInTheDocument();
+
+  view.rerender(<CoreTable rows={ROWS} busy error={{ message: '翻页加载失败' }} onRetry={onRetry} />);
+  expect(view.container.querySelector('[data-slot="data-table-busy"]')).toBeInTheDocument();
+  expect(view.container.querySelector('[data-slot="data-table-overlay"]')).not.toBeInTheDocument();
+  expect(screen.getByRole('cell', { name: 'alpha' })).toBeInTheDocument();
+  expect(screen.getByRole('alert')).toHaveTextContent('翻页加载失败');
+  expect(screen.getByRole('button', { name: '重试' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: '重试' })).toHaveAttribute('aria-busy', 'true');
 });
 
 it('renders the empty state with icon title and hint', () => {

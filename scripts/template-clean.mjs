@@ -590,8 +590,8 @@ export function applyCleanTemplate(root) {
   ]);
   replace(root, 'packages/web-ui/src/modules/index.ts', [["import './notes';\n", '']]);
   replace(root, 'packages/web-ui/src/admin-app.tsx', [
-    ["const AdminNoteManagementPage = __FEATURE_NOTES__ ? lazyPage(() => import('./modules/notes/management')) : null;\n", ''],
-    ["    case 'note-management': return AdminNoteManagementPage && <AdminNoteManagementPage {...props} />;\n", ''],
+    ["  ...( __FEATURE_NOTES__ ? { 'note-management': registerAdminLoader('note-management', () => import('./modules/notes/management')) } : {}),\n", ''],
+    ["  if (props.page === 'note-management' && !__FEATURE_NOTES__) return null;\n", ''],
   ]);
   edit(root, 'packages/web-ui/src/pages/overview.tsx', text => text
     .replace("// Description: Framework overview assembly; the optional Notes demo is omitted from disabled builds.\n", '// Description: Framework overview assembly for applications that provide their own business widgets.\n')
@@ -602,8 +602,6 @@ export function applyCleanTemplate(root) {
     .replace("import { canAccess } from '../routes';\n", '')
     .replace('OverviewHeader, OverviewLoading', 'OverviewHeader')
     .replace('      {available && permitted ? <Suspense fallback={<OverviewLoading variant="personal" />}><NotesOverview {...props} /></Suspense> :\n        !personal', '      {!personal'));
-  edit(root, 'packages/web-ui/src/components/page-loader.tsx', text => text
-    .replace("  notes: 'cards', 'note-management': 'list', 'ai-tools': 'list', 'ai-calls': 'list', 'ai-oauth': 'list',", "  'ai-tools': 'list', 'ai-calls': 'list', 'ai-oauth': 'list',"));
   edit(root, 'packages/web-ui/src/navigation-status.ts', text => text
     .replace("      if ((page === 'notes' || page === 'note-management') && (!__FEATURE_NOTES__ || !metadata.capabilities.features?.notes)) reasons.add('feature');\n", ''));
   edit(root, 'packages/web-ui/src/queries.ts', text => text

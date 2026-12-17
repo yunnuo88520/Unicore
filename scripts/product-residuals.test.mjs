@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {mkdtempSync,mkdirSync,writeFileSync,readFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join,dirname} from 'node:path';
-import {scanResiduals} from './check-product-residuals.mjs';
+import {scanResiduals, residueAllowPatterns} from './check-product-residuals.mjs';
 
 const files={
  'project.provenance.json':'{"framework":"Unicore","upstream":"https://github.com/yunnuo88520/Unicore"}',
@@ -134,5 +134,49 @@ test('only the upstream image reference violates; the same account hosting anoth
   // without inheriting the upstream image.
   writeFileSync(join(root,path),'发行流程会在 Release 发布后构建 `ghcr.io/<your-release-account>/<your-image-name>` 镜像。\n');
   assert.deepEqual(scanResiduals(root),[]);
+ }finally{rmSync(root,{recursive:true,force:true});}
+});
+
+test('the application-owned allow file whitelists intentional framework references only',()=>{
+ const root=project();
+ try{
+  const path='docs/product/guide.md';
+  // A derived app's own integration narrative referencing the framework by
+  // name fails the scan: the shipped attribution phrases do not cover it.
+  writeFileSync(join(root,path),'资源包由 Unicore 官方生成流程创建，随后按仓库发布。\n');
+  assert.ok(scanResiduals(root).some(line=>line.startsWith(`${path}:1:`)));
+  // Declaring the phrase in the application-owned extension point clears the
+  // line; unrelated framework branding elsewhere keeps failing.
+  writeFileSync(join(root,'product.residue-allow.json'),JSON.stringify({allow:['Unicore 官方生成流程创建']}));
+  writeFileSync(join(root,'apps/web/index.html'),'<!doctype html><html><head><title>Unicore · 工作空间</title></head></html>\n');
+  const violations=scanResiduals(root);
+  assert.deepEqual(violations.filter(entry=>entry.startsWith(`${path}:`)),[],JSON.stringify(violations));
+  assert.ok(violations.some(entry=>entry.startsWith('apps/web/index.html:1:')),JSON.stringify(violations));
+  // The extension point file is app-owned: removing it restores the strict scan.
+  rmSync(join(root,'product.residue-allow.json'));
+  assert.ok(scanResiduals(root).some(line=>line.startsWith(`${path}:1:`)));
+ }finally{rmSync(root,{recursive:true,force:true});}
+});
+
+test('residue allow declarations are validated and bounded',()=>{
+ const root=project();
+ try{
+  const write=content=>writeFileSync(join(root,'product.residue-allow.json'),content);
+  const fails=message=>assert.throws(()=>residueAllowPatterns(root),message);
+  write('{not json');fails(/is not valid JSON/);
+  write('[]');fails(/must hold an object/);
+  write('{"note":"x"}');fails(/is not part of the residue allow schema/);
+  write('{"allow":"x"}');fails(/must be an array/);
+  write('{"allow":[""]}');fails(/non-empty regular expression/);
+  write('{"allow":[42]}');fails(/non-empty regular expression/);
+  write('{"allow":["("]}');fails(/not a valid regular expression/);
+  // Anything matching the empty string whitelists every line.
+  for(const pattern of ['.*','(?:)?','x?']){write(JSON.stringify({allow:[pattern]}));fails(/matches empty input/);}
+  write(JSON.stringify({allow:Array.from({length:33},(_,i)=>`pattern-${i}`)}));fails(/at most 32/);
+  write(JSON.stringify({allow:['x'.repeat(201)]}));fails(/exceeds 200 characters/);
+  write(JSON.stringify({allow:['unicore 官方生成流程','licenhub-unicore-offline-deps']}));
+  const patterns=residueAllowPatterns(root);
+  assert.deepEqual(patterns.map(pattern=>pattern.test('Unicore 官方生成流程创建')),[true,false]);
+  assert.deepEqual(patterns.map(pattern=>pattern.test('licenhub-unicore-offline-deps.tgz')),[false,true]);
  }finally{rmSync(root,{recursive:true,force:true});}
 });

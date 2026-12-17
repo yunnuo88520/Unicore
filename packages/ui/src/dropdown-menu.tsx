@@ -12,7 +12,7 @@ export const DropdownMenuGroup = DropdownPrimitive.Group;
 export const DropdownMenuContent = forwardRef<HTMLDivElement, React.ComponentPropsWithoutRef<typeof DropdownPrimitive.Content>>(function DropdownMenuContent({ className, sideOffset = 6, ...props }, ref) {
   return <DropdownPrimitive.Portal>
     <DropdownPrimitive.Content ref={ref} sideOffset={sideOffset}
-      className={cn('z-50 max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-44 overflow-y-auto rounded-2xl border border-line bg-surface p-2 text-base shadow-floating outline-none', className)} {...props} />
+      className={cn('z-50 max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-44 overflow-y-auto rounded-2xl border border-line bg-surface p-2 text-base shadow-floating outline-none ui-motion-floating', className)} {...props} />
   </DropdownPrimitive.Portal>;
 });
 

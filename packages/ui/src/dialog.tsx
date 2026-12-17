@@ -20,8 +20,8 @@ export const DialogContent = forwardRef<HTMLDivElement, ComponentPropsWithoutRef
   // keep the legacy behavior of returning focus to the element that opened the surface.
   const opener = useRef<HTMLElement | null>(null);
   return <DialogPrimitive.Portal>
-    <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-scrim/70 backdrop-blur-[2px] data-[state=open]:animate-in data-[state=closed]:animate-out" />
-    <DialogPrimitive.Content ref={ref} className={cn('fixed start-1/2 top-1/2 z-50 flex max-h-[85dvh] w-[calc(100%-32px)] max-w-dialog -translate-x-1/2 -translate-y-1/2 flex-col overflow-y-auto rounded-3xl border border-line bg-workspace p-6 shadow-floating outline-none data-[state=open]:animate-in data-[state=closed]:animate-out', className)}
+    <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-scrim/70 backdrop-blur-[2px] ui-motion-overlay" />
+    <DialogPrimitive.Content ref={ref} className={cn('fixed start-1/2 top-1/2 z-50 flex max-h-[85dvh] w-[calc(100%-32px)] max-w-dialog -translate-x-1/2 -translate-y-1/2 flex-col overflow-y-auto rounded-3xl border border-line bg-workspace p-6 shadow-floating outline-none ui-motion-modal', className)}
       onOpenAutoFocus={event => {
         opener.current = (event.currentTarget as HTMLElement).ownerDocument.activeElement as HTMLElement | null;
         // Keep the legacy first-field focus: an explicit data-autofocus target wins, else the first focusable control.
@@ -89,8 +89,8 @@ export function ConfirmDialog({ title, description, confirmLabel, cancelLabel, d
   useLocale();
   return <AlertDialogPrimitive.Root open={open} onOpenChange={open => { if (!open && !pending) onCancel(); }}>
     <AlertDialogPrimitive.Portal>
-      <AlertDialogPrimitive.Overlay className="fixed inset-0 z-50 bg-scrim/70" />
-      <AlertDialogPrimitive.Content className="fixed start-1/2 top-1/2 z-50 w-[calc(100%-32px)] max-w-dialog -translate-x-1/2 -translate-y-1/2 rounded-3xl border border-line bg-workspace p-6 shadow-floating outline-none">
+      <AlertDialogPrimitive.Overlay className="fixed inset-0 z-50 bg-scrim/70 backdrop-blur-[2px] ui-motion-overlay" />
+      <AlertDialogPrimitive.Content className="fixed start-1/2 top-1/2 z-50 w-[calc(100%-32px)] max-w-dialog -translate-x-1/2 -translate-y-1/2 rounded-3xl border border-line bg-workspace p-6 shadow-floating outline-none ui-motion-modal">
         <AlertDialogPrimitive.Title className="text-xl font-medium text-ink">{t(title)}</AlertDialogPrimitive.Title>
         {description && <AlertDialogPrimitive.Description className="mt-1 text-sm text-muted">{t(description)}</AlertDialogPrimitive.Description>}
         <DialogFooter>

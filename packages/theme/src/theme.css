@@ -144,14 +144,24 @@
   /* Tailwind shadow utilities require full shadows, not the legacy color-only tokens. */
   --shadow-tint: var(--elevation-control);
   --shadow-modal: var(--elevation-overlay);
-
-  --icon-stroke: var(--icon-stroke);
 }
 
 /* Workspace chrome and content share a canvas; quiet panels provide the depth. */
 :root {
   --workspace-background: var(--surface);
   --surface-soft: var(--bg);
+  --shell-titlebar-height: 0px;
+  /* Composable motion variables backed by assets/theme/tokens.json (--motion-*). */
+  --ui-motion-duration: var(--motion-normal);
+  --ui-motion-ease: var(--motion-ease-enter);
+  --ui-enter-opacity: 1;
+  --ui-enter-scale: 1;
+  --ui-enter-x: 0px;
+  --ui-enter-y: 0px;
+  --ui-exit-opacity: 1;
+  --ui-exit-scale: 1;
+  --ui-exit-x: 0px;
+  --ui-exit-y: 0px;
 }
 :root[data-theme=dark] {
   --workspace-background: var(--bg);
@@ -192,21 +202,306 @@
   letter-spacing: var(--type-caption-tracking);
 }
 
+/* Page fades must not establish a containing block for fixed descendants. */
+@keyframes ui-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes ui-enter {
+  from {
+    opacity: var(--ui-enter-opacity);
+    transform: translate3d(var(--ui-enter-x), var(--ui-enter-y), 0) scale3d(var(--ui-enter-scale), var(--ui-enter-scale), 1);
+  }
+}
+@keyframes ui-exit {
+  to {
+    opacity: var(--ui-exit-opacity);
+    transform: translate3d(var(--ui-exit-x), var(--ui-exit-y), 0) scale3d(var(--ui-exit-scale), var(--ui-exit-scale), 1);
+  }
+}
+@keyframes ui-skeleton-shimmer {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+@keyframes ui-busy-sweep {
+  0% { transform: translateX(-110%) scaleX(0.45); }
+  55% { transform: translateX(65%) scaleX(0.8); }
+  100% { transform: translateX(220%) scaleX(0.45); }
+}
+@keyframes ui-orb-bounce {
+  0%, 100% { transform: translateY(0) scale(1.14, 0.86); }
+  12% { transform: translateY(-2px) scale(0.93, 1.07); }
+  42% { transform: translateY(-10px) scale(0.97, 1.03); }
+  74% { transform: translateY(0) scale(1.1, 0.9); }
+  86% { transform: translateY(-1px) scale(0.98, 1.02); }
+}
+@keyframes ui-orb-bounce-lg {
+  0%, 100% { transform: translateY(0) scale(1.16, 0.84); }
+  12% { transform: translateY(-3px) scale(0.92, 1.08); }
+  42% { transform: translateY(-26px) scale(0.97, 1.03); }
+  74% { transform: translateY(0) scale(1.12, 0.88); }
+  86% { transform: translateY(-3px) scale(0.98, 1.02); }
+}
+@keyframes ui-orb-shadow {
+  0%, 100% { transform: scaleX(1.18); opacity: 0.85; }
+  42% { transform: scaleX(0.48); opacity: 0.22; }
+  74% { transform: scaleX(1.12); opacity: 0.8; }
+}
+@keyframes ui-orb-calm {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 1; }
+}
+
+/* Token-backed enter/exit utilities compatible with Radix data-[state=*] and derived modules. */
+@utility animate-in {
+  --ui-enter-opacity: 0;
+  animation: ui-enter var(--ui-motion-duration) var(--ui-motion-ease) both;
+}
+@utility animate-out {
+  --ui-exit-opacity: 0;
+  --ui-motion-duration: var(--motion-fast);
+  --ui-motion-ease: var(--motion-ease-exit);
+  animation: ui-exit var(--ui-motion-duration) var(--ui-motion-ease) both;
+}
+@utility fade-in-0 { --ui-enter-opacity: 0; }
+@utility fade-out-0 { --ui-exit-opacity: 0; }
+@utility zoom-in-95 { --ui-enter-scale: 0.95; }
+@utility zoom-in-98 { --ui-enter-scale: 0.98; }
+@utility zoom-out-95 { --ui-exit-scale: 0.95; }
+@utility zoom-out-98 { --ui-exit-scale: 0.98; }
+@utility slide-in-from-top-1 { --ui-enter-y: -4px; }
+@utility slide-in-from-top-2 { --ui-enter-y: -8px; }
+@utility slide-in-from-bottom-1 { --ui-enter-y: 4px; }
+@utility slide-in-from-bottom-2 { --ui-enter-y: 8px; }
+@utility slide-in-from-left-2 { --ui-enter-x: -8px; }
+@utility slide-in-from-right-2 { --ui-enter-x: 8px; }
+@utility slide-in-from-start { --ui-enter-x: -100%; }
+@utility slide-in-from-end { --ui-enter-x: 100%; }
+@utility slide-out-to-top-1 { --ui-exit-y: -4px; }
+@utility slide-out-to-bottom-2 { --ui-exit-y: 8px; }
+@utility slide-out-to-start { --ui-exit-x: -100%; }
+@utility slide-out-to-end { --ui-exit-x: 100%; }
+
+/* High-level motion presets so derived pages and shared surfaces move with one coherent rhythm. */
+@utility ui-motion-fade {
+  --ui-motion-duration: var(--motion-fast);
+  --ui-motion-ease: var(--motion-ease-enter);
+  animation: ui-fade-in var(--ui-motion-duration) var(--ui-motion-ease) both;
+}
+@utility ui-motion-overlay {
+  --ui-motion-duration: var(--motion-normal);
+  &[data-state=open] {
+    --ui-enter-opacity: 0;
+    animation: ui-enter var(--motion-normal) var(--motion-ease-enter) both;
+  }
+  &[data-state=closed] {
+    --ui-exit-opacity: 0;
+    animation: ui-exit var(--motion-fast) var(--motion-ease-exit) both;
+  }
+}
+@utility ui-motion-modal {
+  &[data-state=open] {
+    --ui-enter-opacity: 0;
+    --ui-enter-scale: 0.97;
+    --ui-enter-y: 6px;
+    animation: ui-enter var(--motion-normal) var(--motion-ease-enter) both;
+  }
+  &[data-state=closed] {
+    --ui-exit-opacity: 0;
+    --ui-exit-scale: 0.98;
+    --ui-exit-y: 4px;
+    animation: ui-exit var(--motion-fast) var(--motion-ease-exit) both;
+  }
+}
+@utility ui-motion-floating {
+  &[data-state=open], &[data-state=delayed-open] {
+    --ui-enter-opacity: 0;
+    animation: ui-enter var(--motion-fast) var(--motion-ease-enter) both;
+  }
+  &[data-side=bottom] { --ui-enter-y: -4px; }
+  &[data-side=top] { --ui-enter-y: 4px; }
+  &[data-side=left] { --ui-enter-x: 4px; }
+  &[data-side=right] { --ui-enter-x: -4px; }
+  &[data-state=closed] {
+    --ui-exit-opacity: 0;
+    animation: ui-exit var(--motion-fast) var(--motion-ease-exit) both;
+  }
+}
+@utility ui-skeleton-reveal {
+  animation: ui-fade-in var(--motion-fast) var(--motion-ease-enter) 120ms both;
+}
+@utility ui-motion-drawer-end {
+  &[data-state=open] {
+    --ui-enter-opacity: 0;
+    --ui-enter-x: 24px;
+    animation: ui-enter var(--motion-slow) var(--motion-ease-enter) both;
+  }
+  &[data-state=closed] {
+    --ui-exit-opacity: 0;
+    --ui-exit-x: 24px;
+    animation: ui-exit var(--motion-fast) var(--motion-ease-exit) both;
+  }
+}
+@utility ui-motion-drawer-start {
+  &[data-state=open] {
+    --ui-enter-opacity: 0;
+    --ui-enter-x: -24px;
+    animation: ui-enter var(--motion-slow) var(--motion-ease-enter) both;
+  }
+  &[data-state=closed] {
+    --ui-exit-opacity: 0;
+    --ui-exit-x: -24px;
+    animation: ui-exit var(--motion-fast) var(--motion-ease-exit) both;
+  }
+}
+
 @layer base {
   html { color-scheme: light; }
   html[data-theme="dark"] { color-scheme: dark; }
   body { @apply bg-background text-ink font-sans text-base antialiased; }
+  /* Apply the design-token stroke width across Lucide glyphs while preserving explicit per-icon overrides. */
+  svg.lucide:not([data-explicit-stroke]) { stroke-width: var(--icon-stroke); }
   ::selection { background: var(--primary-soft); }
   :focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
   @media (prefers-reduced-motion: reduce) {
     *, ::before, ::after { animation-delay: 0ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
-    /* Loading spinners are functional feedback; decorative pulses are not. */
+    /* Loading spinners are functional feedback; decorative pulses and shimmers are not. */
     .animate-spin { animation-duration: 1.4s !important; animation-iteration-count: infinite !important; }
-    .animate-pulse { animation: none !important; }
+    .animate-pulse, .ui-skeleton::after, .ui-busy-bar::after { animation: none !important; }
+    .ui-bounce-dots > span,
+    .ui-bounce-dots-lg > span::before { animation: ui-orb-calm 1.4s ease-in-out infinite !important; transform: none !important; }
+    .ui-bounce-dots-lg > span::after { animation: none !important; opacity: 0.35 !important; }
   }
 }
 
 @layer components {
+  /* Refined token-driven skeleton surface with a subtle synchronized sheen. */
+  .ui-skeleton {
+    position: relative;
+    overflow: hidden;
+    background: var(--surface-alt);
+  }
+  .ui-skeleton::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--surface) 55%, transparent), transparent);
+    animation: ui-skeleton-shimmer 1.65s var(--motion-ease-standard) infinite;
+  }
+
+  /* Quiet indeterminate progress hairline for tables and panels refetching with placeholder data. */
+  .ui-busy-bar {
+    position: relative;
+    overflow: hidden;
+    block-size: 2px;
+    background: var(--primary-soft);
+  }
+  .ui-busy-bar::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inline-size: 45%;
+    border-radius: var(--radius-4);
+    background: var(--brand-accent);
+    animation: ui-busy-sweep 1.25s var(--motion-ease-standard) infinite;
+  }
+
+  /* Universal four-orb bouncing loader driven by the active theme accent. */
+  .ui-bounce-dots {
+    display: inline-flex;
+    align-items: flex-end;
+    gap: 8px;
+    block-size: 24px;
+    padding-block-end: 2px;
+  }
+  .ui-bounce-dots > span {
+    display: block;
+    inline-size: 9px;
+    block-size: 9px;
+    border-radius: 999px;
+    background: radial-gradient(circle at 32% 28%, color-mix(in srgb, var(--surface) 34%, var(--brand-accent)), var(--brand-accent) 68%);
+    animation: ui-orb-bounce 1.1s cubic-bezier(0.33, 0, 0.2, 1) infinite;
+    will-change: transform;
+  }
+  .ui-bounce-dots > span:nth-child(2) {
+    animation-delay: 110ms;
+    background: radial-gradient(circle at 32% 28%, color-mix(in srgb, var(--surface) 40%, var(--brand-accent)), color-mix(in srgb, var(--brand-accent) 88%, var(--surface)) 68%);
+  }
+  .ui-bounce-dots > span:nth-child(3) {
+    animation-delay: 220ms;
+    background: radial-gradient(circle at 32% 28%, color-mix(in srgb, var(--surface) 46%, var(--brand-accent)), color-mix(in srgb, var(--brand-accent) 74%, var(--surface)) 68%);
+  }
+  .ui-bounce-dots > span:nth-child(4) {
+    animation-delay: 330ms;
+    background: radial-gradient(circle at 32% 28%, color-mix(in srgb, var(--surface) 52%, var(--brand-accent)), color-mix(in srgb, var(--brand-accent) 60%, var(--surface)) 68%);
+  }
+
+  /* Full-screen stage variant matching the pre-React boot splash pixel-for-pixel. */
+  .ui-bounce-dots-lg {
+    display: inline-flex;
+    align-items: flex-end;
+    gap: 16px;
+    block-size: 58px;
+    padding-block-end: 8px;
+  }
+  .ui-bounce-dots-lg > span {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    inline-size: 16px;
+  }
+  .ui-bounce-dots-lg > span::before {
+    content: "";
+    display: block;
+    inline-size: 16px;
+    block-size: 16px;
+    border-radius: 999px;
+    background: radial-gradient(circle at 32% 28%, color-mix(in srgb, var(--surface) 34%, var(--brand-accent)), var(--brand-accent) 68%);
+    animation: ui-orb-bounce-lg 1.15s cubic-bezier(0.33, 0, 0.2, 1) infinite;
+    will-change: transform;
+  }
+  .ui-bounce-dots-lg > span::after {
+    content: "";
+    display: block;
+    inline-size: 14px;
+    block-size: 4px;
+    margin-block-start: 8px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--brand-accent) 26%, transparent);
+    animation: ui-orb-shadow 1.15s cubic-bezier(0.33, 0, 0.2, 1) infinite;
+    will-change: transform, opacity;
+  }
+  .ui-bounce-dots-lg > span:nth-child(2)::before,
+  .ui-bounce-dots-lg > span:nth-child(2)::after { animation-delay: 110ms; }
+  .ui-bounce-dots-lg > span:nth-child(2)::before {
+    background: radial-gradient(circle at 32% 28%, color-mix(in srgb, var(--surface) 40%, var(--brand-accent)), color-mix(in srgb, var(--brand-accent) 88%, var(--surface)) 68%);
+  }
+  .ui-bounce-dots-lg > span:nth-child(3)::before,
+  .ui-bounce-dots-lg > span:nth-child(3)::after { animation-delay: 220ms; }
+  .ui-bounce-dots-lg > span:nth-child(3)::before {
+    background: radial-gradient(circle at 32% 28%, color-mix(in srgb, var(--surface) 46%, var(--brand-accent)), color-mix(in srgb, var(--brand-accent) 74%, var(--surface)) 68%);
+  }
+  .ui-bounce-dots-lg > span:nth-child(4)::before,
+  .ui-bounce-dots-lg > span:nth-child(4)::after { animation-delay: 330ms; }
+  .ui-bounce-dots-lg > span:nth-child(4)::before {
+    background: radial-gradient(circle at 32% 28%, color-mix(in srgb, var(--surface) 52%, var(--brand-accent)), color-mix(in srgb, var(--brand-accent) 60%, var(--surface)) 68%);
+  }
+
+  /* Zero-JS height disclosure using CSS grid row tracks. */
+  .ui-collapsible {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows var(--motion-normal) var(--motion-ease-standard);
+  }
+  .ui-collapsible[data-open="true"] {
+    grid-template-rows: 1fr;
+  }
+  .ui-collapsible-inner {
+    min-block-size: 0;
+    overflow: hidden;
+  }
+
   /* Dashboard widgets disappear entirely when their content renders nothing,
      matching the legacy behavior where an empty widget left no visible box. */
   .dashboard-widget:empty { display: none; }

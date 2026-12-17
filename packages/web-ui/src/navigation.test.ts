@@ -1,7 +1,10 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: One shared navigation tree drives every workspace: ordered sections with surfaces, unprefixed globally unique node ids, op:* actions parented on pages, menu-grant filtering and the super-admin recovery path.
 import { expect, it } from 'vitest';
-import { buildMenuTree, buildNavigation, configuredPageSurfaces, defaultNavigation, defaultPageOrder, flattenMenuTree, isLinkEntry, newNavigationNode, registeredPath, validNavigationUrl } from './navigation';
+import { buildMenuTree, buildNavigation, configuredPageSurfaces, defaultNavigation, defaultPageOrder, flattenMenuTree, isLinkEntry, newNavigationNode, registeredNavigationIconNames, registeredPath, validNavigationUrl } from './navigation';
+import { navigationIconEntries, registerNavigationIcons, resolveNavigationIcon } from './navigation-icons';
+import { createElement, type SVGProps } from 'react';
+import { render as renderComponent, screen } from '@testing-library/react';
 import { grantUI } from './test-authorization';
 import { canAccess, routes } from './routes';
 import type { Bootstrap, NavigationNode, NavigationSection } from '@unicore/sdk';
@@ -307,4 +310,20 @@ it('validates link targets against the registered route table only', () => {
   expect(validNavigationUrl('/not-registered')).toBe(false);
   expect(validNavigationUrl('javascript:alert(1)')).toBe(false);
   expect(validNavigationUrl('/notes extra')).toBe(false);
+});
+
+it('allows derived modules to register custom navigation icons with search keywords', () => {
+  const CustomOrderGlyph = (props: SVGProps<SVGSVGElement>) => createElement('svg', props);
+  registerNavigationIcons({
+    DerivedOrderBox: { icon: CustomOrderGlyph, keywords: '订单 履约 order', category: 'business' },
+  });
+  expect(resolveNavigationIcon('DerivedOrderBox')).toBe(CustomOrderGlyph);
+  const entry = navigationIconEntries().find(item => item.name === 'DerivedOrderBox');
+  expect(entry).toMatchObject({ name: 'DerivedOrderBox', custom: true, category: 'business', keywords: '订单 履约 order' });
+  expect(registeredNavigationIconNames()).toContain('ListTree');
+  const RegisteredGlyph = resolveNavigationIcon('DerivedOrderBox');
+  renderComponent(createElement(RegisteredGlyph, { role: 'img', 'aria-label': 'Order glyph' }));
+  expect(screen.getByRole('img', { name: 'Order glyph' }).tagName.toLowerCase()).toBe('svg');
+  registerNavigationIcons({ BareOrderGlyph: CustomOrderGlyph });
+  expect(resolveNavigationIcon('BareOrderGlyph')).toBe(CustomOrderGlyph);
 });

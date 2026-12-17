@@ -2,8 +2,14 @@
  * Description: Frontend module registry: modules contribute routes, mounts, order and icons without touching the core registries.
  */
 import type { InboxEntry } from '@unicore/sdk';
+import type { PageContainerProps } from '@unicore/ui';
 import type { LucideIcon } from 'lucide-react';
+import { registerNavigationIcons, type NavigationIconSpec } from './navigation-icons';
+import type { PageSkeletonVariant } from './components/page-loader';
 import type { PageProps } from './router';
+
+export { registerNavigationIcons, resolveNavigationIcon, type NavigationIconCategory, type NavigationIconEntry, type NavigationIconSpec } from './navigation-icons';
+export type { PageSkeletonVariant } from './components/page-loader';
 
 export type PageComponent = (props: PageProps) => React.ReactNode;
 
@@ -18,6 +24,10 @@ export interface UiRoute {
   database?: boolean;
   /** The page is available to signed-in local profiles without a platform grant. */
   local?: boolean;
+  /** Route-level skeleton prototype shown while the page chunk loads. Defaults to 'detail'. */
+  skeleton?: PageSkeletonVariant;
+  /** PageContainer width preset mirrored by the route skeleton to prevent layout shift. */
+  width?: NonNullable<PageContainerProps['width']>;
   /**
    * Workspace reach for a business page. Business pages default to the user
    * workspace only; declare `['user', 'administrator']` when the requirement
@@ -47,8 +57,14 @@ export interface UiModule<R extends Record<string, UiRoute> = Record<string, UiR
   mounts?: ((mount: MountFn) => void)[];
   /** Page ids in the module's preferred default order. */
   order?: string[];
-  /** Default lucide icon names keyed by page id (mirrors navigation.go). */
+  /** Default icon names keyed by page id (mirrors navigation.go). */
   icons?: Record<string, string>;
+  /**
+   * Optional custom Lucide or product SVG icon components contributed by this module.
+   * Registered automatically into the workspace sidebar resolver and menu icon picker
+   * without touching framework icon catalog files.
+   */
+  iconComponents?: Record<string, NavigationIconSpec>;
 }
 
 const modules: UiModule[] = [];
@@ -58,6 +74,9 @@ export function registerUiModule(...items: UiModule<any>[]): void {
     if (modules.some(existing => existing.slug === item.slug)) throw new Error(`Duplicate ui module: ${item.slug}`);
     for (const type of Object.keys(item.inboxLinks ?? {})) {
       if (modules.some(existing => Object.hasOwn(existing.inboxLinks ?? {}, type))) throw new Error(`Duplicate inbox link: ${type}`);
+    }
+    if (item.iconComponents) {
+      registerNavigationIcons(item.iconComponents);
     }
     modules.push(item);
   }

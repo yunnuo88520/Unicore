@@ -71,7 +71,7 @@ export function NotesOverview({ client, metadata }: PageProps) {
   };
   return <>
     <OverviewHeader section={t('我的笔记')} days={days} onDays={setDays} generatedAt={summary.isPlaceholderData ? undefined : data?.generated_at} busy={summary.isFetching} onRefresh={() => void cache.invalidateQueries({ queryKey: ['notes'] })} />
-    {summary.isPending ? <OverviewLoading variant="personal" /> : summary.isError ? <OverviewError retry={() => void summary.refetch()} /> : data && <>
+    {summary.isPending ? <OverviewLoading variant="personal" /> : summary.isError ? <OverviewError busy={summary.isFetching} retry={() => void summary.refetch()} /> : data && <>
       {summary.isPlaceholderData ? <div role="status" aria-label={t('正在加载概览')}><OverviewMetricsLoading /></div> : <section aria-label={t('笔记统计')} className="grid grid-cols-2 gap-4 xl:grid-cols-4">
         <Metric icon={NotebookText} label={t('全部笔记')} value={data.total} detail={t('已完成 {{count}} 篇', { count: data.done })} status={<SnapshotBadge />} />
         <Metric icon={Circle} label={t('进行中笔记')} value={data.open} detail={t('等待继续整理的内容')} status={<SnapshotBadge />} />

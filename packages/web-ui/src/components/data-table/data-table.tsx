@@ -1,5 +1,5 @@
 // Author: yunnuo <ymz@ebox.vip>
-// Description: Standard data table renderer: one header/body loop, skeleton loading, error retry and icon empty state so list pages stop hand-rolling scaffolding.
+// Description: Standard data table renderer: one header/body loop, per-column skeleton loading, busy progress hairline, error retry and icon empty state.
 import { Fragment, type HTMLAttributes, type ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { RotateCcw } from 'lucide-react';
@@ -30,7 +30,7 @@ const cellsOf = <TFeatures extends TableFeatures, TData extends RowData>(row: Ro
   return cells as Array<Cell<TFeatures, TData>>;
 };
 
-const SKELETON_WIDTHS = ['w-3/4', 'w-1/2', 'w-2/3', 'w-5/6', 'w-1/3'] as const;
+const SKELETON_WIDTHS = ['w-3/4', 'w-1/2', 'w-2/3', 'w-5/6', 'w-2/5'] as const;
 
 // Sorting is a per-page feature: announce the direction only when the column
 // carries the API, leaving plain instances untouched.
@@ -44,11 +44,11 @@ const ariaSortOf = (column: unknown): 'ascending' | 'descending' | undefined => 
 
 export type DataTableProps<TFeatures extends TableFeatures, TData extends RowData> = {
   table: TableInstance<TFeatures, TData>;
-  /** The list query is loading its first page; renders skeleton rows. */
+  /** The list query is loading its first page; renders per-column skeleton rows. */
   pending?: boolean;
-  /** A background refetch is running; keeps rows visible and marks the wrapper busy. */
+  /** A background refetch is running; keeps rows visible with a subtle progress hairline. */
   busy?: boolean;
-  /** The list query failed; renders one alert row with a retry action. */
+  /** The list query failed; renders an alert with a retry action while preserving any placeholder rows. */
   error?: { message: string } | null;
   onRetry?: () => void;
   /** Shown when the query succeeded without rows. */
@@ -81,16 +81,22 @@ export function DataTable<TFeatures extends TableFeatures, TData extends RowData
     columnClassNames?.[id],
     compactHiddenColumns?.includes(id) && 'max-sm:hidden',
   );
-  const leafHeaders = table.getHeaderGroups().at(-1)?.headers ?? [];
-  const columnCount = leafHeaders.filter(header => !header.isPlaceholder).length;
+  const leafHeaders = (table.getHeaderGroups().at(-1)?.headers ?? []).filter(header => !header.isPlaceholder);
   const rows = pending ? [] : table.getRowModel().rows;
-  const emptyState = !pending && !error && !rows.length;
-  // Empty and failed states render beside the horizontal scroller: narrow
+  const hasRows = rows.length > 0;
+  const emptyState = !pending && !error && !hasRows;
+  const retryButton = onRetry && (
+    <Button variant="secondary" size="sm" pending={busy} onClick={onRetry}>
+      {!busy && <RotateCcw size={13} />}
+      {t('重试')}
+    </Button>
+  );
+  // Empty and zero-row failed states render beside the horizontal scroller: narrow
   // surfaces keep the message centered in view while wide tables scroll.
-  const emptyBlock = error
+  const emptyBlock = error && !pending && !hasRows
     ? <div role="alert" className="flex min-h-28 flex-wrap items-center justify-center gap-3 px-4 py-6">
         <span className="text-sm text-danger">{t(error.message)}</span>
-        {onRetry && <Button variant="secondary" size="sm" onClick={onRetry}><RotateCcw size={13} />{t('重试')}</Button>}
+        {retryButton}
       </div>
     : emptyState
       ? <div className="flex min-h-40 justify-center px-4 py-8"><DataTableEmpty icon={empty?.icon} title={empty?.title ?? t('暂无数据')} hint={empty?.hint} action={empty?.action} /></div>
@@ -99,27 +105,57 @@ export function DataTable<TFeatures extends TableFeatures, TData extends RowData
     if (!selection?.selectedKeys || !selection.getRowKey) return false;
     return selection.selectedKeys.has(selection.getRowKey(row.original));
   };
+  const showBusyBar = busy && !pending;
+  const showBusyOverlay = showBusyBar && hasRows && !error;
   return <>
-    <div className={cn('min-w-0 overflow-hidden rounded-lg border border-line bg-surface', wrapperClassName)} aria-busy={pending || busy || undefined}>
-      {emptyBlock ?? <Table className={className}>
-        <TableHeader>
-          {table.getHeaderGroups().map(group => <TableRow key={group.id} className="hover:bg-transparent">
-            {group.headers.map(header => <TableHead key={header.id} data-column={header.column.id} className={columnClass(header.column.id)} aria-sort={ariaSortOf(header.column)}>{header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}</TableHead>)}
-          </TableRow>)}
-        </TableHeader>
-        <TableBody>
-          {pending
-            ? Array.from({ length: pendingRows }, (_, index) => <TableRow key={index}>
-                <TableCell colSpan={columnCount}><Skeleton className={cn('h-5', SKELETON_WIDTHS[index % SKELETON_WIDTHS.length])} /></TableCell>
-              </TableRow>)
-            : rows.map(row => <Fragment key={row.id}>
-                    <TableRow {...rowProps?.(row)} data-state={rowSelected(row) ? 'selected' : undefined}>
-                      {cellsOf(row).map(cell => <TableCell key={cell.id} data-column={cell.column.id} className={columnClass(cell.column.id)}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>)}
-                    </TableRow>
-                    {afterRow?.(row)}
-                  </Fragment>)}
-        </TableBody>
-      </Table>}
+    <div className={cn('relative min-w-0 overflow-hidden rounded-lg border border-line bg-surface', wrapperClassName)} aria-busy={pending || busy || undefined}>
+      {showBusyBar && <div aria-hidden="true" data-slot="data-table-busy" className="ui-busy-bar" />}
+      {error && hasRows && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 border-b border-danger-line bg-danger-soft/70 px-4 py-2 text-sm text-danger">
+          <span>{t(error.message)}</span>
+          {retryButton}
+        </div>
+      )}
+      {emptyBlock ?? <div className="relative">
+        <Table className={className}>
+          <TableHeader>
+            {table.getHeaderGroups().map(group => <TableRow key={group.id} className="hover:bg-transparent">
+              {group.headers.map(header => <TableHead key={header.id} data-column={header.column.id} className={columnClass(header.column.id)} aria-sort={ariaSortOf(header.column)}>{header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}</TableHead>)}
+            </TableRow>)}
+          </TableHeader>
+          <TableBody className={cn(showBusyBar && 'opacity-55 transition-opacity duration-150')}>
+            {pending
+              ? Array.from({ length: pendingRows }, (_, rowIndex) => <TableRow key={rowIndex} className="hover:bg-transparent">
+                  {leafHeaders.length
+                    ? leafHeaders.map((header, colIndex) => {
+                        const colId = header.column.id;
+                        return <TableCell key={header.id} data-column={colId} className={columnClass(colId)}>
+                          {colId === 'selection'
+                            ? <Skeleton className="size-4 rounded-sm" />
+                            : colId === 'actions'
+                              ? <Skeleton className={cn('h-6 w-12 rounded-md', actionLayout === 'menu' && 'ms-auto w-7')} />
+                              : <Skeleton className={cn('h-4', SKELETON_WIDTHS[(rowIndex + colIndex) % SKELETON_WIDTHS.length])} />}
+                        </TableCell>;
+                      })
+                    : <TableCell><Skeleton className={cn('h-4', SKELETON_WIDTHS[rowIndex % SKELETON_WIDTHS.length])} /></TableCell>}
+                </TableRow>)
+              : rows.map(row => <Fragment key={row.id}>
+                      <TableRow {...rowProps?.(row)} data-state={rowSelected(row) ? 'selected' : undefined}>
+                        {cellsOf(row).map(cell => <TableCell key={cell.id} data-column={cell.column.id} className={columnClass(cell.column.id)}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>)}
+                      </TableRow>
+                      {afterRow?.(row)}
+                    </Fragment>)}
+          </TableBody>
+        </Table>
+        {showBusyOverlay && (
+          <div data-slot="data-table-overlay" className="absolute inset-0 z-10 flex items-center justify-center bg-surface/45 backdrop-blur-[1px]">
+            <div role="status" className="flex items-center gap-2.5 rounded-full border border-line bg-surface/95 px-3.5 py-2 shadow-floating">
+              <span className="ui-bounce-dots" aria-hidden="true"><span /><span /><span /><span /></span>
+              <span className="sr-only">{t('正在加载…')}</span>
+            </div>
+          </div>
+        )}
+      </div>}
     </div>
     {selection && <DataTableSelectionBar selection={selection} />}
   </>;

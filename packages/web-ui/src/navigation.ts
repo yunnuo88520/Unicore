@@ -4,7 +4,8 @@ import { operations } from '@unicore/sdk';
 import './modules';
 import { uiModules, pageSurfaces, type UiRoute } from './module-registry';
 import type { Bootstrap, MenuList, NavigationNode, NavigationSection } from '@unicore/sdk';
-import { Circle, type LucideIcon } from 'lucide-react';
+import { Circle } from 'lucide-react';
+import type { IconComponent } from '@unicore/ui';
 import { defineMessages, t } from './i18n';
 import { navigationIcons, resolveNavigationIcon } from './navigation-icons';
 import { canAccess, isAdminRealm, isAdministrator, routes, type Page } from './routes';
@@ -12,7 +13,7 @@ import { canAccess, isAdminRealm, isAdministrator, routes, type Page } from './r
 export type MenuTreeNode = { node: NavigationNode; children: MenuTreeNode[] };
 export type MenuTreeSection = { section: NavigationSection; children: MenuTreeNode[] };
 export type NavEntry = {
-  id: string; type: 'directory' | 'page' | 'link'; label: string; icon: LucideIcon;
+  id: string; type: 'directory' | 'page' | 'link'; label: string; icon: IconComponent;
   routeId?: Page; url?: string; openMode: 'same_tab' | 'new_tab'; activeMenu?: string;
   badgeText: string; badgeColor: string; badgeDot: boolean; disabled: boolean; children: NavEntry[];
 };
@@ -140,12 +141,12 @@ export function defaultNavigation(_surface: NavigationSection['surfaces'], profi
 }
 const builtinIcons: Record<string, string> = {
   overview: 'LayoutDashboard', site: 'Settings2', storage: 'Cloud', files: 'Files',
-  users: 'UserRound', administrators: 'UserCog', announcements: 'Megaphone', 'account-policy': 'ShieldCheck', mail: 'Mail', 'mail-templates': 'Mail',
+  users: 'UserRound', administrators: 'UserCog', announcements: 'Megaphone', 'account-policy': 'UserLock', mail: 'Mail', 'mail-templates': 'MailCheck',
   'notification-channels': 'Webhook', 'notification-templates': 'FileText', 'system-notifications': 'Bell', logs: 'ScrollText', edition: 'PackageCheck',
-  roles: 'ShieldCheck', departments: 'Network', tasks: 'ListChecks', menus: 'LayoutDashboard', dictionaries: 'FileText', posts: 'UserCog',
-  'access-tokens': 'ShieldCheck',
-  monitor: 'Activity', 'monitor-services': 'Radar', 'monitor-resources': 'Cpu', 'monitor-events': 'ScrollText',
-  'ai-access': 'Bot', 'ai-tools': 'Wrench', 'ai-calls': 'ScrollText', 'ai-oauth': 'Webhook',
+  roles: 'ShieldCheck', departments: 'Network', tasks: 'ListChecks', menus: 'ListTree', dictionaries: 'BookMarked', posts: 'UserCog',
+  'access-tokens': 'KeyRound',
+  monitor: 'Activity', 'monitor-services': 'Radar', 'monitor-resources': 'Cpu', 'monitor-events': 'FileClock',
+  'ai-access': 'Bot', 'ai-tools': 'Wrench', 'ai-calls': 'History', 'ai-oauth': 'KeySquare',
 };
 // Module icons merge after the builtins so a seeded tree and the client default match.
 const defaultIcons: Record<string, string> = { ...builtinIcons, ...Object.fromEntries(uiModules().flatMap(item => Object.entries(item.icons ?? []))) };
@@ -218,9 +219,14 @@ export function menuNodeTarget(node: NavigationNode): string {
 }
 
 const editorIconNames = ['Circle', 'Folder', 'Link', 'ListTree', 'SquarePen', 'Link2', 'MousePointerClick'];
-let iconNamesByComponent: Map<LucideIcon, string> | null = null;
-function iconNameOf(icon: LucideIcon): string | undefined {
-  if (!iconNamesByComponent) iconNamesByComponent = new Map(Object.entries(navigationIcons).map(([name, candidate]) => [candidate, name]));
+let iconNamesByComponent: Map<IconComponent, string> | null = null;
+let iconNamesCount = 0;
+function iconNameOf(icon: IconComponent): string | undefined {
+  const entries = Object.entries(navigationIcons);
+  if (!iconNamesByComponent || iconNamesCount !== entries.length) {
+    iconNamesByComponent = new Map(entries.map(([name, candidate]) => [candidate, name]));
+    iconNamesCount = entries.length;
+  }
   return iconNamesByComponent.get(icon);
 }
 /** The icon palette the product itself registers: seeded page and directory defaults, module icons, route-declared icons plus the editor's type icons, with Circle as the neutral fallback. */

@@ -21,6 +21,8 @@ export const navigationIconCatalog: readonly string[] = [
   'PackageCheck',
   'Network',
   'ListChecks',
+  'ListTree',
+  'SquarePen',
   'BookOpen',
   'Monitor',
   'Users',

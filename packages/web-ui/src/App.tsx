@@ -11,7 +11,19 @@ import { WorkspaceLayout } from './workspace-layout';
 import { consoleAccess, consoleHref, consoleRoute, ConsoleView, type ConsoleDefinition } from './console-registry';
 export { defineConsoles, consoleHref, consolePageHref, type ConsoleDefinition, type ConsoleShellProps, type ConsolePageProps, type WorkspaceDestination } from './console-registry';
 export { WorkspaceSwitcher } from './workspace-switcher';
+export {
+  registerUiModule,
+  registerNavigationIcons,
+  resolveNavigationIcon,
+  type UiModule,
+  type UiRoute,
+  type PageSkeletonVariant,
+  type NavigationIconCategory,
+  type NavigationIconEntry,
+  type NavigationIconSpec,
+} from './module-registry';
 import { MessageProvider, PageHeader } from '@unicore/ui';
+import { Spinner } from '@unicore/ui/controls';
 import { SiteFooter } from './site-footer';
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { RouterProvider, Outlet, Navigate, createBrowserHistory, useRouter, useRouterState, type RouterHistory } from '@tanstack/react-router';
@@ -32,34 +44,45 @@ import { Modal, Button, DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, 
 import { setPreferences, usePreferences } from '@unicore/theme/preferences';
 import {
   createWorkspaceRouter, pageFromPath, PagePropsProvider, ShellOptionsProvider, NoticeProvider,
-  useShellOptions, useSessionNotice, usePageProps, type PageProps, type PageComponent,
+  useShellOptions, useSessionNotice, usePageProps, type PageProps, type PageComponent, type PageLoaderMap,
 } from './router';
 import { ErrorPage } from './pages/error';
-import { InstallPage } from './pages/install';
-import { HomePage } from './pages/home';
-import { LoginPage, VerifyEmailPage, ResetPasswordPage } from './pages/auth';
 import { AccountBackdrop } from './components/public-artwork';
 import { NotFoundPage } from './pages/not-found';
 import { ForbiddenPage, NoAccessPage } from './pages/forbidden';
 
+const InstallPage = lazy(() => import('./pages/install').then(module => ({ default: module.InstallPage })));
+const HomePage = lazy(() => import('./pages/home').then(module => ({ default: module.HomePage })));
+const LoginPage = lazy(() => import('./pages/auth').then(module => ({ default: module.LoginPage })));
+const VerifyEmailPage = lazy(() => import('./pages/auth').then(module => ({ default: module.VerifyEmailPage })));
+const ResetPasswordPage = lazy(() => import('./pages/auth').then(module => ({ default: module.ResetPasswordPage })));
 const PasswordDialog = lazy(() => import('./password-dialog').then(module => ({ default: module.PasswordDialog })));
 const AccountSettingsModal = lazy(() => import('./account-settings/modal').then(module => ({ default: module.AccountSettingsModal })));
 const LiveLogsButton = lazy(() => import('./live-logs').then(module => ({ default: module.LiveLogsButton })));
 const AuthorizePage = lazy(() => import('./pages/authorize').then(module => ({ default: module.AuthorizePage })));
 
+function StandaloneSurfaceLoader({ label }: { label: string }) {
+  return <div className="flex min-h-dvh flex-col items-center justify-center bg-[radial-gradient(circle_at_50%_46%,color-mix(in_srgb,var(--brand-accent)_7%,transparent),transparent_48%)] bg-background p-6 text-[13px] tracking-[0.03em] text-muted" role="status">
+    <span className="ui-bounce-dots-lg" aria-hidden="true"><span /><span /><span /><span /></span>
+    <span className="mt-5">{label}</span>
+  </div>;
+}
+
 export { DashboardWidgetRegistry } from './registry';
-export type { PageProps, PageComponent } from './router';
+export type { PageProps, PageComponent, PageLoaderMap } from './router';
 
 export type WorkspaceProps = {
   client: AppClient;
   registry?: DashboardWidgetRegistry;
   administratorPage?: PageComponent;
+  adminLoaders?: PageLoaderMap;
   history?: () => RouterHistory;
   basepath?: string;
   consoles?: readonly ConsoleDefinition[];
+  initialBootstrap?: Bootstrap;
 };
 
-export function Workspace({ client, registry, administratorPage, history, basepath, consoles }: WorkspaceProps) {
+export function Workspace({ client, registry, administratorPage, adminLoaders, history, basepath, consoles, initialBootstrap }: WorkspaceProps) {
   useLocale();
   const dashboard = useMemo(() => {
     const widgets = new DashboardWidgetRegistry();
@@ -67,18 +90,18 @@ export function Workspace({ client, registry, administratorPage, history, basepa
     return widgets;
   }, [client, registry]);
   return <MessageProvider>
-    <SessionBoundary client={client}>
-      {notice => <BrandedApp client={client} registry={dashboard} notice={t(notice)} administratorPage={administratorPage} history={history} basepath={basepath} consoles={consoles} />}
+    <SessionBoundary client={client} initialBootstrap={initialBootstrap}>
+      {notice => <BrandedApp client={client} registry={dashboard} notice={t(notice)} administratorPage={administratorPage} adminLoaders={adminLoaders} history={history} basepath={basepath} consoles={consoles} />}
     </SessionBoundary>
   </MessageProvider>;
 }
 
-function BrandedApp({ client, registry, notice, administratorPage, history, basepath, consoles }: Omit<WorkspaceProps, 'registry'> & { registry: DashboardWidgetRegistry; notice: string }) {
+function BrandedApp({ client, registry, notice, administratorPage, adminLoaders, history, basepath, consoles }: Omit<WorkspaceProps, 'registry' | 'initialBootstrap'> & { registry: DashboardWidgetRegistry; notice: string }) {
   useLocale();
   const { metadata } = useSession(client);
   const accent = metadata.data?.branding?.accent;
   useEffect(() => { setCustomAccent(accent ?? ''); }, [accent]);
-  const [router] = useState(() => createWorkspaceRouter({ history: history ?? createBrowserHistory, basepath, shell: WorkspaceShell, consoles: !!consoles?.length }));
+  const [router] = useState(() => createWorkspaceRouter({ history: history ?? createBrowserHistory, basepath, shell: WorkspaceShell, consoles: !!consoles?.length, adminLoaders }));
   return <ShellOptionsProvider value={{ client, registry, administratorPage, consoles }}>
     <NoticeProvider value={notice}>
       <BrandProvider branding={metadata.data?.branding} name={metadata.data?.site_name}>
@@ -147,9 +170,7 @@ function WorkspaceShell() {
           <Button onClick={() => void metadata.refetch()}><RotateCcw size={15} aria-hidden="true" />{t('重新连接')}</Button>
         </ErrorPage>;
       }
-      return <div className="flex min-h-dvh items-center justify-center bg-background p-6">
-        <div className="flex items-center gap-2 text-sm text-muted" role="status">{t('正在连接 Go 核心')}</div>
-      </div>;
+      return <StandaloneSurfaceLoader label={t('正在加载…')} />;
     }
 
     // A completed installation must not serve the wizard anymore: the server
@@ -163,7 +184,9 @@ function WorkspaceShell() {
       const props: PageProps = { page: 'overview', client, metadata: data, registry, theme, setTheme, refresh: () => void metadata.refetch() };
       return <PagePropsProvider value={props}>
         <div className="relative flex min-h-dvh flex-col bg-background">
-          <InstallPage {...props} />
+          <Suspense fallback={<StandaloneSurfaceLoader label={t('页面加载中…')} />}>
+            <InstallPage {...props} />
+          </Suspense>
           <SiteFooter metadata={data} compact />
         </div>
       </PagePropsProvider>;
@@ -198,7 +221,11 @@ function WorkspaceShell() {
       if (basename === 'home') return <Navigate to="/" replace />;
       if (!basename) {
         const props: PageProps = { page: 'overview', client, metadata: data, registry, theme, setTheme, refresh: () => void metadata.refetch() };
-        return <PagePropsProvider value={props}><HomePage {...props} /></PagePropsProvider>;
+        return <PagePropsProvider value={props}>
+          <Suspense fallback={<StandaloneSurfaceLoader label={t('页面加载中…')} />}>
+            <HomePage {...props} />
+          </Suspense>
+        </PagePropsProvider>;
       }
     }
     if (data.capabilities.authentication && publicHome && !data.home_enabled && (basename === 'home' || (!basename && data.current_user && !rootAuthFlow))) {
@@ -213,7 +240,9 @@ function WorkspaceShell() {
         <div className="relative isolate flex min-h-dvh flex-col bg-background">
           {Flow !== NotFoundPage && <AccountBackdrop />}
           <div className="mx-auto flex w-full max-w-[80rem] flex-1 flex-col px-4 py-4 md:items-center md:justify-center md:px-6 md:py-8">
-            <Flow {...props} />
+            <Suspense fallback={<div className="flex min-h-64 items-center justify-center gap-2 text-sm text-muted" role="status"><Spinner size={16} />{t('页面加载中…')}</div>}>
+              <Flow {...props} />
+            </Suspense>
           </div>
           <SiteFooter metadata={data} compact />
         </div>
@@ -232,7 +261,7 @@ function WorkspaceShell() {
       const props: PageProps = { page, client, metadata: data, registry, theme, setTheme, refresh: () => void metadata.refetch() };
       return <PagePropsProvider value={props}>
         <main className="min-h-dvh bg-background">
-          <Suspense fallback={<div className="flex min-h-dvh items-center justify-center p-6 text-sm text-muted" role="status">{t('页面加载中…')}</div>}>
+          <Suspense fallback={<StandaloneSurfaceLoader label={t('页面加载中…')} />}>
             <AuthorizePage {...props} />
           </Suspense>
         </main>
@@ -281,16 +310,12 @@ function WorkspaceShell() {
         </>}
       >
         {enrollment && <p role="alert" className="mb-4 rounded-lg border border-line bg-primary-soft p-4 text-sm text-ink">{t('实例要求启用双重验证，请先完成安全设置。')}</p>}
-        {metadata.isPending
-          ? <StateCard tone="pending" icon={<Radio size={24} className="animate-pulse text-accent" />} title={t('正在连接 Go 核心')} detail={t('正在获取当前运行形态与能力信息…')} />
-          : metadata.isError
-            ? <StateCard tone="error" icon={<Radio size={26} className="text-danger" />} title={t('暂时无法连接核心')} detail={t(metadata.error.message)}
-                action={<Button onClick={() => void metadata.refetch()}><RotateCcw size={15} />{t('重新连接')}</Button>} />
-            : enrollment ? <StateCard tone="pending" icon={<ShieldCheck size={24}/>} title={t('正在打开安全设置')} detail={t('实例要求启用双重验证，请先完成安全设置。')}/>
-            : <div className="flex min-w-0 flex-col gap-3">
-                {!pageOwnsHeading(page) && <PageHeader title={t(routes[page].label)} />}
-                <Outlet />
-              </div>}
+        {enrollment
+          ? <StateCard tone="pending" icon={<ShieldCheck size={24}/>} title={t('正在打开安全设置')} detail={t('实例要求启用双重验证，请先完成安全设置。')}/>
+          : <div key={page} className="ui-motion-fade flex min-w-0 flex-col gap-3">
+              {!pageOwnsHeading(page) && <PageHeader title={t(routes[page].label)} />}
+              <Outlet />
+            </div>}
       </WorkspaceLayout>
       </OpenAnnouncement.Provider>
     </PagePropsProvider>;

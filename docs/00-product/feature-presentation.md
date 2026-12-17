@@ -5,6 +5,8 @@
 
 ## 1. 访问主体上下文
 
+Platform 两工作台与 Standalone Web/GUI 共用页面骨架的容器宽度规则、透明度淡入与浮动批量操作条；跨页加载保持目标页水平几何，批量操作条在页面滚动后仍位于视口内。导航图标可通过模块注册 Lucide 或普通 React SVG 组件。这些共享呈现不增加页面准入、操作权限或持久化，CLI 不适用。
+
 | 上下文 | 形态 | 主体语义 | 会话/凭据 |
 | --- | --- | --- | --- |
 | Platform 用户域 | Platform | 统一账号（`unicore_users`），业务 + 可叠加管理权限，多角色；普通账号可使用 | `unicore_session` Cookie，user realm |

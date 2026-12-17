@@ -52,7 +52,7 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Com
   const optionId = (key: string) => `${base}-option-${encodeURIComponent(key)}`;
   const choose = (option: ComboboxOption) => {
     if (disabled || readOnly || option.disabled) return;
-    setSelected(option.value); setQuery(text(option.label)); setFiltering(false); setOpen(false); setActive(undefined); input.current?.focus();
+    setSelected(option.value); setQuery(text(option.label)); setFiltering(false); setOpen(false); setActive(undefined); input.current?.focus({ preventScroll: true });
   };
   const dismiss = () => { setOpen(false); setFiltering(false); if (remoteQuery === undefined || selected || !clearOnSearch) setQuery(selectedLabel); setActive(undefined); };
   const containsFocus = (target: EventTarget | null) => target instanceof Node && (anchor.current?.contains(target) || popup.current?.contains(target));
@@ -81,9 +81,9 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Com
         } else if (expanded && (event.key === 'Home' || event.key === 'End')) { event.preventDefault(); setActive((event.key === 'Home' ? enabled[0] : enabled.at(-1))?.value); }
         else if (event.key === 'Enter' && expanded) { event.preventDefault(); if (activeOption) choose(activeOption); }
         else if (event.key === 'Escape' && expanded) { event.preventDefault(); event.stopPropagation(); dismiss(); }
-      }} />{clearable && !readOnly && (query || selected) && <button type="button" tabIndex={clearOnSearch ? -1 : 0} disabled={disabled} aria-label={t('Clear selection')} className="absolute end-1 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded-md text-muted outline-none hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-focus" onPointerDown={event => event.preventDefault()} onClick={() => { setSelected(''); setQuery(''); setFiltering(true); setOpen(false); input.current?.focus(); }}><X size={16} aria-hidden="true" /></button>}</div></PopoverAnchor>
+      }} />{clearable && !readOnly && (query || selected) && <button type="button" tabIndex={clearOnSearch ? -1 : 0} disabled={disabled} aria-label={t('Clear selection')} className="absolute end-1 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded-md text-muted outline-none hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-focus" onPointerDown={event => event.preventDefault()} onClick={() => { setSelected(''); setQuery(''); setFiltering(true); setOpen(false); input.current?.focus({ preventScroll: true }); }}><X size={16} aria-hidden="true" /></button>}</div></PopoverAnchor>
     <PopoverContent ref={popup} onKeyDown={event => {
-      if (event.key === 'Escape') { event.preventDefault(); input.current?.focus(); dismiss(); }
+      if (event.key === 'Escape') { event.preventDefault(); input.current?.focus({ preventScroll: true }); dismiss(); }
       if (event.key !== 'Tab' || event.defaultPrevented) return;
       const stops = tabStops(popup.current);
       const lastAnchor = tabStops(anchor.current).at(-1);
@@ -98,7 +98,7 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Com
     }} onBlur={event => { if (!containsFocus(event.relatedTarget)) dismiss(); }}
       onClick={event => {
         // Async actions can remove the focused retry/footer button while loading.
-        if (event.target instanceof Element && event.target.closest('button') && popup.current?.contains(document.activeElement)) input.current?.focus();
+        if (event.target instanceof Element && event.target.closest('button') && popup.current?.contains(document.activeElement)) input.current?.focus({ preventScroll: true });
       }} className="w-[var(--radix-popover-trigger-width)] min-w-48 p-2"
       onPointerDown={event => { if ((event.target as HTMLElement).closest('button')) event.preventDefault(); }}
       onOpenAutoFocus={event => event.preventDefault()} onCloseAutoFocus={event => event.preventDefault()}

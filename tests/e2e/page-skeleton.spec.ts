@@ -22,8 +22,11 @@ async function holdChunk(page: Page, name: string) {
 }
 
 async function expectSkeleton(page: Page, info: TestInfo, name: string, variant: string, region: string) {
-  const skeleton = page.locator(`[data-page-skeleton="${variant}"]`);
-  await expect(skeleton).toBeVisible();
+  // Exactly one visible skeleton of the variant: React 19 keep-alive can retain
+  // a display:none pending frame alongside the active one, so the user-facing
+  // invariant — like the heading assertion below — lives in the visible tree.
+  const skeleton = page.locator(`[data-page-skeleton="${variant}"]`).filter({ visible: true });
+  await expect(skeleton).toHaveCount(1);
   await expect(skeleton.locator(`[data-skeleton-region="${region}"]`)).toBeVisible();
   // One accessible page heading: React 19 keeps the previous route's tree in
   // the DOM with display:none while a chunk is pending, so the accessible
@@ -68,7 +71,7 @@ test('admin site settings show form skeleton while the route chunk loads', async
   const release = await holdChunk(page, 'appearance');
   await navigate(page, '基础设置');
   await expectSkeleton(page, info, 'admin-site-form', 'form', 'form-fields');
-  const skeletonBox = (await page.locator('[data-page-skeleton="form"]').boundingBox())!;
+  const skeletonBox = (await page.locator('[data-page-skeleton="form"]').filter({ visible: true }).boundingBox())!;
   await release();
   await expect(page.locator('[data-page-skeleton]')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: '基础设置', exact: true })).toBeVisible();

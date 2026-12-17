@@ -28,6 +28,7 @@ export const DepartmentSelect = forwardRef<HTMLButtonElement, DepartmentSelectPr
   const emptyId = useId();
   const search = useRef<HTMLInputElement>(null);
   const tree = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement | null>(null);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [expanded, setExpanded] = useState<string[]>();
@@ -63,7 +64,7 @@ export const DepartmentSelect = forwardRef<HTMLButtonElement, DepartmentSelectPr
   const changeOpen = (next: boolean) => { setOpen(next); setQuery(''); setExpanded(undefined); };
   return <Popover open={open && !disabled} onOpenChange={changeOpen}>
     <PopoverTrigger asChild>
-      <button {...props} type="button" role="combobox" ref={ref} aria-label={label} disabled={disabled} title={caption}
+      <button {...props} type="button" role="combobox" ref={node => { trigger.current = node; if (typeof ref === 'function') ref(node); else if (ref) ref.current = node; }} aria-label={label} disabled={disabled} title={caption}
         aria-haspopup="tree" aria-expanded={open && !disabled} aria-controls={open ? treeId : undefined}
         className={cn(selectTriggerVariants(), 'min-w-0 text-start', className)}
         // Focus the search after the click: blur validation above can otherwise move the trigger before mouseup.
@@ -73,7 +74,13 @@ export const DepartmentSelect = forwardRef<HTMLButtonElement, DepartmentSelectPr
       </button>
     </PopoverTrigger>
     <PopoverContent aria-label={label} className="flex max-h-[var(--radix-popover-content-available-height)] w-[var(--radix-popover-trigger-width)] min-w-[min(20rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] flex-col gap-2 p-2"
-      onOpenAutoFocus={event => { event.preventDefault(); search.current?.focus(); }} onEscapeKeyDown={event => event.stopPropagation()}>
+      onOpenAutoFocus={event => { event.preventDefault(); search.current?.focus(); }}
+      onEscapeKeyDown={event => {
+        // Return focus to the trigger deterministically: the exit animation can
+        // otherwise leave focus on the removed search field (document body).
+        event.stopPropagation();
+        trigger.current?.focus();
+      }}>
       <Input ref={search} leadingIcon={<Search />} aria-label={t('搜索部门名称 / 编码')} placeholder={t('搜索部门名称 / 编码')} autoComplete="off"
         value={query} onChange={event => { setQuery(event.target.value); setExpanded(undefined); }}
         onKeyDown={event => {

@@ -49,6 +49,21 @@ Go 消费:`internal/buildinfo` 常量(ProductName/ProductSlug/CLIRootCommand/CLI
 
 `scripts/check-product-residuals.mjs` 只在派生项目生效(读取 `project.provenance.json` 的框架名):对上表全部产品可见文件与显式模板清单中的共享 UI 源码逐行扫描框架名,命中且不在白名单即失败,并检查 `deploy/tar` 无框架名文件。白名单是显式数组,不接受"忽略全部匹配"。`make test` 在框架仓库自动跳过,在派生项目强制执行。
 
+### 应用自有放行扩展点
+
+派生应用的业务内容有时需要**有意引用框架名**——例如集成指南描述官方资源包、发布文档叙述生成流程。这类句子改写成归因短语反而损害准确性,因此扫描器支持应用自有的 `product.residue-allow.json`(根目录,应用拥有,不属于扫描对象,上游同步不会触碰或覆盖):
+
+```json
+{ "allow": ["Unicore 官方生成流程创建", "licenhub-unicore-offline-deps"] }
+```
+
+规则与边界:
+
+- 模式按**原始行**做不区分大小写的部分匹配,与框架内置白名单语义一致;命中行内其他框架文本同样被放行,所以模式必须写得足够窄(含上下文短语或完整产物名);
+- 最多 32 条,单条源码不超过 200 字符,必须是可编译的正则,且**禁止匹配空串**(如 `.*`、`x?`),防止扩展点变成全量放行;
+- 只用于"有意引用框架名"的内容,**不得**用于豁免遗留的框架品牌或漏改的模板文案——那类内容应当改名;
+- 文件不存在时扫描行为不变;配置非法时扫描直接失败并指出条目,`framework:sync` 的残留扫描同样生效。
+
 ## 文件所有权
 
 上游同步与派生的前置分类,机器可读标注在 [distribution/manifest.json](../../distribution/manifest.json) 的 `ownership` 字段;`framework-template` 模板分支随附框架自身 `product.identity.json`,同步工具据此把派生树归一化回框架命名再三方合并:

@@ -69,9 +69,9 @@ export function OverviewLoading({ variant = 'management' }: { variant?: 'managem
   </div>;
 }
 
-export function OverviewError({ retry }: { retry: () => void }) {
+export function OverviewError({ retry, busy = false }: { retry: () => void; busy?: boolean }) {
   const { t } = useI18n();
-  return <Card variant="outlined" className={`${overviewCardClass} p-8`} role="alert"><EmptyState title={t('概览加载失败')} description={t('数据暂时不可用，请重试。')} action={<Button variant="secondary" onClick={retry}>{t('重试')}</Button>} /></Card>;
+  return <Card variant="outlined" className={`${overviewCardClass} p-8`} role="alert"><EmptyState title={t('概览加载失败')} description={t('数据暂时不可用，请重试。')} action={<Button variant="secondary" pending={busy} onClick={retry}>{t('重试')}</Button>} /></Card>;
 }
 
 type TrendRow = { date: string; primary: number; secondary: number };

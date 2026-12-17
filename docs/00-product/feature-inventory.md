@@ -99,6 +99,8 @@
 
 ### 共享设计系统（UI 基础能力，非新增业务）
 
+共享工作区的页面骨架沿用目标页容器宽度，页面淡入不改变浮动批量操作条的视口定位；导航图标注册接受 Lucide 与普通 React SVG 组件。Platform 两工作台与 Standalone Web/GUI 复用这些呈现能力，沿用各自业务授权，无新增持久化或 API，CLI 不适用。
+
 | 功能单元 | Platform | Standalone | CLI | 持久化 | 证据 |
 | --- | --- | --- | --- | --- | --- |
 | 共享原语、独立控件、图表、日历、组合件、浮动选择条与可编辑网格 | 已实现 UI 层（用户/管理员域按既有业务授权接入） | 已实现 UI 层（Web/GUI 共享；不增加平台身份与治理能力） | 不适用（无 UI） | 无新增业务持久化；组件本地状态与现有设备偏好分离 | `packages/ui/src/controls/`、`packages/ui/src/charts/`、`packages/ui/src/calendar/`、`packages/ui/src/composites/`、`packages/ui/src/selection-action-bar.tsx`、`packages/ui/src/data-grid/`、`packages/web-ui/src/components/data-table/`、[UI 参考](../product/ui-components.md) |

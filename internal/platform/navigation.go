@@ -100,12 +100,12 @@ func navigationIcon(id string) string {
 // a client-computed default render identically.
 var navigationIcons = map[string]string{
 	"overview": "LayoutDashboard", "site": "Settings2", "storage": "Cloud", "files": "Files",
-	"users": "UserRound", "administrators": "UserCog", "announcements": "Megaphone", "account-policy": "ShieldCheck", "mail": "Mail", "mail-templates": "Mail",
+	"users": "UserRound", "administrators": "UserCog", "announcements": "Megaphone", "account-policy": "UserLock", "mail": "Mail", "mail-templates": "MailCheck",
 	"notification-channels": "Webhook", "notification-templates": "FileText", "system-notifications": "Bell", "logs": "ScrollText", "edition": "PackageCheck",
-	"roles": "ShieldCheck", "departments": "Network", "tasks": "ListChecks", "menus": "LayoutDashboard", "dictionaries": "FileText", "posts": "UserCog",
-	"access-tokens": "ShieldCheck",
-	"monitor":       "Activity", "monitor-services": "Radar", "monitor-resources": "Cpu", "monitor-events": "ScrollText",
-	"ai-access": "Bot", "ai-tools": "Wrench", "ai-calls": "ScrollText", "ai-oauth": "Webhook",
+	"roles": "ShieldCheck", "departments": "Network", "tasks": "ListChecks", "menus": "ListTree", "dictionaries": "BookMarked", "posts": "UserCog",
+	"access-tokens": "KeyRound",
+	"monitor":       "Activity", "monitor-services": "Radar", "monitor-resources": "Cpu", "monitor-events": "FileClock",
+	"ai-access": "Bot", "ai-tools": "Wrench", "ai-calls": "History", "ai-oauth": "KeySquare",
 	// Seeded directories carry the same icons as the frontend defaultNavigation.
 	"administration": "Users", "monitor-center": "Activity", "ai-management": "Bot",
 }

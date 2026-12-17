@@ -29,9 +29,10 @@
 | 轻提示 | `useMessage` | `alert()`、自制 toast |
 
 2. **颜色只用语义 token**（`bg-surface`、`text-ink`、`text-danger`…），禁止字面量（`bg-blue-500`、`#hex`）及页面内自建主题常量。正文层级使用 `text-ink` / `text-muted` / `text-subtle`；链接、选中态与状态反馈使用对应强调/状态 token，不以颜色单独传达含义。边框与低对比表面为默认层次，阴影仅用于真实浮层或需要区分的叠层。
-3. **图标只用 lucide**，尺寸 16 或 18，颜色跟随文本角色，禁止给图标单独配色。
+3. **图标统一走语义线宽与原语**：Lucide 图标线宽由 `assets/theme/tokens.json` 的 `icons.strokeWidth`（`--icon-stroke`）全局统管；常规图标尺寸使用 16/18（或 `@unicore/ui` 的 `Icon` / `IconBadge` 刻度），颜色跟随文本角色或语义 `IconBadge` 衬底，不手搓杂乱尺寸与孤立边框圆角盒。派生模块需要新增菜单图标（额外 Lucide 图标或业务 SVG 组件）时，通过 `registerUiModule({ iconComponents })` 或 `@unicore/web-ui` 的 `registerNavigationIcons` 注册（支持分类与中英文搜索关键词），不修改框架内置图标目录文件。
 4. **间距只用 4px 刻度**：组内 16（gap-4/p-4 起）、分组间 24（gap-6）、卡片内边距 20 起（p-5）、页面 gutter 由 WorkspaceLayout 负责。禁止 `mt-[13px]` 这类任意值。
-5. **动效只此一套**：过渡只写 `transition-colors`（或显式列出属性），时长 150（反馈）/200（浮层）/300（进入），缓动统一 `ease-[var(--ease-out-soft)]`。禁止 `transition-all`、`hover:scale` 大位移、装饰性脉冲和动画 top/left。功能性例外限定为 pending spinner、骨架加载、进度/图表数值更新、折叠区和抽屉展开；沿用共享组件实现，不逐页添加动画。需要动画尺寸时仅作用于有界组件内部，不改变页面/导航几何；尊重 `prefers-reduced-motion`，减少动态时仍保留文字状态与最终值。
+5. **动效统一走令牌原语**：`@unicore/theme` 提供绑定 `--motion-fast`（150ms）/ `--motion-normal`（220ms）/ `--motion-slow`（320ms）与 `--motion-ease-*` 的合成动效工具类（`animate-in`/`animate-out`、`fade-in-0`、`zoom-in-95`、`slide-in-from-*`）及语义预设（`ui-motion-fade`、`ui-motion-modal`、`ui-motion-floating`、`ui-motion-drawer-end`/`start`、`ui-skeleton`、`ui-busy-bar`、`ui-collapsible`）。常规状态过渡只写 `transition-colors`（或显式列出属性），禁止 `transition-all`、`hover:scale` 大位移、装饰性脉冲和动画 top/left。所有动效均受 `prefers-reduced-motion` 统管，减少动态时自动退化为静态表面并保留文字状态与最终值。
+   页面淡入使用仅改变透明度的 `ui-motion-fade`，避免在页面祖先上保留 transform，使批量操作等 fixed 后代继续相对视口定位。
 6. **文案**：界面文字无感叹号、无句号结尾、按钮用动词、占位符用名词短词（"搜索"而非"搜索xxx…"）；所有文案必须经 `t()` 并同步 en.json。
 7. **表单**：字段一律包 `AppField` 系（自带 label/aria-invalid/错误展示）；错误信息来自契约校验，不手写。新建/编辑实体默认用 FormDrawer，固定标题和 footer、正文独立滚动；Modal 留给确认、查看和短临时任务。字段默认单列，成对短字段才在 `sm` 起双列，375px 单列。业务页不得自行设置滚动区、sticky footer 或 Drawer 尺寸。
 

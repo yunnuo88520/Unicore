@@ -4,7 +4,7 @@
 import {defineMessages} from './i18n';
 import type { Bootstrap } from '@unicore/sdk';
 import { pageSurfaces } from './module-registry';
-import { Bell, Activity, Bot, Circle, Cloud, Cpu, FileText, Files, LayoutDashboard, ListChecks, Mail, Megaphone, Network, PackageCheck, Palette, Radar, ScrollText, Settings2, ShieldCheck, UserCog, UserRound, Webhook, Wrench, type LucideIcon } from 'lucide-react';
+import { Bell, Activity, BookMarked, Bot, Circle, Cloud, Cpu, FileClock, FileText, Files, History, KeyRound, KeySquare, LayoutDashboard, ListChecks, ListTree, Mail, MailCheck, Megaphone, Network, PackageCheck, Palette, Radar, ScrollText, Settings2, ShieldCheck, UserCog, UserLock, UserRound, Webhook, Wrench, type LucideIcon } from 'lucide-react';
 
 // Dev-only component catalog: define-replaced to false in production builds, so the
 // page facts, route and module are tree-shaken out of shipped bundles. Tests assert
@@ -15,38 +15,38 @@ const devRoutes = import.meta.env.DEV && !import.meta.env.VITEST ? defineMessage
 
 export const routes = defineMessages({
   ...devRoutes,
-  overview: { label: '工作台概览', title: '工作台概览', description: '查看当前工作台的数据与待处理内容。', icon: LayoutDashboard },
-  site: { label: '基础设置', title: '基础设置', description: '集中管理站点、品牌与适用的实例配置。', permission: 'settings:read', icon: Settings2, group: 'system' },
-  storage:{label:'对象存储',title:'对象存储',description:'按需切换本地与云存储，让业务只关心文件。',permission:'storage:read',icon:Cloud,group:'system'},
-  files: { label: '文件管理', title: '文件管理', description: '查看私有文件，管理目录、下载、删除与存储迁移。', icon: Files, group: 'system' },
-  users: { label: '用户列表', title: '用户管理', description: '管理账号、角色和状态，权限由服务端逐一校验。', permission: 'users:read', icon: UserRound, group: 'administration' },
-  administrators: { label:'管理员列表',title:'管理员管理',description:'具有管理权限的账号，管理整个实例。',permission:'administrators:read',icon:UserCog,group:'administration',defaultMenu:false },
-  announcements:{label:'平台公告',title:'平台公告',description:'发布平台消息，让用户及时了解重要动态。',permission:'announcements:read',icon:Megaphone},
-  'account-policy': {label:'账户安全',title:'账户安全',description:'配置登录保护、会话超时和管理员与用户的两步验证策略。',permission:'settings:read',icon:ShieldCheck,group:'system'},
-  mail: { label:'邮件设置',title:'邮件设置',description:'配置 SMTP、测试投递与账号邮件流程。',permission:'settings:read',icon:Mail,group:'system' },
-  'mail-templates': {label:'邮件模板',title:'邮件模板',description:'自定义邮件主题与内容，让每封通知保持一致。',permission:'settings:read',icon:Mail,group:'system'},
-  'notification-channels':{label:'通知渠道',title:'通知渠道',description:'配置企业微信或 Webhook，连接外部通知服务。',permission:'settings:read',icon:Webhook,group:'system'},
-  'notification-templates':{label:'通知模板',title:'通知模板',description:'管理事件通知的纯文本标题、内容和变量。',permission:'settings:read',icon:FileText,group:'system'},
-  'system-notifications':{label:'系统通知',title:'系统通知',description:'按事件和接收对象配置自动通知策略。',permission:'settings:read',icon:Bell,group:'system'},
-  logs: { label:'操作日志',title:'操作日志',description:'查看真实操作与邮件投递记录。',permission:'logs:read',icon:ScrollText,group:'system' },
-  edition: { label:__FEATURE_UPDATER__ ? '系统更新' : '应用授权',title:__FEATURE_UPDATER__ ? '系统更新' : '应用授权',description:__FEATURE_UPDATER__ ? '查看版本记录，检查并安装可信的新版本。' : '当前版本',permission:'updates:read',icon:PackageCheck,group:'system' },
-  roles: { label: '角色权限', title: '角色权限', description: '维护用户角色的权限点与成员分配。', permission: 'roles:read', icon: ShieldCheck, group: 'administration' },
-  posts: { label: '岗位管理', title: '岗位管理', description: '维护岗位目录和成员关系，岗位不隐式授予角色。', permission: 'posts:read', icon: UserCog, group: 'administration' },
-  departments: { label: '部门管理', title: '部门管理', description: '维护部门层级，为数据权限提供组织范围。', permission: 'departments:read', icon: Network, group: 'administration' },
-  tasks: { label: '定时任务', title: '定时任务', description: '管理后台定时任务：内置任务启停与手动触发，自建任务在已注册执行器上创建、编辑与删除。', permission: 'tasks:read', icon: ListChecks, group: 'administration' },
-  menus: { label: '菜单管理', title: '菜单管理', description: '调整用户端导航的顺序、分组与可见性。', permission: 'menus:write', icon: LayoutDashboard, group: 'administration' },
-  dictionaries: { label: '数据字典', title: '数据字典', description: '维护业务表单可复用的枚举字典。', permission: 'dictionaries:read', icon: FileText, group: 'administration' },
-  'access-tokens': { label: '访问令牌管理', title: '访问令牌管理', description: '管理所有用户的令牌、绑定角色与有效期。', permission: 'tokens:read', icon: ShieldCheck, group: 'administration' },
+  overview: { label: '工作台概览', title: '工作台概览', description: '查看当前工作台的数据与待处理内容。', icon: LayoutDashboard, skeleton: 'dashboard' },
+  site: { label: '基础设置', title: '基础设置', description: '集中管理站点、品牌与适用的实例配置。', permission: 'settings:read', icon: Settings2, group: 'system', skeleton: 'form', width: 'wide' },
+  storage:{label:'对象存储',title:'对象存储',description:'按需切换本地与云存储，让业务只关心文件。',permission:'storage:read',icon:Cloud,group:'system', skeleton: 'detail', width: 'wide'},
+  files: { label: '文件管理', title: '文件管理', description: '查看私有文件，管理目录、下载、删除与存储迁移。', icon: Files, group: 'system', skeleton: 'list' },
+  users: { label: '用户列表', title: '用户管理', description: '管理账号、角色和状态，权限由服务端逐一校验。', permission: 'users:read', icon: UserRound, group: 'administration', skeleton: 'list' },
+  administrators: { label:'管理员列表',title:'管理员管理',description:'具有管理权限的账号，管理整个实例。',permission:'administrators:read',icon:UserCog,group:'administration',defaultMenu:false, skeleton: 'list' },
+  announcements:{label:'平台公告',title:'平台公告',description:'发布平台消息，让用户及时了解重要动态。',permission:'announcements:read',icon:Megaphone, skeleton: 'list'},
+  'account-policy': {label:'账户安全',title:'账户安全',description:'配置登录保护、会话超时和管理员与用户的两步验证策略。',permission:'settings:read',icon:UserLock,group:'system', skeleton: 'form', width: 'wide'},
+  mail: { label:'邮件设置',title:'邮件设置',description:'配置 SMTP、测试投递与账号邮件流程。',permission:'settings:read',icon:Mail,group:'system', skeleton: 'form', width: 'wide' },
+  'mail-templates': {label:'邮件模板',title:'邮件模板',description:'自定义邮件主题与内容，让每封通知保持一致。',permission:'settings:read',icon:MailCheck,group:'system', skeleton: 'form', width: 'wide'},
+  'notification-channels':{label:'通知渠道',title:'通知渠道',description:'配置企业微信或 Webhook，连接外部通知服务。',permission:'settings:read',icon:Webhook,group:'system', skeleton: 'form', width: 'wide'},
+  'notification-templates':{label:'通知模板',title:'通知模板',description:'管理事件通知的纯文本标题、内容和变量。',permission:'settings:read',icon:FileText,group:'system', skeleton: 'form', width: 'wide'},
+  'system-notifications':{label:'系统通知',title:'系统通知',description:'按事件和接收对象配置自动通知策略。',permission:'settings:read',icon:Bell,group:'system', skeleton: 'form', width: 'wide'},
+  logs: { label:'操作日志',title:'操作日志',description:'查看真实操作与邮件投递记录。',permission:'logs:read',icon:ScrollText,group:'system', skeleton: 'list' },
+  edition: { label:__FEATURE_UPDATER__ ? '系统更新' : '应用授权',title:__FEATURE_UPDATER__ ? '系统更新' : '应用授权',description:__FEATURE_UPDATER__ ? '查看版本记录，检查并安装可信的新版本。' : '当前版本',permission:'updates:read',icon:PackageCheck,group:'system', skeleton: 'form', width: 'form' },
+  roles: { label: '角色权限', title: '角色权限', description: '维护用户角色的权限点与成员分配。', permission: 'roles:read', icon: ShieldCheck, group: 'administration', skeleton: 'list' },
+  posts: { label: '岗位管理', title: '岗位管理', description: '维护岗位目录和成员关系，岗位不隐式授予角色。', permission: 'posts:read', icon: UserCog, group: 'administration', skeleton: 'list' },
+  departments: { label: '部门管理', title: '部门管理', description: '维护部门层级，为数据权限提供组织范围。', permission: 'departments:read', icon: Network, group: 'administration', skeleton: 'list' },
+  tasks: { label: '定时任务', title: '定时任务', description: '管理后台定时任务：内置任务启停与手动触发，自建任务在已注册执行器上创建、编辑与删除。', permission: 'tasks:read', icon: ListChecks, group: 'administration', skeleton: 'list' },
+  menus: { label: '菜单管理', title: '菜单管理', description: '调整用户端导航的顺序、分组与可见性。', permission: 'menus:write', icon: ListTree, group: 'administration', skeleton: 'list' },
+  dictionaries: { label: '数据字典', title: '数据字典', description: '维护业务表单可复用的枚举字典。', permission: 'dictionaries:read', icon: BookMarked, group: 'administration', skeleton: 'detail' },
+  'access-tokens': { label: '访问令牌管理', title: '访问令牌管理', description: '管理所有用户的令牌、绑定角色与有效期。', permission: 'tokens:read', icon: KeyRound, group: 'administration', skeleton: 'list' },
   // OAuth consent renders outside the workspace chrome; platform accounts only.
-  authorize: { label: '授权确认', title: '授权确认', description: '确认外部应用对 MCP 能力的访问授权。', icon: ShieldCheck },
-  monitor: { label: '运行概览', title: '运行监控', description: '查看实例运行状态、版本与核心健康。', permission: 'monitor:read', local: true, database: true, group: 'monitor', icon: Activity },
-  'monitor-services': { label: '服务健康', title: '服务健康', description: '检查 HTTP、数据库、存储与后台任务状态。', permission: 'monitor:read', database: true, group: 'monitor', icon: Radar },
-  'monitor-resources': { label: '资源监控', title: '资源监控', description: '观察主机硬件、进程与 Go Runtime 资源。', permission: 'monitor:read', database: true, group: 'monitor', icon: Cpu },
-  'monitor-events': { label: '运行事件', title: '运行事件', description: '查看实例自身运行产生的生命周期、健康翻转与任务错误事件。', permission: 'monitor:read', database: true, group: 'monitor', icon: ScrollText },
-  'ai-access': { label: '接入配置', title: 'MCP 管理 · 接入配置', description: '启用 MCP 服务、设置调用限制与浏览器来源白名单。', permission: 'mcp:read', icon: Bot, group: 'ai' },
-  'ai-tools': { label: '工具目录', title: 'MCP 管理 · 工具目录', description: '审查并开放经代码注册的 MCP 业务工具。', permission: 'mcp:read', icon: Wrench, group: 'ai' },
-  'ai-calls': { label: '调用记录', title: 'MCP 管理 · 调用记录', description: '查询 MCP 调用的元数据、结果与耗时。', permission: 'mcp:logs:read', icon: ScrollText, group: 'ai' },
-  'ai-oauth': { label: 'OAuth 接入', title: 'MCP 管理 · OAuth 接入', description: '预注册通过授权码 + PKCE 接入 MCP 的外部应用并管理其授权。', permission: 'mcp:clients:read', icon: Webhook, group: 'ai' },
+  authorize: { label: '授权确认', title: '授权确认', description: '确认外部应用对 MCP 能力的访问授权。', icon: ShieldCheck, skeleton: 'form' },
+  monitor: { label: '运行概览', title: '运行监控', description: '查看实例运行状态、版本与核心健康。', permission: 'monitor:read', local: true, database: true, group: 'monitor', icon: Activity, skeleton: 'dashboard' },
+  'monitor-services': { label: '服务健康', title: '服务健康', description: '检查 HTTP、数据库、存储与后台任务状态。', permission: 'monitor:read', database: true, group: 'monitor', icon: Radar, skeleton: 'cards' },
+  'monitor-resources': { label: '资源监控', title: '资源监控', description: '观察主机硬件、进程与 Go Runtime 资源。', permission: 'monitor:read', database: true, group: 'monitor', icon: Cpu, skeleton: 'cards' },
+  'monitor-events': { label: '运行事件', title: '运行事件', description: '查看实例自身运行产生的生命周期、健康翻转与任务错误事件。', permission: 'monitor:read', database: true, group: 'monitor', icon: FileClock, skeleton: 'list' },
+  'ai-access': { label: '接入配置', title: 'MCP 管理 · 接入配置', description: '启用 MCP 服务、设置调用限制与浏览器来源白名单。', permission: 'mcp:read', icon: Bot, group: 'ai', skeleton: 'form', width: 'form' },
+  'ai-tools': { label: '工具目录', title: 'MCP 管理 · 工具目录', description: '审查并开放经代码注册的 MCP 业务工具。', permission: 'mcp:read', icon: Wrench, group: 'ai', skeleton: 'list' },
+  'ai-calls': { label: '调用记录', title: 'MCP 管理 · 调用记录', description: '查询 MCP 调用的元数据、结果与耗时。', permission: 'mcp:logs:read', icon: History, group: 'ai', skeleton: 'list' },
+  'ai-oauth': { label: 'OAuth 接入', title: 'MCP 管理 · OAuth 接入', description: '预注册通过授权码 + PKCE 接入 MCP 的外部应用并管理其授权。', permission: 'mcp:clients:read', icon: KeySquare, group: 'ai', skeleton: 'list' },
   'not-found': { label: '页面不存在', title: '页面不存在', description: '这个地址尚未注册，请通过导航进入已有页面。', icon: Circle },
 } as const);
 export type Page = keyof typeof routes;

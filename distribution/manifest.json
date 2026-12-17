@@ -970,6 +970,7 @@
     "packages/ui/src/editor.tsx",
     "packages/ui/src/empty-state.tsx",
     "packages/ui/src/i18n.ts",
+    "packages/ui/src/icon.tsx",
     "packages/ui/src/index.ts",
     "packages/ui/src/input.tsx",
     "packages/ui/src/kbd.tsx",

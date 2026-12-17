@@ -658,7 +658,6 @@
   "正在读取策略…": "Loading policy…",
   "正在读取设置…": "Loading settings…",
   "正在读取账号安全信息…": "Loading account security…",
-  "正在连接 Go 核心": "Connecting to the Go core",
   "正文": "Content",
   "此应用尚未内置版本记录，请维护项目的 CHANGELOG 后重新构建。": "No bundled release history is available. Update the project CHANGELOG and rebuild.",
   "此数据库已有安装记录，请恢复原实例配置；不能重新安装。": "This database already contains an installation. Restore the original instance configuration instead of reinstalling.",
@@ -4042,6 +4041,14 @@
   "实例生命周期": "Instance lifecycle",
   "字典选项加载中…": "Loading dictionary options…",
   "暂无启用项": "No active items",
+  "常用": "Popular",
+  "扩展": "Custom",
+  "协作": "Collaboration",
+  "运维": "Operations",
+  "商业": "Business",
+  "图标分类": "Icon categories",
+  "显示全部 {{count}} 个图标": "Show all {{count}} icons",
+  "未指定时跟随路由默认图标": "Follows the route default icon when unset",
   "数据范围决定角色成员在业务数据、文件等列表中能看到的数据。": "The data scope controls what role members see in business lists such as records and files.",
   "新建第一个部门，让业务数据与文件按组织范围可见。": "Create the first department so business data and files follow the org scope."
 }

@@ -11,7 +11,7 @@ export function Tooltip({ label, side, children }: { label: string; side?: 'top'
       <TooltipPrimitive.Trigger asChild>{children}</TooltipPrimitive.Trigger>
       <TooltipPrimitive.Portal>
         <TooltipPrimitive.Content side={side} sideOffset={6} collisionPadding={8}
-          className="z-[60] max-w-64 rounded-md bg-ink px-2 py-1 text-xs text-background shadow-modal data-[state=delayed-open]:animate-in">
+          className="z-[60] max-w-64 rounded-md bg-ink px-2 py-1 text-xs text-background shadow-modal ui-motion-floating">
           {t(label)}
         </TooltipPrimitive.Content>
       </TooltipPrimitive.Portal>

@@ -26531,6 +26531,32 @@
           },
           "p95_duration_ms": {
             "type": "integer"
+          },
+          "request_hours": {
+            "type": "array",
+            "description": "Platform-only application API requests grouped by UTC hour since process start. Unobserved hours are absent.",
+            "maxItems": 48,
+            "items": {
+              "$ref": "#/components/schemas/MonitorRequestHour"
+            }
+          }
+        }
+      },
+      "MonitorRequestHour": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "hour",
+          "count"
+        ],
+        "properties": {
+          "hour": {
+            "type": "integer",
+            "description": "Unix seconds at the start of the UTC hour."
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0
           }
         }
       },
@@ -26883,6 +26909,9 @@
           "net_recv_per_sec": {
             "type": "number"
           },
+          "disk_io": {
+            "$ref": "#/components/schemas/MonitorDiskIO"
+          },
           "container": {
             "$ref": "#/components/schemas/MonitorContainerView"
           },
@@ -26891,6 +26920,29 @@
             "items": {
               "$ref": "#/components/schemas/MonitorSensor"
             }
+          }
+        }
+      },
+      "MonitorDiskIO": {
+        "type": "object",
+        "description": "Best-effort aggregate I/O for whole disks visible to the operating system. Rates are bytes per second between samples of the same devices.",
+        "additionalProperties": false,
+        "required": [
+          "read_bytes",
+          "written_bytes"
+        ],
+        "properties": {
+          "read_bytes": {
+            "type": "integer"
+          },
+          "written_bytes": {
+            "type": "integer"
+          },
+          "read_per_sec": {
+            "type": "number"
+          },
+          "write_per_sec": {
+            "type": "number"
           }
         }
       },

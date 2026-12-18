@@ -96,20 +96,61 @@ for (const locale of ['zh-CN', 'en'] as const) {
 }
 
 for (const locale of ['zh-CN', 'en'] as const) {
-  test(`standalone monitor tabs share the same readable panels (${locale})`, async ({ page, instance }, info) => {
+  test(`standalone status follows business content (${locale})`, async ({ page, instance }, info) => {
     await installStandalone(instance);
+    if (info.project.name === 'chromium') await page.setViewportSize({ width: 1440, height: 900 });
     await page.addInitScript(locale => { localStorage.setItem('unicore.preferences.v1', JSON.stringify({ locale, theme: locale === 'en' ? 'dark' : 'light' })); }, locale);
-    await page.goto(`${instance.url}/monitor`);
+    await page.goto(instance.url);
     const en = locale === 'en';
-    for (const tab of en ? ['Overview', 'Service health', 'Resources', 'Runtime events'] : ['运行概览', '服务健康', '资源监控', '运行事件']) {
-      await page.getByRole('tab', { name: tab, exact: true }).click();
-      await expect(page.getByRole('tabpanel', { name: tab, exact: true })).toBeVisible();
-      await expect(page.getByRole('heading', { name: en ? 'Object storage' : '对象存储', exact: true })).toHaveCount(0);
-      await expect(page.getByRole('heading', { name: en ? 'Alert rules' : '告警规则', exact: true })).toHaveCount(0);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    const status = page.getByRole('region', { name: en ? 'Runtime status' : '运行状态摘要', exact: true });
+    const compact = process.env.FEATURE_NOTES === 'false';
+    const resourceRegion = compact ? status : status.getByRole('article', { name: en ? 'Resource trends' : '资源趋势', exact: true });
+    const resources = compact ? status.getByRole('heading', { name: en ? 'Host resources' : '主机资源' }) : resourceRegion;
+    const application = status.getByRole(compact ? 'heading' : 'article', { name: en ? 'App status' : '程序状态' });
+    await expect(status).toContainText(en ? 'Running normally' : '运行正常');
+    const diskRegion = compact ? status : page.getByRole('article', { name: en ? 'Host resources' : '主机资源' });
+    await expect(diskRegion).toContainText(en ? 'Data disk' : '数据盘');
+    await expect(status).toContainText(en ? 'Goroutines' : '协程数');
+    await expect(diskRegion).toContainText(/\d+\.\d%/);
+    await expect(status).toContainText(en ? 'Just started' : '刚刚启动');
+    await expect(status.locator('.instance-brand, .brand-vector, img')).toHaveCount(0);
+    await expect(compact ? status : application).not.toContainText(/\d{2}:\d{2}:\d{2}/);
+    await expect(page.locator('main')).not.toContainText(en ? 'System updates' : '系统更新');
+    await expect(page.locator('main .ui-bounce-dots-lg')).toHaveCount(0);
+    if (!compact) await expect(status.getByRole('article', { name: en ? 'App status' : '程序状态' })).toContainText(en ? 'Logical cores' : '逻辑核心');
+    if (!compact) {
+      const chart = resourceRegion.getByRole('list', { name: en ? 'Resource trends' : '资源趋势' });
+      await expect.poll(() => chart.getByRole('listitem').count(), { timeout: 20000 }).toBeGreaterThanOrEqual(2);
+      await resourceRegion.getByRole('button', { name: en ? 'Network I/O' : '网络 I/O', exact: true }).click();
+      await expect(resourceRegion.getByRole('list', { name: en ? 'Network rate trend' : '网络速率趋势' })).toBeAttached();
+      await resourceRegion.getByRole('button', { name: en ? 'Resource usage' : '资源使用率', exact: true }).click();
     }
-    const directory = `build/acceptance/monitor-layout/${info.project.name}/${locale}`;
+    const host = (await resources.boundingBox())!;
+    const app = (await application.boundingBox())!;
+    if (info.project.name === 'mobile') {
+      expect(app.y).toBeGreaterThan(host.y + 100);
+    } else if (!compact) {
+      expect(app.y).toBeCloseTo(host.y, 0);
+      const business = (await page.getByRole('region', { name: en ? 'Note details' : '笔记明细', exact: true }).boundingBox())!;
+      const rail = (await page.getByRole('article', { name: en ? 'Host resources' : '主机资源' }).boundingBox())!;
+      const runtime = (await status.getByRole('article', { name: en ? 'App status' : '程序状态' }).boundingBox())!;
+      expect(app.x).toBeGreaterThan(business.x + business.width);
+      expect(business.y).toBeGreaterThan(host.y + 100);
+      expect(Math.abs(rail.y - business.y)).toBeLessThan(2);
+      expect(Math.abs(rail.x - runtime.x)).toBeLessThan(2);
+      expect(Math.abs(rail.width - runtime.width)).toBeLessThan(2);
+    } else {
+      expect(app.y).toBeCloseTo(host.y, 0);
+      const hostCard = (await status.getByRole('article', { name: en ? 'Host resources' : '主机资源' }).boundingBox())!;
+      const appCard = (await status.getByRole('article', { name: en ? 'App status' : '程序状态' }).boundingBox())!;
+      expect(hostCard.height).toBeCloseTo(appCard.height, 0);
+      expect(hostCard.width).toBeCloseTo(appCard.width, 0);
+      expect(hostCard.width).toBeLessThanOrEqual(320);
+    }
+    expect(await status.evaluate(element => element.scrollWidth <= element.clientWidth && document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    const directory = `build/standalone-overview/${process.env.FEATURE_NOTES === 'false' ? 'framework' : 'demo'}/${info.project.name}`;
     await mkdir(directory, { recursive: true });
-    await page.screenshot({ path: `${directory}/standalone-events.png`, fullPage: true });
+    await page.screenshot({ path: `${directory}/overview-${locale}.png`, fullPage: true, animations: 'disabled' });
+    await status.screenshot({ path: `${directory}/status-${locale}.png`, animations: 'disabled' });
   });
 }

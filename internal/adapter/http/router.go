@@ -63,6 +63,30 @@ type Config struct {
 	MCP *mcp.Surface
 }
 
+// The overview counts registered application endpoints, excluding workbench
+// polling and operational control endpoints. Only the bucket and count survive.
+func isApplicationAPIRequest(r *http.Request, route string) bool {
+	if r.Method == http.MethodOptions || r.Method == http.MethodHead {
+		return false
+	}
+	prefix, _ := r.Context().Value(apiRootKey{}).(string)
+	if prefix == "" || !strings.HasPrefix(route, prefix+"/") {
+		return false
+	}
+	relative := strings.TrimPrefix(route, prefix)
+	switch relative {
+	case "/bootstrap", "/events", "/admin/dashboard", "/admin/events":
+		return false
+	}
+	for _, root := range []string{"/health", "/install", "/auth", "/updates", "/monitor", "/admin/auth", "/admin/monitor", "/admin/tasks", "/admin/logs", "/admin/updates"} {
+		if relative == root || strings.HasPrefix(relative, root+"/") {
+			return false
+		}
+	}
+	_, ok := apispec.Lookup(strings.ToLower(r.Method), route)
+	return ok
+}
+
 func New(config Config) http.Handler {
 	if config.Logger == nil {
 		config.Logger = slog.Default()
@@ -132,7 +156,11 @@ func New(config Config) http.Handler {
 					route = "unmatched"
 				}
 				if record != nil {
-					record(r.Method, route, status, time.Since(start))
+					now := time.Now()
+					record(r.Method, route, status, now.Sub(start))
+					if isApplicationAPIRequest(r, route) {
+						config.Metrics.RecordApplicationRequest(now)
+					}
 				}
 				config.Logger.Info("request completed", "event", "http.request", "request_id", requestID, "method", r.Method, "route", route, "status", status, "duration_ms", time.Since(start).Milliseconds())
 			}()

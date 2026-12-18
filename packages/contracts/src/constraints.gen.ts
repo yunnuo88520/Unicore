@@ -7335,6 +7335,30 @@ export const constraints = {
       },
       "p95_duration_ms": {
         "type": "integer"
+      },
+      "request_hours": {
+        "type": "array",
+        "maxItems": 48,
+        "items": {
+          "$ref": "#/components/schemas/MonitorRequestHour"
+        }
+      }
+    }
+  },
+  "MonitorRequestHour": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "hour",
+      "count"
+    ],
+    "properties": {
+      "hour": {
+        "type": "integer"
+      },
+      "count": {
+        "type": "integer",
+        "minimum": 0
       }
     }
   },
@@ -7687,6 +7711,9 @@ export const constraints = {
       "net_recv_per_sec": {
         "type": "number"
       },
+      "disk_io": {
+        "$ref": "#/components/schemas/MonitorDiskIO"
+      },
       "container": {
         "$ref": "#/components/schemas/MonitorContainerView"
       },
@@ -7695,6 +7722,28 @@ export const constraints = {
         "items": {
           "$ref": "#/components/schemas/MonitorSensor"
         }
+      }
+    }
+  },
+  "MonitorDiskIO": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "read_bytes",
+      "written_bytes"
+    ],
+    "properties": {
+      "read_bytes": {
+        "type": "integer"
+      },
+      "written_bytes": {
+        "type": "integer"
+      },
+      "read_per_sec": {
+        "type": "number"
+      },
+      "write_per_sec": {
+        "type": "number"
       }
     }
   },

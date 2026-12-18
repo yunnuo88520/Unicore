@@ -1,7 +1,7 @@
 <!-- Author: yunnuo <ymz@ebox.vip> -->
 # Runtime Monitor（运行监控中心）设计草案
 
-> 状态：**P0（T1+T2）已验收；P1（T3）已实现**：服务健康完整化（连接池/存储逐位置探活/任务运行记录关联）、运行事件环形缓冲 + 事件页（两形态），宿主机深度指标（cgroup 限额视图/温度采样/网络速率服务端化）；导航存量升级按 per-node 种子合并（monitor-events 自动补入）。T4 告警已按方案二**实现**（§9.3）：Platform 完整告警 + Standalone 本地告警，两形态同一检测引擎；告警通知已接入 notifycontent 事件矩阵（§8：`alert_triggered`/`alert_recovered` 独立模板与路由，全部事件通知统一受「启用系统通知」总开关控制，无隐式绕过）；实现与设计的偏差仅有两处并已记录——任务规则评估排除禁用任务（快照字段保持全量语义）、告警通知 detail 为结构化 KV（含规则/值/阈值/视角/实例标识）。形态决策 D18–D22 已全部裁决并落地（D19 sameOrigin 只读、D21 事件为 P1 进程内缓冲、D22 告警为 P2 平台复用通知渠道；D20 原裁 P0 仅进程内，2026-11-11 维护者在验收时将宿主机只读硬件视图上提至 P0，见 pending-decisions.md D20 追记）。实现依据本文件第 4/5/8/9 节；能力矩阵与功能清单已按第 10 节增量更新（P0 范围标「已实现」，P1/P2 标「规划」）。本文件不进入 `framework.manifest.json` sources；全部监控快照为只读拉取式，无新表、无后台采集。遵守 [产品形态与能力边界规范](product-forms.md)：Platform / Standalone（Web + GUI 两等效载体）/ CLI 三种产品形态，四个装配 profile 不是形态。
+> 状态：**P0（T1+T2）已验收；P1（T3）已实现**：服务健康完整化（连接池/存储逐位置探活/任务运行记录关联）、运行事件环形缓冲（两形态）+ 事件页（仅平台），宿主机深度指标（cgroup 限额视图/温度采样/网络速率服务端化）；导航存量升级按 per-node 种子合并（monitor-events 自动补入）。T4 告警已按方案二**实现**（§9.3）：Platform 完整告警 + Standalone 本地告警，两形态同一检测引擎；告警通知已接入 notifycontent 事件矩阵（§8：`alert_triggered`/`alert_recovered` 独立模板与路由，全部事件通知统一受「启用系统通知」总开关控制，无隐式绕过）；实现与设计的偏差仅有两处并已记录——任务规则评估排除禁用任务（快照字段保持全量语义）、告警通知 detail 为结构化 KV（含规则/值/阈值/视角/实例标识）。形态决策 D18–D22 已全部裁决并落地（D19 loopback 只读、D21 事件为 P1 进程内缓冲、D22 告警为 P2 平台复用通知渠道；D20 原裁 P0 仅进程内，2026-11-11 维护者在验收时将宿主机只读硬件视图上提至 P0，见 pending-decisions.md D20 追记）。实现依据本文件第 4/5/8/9 节；能力矩阵与功能清单已按第 10 节增量更新（P0 范围标「已实现」，P1/P2 标「规划」）。本文件不进入 `framework.manifest.json` sources；全部监控快照为只读拉取式，无新表、无后台采集。遵守 [产品形态与能力边界规范](product-forms.md)：Platform / Standalone（Web + GUI 两等效载体）/ CLI 三种产品形态，四个装配 profile 不是形态。
 
 ## 1. 现有监控能力审计（源码证据）
 
@@ -38,7 +38,7 @@ Runtime Monitor 是**面向单个 Unicore 实例**的运行状态查看、资源
 **是**：
 
 - 实例自观测：状态、版本、时长、资源、服务健康、近期异常。
-- Platform 超管的运维工具 + Standalone 单机用户的本机状态中心，产品语义等效。
+- Platform 超管的运维工具 + Standalone 工作台的本机状态摘要，单机两载体等效。
 - 外部监控体系（Prometheus 等）的**补充**：让不搭外部栈的部署开箱可用。
 
 **不是**（防止范围蔓延）：
@@ -53,14 +53,14 @@ Runtime Monitor 是**面向单个 Unicore 实例**的运行状态查看、资源
 
 | 形态 | 边界 |
 | --- | --- |
-| Platform | 仅 super_admin 可访问（服务端 superAdmin 保留集硬校验，见 D18）；普通管理员与普通用户不可访问且不呈现；详细页面位于管理员域「运行监控」目录；工作台不展示实时监控摘要条，原有 Demo 内容保留，运行监控使用独立入口 |
-| Standalone | Web 与 GUI 两载体**产品等效**：同一快照模型、同一页面结构（单页 + 单层 Tabs）、不在工作台放监控摘要；本地使用者免登录查看；不引入任何平台身份/权限；载体不适用的指标完全隐藏（如桌面无 HTTP 服务指标），不展示跨形态占位或说明；底层采集允许不同（web 走 HTTP local API，desktop 走 Wails 桥） |
+| Platform | 仅 super_admin 可访问（服务端 superAdmin 保留集硬校验，见 D18）；普通管理员与普通用户不可访问且不呈现；详细页面位于管理员域「运行监控」目录；管理员工作台展示独立资源行及右侧程序状态和机器信息，详细运行监控使用独立入口 |
+| Standalone | Web 与 GUI 两载体**产品等效**：同一快照模型、同一概览状态区，不设监控页及菜单；本地使用者免登录查看；不引入任何平台身份/权限；载体不适用的指标完全隐藏（如桌面无 HTTP 服务指标），不展示跨形态占位或说明；底层采集允许不同（web 走 HTTP local API，desktop 走 Wails 桥） |
 | CLI | 本期不建设：无菜单/仪表盘/常驻采集器/历史存储，不新增 HTTP/Wails/SQL 依赖。Web 包实例运维命令（`doctor`/`status`）已提供离线诊断，属实例运维面而非 CLI 形态，维持现状 |
 
 ### 3.1 与现有代码/规范的冲突与适配（明确列出，不默默改边界）
 
-1. **standalone 导航过滤规则**：`packages/web-ui/src/navigation.ts` 对非平台形态剔除 system 组页面（仅保留 edition）。运行监控页若挂 system 组将无法出现在单机导航。**适配**：监控路由使用本地能力标记——无 group + `platformAdminOnly` 集合 + `local: true` + `permission: monitor:read`，不改过滤规则本身。
-2. **D13 裁决的导航耦合**：单机「外观设置」页（site）已移除（D13）。运行监控页将进入单机业务区导航；建议 D13 移除任务先行或同批执行，避免导航两次变动。
+1. **导航过滤**：单机排除整个 monitor 组。路由只由管理端加载器装配；单机旧地址显示 404。
+2. **概览装配**：管理员状态摘要与单机本机状态复用同一套卡片，单机独立于可裁剪业务示例，按 §5 呈现。
 3. **Prometheus 唯一语义源**：现有 `/metrics`（可选 loopback 监听）是唯一指标出口。Runtime Monitor 进程内快照**直接读取同一 Registry/同一数据源**（`observability.Metrics`、`sql.DBStats`），禁止第二套埋点或指标命名。快照不依赖 `--monitor-listen` 开启。
 4. **`x-unicore.profiles` 无中间件强制**（形态规范 §4.4 分层）：平台监控接口除契约声明外，handler 必须自查 profile（对非 web-platform 404），与 notes/announcements/updates 先例一致。
 5. **Worker 语义映射**：平台调度器仅 web-platform 启动（`cmd/server/main.go`，"never registering platform tasks against a standalone schema"）。单机的「后台任务状态」映射为 localCron 任务（logging.sweep 等，`cmd/server/main.go` localCron）；产品语义统一为「后台任务状态」，底层采集不同——符合形态规范第 5 节「允许底层采集方式不同」。
@@ -93,14 +93,14 @@ Runtime Monitor 是**面向单个 Unicore 实例**的运行状态查看、资源
 ```
 业务
 ├── 工作台概览
-├── 我的笔记
-├── 运行监控  /monitor   （单页，P0；内部单层 Tabs：概览 / 资源 / 服务 / 事件(P1)）
+│   ├── 业务组件和可用入口
+│   └── 主机资源、程序状态
 └── 系统更新（无外观设置菜单）
 ```
 
-单页 Tabs 与 Platform 分页**内容块一一对应**（同一组共享组件渲染），仅信息架构随载体习惯不同；产品能力语义等效由共享快照模型保证。
+两载体共用同一只读摘要，默认不展示事件、告警配置、服务详情或趋势。有业务内容默认提供资源趋势卡，业务也可显式选用网络卡，此时，组合按 5 秒共享采样，以组件内最近 60 个点呈现收发趋势，不新增后台采集或存储。
 
-### 4.4 页面信息架构（内容块，两形态通用）
+### 4.4 Platform 监控页面信息架构
 
 | 页面/Tab | 内容块（自上而下） |
 | --- | --- |
@@ -124,7 +124,11 @@ Runtime Monitor 是**面向单个 Unicore 实例**的运行状态查看、资源
 
 ## 5. 工作台与监控入口
 
-所有形态的工作台只移除实时监控摘要条，不触发监控快照轮询；原有实例信息卡、介绍横幅、业务示例占位、快捷入口与业务 widget 保留。Platform 的 super_admin 从运行监控目录进入；Standalone 从单页运行监控入口进入，以共享 Tabs 展示本机适用内容。
+Platform 超级管理员和含业务内容的 Standalone 工作台默认在第二排左宽右窄展示趋势和程序状态（顶部显示健康状态，上部左侧单行显示运行时长、右侧显示 CPU 型号、系统和架构，下部以两列四行展示进程、数据库和核心数共八项指标），第三排操作明细或业务内容右侧放主机资源卡（CPU、内存、数据盘使用率同排圆环和下方的网络、磁盘 I/O），两排共用列宽。窄屏自然分行。Standalone 无业务内容时使用聚合主机资源与程序状态双卡，宽屏居中并排。两种布局的聚合主机资源卡都展示 CPU 逻辑核心数、内存与数据盘容量、网络收发和磁盘读写。含网络读数或资源趋势的组合每 5 秒共享一份快照，其他组合默认每 30 秒读取。已启用的卡位在加载及快照不可用时保留，缺失读数使用「—」，可恢复的失败提供重试。装配时可显式省略状态区。
+
+磁盘 I/O 在现有快照的可选 `host.disk_io` 中返回。macOS 读取 IOKit 的整盘计数，Linux 读取系统可见的整盘计数，排除分区与虚拟设备以避免重复聚合。设备集合变化、计数回退或尚无相邻样本时只返回累计字节，不生成速率。Windows 或系统未提供计数时保留读数位置并显示「—」。采集沿用现有快照权限与装配，不增加后台任务、持久化或新的接口。
+
+Platform 左侧趋势按 UTC 小时比较应用 API 今天与昨天的请求量，复用 `adminMonitorSnapshot` 的超级管理员权限。HTTP 适配器在请求结束时计入有契约的应用 API，包括业务操作和现有治理操作。框架排除鉴权、启动、安装、探活、更新、监控、概览汇总、运行任务和日志管理等基础设施路由，以及静态资源、事件流与未匹配路由。每实例保留最多 48 个内存桶。启动前的时段留空，启动小时和当前小时显示已采集数量。重启清空。Standalone 两载体的左侧趋势展示本机 CPU、内存、数据盘使用率或网络收发速率。
 
 ## 6. 候选监控领域、指标与优先级
 
@@ -180,8 +184,8 @@ internal/monitor（新包：快照模型 + 聚合服务，进程内、无状态 
   desktop   Bridge.MonitorSnapshot()（既有桥模式，错误码沿用 NOT_AVAILABLE 风格）
   external  /metrics（现状不变，loopback 可选监听）
 
-前端：packages/web-ui 共享监控页面；路由注册按 §3.1 适配模式；
-  Platform 管理员域目录分页 / Standalone 单页 Tabs 渲染同一组组件。
+前端：packages/web-ui 共享快照格式化；
+  Platform 管理员域目录分页，Standalone 仅在工作台显示摘要。
 ```
 
 **关键架构约束**：
@@ -199,8 +203,8 @@ internal/monitor（新包：快照模型 + 聚合服务，进程内、无状态 
 
 | 阶段 | 范围 | 交付判据 |
 | --- | --- | --- |
-| **P0** | 快照服务（web 两 profile + desktop 桥装配）；`monitor:read` super-only 权限点；平台 `/admin/monitor` 概览+资源+服务骨架三页；standalone `/monitor` 本地接口 + 单页；desktop 桥；异常呈现规则 | 三形态可用且等效；平台越权矩阵测试全绿；零迁移、零后台任务 |
-| **P1** | ~~服务健康完整化；运行事件环形缓冲 + 事件页；宿主机深度指标~~ **已实现（2026-11-11）**：连接池 max_open/wait_duration；存储手动探活 + 缓存（探活写临时校验对象并清理）；失败任务关联最近 3 条运行记录；运行事件环形缓冲（200 条）+ 平台「运行事件」页 + 单机「运行事件」Tab；任务失败/恢复改由调度器完成钩子直接投递（无人打开监控页也不漏记），快照观察仅保留数据库健康翻转；cgroup 限额视图、hwmon 温度、网络速率服务端化；导航 per-node 种子升级 | 事件不落库重启即清（测试锚定）；快照性能预算达标 |
+| **P0** | 快照服务（web 两 profile + desktop 桥装配）；`monitor:read` super-only 权限点；平台 `/admin/monitor` 概览+资源+服务骨架三页；standalone `/api/v1/monitor` 本地接口 + 概览摘要；desktop 桥；异常呈现规则 | 三形态可用且等效；平台越权矩阵测试全绿；零迁移、零后台任务 |
+| **P1** | ~~服务健康完整化；运行事件环形缓冲 + 事件页；宿主机深度指标~~ **已实现（2026-11-11）**：连接池 max_open/wait_duration；存储手动探活 + 缓存（探活写临时校验对象并清理）；失败任务关联最近 3 条运行记录；运行事件环形缓冲（200 条）+ 平台「运行事件」页 + 单机内存事件；任务失败/恢复改由调度器完成钩子直接投递（无人打开监控页也不漏记），快照观察仅保留数据库健康翻转；cgroup 限额视图、hwmon 温度、网络速率服务端化；导航 per-node 种子升级 | 事件不落库重启即清（测试锚定）；快照性能预算达标 |
 | **P2** | 告警规则 + 恢复记录（平台复用通知渠道，范围按 D22）；进程内历史趋势（按 D21）；OTel/外部长期存储集成评估文档 | 不引入强制外部依赖；standalone 告警仅事件页呈现 |
 
 ## 10. 三张矩阵增量更新建议（获批后执行，现阶段全部为「规划」）
@@ -209,7 +213,7 @@ internal/monitor（新包：快照模型 + 聚合服务，进程内、无状态 
    `| 运行监控 / 可观测性 | 已实现（T1 后）：超管专属页面与接口 | 已实现（T2 后）：两载体等效的本地监控页 | 不装配（本期规划外） |`
    ——在对应任务落地前该行**不得写入**，或以「规划（design-runtime-monitor.md）」临时标注。
 2. **功能适用性清单**（feature-inventory）新增领域 **I. 运行监控（规划中）**：功能单元 = 运行概览（P0）、资源监控（P0 进程/P1 宿主）、服务健康（P0 骨架/P1 完整）、运行事件（P1）、告警与通知联动（P2，platform-only）、外部指标出口（已有 `/metrics`，A 类）；每行证据列指向本设计文档，状态用「规划」，禁用「已实现」。
-3. **呈现与访问规范**（feature-presentation）：§3 页面组表新增「运行监控」行（Platform 用户域不呈现/管理员域 super-only/Standalone 单页/CLI 不适用）；§4 明确工作台无监控组件（见 §5）。
+3. **呈现与访问规范**（feature-presentation）：§3 页面组表新增「运行监控」行（Platform 用户域不呈现/管理员域 super-only/Standalone 仅概览摘要/CLI 不适用）；§4 明确各工作台的监控边界（见 §5）。
 
 ### 新功能分类模板填写（按 feature-proposal-template v2）
 
@@ -228,9 +232,9 @@ internal/monitor（新包：快照模型 + 聚合服务，进程内、无状态 
 - 契约影响：新增 GET /api/v1/admin/monitor/*（profiles[web-platform]，superAdmin+monitor:read）、
   GET /api/v1/monitor（profiles[web-standalone]，access local）、DesktopBridge.MonitorSnapshot（桥，非 OpenAPI）；
   SDK/Wails 生成物同步
-- 菜单与页面呈现：Platform 管理员域「运行监控」目录 4 页（P0 3 页）；Standalone 业务区单页 + 单层 Tabs；
-  Platform 用户域不呈现且服务端拒绝；路由采用无 group + platformAdminOnly + local 适配模式（§3.1）
-- 仪表盘组件呈现：无；工作台移除实时监控摘要条及其轮询，保留其他 Demo 内容。
+- 菜单与页面呈现：Platform 管理员域「运行监控」目录 4 页（P0 3 页）；Standalone 无独立入口；
+  Platform 用户域不呈现且服务端拒绝；监控路由仅由管理端装配（§3.1）
+- 仪表盘组件呈现：Platform 超级管理员和有业务内容的 Standalone 工作台默认展示资源行及内容右侧的程序状态和机器信息，窄屏堆叠。Standalone 无业务时使用聚合双卡。业务可按需改用独立的 CPU、内存、数据盘、网络和机器信息卡；同一组合共享一次快照，不增加采样接口或持久化。
 - 运行环境与依赖条件：新增纯 Go 依赖 gopsutil v4（仅 internal/monitor 引用，CLI 不装配）；宿主机指标逐项 best-effort（D20）；/metrics 语义不变
 - 与现有功能的关联：observability/health/scheduler/task_runs/storage test/notifycontent(P2)/buildinfo 全部只读复用；
   与定时任务页、审计页、日志页职责互斥（第 7 节）
@@ -469,7 +473,7 @@ stateDiagram-v2
 | 任务 | 内容 | 验收标准 |
 | --- | --- | --- |
 | T1（P0 平台侧） | internal/monitor 快照服务 + 契约 + handler + `monitor:read` 保留集 + 管理员域三页 + 菜单 + 矩阵同步 | 普通管理员/普通用户 API 403 且页面 403；非平台 profile 404；super_admin 全功能；契约↔路由双向测试绿；make test 全绿 |
-| T2（P0 Standalone） | `/monitor` local API（按 D19）+ 单机单页 + desktop 桥方法 + 矩阵同步 | 两载体快照模型一致性测试；desktop HTTP 卡隐藏；web E2E + 原生桌面实测；CLI 二进制不引入新依赖（check-boundaries 绿） |
+| T2（P0 Standalone） | `/api/v1/monitor` local API（按 D19）+ 单机概览摘要 + desktop 桥方法 + 矩阵同步 | 两载体快照模型一致性测试；desktop HTTP 卡隐藏；web E2E + 原生桌面实测；CLI 二进制不引入新依赖（check-boundaries 绿） |
 | T3（P1） | 服务健康完整化 + 事件环形缓冲与事件页 + 宿主指标（按 D20）+ 矩阵同步 | 事件仅内存；快照 <50ms（不含远程探活）；任务页/日志页零改动 |
 | T4（P2） | 告警与恢复（按 D22）+ 趋势（按 D21）+ 集成评估文档 + 矩阵同步 | 不引入强制外部依赖；通知渠道复用无新凭据面 |
 

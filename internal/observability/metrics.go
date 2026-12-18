@@ -19,10 +19,11 @@ import (
 )
 
 type Metrics struct {
-	registry *prometheus.Registry
-	active   prometheus.Gauge
-	requests *prometheus.CounterVec
-	duration *prometheus.HistogramVec
+	requestHours requestHours
+	registry     *prometheus.Registry
+	active       prometheus.Gauge
+	requests     *prometheus.CounterVec
+	duration     *prometheus.HistogramVec
 	// mailQueue is the optional durable-queue depth provider; nil keeps the
 	// unicore_mail_queue_* gauges at zero (desktop and tests without a queue).
 	mailQueue func(ctx context.Context) MailQueueStats
@@ -191,7 +192,7 @@ func quantileSeconds(histogram *dto.Histogram, q float64) float64 {
 
 func New() *Metrics {
 	registry := prometheus.NewRegistry()
-	m := &Metrics{registry: registry,
+	m := &Metrics{registry: registry, requestHours: requestHours{started: time.Now()},
 		active:   prometheus.NewGauge(prometheus.GaugeOpts{Name: "unicore_http_active_requests", Help: "HTTP requests currently in progress."}),
 		requests: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "unicore_http_requests_total", Help: "Completed HTTP requests."}, []string{"method", "route", "status"}),
 		duration: prometheus.NewHistogramVec(prometheus.HistogramOpts{Name: "unicore_http_duration_seconds", Help: "HTTP request duration in seconds.", // Buckets reach into the sub-millisecond range: local API answers in well

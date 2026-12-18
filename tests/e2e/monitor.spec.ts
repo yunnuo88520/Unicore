@@ -1,11 +1,17 @@
 // Author: yunnuo <ymz@ebox.vip>
-// Description: Runtime monitor boundaries: super-admin console without dashboard monitoring, member exclusion at page and API level, and the standalone local view.
+// Description: Runtime monitor boundaries: super-admin console and dashboard summary, member exclusion at page and API level, and the standalone local view.
 import { test, expect, installPlatform, installStandalone, adminLogin, workspaceLogin, sdkClient, loginClient, memberPassword } from './fixtures';
 
-test('platform: super admin sees monitor pages while the dashboard stays free of monitoring', async ({ instance, page }, testInfo) => {
+test('platform: super admin sees monitor pages and the dashboard shows a read-only summary', async ({ instance, page }, testInfo) => {
   await installPlatform(instance);
   const admin = sdkClient(instance.url);
   await loginClient(admin, 'admin', 'administrator-password-strong');
+  const before = await admin.monitorSnapshot!();
+  const initialCount = before.http_service.request_hours?.reduce((total, hour) => total + hour.count, 0);
+  expect(initialCount).toBeDefined();
+  await admin.web!.users('', 1);
+  const after = await admin.monitorSnapshot!();
+  expect(after.http_service.request_hours?.reduce((total, hour) => total + hour.count, 0)).toBe((initialCount ?? 0) + 1);
   await adminLogin(page, instance.url, 'admin', 'administrator-password-strong');
   // The monitor directory sits last in the system region; directories start
   // collapsed, so expanding it reveals the three page entries (desktop
@@ -50,9 +56,17 @@ test('platform: super admin sees monitor pages while the dashboard stays free of
   await expect(page.getByText('磁盘空间').first()).toBeVisible();
   await expect(page.getByText('网络 I/O').first()).toBeVisible();
   await expect(page.getByRole('heading', { name: '进程与 Go Runtime' })).toBeVisible();
-  // Monitoring stays in its dedicated console, never on the dashboard.
+  // The dashboard requests the shared snapshot without events or alert rules.
+  const dashboardRequests: string[] = [];
+  const record = (request: import('@playwright/test').Request) => {
+    if (request.url().includes('/api/v1/admin/monitor')) dashboardRequests.push(new URL(request.url()).pathname);
+  };
+  page.on('request', record);
   await page.goto(`${instance.url}/admin`);
-  await expect(page.getByRole('region', { name: '运行状态摘要' })).toHaveCount(0);
+  const status = page.getByRole('region', { name: '运行状态摘要' });
+  await expect(status.getByRole('heading')).toHaveCount(2);
+  expect(dashboardRequests).toEqual(['/api/v1/admin/monitor']);
+  page.off('request', record);
   await expect(page.getByRole('link', { name: '进入运行监控' })).toHaveCount(0);
   // The events page renders the in-process ring buffer (fresh install: empty
   // state with the capacity disclosure).
@@ -67,6 +81,7 @@ test('platform: super admin sees monitor pages while the dashboard stays free of
   expect(snapshot.database.status).toBe('healthy');
   // The snapshot must report the installed form, not the pre-install default.
   expect(snapshot.profile).toBe('web-platform');
+
 
   // Alert rules: the super admin reads the initialized defaults and can
   // retune them; a normal administrator cannot even read the endpoint.
@@ -120,7 +135,7 @@ test('platform: members never see monitor navigation, pages, widget or API', asy
   expect(anonymous.status).toBe(401);
 });
 
-test('standalone: the local view serves the tabbed console with the same semantics', async ({ instance, page }, testInfo) => {
+test('standalone: a read-only overview replaces monitor navigation and event polling', async ({ instance, page }, testInfo) => {
   await installStandalone(instance);
   // Local read-only API: anonymous on the local surface, platform surface 404
   // (plain fetch keeps the platform cookie out of these checks).
@@ -133,39 +148,18 @@ test('standalone: the local view serves the tabbed console with the same semanti
   expect(payload.data.storage.applicable).toBe(false);
   const adminSurface = await fetch(`${instance.url}/api/v1/admin/monitor`);
   expect(adminSurface.status).toBe(404);
-  // The workspace navigation carries the single monitor console entry (the
-  // mobile viewport keeps the tree inside the closed drawer, so entry
-  // visibility is asserted on the desktop project and mobile navigates by URL).
+  const requests: string[] = [];
+  page.on('request', request => { if (request.url().includes('/monitor')) requests.push(new URL(request.url()).pathname); });
   await page.goto(instance.url);
-  if (testInfo.project.name !== 'mobile') {
-    await expect(page.getByRole('button', { name: '运行监控' })).toBeVisible();
-    await page.getByRole('button', { name: '运行监控' }).click();
-  } else {
-    await page.goto(`${instance.url}/monitor`);
-  }
-  await expect(page.locator('#main-content').getByRole('heading', { name: '运行监控' })).toBeVisible();
-  await expect(page.getByRole('tab', { name: '运行概览' })).toBeVisible();
-  await expect(page.getByRole('tab', { name: '服务健康' })).toBeVisible();
-  await expect(page.getByRole('tab', { name: '资源监控' })).toBeVisible();
-  await expect(page.getByRole('tab', { name: '运行事件' })).toBeVisible();
-  await expect(page.getByText('连接正常')).toBeVisible();
-  // Tabs render the same sections without any platform identity dependency.
-  await page.getByRole('tab', { name: '服务健康' }).click();
-  await expect(page.getByText('HTTP 服务')).toBeVisible();
-  for (const label of ['对象存储', '后台任务', '不适用', '平台任务']) await expect(page.getByText(label, { exact: true })).toHaveCount(0);
-  // The resources tab carries the same host hardware cards as the platform.
-  await page.getByRole('tab', { name: '资源监控' }).click();
-  await expect(page.getByText('主机信息').first()).toBeVisible();
-  await expect(page.getByRole('img', { name: /CPU 使用率/ }).first()).toBeVisible();
-  // The events tab serves the same in-process ring buffer.
-  await page.getByRole('tab', { name: '运行事件' }).click();
-  await expect(page.getByText('实例已启动')).toBeVisible();
-  await expect(page.getByText(/对象存储探活失败|定时任务失败|系统通知|平台/)).toHaveCount(0);
-  // The scoped standalone overview is the local dashboard: the framework demo
-  // sections (运行状态摘要 / 我的项目 / 最近动态) were removed with it, and the
-  // page header stays the shared workspace overview.
-  await page.goto(instance.url);
-  await expect(page.getByRole('region', { name: '运行状态摘要' })).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: '工作台概览', exact: true })).toBeVisible();
-  await expect(page.getByText(/Wails Bridge|Web 平台|CLI/)).toHaveCount(0);
+  const status = page.getByRole('region', { name: '运行状态摘要' });
+  await expect(status).toContainText('运行正常');
+  await expect(status).toContainText('GC 轮次');
+  await expect(status).toContainText('GC 累计暂停');
+  await expect(status).not.toContainText(/程序版本|Go 版本/);
+  await expect(status.getByRole('heading')).toHaveCount(2);
+  await expect(page.getByRole('tab', { name: '运行事件' })).toHaveCount(0);
+  if (testInfo.project.name === 'mobile') await page.getByRole('button', { name: '打开导航' }).click();
+  await expect(page.locator('.sidebar')).toBeVisible();
+  await expect(page.locator('.sidebar')).not.toContainText(/运行监控|运行概览|服务健康|资源监控|运行事件/);
+  expect(requests).toEqual(['/api/v1/monitor']);
 });

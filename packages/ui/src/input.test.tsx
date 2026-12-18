@@ -63,6 +63,15 @@ it('uses compact stacked labels when provided by a drawer surface', () => {
   expect(document.querySelectorAll('label')).toHaveLength(2);
 });
 
+it('hides the native WebView2 password reveal so only the shared eye button shows', () => {
+  render(<>
+    <Input label="密码" type="password" />
+    <Input label="用户名" type="text" />
+  </>);
+  expect(screen.getByLabelText('密码')).toHaveClass('[&::-ms-reveal]:hidden');
+  expect(screen.getByLabelText('用户名')).not.toHaveClass('[&::-ms-reveal]:hidden');
+});
+
 it('keeps a real label and preserves a new password while toggling visibility', async () => {
   const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup();

@@ -166,7 +166,7 @@ it('keeps continuation cards mounted while a new reporting range loads', async (
   expect(note).toBeInTheDocument();
   expect(screen.queryByRole('region', { name: '笔记统计' })).toBeNull();
 });
-it('renders super-admin attention events and a real operation ranking', async () => {
+it('renders super-admin attention events directly below the metrics', async () => {
   const meta = metadata('web-platform', 'administrator'); meta.current_user!.roles = ['super_admin'];
   const admin = vi.fn().mockResolvedValue({ days: 7, total_users: 23, new_users: 2, previous_new_users: 0, events: 10, previous_events: 5, attention: 1, previous_attention: 0, generated_at: 1796000000, activity: [], top_actions: [{ action: 'notes.created', count: 9 }, { action: 'auth.login.failed', count: 1 }], audit: [
     { id: 'a1', actor_id: 'u1', actor_name: 'account-operator', action: 'auth.login.failed', created_at: 1796000000 },
@@ -176,7 +176,9 @@ it('renders super-admin attention events and a real operation ranking', async ()
     { id: 'a5', actor_id: '', actor_name: '', action: 'auth.login.failed', created_at: 1796000000 },
   ], audit_total: 5, page_size: 10 });
   const api = mount(meta, undefined, admin);
-  expect(await screen.findByRole('heading', { name: '高频操作 Top 5' })).toBeVisible();
+  expect(await screen.findByRole('region', { name: '平台统计' })).toBeVisible();
+  expect(screen.queryByRole('heading', { name: '高频操作 Top 5' })).toBeNull();
+  expect(screen.queryByRole('heading', { name: '平台活动' })).toBeNull();
   expect(screen.getByRole('region', { name: '平台统计' })).toHaveTextContent('23');
   expect(screen.getByRole('table')).toHaveTextContent('auth.login.failed');
   const audit = screen.getByRole('table');

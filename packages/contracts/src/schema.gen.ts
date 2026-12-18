@@ -1798,6 +1798,12 @@ export interface MonitorHttpService {
   errors_total?: number;
   avg_duration_ms?: number;
   p95_duration_ms?: number;
+  request_hours?: Array<MonitorRequestHour>;
+}
+
+export interface MonitorRequestHour {
+  hour: number;
+  count: number;
 }
 
 export interface MonitorDatabase {
@@ -1900,8 +1906,16 @@ export interface MonitorHostStats {
   disks?: Array<MonitorDiskUsage>;
   net_sent_per_sec?: number;
   net_recv_per_sec?: number;
+  disk_io?: MonitorDiskIO;
   container?: MonitorContainerView;
   sensors?: Array<MonitorSensor>;
+}
+
+export interface MonitorDiskIO {
+  read_bytes: number;
+  written_bytes: number;
+  read_per_sec?: number;
+  write_per_sec?: number;
 }
 
 export interface MonitorDiskUsage {

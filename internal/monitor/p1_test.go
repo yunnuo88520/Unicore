@@ -85,6 +85,7 @@ func TestNetRatesServerSide(t *testing.T) {
 	// Same source closure cannot change counters; feed a mutating source.
 	source := func(context.Context) HostStats {
 		stats := host(context.Background())
+		stats.HasNetwork = true
 		stats.NetSentBytes, stats.NetRecvBytes = sent, recv
 		return stats
 	}
@@ -94,6 +95,38 @@ func TestNetRatesServerSide(t *testing.T) {
 	second := service.Snapshot(context.Background())
 	if second.Host.NetSentPerSec == nil || *second.Host.NetSentPerSec <= 0 {
 		t.Fatalf("second pull must carry rates: %+v", second.Host)
+	}
+}
+
+func TestDiskIOSnapshotRates(t *testing.T) {
+	start := time.Now()
+	var sample diskIOSample
+	service := New(Options{Host: func(context.Context) HostStats {
+		return HostStats{SampledAt: start.Unix(), DiskIO: sample}
+	}})
+	snapshot := func() *contracts.MonitorDiskIO {
+		return service.Snapshot(context.Background()).Host.DiskIo
+	}
+	if snapshot() != nil {
+		t.Fatal("unavailable counters should be absent")
+	}
+	sample = diskIOSample{at: start, devices: "disk0", read: 1000}
+	first := snapshot()
+	if first.ReadBytes != 1000 || first.WrittenBytes != 0 || first.ReadPerSec != nil {
+		t.Fatalf("first pull should return cumulative counters only: %+v", first)
+	}
+	sample.at, sample.read = start.Add(2*time.Second), 3000
+	second := snapshot()
+	if second.ReadPerSec == nil || *second.ReadPerSec != 1000 || second.WritePerSec == nil || *second.WritePerSec != 0 {
+		t.Fatalf("unexpected disk rates: %+v", second)
+	}
+	sample.at, sample.devices, sample.read = start.Add(3*time.Second), "disk1", 7000
+	if reset := snapshot(); reset.ReadBytes != 7000 || reset.ReadPerSec != nil {
+		t.Fatalf("device change should reset rate baseline: %+v", reset)
+	}
+	sample.at, sample.read = start.Add(4*time.Second), 1
+	if reset := snapshot(); reset.ReadBytes != 1 || reset.ReadPerSec != nil {
+		t.Fatalf("counter reset should reset rate baseline: %+v", reset)
 	}
 }
 

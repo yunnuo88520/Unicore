@@ -46,7 +46,9 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input({ c
     aria-labelledby={props['aria-labelledby'] ?? (caption ? `${generated}-caption` : undefined)}
     aria-describedby={[props['aria-describedby'], showStrength ? `${inputID}-strength` : ''].filter(Boolean).join(' ') || undefined}
     onChange={event => { setDraft(event.target.value); onChange?.(event); }}
-    className={cn(controlVariants({ appearance }), caption && !stacked ? 'peer h-11' : 'h-9', password && 'pe-12', leadingIcon && 'ps-9', className)} />;
+    // Edge and Windows WebView2 inject a native ::-ms-reveal affordance that would
+    // duplicate the custom eye button while the field is focused.
+    className={cn(controlVariants({ appearance }), caption && !stacked ? 'peer h-11' : 'h-9', password && 'pe-12 [&::-ms-reveal]:hidden', leadingIcon && 'ps-9', className)} />;
   if (!caption && !password && !leadingIcon) return input;
   const control = <div className={cn('relative min-w-0', caption && !stacked && 'pt-6')}>
       {/* The icon and the eye anchor to the wrapper's bottom edge — the input's

@@ -71,7 +71,7 @@ export function TrafficGraph({ host, children, height = 84 }: { host: MonitorSna
   if (history.length < 2 || received == null || sent == null) return children;
   const max = Math.max(1, ...history.map(point => Math.max(point.received, -point.sent))) * 1.1;
   const lines = [{ key: 'received', label: t('接收速率'), color: blue }, { key: 'sent', label: t('发送速率'), color: sea }];
-  return <div className="min-w-0" role="img" aria-label={t('网络速率趋势')}>
+  return <div className="min-w-0 overflow-hidden" role="img" aria-label={t('网络速率趋势')}>
     <ResponsiveContainer width="100%" height={height}>
       <AreaChart data={history} margin={{ top: 0, right: 3, bottom: 0, left: 3 }}>
         <defs>{lines.map(({ key, color }) => <linearGradient key={key} id={`${id}-${key}`} x1="0" x2="0" y1={key === 'sent' ? 1 : 0} y2={key === 'sent' ? 0 : 1}>
@@ -115,7 +115,7 @@ export function ResourceTrend({ host, network }: { host: MonitorSnapshot['host']
   const time = (seconds: number) => new Date(seconds * 1000).toLocaleTimeString(currentLocale(), { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
   const format = (value: number) => network ? formatBytes(value) + '/s' : value.toFixed(1) + '%';
   const count = history.filter(point => series.some(item => point[item.key] != null)).length;
-  return <div className="min-w-0" data-slot="resource-trend">
+  return <div className="min-w-0 overflow-hidden" data-slot="resource-trend">
     <div aria-hidden="true">
       <ResponsiveContainer width="100%" height={218} minWidth={0}>
         <AreaChart data={history} margin={{ top: 12, right: 13, bottom: 0, left: 0 }}>

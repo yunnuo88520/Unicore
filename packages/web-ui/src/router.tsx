@@ -173,10 +173,10 @@ export function createWorkspaceRouter(options: {
     pageRoute('/files', () => import('./pages/admin/files').then(module => ({ default: module.AdminFilesPage })), { adminEligible: true, search: { tab: '' } }),
     pageRoute('/logs', () => import('./pages/admin/logs').then(module => ({ default: module.AdminLogsPage })), { adminEligible: true }),
     pageRoute('/tasks', () => import('./pages/admin/tasks').then(module => ({ default: module.AdminTasksPage })), { adminEligible: true }),
-    pageRoute('/monitor', () => import('./pages/monitor').then(module => ({ default: module.MonitorPage })), { adminEligible: true }),
-    pageRoute('/monitor-services', () => import('./pages/monitor').then(module => ({ default: module.AdminMonitorServicesPage })), { adminEligible: true }),
-    pageRoute('/monitor-resources', () => import('./pages/monitor').then(module => ({ default: module.AdminMonitorResourcesPage })), { adminEligible: true }),
-    pageRoute('/monitor-events', () => import('./pages/monitor').then(module => ({ default: module.AdminMonitorEventsPage })), { adminEligible: true }),
+    ...(['monitor', 'monitor-services', 'monitor-resources', 'monitor-events'] as const).flatMap(key => {
+      const loader = options.adminLoaders?.[key];
+      return loader ? [pageRoute(`/${key}`, loader, { adminEligible: true })] : [];
+    }),
     pageRoute('/ai-access', () => import('./pages/admin/ai/access').then(module => ({ default: module.AdminAiAccessPage })), { adminEligible: true }),
     pageRoute('/ai-tools', () => import('./pages/admin/ai/tools').then(module => ({ default: module.AdminAiToolsPage })), { adminEligible: true }),
     pageRoute('/ai-calls', () => import('./pages/admin/ai/calls').then(module => ({ default: module.AdminAiCallsPage })), { adminEligible: true }),

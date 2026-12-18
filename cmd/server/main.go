@@ -206,7 +206,12 @@ func run(args []string) (result error) {
 		},
 		HTTP: func() monitor.HTTPStats {
 			stats := metrics.SnapshotHTTP()
-			return monitor.HTTPStats{ActiveRequests: int(stats.ActiveRequests), RequestsTotal: int(stats.RequestsTotal), ErrorsTotal: int(stats.ErrorsTotal), AvgDurationMs: int(stats.AvgDurationMs), P95DurationMs: int(stats.P95DurationMs)}
+			hours := metrics.ApplicationRequestHours(time.Now())
+			requestHours := make([]contracts.MonitorRequestHour, 0, len(hours))
+			for _, hour := range hours {
+				requestHours = append(requestHours, contracts.MonitorRequestHour{Hour: int(hour.Hour.Unix()), Count: hour.Count})
+			}
+			return monitor.HTTPStats{ActiveRequests: int(stats.ActiveRequests), RequestsTotal: int(stats.RequestsTotal), ErrorsTotal: int(stats.ErrorsTotal), AvgDurationMs: int(stats.AvgDurationMs), P95DurationMs: int(stats.P95DurationMs), RequestHours: requestHours}
 		},
 		Runtime: func() monitor.RuntimeStats {
 			stats := metrics.SnapshotRuntime()

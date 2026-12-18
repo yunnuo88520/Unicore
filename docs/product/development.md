@@ -147,3 +147,36 @@ make build-web build-cli
 框架提供按管理、个人及本地上下文区分的概览外壳和共享可视化。管理页在 `pages/admin/overview.tsx` 单独装配，通用个人/本地入口在 `pages/overview.tsx`，共享 KPI、趋势、面板和表面规范位于 `components/overview/`。
 
 接入自己的业务时，通过 `DashboardWidgetRegistry` 注册唯一 id 的 widget，并将 registry 传入对应的 `Workspace` 或 `AdminWorkspace`。widget 在组件内经 AppClient/Query 读取真实数据，自行依据形态、工作台和授权判断呈现；服务端独立鉴权。完整业务工作台也可使用前述独立控制台扩展。不要用运行正常常量、样例指标或重复活动图填补生产空态；新增指标先确定主体、时间口径和数据源，按各工作台职责组织内容。
+
+Standalone 概览放置主业务组件（`placement: 'primary'`）、可用业务入口或示例及补充业务组件（默认 `footer`）。有业务内容时框架默认提供资源趋势、程序状态、主机资源三张定制卡，资源行和业务明细行共用左宽右窄的列宽。窄屏堆叠，无业务内容时聚合双卡居中。系统更新只留在侧栏。状态区默认展示主机资源和程序状态，无需注册。Web 和桌面入口向 `Workspace` 传入 `new DashboardWidgetRegistry({ standaloneStatus: false })` 即可省略默认组合及其请求，不影响底层采样和本地告警。
+
+在工作台自己的页面中从 `@unicore/web-ui/widgets/standalone` 引入 `StandaloneStatus`。`<StandaloneStatus />` 默认显示 `resources`（主机资源）和 `app`（程序状态）。只需要部分指标时，按希望的顺序传入 `cards`，例如 `<StandaloneStatus cards={['cpu', 'memory', 'network']} />`。重复项只展示一次，空数组不展示也不请求。
+
+| `cards` 键 | 独立组件 | 显示内容 |
+| --- | --- | --- |
+| `cpu` | `CpuUsageCard` | 主机平均使用率和逐核柱图，柱序代表逻辑核心编号，不是时间 |
+| `memory` | `MemoryUsageCard` | 刻度仪表、总量、已用量和可用量 |
+| `disk` | `DiskUsageCard` | 数据目录所在卷的可用空间、占用比例、已用量与总量，不展示路径 |
+| `network` | `NetworkCard` | 接收和发送速率；先比较累计量，有两份速率样本后显示上收下发的镜像曲线 |
+| `machine` | `MachineInfoCard` | 操作系统、架构、CPU 型号、物理和逻辑核心数 |
+| `resources` | `HostResourcesCard` | 三枚并排的 CPU、内存和数据盘圆环，下方显示网络收发与磁盘读写的速率和累计值 |
+| `app` | `AppStatusCard` | 健康、运行时长、机器架构、进程与数据库指标，使用紧凑卡宽 |
+| `trend` | `ResourceOverviewCard` | CPU、内存、数据盘使用率与网络速率的会话内趋势 |
+| `runtime` | `RuntimeOverviewCard` | 与程序状态卡共享内容，按概览栏宽伸展 |
+| `usage` | `ResourceUsageCard` | 与聚合主机资源卡共享内容，按概览栏宽伸展 |
+
+组合默认每 30 秒刷新一次。选用 `network`、`trend`、`resources` 或 `usage` 时整组每 5 秒共享一次快照，页面隐藏时暂停。快照不可用时按选定的布局保留卡位，缺失数值显示「—」。网络图只在组件内保留最近 60 个点，不写入存储。要与业务组件穿插排版，用子函数接收快照，传给任意独立组件，通过 `className` 调整布局。子函数模式仍按 30 秒刷新，单卡不自行请求。下面的注册示例只保留程序卡，`framed: false` 让已有卡片免于重复包框：
+
+```tsx
+import { DashboardWidgetRegistry } from '@unicore/web-ui';
+import { AppStatusCard, StandaloneStatus } from '@unicore/web-ui/widgets/standalone';
+
+const registry = new DashboardWidgetRegistry({ standaloneStatus: false }).register({
+  id: 'app-status', placement: 'primary', framed: false,
+  render: () => <StandaloneStatus>
+    {snapshot => <AppStatusCard snapshot={snapshot} className="max-w-xs" />}
+  </StandaloneStatus>,
+});
+```
+
+在工作台路由之外，需在 `QueryClientProvider` 下显式传 `source={{ client, metadata }}`。组合组件负责形态和本机检查、加载、重试和刷新；同一布局建议共用一个组合组件。Platform、缺少快照能力或非本机 Web 访问时不读取本机数据。

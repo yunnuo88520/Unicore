@@ -85,7 +85,7 @@ export type WorkspaceProps = {
 export function Workspace({ client, registry, administratorPage, adminLoaders, history, basepath, consoles, initialBootstrap }: WorkspaceProps) {
   useLocale();
   const dashboard = useMemo(() => {
-    const widgets = new DashboardWidgetRegistry();
+    const widgets = new DashboardWidgetRegistry({ standaloneStatus: registry?.standaloneStatus });
     for (const widget of registry?.entries() ?? []) widgets.register(widget);
     return widgets;
   }, [client, registry]);

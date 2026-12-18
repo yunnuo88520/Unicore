@@ -66,10 +66,6 @@ export function directoryTitle(id: string): string {
 
 const bothSurfaces: NavigationSection['surfaces'] = ['user', 'administrator'];
 const adminOnly: NavigationSection['surfaces'] = ['administrator'];
-// Pages whose availability narrows on the platform profile mirror the Go seed;
-// standalone and desktop keep their single-surface console entries. The
-// monitor group is administrator-only on the platform and collapses to one
-// tabbed page on the local profiles.
 
 /** Route registration alone decides which workspaces a page reaches, mirroring the Go seed: console and management groups plus the platform admin-only pages stay administrator-only. Business pages (module pages and any route without a governance group) belong to the user workspace by default — a business page reaches the administrator console only when its route explicitly declares `surfaces`, matching the backend registration the menu validator enforces. */
 export function routeSurfaces(id: string): NavigationSection['surfaces'] {
@@ -109,16 +105,13 @@ export function defaultNavigation(_surface: NavigationSection['surfaces'], profi
     const route = routes[id];
     if ('defaultMenu' in route && route.defaultMenu === false) continue;
     const group = 'group' in route ? String(route.group) : '';
-    // Standalone and desktop collapse the monitor group into the single
-    // tabbed console page; every other platform-only group stays hidden.
-    if (!platform && (group === 'administration' || (group === 'monitor' && id !== 'monitor') || (group === 'system' && id !== 'edition'))) continue;
+    if (!platform && (group === 'administration' || group === 'monitor' || (group === 'system' && id !== 'edition'))) continue;
     const systemTopLevel = platform && id === 'files';
     const surfaces: NavigationSection['surfaces'] = platform ? routeSurfaces(id) : bothSurfaces;
     const sectionId = platform && (systemTopLevel || group === 'system' || group === 'administration' || group === 'monitor' || group === 'ai') ? 'system' : 'business';
     const parent = platform ? systemTopLevel ? undefined : group === 'administration' ? 'administration' : group === 'system' ? 'settings' : group === 'monitor' ? 'monitor-center' : group === 'ai' ? 'ai-management' : undefined : undefined;
     nodes.push({ ...newNavigationNode(id, sectionId, 'page', surfaces), parent_id: parent, route_id: id,
-      // Local profiles use the directory-style monitor name.
-      label: !platform && id === 'monitor' ? titles.monitor : '',
+      label: '',
       icon: defaultIcons[id] ?? 'Circle', sort: platform && id === 'files' ? 27 : systemTopLevel ? 30 : !platform && id === 'edition' ? (defaultPageOrder.length + 1) * 10 : defaultRank(id) * 10 });
   }
   if (platform) {

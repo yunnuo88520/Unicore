@@ -1,6 +1,6 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Quiet, accessible overview building blocks shared across product contexts.
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { ArrowDownRight, ArrowRight, ArrowUpRight, Minus, RefreshCw, type LucideIcon } from 'lucide-react';
 import { Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
@@ -13,6 +13,19 @@ export const numberText = (value: number) => value.toLocaleString(currentLocale(
 export const timeText = (seconds: number) => new Date(seconds * 1000).toLocaleString(currentLocale(), { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 export const dayText = (value: string) => new Date(`${value}T00:00:00Z`).toLocaleDateString(currentLocale(), { month: 'short', day: 'numeric', timeZone: 'UTC' });
 export const overviewCardClass = 'rounded-xl border-overview-line/80 shadow-overview';
+
+// Keep the second-row resource cards and the third-row detail sidebar on the same tracks.
+export const overviewColumnTracks = 'grid grid-cols-1 gap-4 @min-[56rem]/overview:grid-cols-[minmax(0,2fr)_minmax(300px,1fr)]';
+
+/** Keep full-width metrics above this region and let the available content width determine the columns. */
+export function OverviewColumns({ children, side }: { children: ReactNode; side?: ReactNode }) {
+  return <div className="@container/overview min-w-0">
+    <div className={`${overviewColumnTracks} min-w-0 items-start`}>
+      <div className="peer @container flex min-w-0 flex-col gap-4 empty:hidden only:col-span-full">{children}</div>
+      {side}
+    </div>
+  </div>;
+}
 
 export function OverviewHeader({ description, days, onDays, onRefresh, busy, generatedAt, actions, section }: {
   description?: string; days?: number; onDays?: (days: 7 | 30 | 90) => void; onRefresh?: () => void; busy?: boolean; generatedAt?: number; actions?: ReactNode; section?: string;
@@ -104,13 +117,20 @@ export function Trend({ data, primary, secondary, title, hint }: { data: TrendRo
 }
 
 export function Extensions({ registry, metadata, placement = 'footer' }: Pick<PageProps, 'registry' | 'metadata'> & { placement?: 'primary' | 'footer' }) {
-  return <>{registry.entries().filter(widget => (widget.placement ?? 'footer') === placement).map(widget => { const content = widget.render(metadata); return content ? <Card key={widget.id} variant="outlined" className={`dashboard-widget ${overviewCardClass}`}>{content}</Card> : null; })}</>;
+  return <>{registry.entries().filter(widget => (widget.placement ?? 'footer') === placement).map(widget => {
+    const content = widget.render(metadata);
+    if (!content) return null;
+    if (widget.framed === false) return <Fragment key={widget.id}>{content}</Fragment>;
+    return <Card key={widget.id} variant="outlined" className={`dashboard-widget ${overviewCardClass}`}>{content}</Card>;
+  })}</>;
 }
 
 export function EntryOverview({ metadata, administrator }: Pick<PageProps, 'metadata'> & { administrator?: boolean }) {
   const { t } = useI18n();
   const entries = buildNavigation(metadata).sections.flatMap(section => flattenNavigation(section.entries))
-    .map(({ node }) => node).filter(node => node.type !== 'directory' && node.routeId !== 'overview' && node.url !== '/' && node.url !== '/workspace');
+    .map(({ node }) => node).filter(node => node.type !== 'directory' && node.routeId !== 'overview' && node.url !== '/' && node.url !== '/workspace')
+    .filter(node => metadata.profile === 'web-platform' || node.routeId !== 'edition');
+  if (metadata.profile !== 'web-platform' && !entries.length) return null;
   return <section className="min-w-0">
     <h2 className="text-md font-semibold text-ink">{administrator ? t('管理工作台') : metadata.profile === 'web-platform' ? t('我的工作台') : t('本地工作台')}</h2>
     {administrator && <p className="mt-1 text-sm text-muted">{t('从已授权的入口开始处理管理工作。全站统计仅向超级管理员开放。')}</p>}

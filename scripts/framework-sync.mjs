@@ -10,6 +10,10 @@ import { applyIdentity, applyIdentityContent, applyTokens, loadIdentity, reverse
 import { scanResiduals } from './check-product-residuals.mjs';
 import { regularFile, safePath } from './distribution.mjs';
 
+// Every child command gets a total deadline: git and helper calls would otherwise
+// hang for hours on a stalled TLS connection inside a degraded runner network window.
+const COMMAND_TIMEOUT=30*60*1000;
+
 // In the framework checkout these commands are inactive: without project.provenance.json there is no derived project to sync.
 function requireDerived(dir) {
   if (!existsSync(`${dir}/project.provenance.json`)) throw Error('This command runs inside a derived project; project.provenance.json is missing.');
@@ -17,7 +21,7 @@ function requireDerived(dir) {
 }
 
 function git(dir, ...args) {
-  return execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  return execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: COMMAND_TIMEOUT }).trim();
 }
 
 function fetchTemplate(dir) {
@@ -241,7 +245,7 @@ function finishSync(dir, state) {
   // Real applications ship the version synchronizer; minimal fixtures without it
   // carry no version projections either, so there is nothing to regenerate.
   if (existsSync(join(stage, 'scripts', 'version.mjs'))) {
-    execFileSync(process.execPath, [join(stage, 'scripts', 'version.mjs')], { cwd: stage, stdio: ['ignore', 'pipe', 'pipe'] });
+    execFileSync(process.execPath, [join(stage, 'scripts', 'version.mjs')], { cwd: stage, stdio: ['ignore', 'pipe', 'pipe'], timeout: COMMAND_TIMEOUT });
   }
   const residuals = scanResiduals(stage);
   if (residuals.length) throw Error(`Residue scan after sync failed; application branch unchanged:\n${residuals.join('\n')}`);

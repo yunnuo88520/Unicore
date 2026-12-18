@@ -23,7 +23,7 @@ type BrandDisplayMode = (typeof displayModes)[number]['id'];
 
 function PreviewImage({ src, alt, icon }: { src: string; alt: string; icon: boolean }) {
   const [failed, setFailed] = useState(false);
-  return failed ? <p role="alert" className="max-w-56 text-center text-sm leading-relaxed text-danger">{t('图片加载失败，请重新选择图片并保存。')}</p>
+  return failed ? <p role="alert" className="max-w-56 text-center text-xs leading-relaxed text-danger">{t('图片加载失败，请重新选择图片并保存。')}</p>
     : <img src={src} alt={alt} onError={() => setFailed(true)} className={`${icon ? 'max-h-20 max-w-20' : 'max-h-full max-w-full'} object-contain`} />;
 }
 
@@ -77,7 +77,7 @@ export function BrandingPanel({ client, canWrite, onSaved, siteName }: { client:
                     </span>
                   </RadioGroupItem>)}
                 </RadioGroup>
-                {saveDisplayMode.error && <p role="alert" className="mt-2 text-sm text-danger">{t(saveDisplayMode.error.message)}</p>}
+                {saveDisplayMode.error && <p role="alert" className="mt-2 text-xs text-danger">{t(saveDisplayMode.error.message)}</p>}
               </section>
               <div className="grid gap-x-8 gap-y-6 border-t border-line pt-5 lg:grid-cols-2">
                 {slots.filter(slot => slot.id !== 'favicon').map(slot => <BrandSlot key={slot.id} {...slot} branding={query.data!} client={client} canWrite={canWrite} onSaved={onSaved} siteName={siteName} displayMode={displayMode} />)}

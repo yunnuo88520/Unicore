@@ -3,7 +3,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { Bot, ShieldAlert, ShieldCheck } from 'lucide-react';
-import { Label, Badge, Button, Card, CardContent, CardHeader, CardTitle, SimpleSelect } from '@unicore/ui';
+import { Badge, Button, Card, CardContent, CardHeader, CardTitle, SimpleSelect } from '@unicore/ui';
 import { defineMessages, t, useLocale } from '../i18n';
 import { useRouteSearch, type PageProps } from '../router';
 import type { AppClient } from '@unicore/sdk';
@@ -85,11 +85,11 @@ export function AuthorizePage({ client }: PageProps) {
             <Badge variant="subtle" className="ml-auto font-mono text-xs">{scope}</Badge>
           </li>)}
         </ul>
-        {roles.length > 1 && <Label className="flex flex-col gap-1.5 text-muted">
+        {roles.length > 1 && <label className="flex flex-col gap-1.5 text-sm text-muted">
           {t('以哪个身份访问')}
           <SimpleSelect value={selectedRole} onChange={setRoleId} label={t('以哪个身份访问')}
             options={roles.map(role => ({ value: role.id, label: roleDisplayLabel(role) }))} />
-        </Label>}
+        </label>}
         <p className="text-xs text-subtle">{t('授权绑定所选角色当前的权限；你可以随时在个人中心撤销。')}</p>
         <div className="flex gap-2">
           <Button className="flex-1" disabled={consent.isPending || !selectedRole} onClick={() => consent.mutate()}>

@@ -127,8 +127,8 @@ export type FormGridProps = HTMLAttributes<HTMLDivElement> & {
   columns?: 1 | 2 | 3;
 };
 
-/** Automatic pairs follow container width; explicit column plans remain available for settings. */
-export function FormGrid({ columns, className, children, ...props }: FormGridProps) {
+/** Responsive field grid inside FormSection/AppFormBody: one column on phones, widening at sm and on 2xl screens. */
+export function FormGrid({ columns = 2, className, children, ...props }: FormGridProps) {
   return <div
     data-slot="form-grid"
     className={cn(
@@ -136,7 +136,7 @@ export function FormGrid({ columns, className, children, ...props }: FormGridPro
         ? 'grid min-w-0 grid-cols-1 items-start gap-4 sm:grid-cols-2 2xl:grid-cols-3'
         : columns === 2
           ? 'grid min-w-0 grid-cols-1 items-start gap-4 sm:grid-cols-2'
-          : columns === 1 ? 'flex min-w-0 flex-col gap-4' : 'form-flow min-w-0',
+          : 'flex min-w-0 flex-col gap-4',
       className,
     )}
     {...props}
@@ -152,7 +152,7 @@ export type FormActionsBarProps = HTMLAttributes<HTMLDivElement> & {
 /** Consistent bottom action row for page-level forms; aligns optional status hint on the start and actions on the end. */
 export function FormActionsBar({ hint, className, children, ...props }: FormActionsBarProps) {
   return <div data-slot="form-actions-bar" className={cn('flex min-w-0 flex-wrap items-center justify-end gap-3 border-t border-line pt-4', className)} {...props}>
-    {hint && <div className="me-auto min-w-0 text-sm text-muted">{hint}</div>}
+    {hint && <div className="me-auto min-w-0 text-xs text-muted">{hint}</div>}
     <div className="flex flex-wrap items-center gap-2">{children}</div>
   </div>;
 }
@@ -202,9 +202,9 @@ export function DescriptionList({
     <CardContent>
       <dl className={cn('grid min-w-0 gap-x-6 gap-y-4', descriptionColumns[columns])}>
         {items.map((item, index) => <div key={item.id ?? index} className={cn('min-w-0', item.span === 2 && 'sm:col-span-2')}>
-          <dt className="text-sm font-medium text-muted">{item.label}</dt>
+          <dt className="text-xs font-medium text-muted">{item.label}</dt>
           <dd className="mt-1 min-w-0 break-words text-sm text-ink">{item.value}</dd>
-          {item.hint && <p className="mt-1 text-sm leading-relaxed text-muted">{item.hint}</p>}
+          {item.hint && <p className="mt-1 text-xs leading-relaxed text-muted">{item.hint}</p>}
         </div>)}
       </dl>
     </CardContent>

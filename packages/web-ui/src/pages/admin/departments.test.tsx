@@ -84,7 +84,7 @@ it('switches the profile and child table when a tree node or a child is selected
 it('filters the tree by name/code and expands or collapses all branches', async () => {
   mount(metadata(['departments:read', 'departments:write']), { listDepartments: vi.fn().mockResolvedValue({ items: departments(), total: 4 }) });
   const tree = await treePanel();
-  const search = within(tree).getByRole('searchbox', { name: '搜索部门名称 / 编码' });
+  const search = within(tree).getByRole('textbox', { name: '搜索部门名称 / 编码' });
   await userEvent.type(search, '研发');
   expect(within(tree).getByRole('button', { name: '研发中心' })).toBeVisible();
   expect(within(tree).queryByText('交付与运维部')).toBeNull();

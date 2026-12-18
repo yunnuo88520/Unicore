@@ -7,7 +7,7 @@ import { Briefcase, Pencil, Plus, Trash2, UsersRound } from 'lucide-react';
 import { AppError } from '@unicore/sdk';
 import type { Bootstrap, Post, PostSaveInput, WebClient } from '@unicore/sdk';
 import { AppControllerField, AppField, AppForm, AppFormBody, AppFormFooter, useAppForm } from '@unicore/form';
-import { FormDrawerCancel, Alert, Button, ConfirmDialog, FormDrawer, Input, Modal, SimpleSelect, Switch, Textarea, useMessage } from '@unicore/ui';
+import { Alert, Button, ConfirmDialog, FormDrawer, Input, Modal, SimpleSelect, Switch, Textarea, useMessage } from '@unicore/ui';
 import { currentLocale, t, useLocale } from '../../i18n';
 import { invalidateAfter, usePostsQuery } from '../../queries';
 import { usePermissions } from '../../permissions';
@@ -240,7 +240,7 @@ function PostEditor({ web, post, onClose, onSaved, onReload }: { web: WebClient;
     <AppField name="sort" label={t('排序')} rules={{ valueAsNumber: true }}><Input type="number" min={0} max={2147483647} step="1" /></AppField>
     <AppControllerField name="enabled" label={t('状态')}>{field => <Switch aria-label={t('启用岗位')} checked={!!field.value} onChange={field.onChange} />}</AppControllerField>
     <AppField name="description" label={t('说明')}><Textarea maxLength={500} /></AppField>
-    </AppFormBody><AppFormFooter><FormDrawerCancel disabled={save.isPending} /><Button type="submit" disabled={conflicted} pending={save.isPending}>{t('保存')}</Button></AppFormFooter>
+    </AppFormBody><AppFormFooter><Button variant="secondary" disabled={save.isPending} onClick={onClose}>{t('取消')}</Button><Button type="submit" disabled={conflicted} pending={save.isPending}>{t('保存')}</Button></AppFormFooter>
   </AppForm></FormDrawer>;
 }
 

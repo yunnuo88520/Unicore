@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { AppError, type User, type UserUpdate, type WebClient } from '@unicore/sdk';
 import { AppControllerField, AppForm, AppFormBody, AppFormFooter, useAppForm } from '@unicore/form';
-import { FormDrawerCancel, Alert, Button, Checkbox, FormDrawer, RadioGroup, RadioGroupItem } from '@unicore/ui';
+import { Alert, Button, Checkbox, FormDrawer, RadioGroup, RadioGroupItem } from '@unicore/ui';
 import { defineMessages, t, useLocale } from '../../i18n';
 import { useDepartmentsQuery, usePostsQuery } from '../../queries';
 import { DepartmentSelect } from './department-select';
@@ -82,7 +82,7 @@ export function UserBulkDialog({ web, action, users, onClose, onCompleted }: {
         {values.posts_mode === 'replace' && !values.post_ids.length && <AppControllerField name="clear_posts">{({ value, onChange, ...field }) => <Checkbox {...field} checked={value === true} onChange={onChange}>{t('确认清空选中用户的所有岗位')}</Checkbox>}</AppControllerField>}
       </>}
     </AppFormBody><AppFormFooter>
-      <FormDrawerCancel disabled={run.isPending} />
+      <Button variant="secondary" disabled={run.isPending} onClick={onClose}>{t('取消')}</Button>
       <Button type="submit" variant={action === 'disable' ? 'danger' : 'primary'} disabled={unavailable} pending={run.isPending}>{t('确认{{action}}', { action: t(titles[action]) })}</Button>
     </AppFormFooter></AppForm>}
   </FormDrawer>;

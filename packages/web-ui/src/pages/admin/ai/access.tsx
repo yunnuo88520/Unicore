@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bot, Copy, Info, ShieldCheck } from 'lucide-react';
 import type { McpConfig, McpConfigPatch } from '@unicore/sdk';
-import { Label, Badge, Button, Card, CardContent, FormActionsBar, FormGrid, FormSection, Input, Switch, Textarea, useMessage } from '@unicore/ui';
+import { Badge, Button, Card, CardContent, FormActionsBar, FormGrid, FormSection, Input, Switch, Textarea, useMessage } from '@unicore/ui';
 import { FormPageShell } from '../../../components/page-shells';
 import { defineMessages, t, useLocale } from '../../../i18n';
 import type { PageProps } from '../../../router';
@@ -123,22 +123,22 @@ export function AdminAiAccessPage({ client }: PageProps) {
     {data && <div className="grid min-w-0 items-start gap-6 xl:grid-cols-2">
       <FormSection layout="card" aria-label={t('接入与认证')} title={t('接入与认证')} description={t('控制外部客户端如何接入以及是否允许写入操作。')}>
         <div className="flex flex-col divide-y divide-line">
-          <Label className="flex items-center justify-between gap-4 pb-3.5">
+          <label className="flex items-center justify-between gap-4 pb-3.5 text-sm font-medium">
             <span className="min-w-0">{t('启用 MCP 服务')}<span className="mt-0.5 block text-xs font-normal text-muted">{t('关闭后 /mcp 返回 503，在途读取会被取消')}</span></span>
             <Switch showStateText={false} checked={enabled} disabled={busy} aria-label={t('启用 MCP 服务')} onChange={value => change('enabled', String(value))} />
-          </Label>
-          <Label className="flex items-center justify-between gap-4 py-3.5">
+          </label>
+          <label className="flex items-center justify-between gap-4 py-3.5 text-sm font-medium">
             <span className="min-w-0">{t('允许个人令牌接入')}<span className="mt-0.5 block text-xs font-normal text-muted">{t('仅在服务启用时生效')}</span></span>
             <Switch showStateText={false} checked={values.pat_enabled !== undefined ? values.pat_enabled === 'true' : data.pat_enabled} disabled={busy} aria-label={t('允许个人令牌接入')} onChange={value => change('pat_enabled', String(value))} />
-          </Label>
-          <Label className="flex items-center justify-between gap-4 py-3.5">
+          </label>
+          <label className="flex items-center justify-between gap-4 py-3.5 text-sm font-medium">
             <span className="min-w-0">{t('允许 OAuth 接入')}<span className="mt-0.5 block text-xs font-normal text-muted">{t('外部应用经授权码 + PKCE 获取令牌；需先在「OAuth 接入」页注册客户端')}</span></span>
             <Switch showStateText={false} checked={values.oauth_enabled !== undefined ? values.oauth_enabled === 'true' : data.oauth_enabled} disabled={busy} aria-label={t('允许 OAuth 接入')} onChange={value => change('oauth_enabled', String(value))} />
-          </Label>
-          <Label className="flex items-center justify-between gap-4 pt-3.5">
+          </label>
+          <label className="flex items-center justify-between gap-4 pt-3.5 text-sm font-medium">
             <span className="min-w-0">{t('允许写入调用')}<span className="mt-0.5 block text-xs font-normal text-muted">{t('写阶段：开放 write 效果工具，OAuth 令牌还需携带 mcp.write 授权；破坏性操作始终关闭')}</span></span>
             <Switch showStateText={false} checked={values.write_enabled !== undefined ? values.write_enabled === 'true' : data.write_enabled} disabled={busy} aria-label={t('允许写入调用')} onChange={value => change('write_enabled', String(value))} />
-          </Label>
+          </label>
         </div>
       </FormSection>
       <FormSection layout="card" aria-label={t('并发与限流')} className="xl:col-start-2 xl:row-span-2 xl:row-start-1" title={t('并发与限流')} description={t('约束单次调用超时、载荷大小、并发数与保留周期。')}>

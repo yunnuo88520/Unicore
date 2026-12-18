@@ -1,7 +1,7 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Confirm a bounded batch, execute each item once and retain per-item failures for review.
 import { useState } from 'react';
-import { fieldErrorText, Alert, Button, Modal } from '@unicore/ui';
+import { Alert, Button, Modal } from '@unicore/ui';
 import { t, useLocale } from '../i18n';
 
 export type BulkActionItem<T> = { id: string; label: string; value: T; skipReason?: string };
@@ -39,7 +39,7 @@ export function BulkActionDialog<T>({ title, description, items, actionLabel, da
       <ul className="max-h-64 overflow-y-auto divide-y divide-line rounded-lg border border-line">
         {rows.map(item => <li key={item.id} className="flex min-w-0 flex-col gap-1 px-3 py-2.5 text-sm">
           <span className="break-words font-medium">{item.label}</span>
-          {item.status && <span className={item.status === 'failed' ? fieldErrorText : 'text-sm text-muted'}>
+          {item.status && <span className={item.status === 'failed' ? 'text-xs text-danger' : 'text-xs text-muted'}>
             {item.status === 'success' ? t('已完成') : item.status === 'skipped' ? t('已跳过：{{reason}}', { reason: item.reason ?? '' }) : item.reason}
           </span>}
         </li>)}

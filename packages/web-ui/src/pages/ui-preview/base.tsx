@@ -3,11 +3,10 @@
 import { useRef, useState, type ReactNode } from 'react';
 import themeTokens from '../../../../theme/src/resolved.gen.json';
 import { Plus, Settings2, Sparkles } from 'lucide-react';
-import { fieldErrorText, FormDrawerCancel, Alert, Avatar, Badge, Breadcrumb, BreadcrumbItem, BreadcrumbSeparator, Button, Checkbox, ConfirmDialog, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Drawer, DrawerContent, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, FormDrawer, Input, Kbd, Label, Modal, NativeSelect, Popover, PopoverContent, PopoverTrigger, Progress, RadioGroup, RadioGroupItem, Separator, SimpleSelect, Skeleton, Switch, Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow, Tabs, Textarea, Tooltip, useMessage } from '@unicore/ui';
+import { Alert, Avatar, Badge, Breadcrumb, BreadcrumbItem, BreadcrumbSeparator, Button, Checkbox, ConfirmDialog, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Drawer, DrawerContent, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, FormDrawer, Input, Kbd, Label, Modal, NativeSelect, Popover, PopoverContent, PopoverTrigger, Progress, RadioGroup, RadioGroupItem, Separator, SimpleSelect, Skeleton, Switch, Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow, Tabs, Textarea, Tooltip, useMessage } from '@unicore/ui';
 import { AppField, AppForm, AppFormBody, AppFormFooter, useAppForm } from '@unicore/form';
 import { Accordion, Announcement, ButtonGroup, Carousel, CloseButton, ColorPicker, Combobox, CommandPalette, ContextMenu, Counter, FileUploadDropzone, IconButton, InputOTP, Cascader, RangeSlider, TagInput, LinkButton, Meter, Notification, NotificationViewport, NumberField, Pagination, SearchField, SegmentedControl, Slider, SocialButton, Spinner, TagGroup, TimeField, TreeView, type NotificationPosition } from '@unicore/ui/controls';
 import { BirthDatePicker, DateCalendar, DatePicker, MeetingScheduler, type DateRange } from '@unicore/ui/calendar';
-import { MultiSelect } from '@unicore/ui/controls';
 import { defineMessages, t, useLocale } from '../../i18n';
 import { baseIds, type BaseId } from './catalog';
 import { Sample, Feedback } from './frame';
@@ -72,10 +71,7 @@ export function BaseDemo({ id }: { id: BaseId }) {
     case 'dropdown': demo = <DropdownMenu><DropdownMenuTrigger asChild><Button variant="secondary">{t('打开菜单')}</Button></DropdownMenuTrigger><DropdownMenuContent><DropdownMenuLabel>{t('操作')}</DropdownMenuLabel><DropdownMenuItem onSelect={() => action(t('新建笔记'))}><Plus size={14} />{t('新建笔记')}</DropdownMenuItem><DropdownMenuSeparator /><DropdownMenuItem onSelect={() => action(t('删除'))}>{t('删除')}</DropdownMenuItem><DropdownMenuItem disabled>{t('已禁用')}</DropdownMenuItem></DropdownMenuContent></DropdownMenu>; break;
     case 'file-upload': demo = <FileUploadDropzone label={t('选择文件')} description={t('仅列出文件名，不上传文件。')} accept=".txt,.csv" multiple maxFiles={3} maxSize={1024 * 1024} onFiles={files => setText(files.map(file => file.name).join(', '))} onReject={files => setText(files.map(file => `${file.file.name}: ${file.reason}`).join(', '))} />; break;
     case 'icon-button': demo = <IconButton label={t('设置')} onClick={() => setFlag(!flag)}><Settings2 size={16} /></IconButton>; break;
-    case 'input': demo = <><Label htmlFor="preview-input">{t('账号')}</Label><Input id="preview-input" value={text} onChange={event => setText(event.target.value)} placeholder={t('占位文本')} />
-      <Input label={t('邮箱')} defaultValue="not-an-email" aria-invalid aria-describedby="preview-email-error" /><p id="preview-email-error" role="alert" className={fieldErrorText}>{t('出错提示文案')}</p>
-      <Input aria-label={t('只读')} value={t('只读')} readOnly /><Input aria-label={t('已禁用')} value={t('已禁用')} disabled />
-      <Textarea aria-label={t('备注')} defaultValue={t('备注')} maxLength={50} /></>; break;
+    case 'input': demo = <><Label htmlFor="preview-input">{t('账号')}</Label><Input id="preview-input" value={text} onChange={event => setText(event.target.value)} placeholder={t('占位文本')} /><Input aria-label={t('邮箱')} defaultValue="not-an-email" aria-invalid /><p role="alert" className="text-xs text-danger">{t('出错提示文案')}</p></>; break;
     case 'input-otp': demo = <InputOTP label={t('验证码')} value={text} onValueChange={setText} onComplete={value => message.info(value)} />; break;
     case 'link-button': demo = <LinkButton href="#catalog-top">{t('返回顶部')}</LinkButton>; break;
     case 'meter': demo = <Meter label={t('进度')} value={Number(number)} />; break;
@@ -86,22 +82,10 @@ export function BaseDemo({ id }: { id: BaseId }) {
     case 'pagination': demo = <Pagination current={Math.max(1, Number(number) % 8)} total={8} onPageChange={setNumber} />; break;
     case 'popover': demo = <Popover><PopoverTrigger asChild><Button>{t('打开气泡')}</Button></PopoverTrigger><PopoverContent><Label htmlFor="preview-popover">{t('名称')}</Label><Input id="preview-popover" value={text} onChange={event => setText(event.target.value)} /></PopoverContent></Popover>; break;
     case 'progress': demo = <><Progress value={Number(number)} aria-label={t('进度')} /><Slider label={t('进度')} value={Number(number)} onValueChange={setNumber} min={0} max={100} /></>; break;
-    case 'radio': demo = <>{[false, true].map(invalid => <div key={String(invalid)} className="space-y-3">
-      <div className="flex items-center gap-4"><Checkbox checked={flag} onChange={setFlag} aria-invalid={invalid}>{t('选项')}</Checkbox><Switch aria-label={t('状态')} checked={flag} onChange={setFlag} aria-invalid={invalid} /></div>
-      <RadioGroup label={t('单选组')} value={selection} onValueChange={setSelection} aria-invalid={invalid}>{options.map(option => <RadioGroupItem key={option.value} value={option.value} itemLabel={option.label} disabled={option.disabled}>{option.label}</RadioGroupItem>)}</RadioGroup>
-      {invalid && <p className={fieldErrorText}>{t('出错提示文案')}</p>}
-    </div>)}</>; break;
+    case 'radio': demo = <RadioGroup label={t('单选组')} value={selection} onValueChange={setSelection}>{options.map(option => <RadioGroupItem key={option.value} value={option.value} itemLabel={option.label} disabled={option.disabled}>{option.label}</RadioGroupItem>)}</RadioGroup>; break;
     case 'search-field': demo = <><SearchField label={t('搜索')} value={text} onValueChange={setText} /><Feedback>{options.filter(option => option.label.includes(text)).map(option => option.label).join(', ') || t('暂无数据')}</Feedback></>; break;
     case 'segmented-control': demo = <SegmentedControl label={t('选项')} options={options} value={selection} onValueChange={setSelection} />; break;
-    case 'select': demo = <><SimpleSelect label={t('状态')} options={options} value={selection} onChange={setSelection} /><NativeSelect aria-label={t('状态')} value={selection} onChange={event => setSelection(event.target.value)}>{options.map(option => <option key={option.value} value={option.value} disabled={option.disabled}>{option.label}</option>)}</NativeSelect>
-      <SimpleSelect label={t('选项')} options={Array.from({ length: 24 }, (_, i) => ({ value: String(i + 1), label: `${t('选项')} ${i + 1}` }))} value={text || '1'} onChange={setText} />
-      <MultiSelect label={t('标签')} value={ids} onValueChange={setIds} options={options} />
-      <fieldset className="space-y-2"><legend className="text-base font-medium">{t('只读')}</legend>
-        <SimpleSelect label={t('状态')} options={options} value={selection} onChange={setSelection} readOnly />
-        <MultiSelect label={t('标签')} value={options.map(option => option.value)} options={options} onValueChange={setIds} readOnly />
-        <DatePicker label={t('日期')} value={date} onChange={setDate} readOnly />
-        <Combobox label={t('选项')} options={options} value={selection} onValueChange={setSelection} readOnly />
-      </fieldset></>; break;
+    case 'select': demo = <><SimpleSelect label={t('状态')} options={options} value={selection} onChange={setSelection} /><NativeSelect aria-label={t('状态')} value={selection} onChange={event => setSelection(event.target.value)}>{options.map(option => <option key={option.value} value={option.value} disabled={option.disabled}>{option.label}</option>)}</NativeSelect></>; break;
     case 'skeleton': demo = <div aria-label={t('等待中')} className="space-y-2"><Skeleton className="h-4 w-2/3" /><Skeleton className="h-4 w-1/3" /></div>; break;
     case 'slider': demo = <RangeSlider label={t('范围筛选')} value={price} onValueChange={setPrice} min={0} max={100} />; break;
     case 'social-button': demo = <SocialButton icon={<Plus size={16} />} onClick={() => setFlag(!flag)}>{t('本地选择示例')}</SocialButton>; break;
@@ -131,7 +115,7 @@ function FormDrawerSample() {
           <AppField name="title" label={t('标题')}><Input required maxLength={120} /></AppField>
           <AppField name="body" label={t('正文')}><Textarea rows={8} maxLength={5000} /></AppField>
         </AppFormBody>
-        <AppFormFooter><FormDrawerCancel /><Button type="submit">{t('保存笔记')}</Button></AppFormFooter>
+        <AppFormFooter><Button variant="secondary" onClick={() => setOpen(false)}>{t('取消')}</Button><Button type="submit">{t('保存笔记')}</Button></AppFormFooter>
       </AppForm>
     </FormDrawer>}
     {saved && <Feedback>{saved}</Feedback>}

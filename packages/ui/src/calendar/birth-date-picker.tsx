@@ -2,7 +2,6 @@
 // Description: Keyboard-accessible year/month/day scroll columns for a date of birth, with leap-year and boundary checks.
 import { useEffect, useId, useState } from 'react';
 import { cn } from '../cn';
-import { fieldFrame, fieldText, labelText } from '../input';
 import { useCalendarI18n } from './messages';
 import { daysInMonth, parseDate, todayDate, type DateOnly } from './date-utils';
 
@@ -26,7 +25,7 @@ export function BirthDatePicker({ label, value, onChange, min = '1900-01-01', ma
     { key: 'month' as const, label: t('Month'), values: Array.from({ length: 12 }, (_, index) => index + 1) },
     { key: 'day' as const, label: t('Day'), values: Array.from({ length: draft.month ? daysInMonth(draft.year || 2000, draft.month) : 31 }, (_, index) => index + 1) },
   ];
-  return <fieldset disabled={disabled} className={cn('min-w-0', className)}><legend className={cn(labelText, 'mb-3')}>{label}</legend><div className="grid grid-cols-3 gap-3">{parts.map(part => <div key={part.key} className="flex min-w-0 flex-col gap-2"><label htmlFor={`${id}-${part.key}`} className="text-sm text-muted">{part.label}</label><select id={`${id}-${part.key}`} size={5} aria-label={part.label} value={draft[part.key] || ''} onChange={event => change(part.key, Number(event.target.value))} className={cn(fieldFrame, fieldText, 'h-44 w-full snap-y overflow-y-auto p-1 text-center tabular-nums')}>
+  return <fieldset disabled={disabled} className={cn('min-w-0', className)}><legend className="mb-3 text-sm font-medium text-ink">{label}</legend><div className="grid grid-cols-3 gap-3">{parts.map(part => <div key={part.key} className="flex min-w-0 flex-col gap-2"><label htmlFor={`${id}-${part.key}`} className="text-xs text-muted">{part.label}</label><select id={`${id}-${part.key}`} size={5} aria-label={part.label} value={draft[part.key] || ''} onChange={event => change(part.key, Number(event.target.value))} className="h-44 w-full snap-y overflow-y-auto rounded-lg border border-line bg-surface p-1 text-center text-base tabular-nums text-ink outline-none transition-colors hover:border-line-strong focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-55">
     <option value="" disabled>{part.label}</option>{part.values.map(number => {
       const year = part.key === 'year' ? number : draft.year;
       const month = part.key === 'month' ? number : draft.month;

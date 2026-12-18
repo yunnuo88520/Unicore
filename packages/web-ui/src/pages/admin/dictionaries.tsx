@@ -6,7 +6,7 @@ import { createColumnHelper, createPaginatedRowModel, rowPaginationFeature, tabl
 import { BookMarked, Pencil, Plus, RotateCw, Trash2 } from 'lucide-react';
 import { AppError, type Bootstrap, type DictionaryCreateInput, type DictionaryDetail, type DictionaryItemEntry, type DictionarySummary, type DictionaryUpdateInput, type WebClient } from '@unicore/sdk';
 import { AppControllerField, AppField, AppForm, AppFormBody, AppFormFooter, useAppForm } from '@unicore/form';
-import { FormDrawerCancel, Alert, Button, ConfirmDialog, FormDrawer, Input, SimpleSelect, Skeleton, Switch, TableDragHandle, Textarea, useMessage, useTableRowDrag } from '@unicore/ui';
+import { Alert, Button, ConfirmDialog, FormDrawer, Input, SimpleSelect, Skeleton, Switch, TableDragHandle, Textarea, useMessage, useTableRowDrag } from '@unicore/ui';
 import { SearchField } from '@unicore/ui/controls';
 import { cn } from '@unicore/ui/cn';
 import { t, useLocale } from '../../i18n';
@@ -223,7 +223,7 @@ function DictionaryItemDialog({ editor, onClose, onSave }: { editor: ItemEditor;
       <AppField name="remark" label={t('备注')}><Textarea maxLength={200} rows={3} /></AppField>
       <AppField name="sort" label={t('排序')} rules={{ valueAsNumber: true }}><Input type="number" min={0} max={2147483647} required /></AppField>
       <AppControllerField name="status" label={t('启用')}>{({ value, onChange, ...field }) => <Switch {...field} showStateText={false} checked={value === 'active'} onChange={checked => onChange(checked ? 'active' : 'disabled')} />}</AppControllerField>
-    </AppFormBody><AppFormFooter><FormDrawerCancel disabled={form.formState.isSubmitting} /><Button type="submit" pending={form.formState.isSubmitting}>{t('保存')}</Button></AppFormFooter></AppForm>
+    </AppFormBody><AppFormFooter><Button variant="secondary" disabled={form.formState.isSubmitting} onClick={onClose}>{t('取消')}</Button><Button type="submit" pending={form.formState.isSubmitting}>{t('保存')}</Button></AppFormFooter></AppForm>
   </FormDrawer>;
 }
 
@@ -237,7 +237,7 @@ function DictionaryCreateDialog({ web, onClose, onCreated }: { web: WebClient; o
     <AppField name="name" label={t('字典名称')}><Input required maxLength={80} autoComplete="off" /></AppField>
     <AppField name="code" label={t('类型编码')} hint={t('小写字母开头，仅含小写字母、数字与下划线；创建后不可修改。')}><Input required minLength={2} maxLength={64} autoComplete="off" placeholder="order_status" /></AppField>
     <AppField name="description" label={t('描述（可选）')}><Textarea maxLength={200} rows={3} /></AppField>
-  </AppFormBody><AppFormFooter><FormDrawerCancel disabled={form.formState.isSubmitting} /><Button type="submit" pending={form.formState.isSubmitting}>{t('创建')}</Button></AppFormFooter></AppForm></FormDrawer>;
+  </AppFormBody><AppFormFooter><Button variant="secondary" disabled={form.formState.isSubmitting} onClick={onClose}>{t('取消')}</Button><Button type="submit" pending={form.formState.isSubmitting}>{t('创建')}</Button></AppFormFooter></AppForm></FormDrawer>;
 }
 
 function DictionaryEditDialog({ web, entry, onClose, onSaved }: { web: WebClient; entry: DictionarySummary; onClose: () => void; onSaved: () => void }) {
@@ -250,5 +250,5 @@ function DictionaryEditDialog({ web, entry, onClose, onSaved }: { web: WebClient
     <AppField name="name" label={t('字典名称')}><Input required maxLength={80} autoComplete="off" /></AppField>
     <div className="flex flex-col gap-2"><span className="text-sm font-medium">{t('类型编码')}</span><p className="break-all text-sm text-muted">{entry.code}</p><p className="text-xs text-muted">{t('类型编码创建后不可修改。')}</p></div>
     <AppField name="description" label={t('描述（可选）')}><Textarea maxLength={200} rows={3} /></AppField>
-  </AppFormBody><AppFormFooter><FormDrawerCancel disabled={form.formState.isSubmitting} /><Button type="submit" pending={form.formState.isSubmitting}>{t('保存')}</Button></AppFormFooter></AppForm></FormDrawer>;
+  </AppFormBody><AppFormFooter><Button variant="secondary" disabled={form.formState.isSubmitting} onClick={onClose}>{t('取消')}</Button><Button type="submit" pending={form.formState.isSubmitting}>{t('保存')}</Button></AppFormFooter></AppForm></FormDrawer>;
 }

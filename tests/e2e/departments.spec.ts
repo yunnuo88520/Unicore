@@ -67,7 +67,7 @@ test('departments manage the tree, profile, child table and disabled access', as
   await expect(rootDetail.getByText('顶级部门', { exact: true })).toBeVisible();
   const childHeader = childPanel(page);
   await expect(childHeader.getByText('2 个直属下级', { exact: true })).toBeVisible();
-  const headerFilter = await childHeader.getByRole('searchbox', { name: '筛选部门名称 / 编码', exact: true }).boundingBox();
+  const headerFilter = await childHeader.getByRole('textbox', { name: '筛选部门名称 / 编码', exact: true }).boundingBox();
   const headerCreate = await childHeader.getByRole('button', { name: '新增下级部门', exact: true }).boundingBox();
   expect(headerFilter).not.toBeNull();
   expect(headerCreate).not.toBeNull();
@@ -91,18 +91,13 @@ test('departments manage the tree, profile, child table and disabled access', as
     const { x, width, y } = element.getBoundingClientRect();
     const label = (element as HTMLInputElement).labels?.[0]?.getBoundingClientRect();
     const hint = document.getElementById(`${element.id}-hint`)?.getBoundingClientRect();
-    return { x, y, width, gap: label ? y - label.bottom : null, hintX: hint?.x, hintGap: hint && hint.top - element.getBoundingClientRect().bottom };
+    return { x, width, gap: label ? y - label.bottom : null, hintX: hint?.x, hintGap: hint && hint.top - element.getBoundingClientRect().bottom };
   }));
   expect(controls).toHaveLength(6);
   expect(controls.filter(control => control.hintX !== undefined)).toHaveLength(3);
-  const paired = info.project.name !== 'mobile';
-  for (const [index, control] of controls.entries()) {
-    const half = paired && index > 0 && index < 5;
-    expect(control.width).toBeCloseTo(half ? (controls[0].width - 16) / 2 : controls[0].width, 0);
-    if (half && index % 2 === 0) {
-      expect(control.y).toBeCloseTo(controls[index - 1].y, 0);
-      expect(control.x).toBeCloseTo(controls[0].x + control.width + 16, 0);
-    } else expect(control.x).toBeCloseTo(controls[0].x, 0);
+  for (const control of controls) {
+    expect(control.x).toBeCloseTo(controls[0].x, 0);
+    expect(control.width).toBeCloseTo(controls[0].width, 0);
     expect(control.gap).toBe(controls[0].gap);
     if (control.hintX !== undefined) {
       expect(control.hintX).toBeCloseTo(control.x, 0);
@@ -110,17 +105,6 @@ test('departments manage the tree, profile, child table and disabled access', as
     }
   }
   await evidence(page, info, '部门表单', false);
-  if (paired) {
-    const details = createDialog.getByRole('button', { name: '查看详情', exact: true }).first();
-    const before = await createDialog.getByLabel('备注描述').boundingBox();
-    await details.focus();
-    await details.press('Enter');
-    const popover = page.locator('[data-radix-popper-content-wrapper]');
-    await expect(popover).toContainText('同级不可重复');
-    expect(await createDialog.getByLabel('备注描述').boundingBox()).toEqual(before);
-    await page.keyboard.press('Escape');
-    await expect(details).toBeFocused();
-  }
   await createDialog.getByLabel('部门名称', { exact: true }).fill('固件工程部');
   await createDialog.getByLabel('部门编码', { exact: true }).fill('rd-fw');
   await createDialog.getByRole('combobox', { name: '负责人', exact: true }).fill('firmware.lead');
@@ -131,7 +115,7 @@ test('departments manage the tree, profile, child table and disabled access', as
   await expect(childPanel(page).getByRole('row').filter({ hasText: '固件工程部' })).toBeVisible();
 
   // The direct-child filter narrows rows without changing the profile.
-  const filter = childPanel(page).getByRole('searchbox', { name: '筛选部门名称 / 编码', exact: true });
+  const filter = childPanel(page).getByRole('textbox', { name: '筛选部门名称 / 编码', exact: true });
   await filter.fill('固件');
   await expect(childPanel(page).getByRole('row').filter({ hasText: 'BMC 开发部' })).toHaveCount(0);
   await expect(childPanel(page).getByRole('row').filter({ hasText: '固件工程部' })).toBeVisible();
@@ -193,7 +177,6 @@ test('departments manage the tree, profile, child table and disabled access', as
   await expect(picker).toBeFocused();
   await expect(picker).toContainText('固件工程部');
   await userDialog.getByRole('button', { name: '取消', exact: true }).click();
-  await page.getByRole('alertdialog').getByRole('button', { name: '放弃修改' }).click();
   await page.goto(`${instance.url}/admin/departments`);
   await tree.getByRole('button', { name: '研发中心', exact: true }).click();
 

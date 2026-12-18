@@ -7,7 +7,7 @@ import type { AppClient, FileEntry, NoteEntry, NoteQuery } from '@unicore/sdk';
 import { currentLocale, t, useLocale } from '../../i18n';
 import { FileUploadDialog } from '../../file-upload-dialog';
 import { canAction } from '../../permissions';
-import { fieldErrorText, FormDrawerCancel, Badge, Button, Card, CardContent, EmptyState, FormDrawer, Input, Modal, Skeleton, SimpleSelect, Textarea, useMessage, selectOptions } from '@unicore/ui';
+import { Badge, Button, Card, CardContent, EmptyState, FormDrawer, Input, Modal, Skeleton, SimpleSelect, Textarea, useMessage, selectOptions } from '@unicore/ui';
 import { AppControllerField, AppField, AppForm, AppFormBody, AppFormFooter, useAppForm } from '@unicore/form';
 import { SearchField } from '@unicore/ui/controls';
 import type { PageProps } from '../../router';
@@ -186,7 +186,7 @@ function NoteEditor({ client, metadata, note, onClose, onSaved }: {
           <span className="min-w-0 flex-1 truncate text-sm">{file.original_name}</span>
           <Button variant="secondary" disabled={value.attachment_ids.length >= 5 || save.isPending} aria-label={t('继续上传 {{name}}', { name: file.original_name })} onClick={() => setUploading(file)}>{t('继续上传')}</Button>
         </div>)}
-        {files.isError && <p role="alert" className={fieldErrorText}>{t(files.error.message)}</p>}
+        {files.isError && <p role="alert" className="text-xs text-danger">{t(files.error.message)}</p>}
         {value.attachment_ids.map((id, index) => <div key={id} className="flex items-center gap-2 rounded-md bg-surface-alt px-2.5 py-1.5">
           <Paperclip size={14} className="shrink-0 text-muted" aria-hidden="true" />
           <span className="min-w-0 truncate text-sm text-ink">{mine.find(f => f.file_id === id)?.original_name ?? t('已选附件 {{v0}}', { v0: index + 1 })}</span>
@@ -195,7 +195,7 @@ function NoteEditor({ client, metadata, note, onClose, onSaved }: {
       </fieldset>}
       </AppFormBody>
       <AppFormFooter>
-        <FormDrawerCancel disabled={save.isPending} />
+        <Button variant="secondary" disabled={save.isPending} onClick={onClose}>{t('取消')}</Button>
         <Button type="submit" pending={save.isPending}>{save.isPending ? t('保存中…') : t('保存笔记')}</Button>
       </AppFormFooter>
     </AppForm>

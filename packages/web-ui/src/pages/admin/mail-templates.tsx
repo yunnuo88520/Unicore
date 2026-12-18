@@ -7,8 +7,8 @@ import { Controller, useWatch } from 'react-hook-form';
 import { Braces, Eye, MailCheck, RotateCcw, Save, Send } from 'lucide-react';
 import type { MailTemplate, MailTemplateInput, MailTemplateTestInput, WebClient } from '@unicore/sdk';
 import { defineMessages, t, useI18n } from '../../i18n';
-import { AppForm, FieldFeedback, useAppForm } from '@unicore/form';
-import { fieldErrorText, Alert, Badge, Button, Card, CardContent, Input, Label, Modal, Tabs, useMessage } from '@unicore/ui';
+import { AppForm, useAppForm } from '@unicore/form';
+import { Alert, Badge, Button, Card, CardContent, Input, Label, Modal, Tabs, useMessage } from '@unicore/ui';
 import { RichTextEditor, type RichTextHandle } from '@unicore/ui/editor';
 import { FormPageShell } from '../../components/page-shells';
 import { routes } from '../../routes';
@@ -81,7 +81,7 @@ function MailTemplatePanel({ web, title, description }: { web: WebClient; title:
   return <FormPageShell title={title} description={description} icon={<MailCheck size={20} aria-hidden="true" />} width="wide">
     <Card variant="outlined" className="overflow-hidden border-line-strong shadow-card">
     <CardContent className="flex flex-col gap-4">
-      <div className="flex items-center gap-2 rounded-lg border border-primary-line/50 bg-primary-soft/60 px-3 py-2 text-sm text-ink">
+      <div className="flex items-center gap-2 rounded-lg border border-primary-line/50 bg-primary-soft/60 px-3 py-2 text-xs text-ink">
         <MailCheck size={16} className="text-accent" aria-hidden="true" />
         <p>{t('品牌页眉与页脚统一保留，以下内容用于实际发送。')}</p>
       </div>
@@ -100,7 +100,7 @@ function MailTemplatePanel({ web, title, description }: { web: WebClient; title:
   </Card>
   {preview && <Modal title={t('邮件预览')} onClose={() => setPreview(null)}>
       <div className="flex flex-col gap-3">
-        <p className="text-sm text-muted">{t('预览当前草稿；未保存的内容不会影响实际业务邮件。')}</p>
+        <p className="text-xs text-muted">{t('预览当前草稿；未保存的内容不会影响实际业务邮件。')}</p>
         <iframe title={t('邮件预览内容')} sandbox="" className="h-80 w-full rounded-lg border border-line bg-surface"
           srcDoc={`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">${preview.html}`} />
       </div>
@@ -111,7 +111,7 @@ function MailTemplatePanel({ web, title, description }: { web: WebClient; title:
         const template = drafts[testing.purpose] ?? testing;
         test.mutate({ template, recipient });
       }}>
-        <p className="text-sm leading-relaxed text-muted">{t('将当前草稿发送到指定邮箱，不会保存或修改账号流程。')}</p>
+        <p className="text-xs leading-relaxed text-muted">{t('将当前草稿发送到指定邮箱，不会保存或修改账号流程。')}</p>
         <div className="flex flex-col gap-1.5">
 
           <Input label={t('测试收件邮箱')} type="email" required maxLength={254} value={recipient} disabled={test.isPending} onChange={event => setRecipient(event.target.value)} />
@@ -226,11 +226,11 @@ function MailTemplateForm({ draft, selected, pending, savePending, saveError, re
               onFocus={() => { target.current = 'subject'; }}
               onBlur={field.onBlur}
               onChange={event => field.onChange(event)} />
-            <FieldFeedback id="template-subject" message={fieldState.error?.message} />
+            {fieldState.error && <p id="template-subject-error" role="alert" className="text-xs text-danger">{t(fieldState.error.message)}</p>}
           </div>
         )} />
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <span className="flex items-center gap-1.5 text-sm text-muted"><Braces size={14} aria-hidden="true" />{t('插入变量')}</span>
+          <span className="flex items-center gap-1.5 text-xs text-muted"><Braces size={14} aria-hidden="true" />{t('插入变量')}</span>
           <div className="template-variables flex flex-wrap gap-1.5">
             {selected?.variables.map(variable => (
               <Button variant="secondary" size="sm" key={variable.key} disabled={busy} title={`{{${variable.key}}} · ${variable.sample}`}
@@ -254,7 +254,7 @@ function MailTemplateForm({ draft, selected, pending, savePending, saveError, re
             </div>
           )} />
         </div>
-        <p className="text-sm leading-relaxed text-muted">
+        <p className="text-xs leading-relaxed text-muted">
           {CODE_PURPOSES.includes(draft.purpose) ? t('验证码模板必须保留 {{code}}，测试与预览使用固定示例码。') : t('变量仅来自当前场景，邮件内容不会执行脚本或加载外部图片。')}
         </p>
       </div>
@@ -266,7 +266,7 @@ function MailTemplateForm({ draft, selected, pending, savePending, saveError, re
             <RotateCcw size={13} aria-hidden="true" />{rendering ? t('正在渲染…') : t('刷新预览')}
           </Button>
         </div>
-        {renderError && <p role="alert" className={fieldErrorText}>{t('预览生成失败，请点击刷新重试。')}</p>}
+        {renderError && <p role="alert" className="text-xs text-danger">{t('预览生成失败，请点击刷新重试。')}</p>}
         <iframe title={t('实时预览内容')} sandbox="" className="min-h-[360px] w-full flex-1 rounded-lg border border-line bg-surface"
           srcDoc={live ? `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">${live.html}` : undefined} />
         <small className="text-2xs text-muted">{t('品牌页眉页脚与真实邮件一致；输入停顿后自动刷新，也可手动刷新。')}</small>

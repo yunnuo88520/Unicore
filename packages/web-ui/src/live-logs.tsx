@@ -5,7 +5,7 @@ import { ArrowDown, Eraser, Terminal } from 'lucide-react';
 import type { WebClient } from '@unicore/sdk';
 import { productName } from './product.gen';
 import { t, useI18n } from './i18n';
-import { Label, Button, Dialog, DialogContent, DialogHeader, DialogTitle, SimpleSelect, Switch } from '@unicore/ui';
+import { Button, Dialog, DialogContent, DialogHeader, DialogTitle, SimpleSelect, Switch } from '@unicore/ui';
 
 const MAX_LINES = 2000;
 const PAGE_SIZE = 200;
@@ -212,10 +212,10 @@ function LiveLogsDialog({ web, onClose }: { web: WebClient; onClose: () => void 
       <div className="flex flex-wrap items-center gap-3 border-b border-line pb-3">
         <SimpleSelect label={t('级别')} className="h-8 w-36" value={level} onChange={setLevel}
           options={[{ value: '', label: t('全部级别') }, { value: 'DEBUG', label: 'DEBUG' }, { value: 'INFO', label: 'INFO' }, { value: 'WARN', label: 'WARN' }, { value: 'ERROR', label: 'ERROR' }]} />
-        <Label className="flex items-center gap-2 text-muted">
+        <label className="flex items-center gap-2 text-xs text-muted">
           <Switch checked={paused} onChange={setPaused} />
           {t('暂停滚动')}
-        </Label>
+        </label>
         <Button variant="ghost" size="sm" onClick={() => { setLines([]); setPending(0); setOlder(0); applied.current = 0; }}><Eraser size={14} />{t('清屏')}</Button>
         <span className="ms-auto text-2xs text-muted tabular-nums">{t('显示 {{count}} 行 · 缓冲 {{total}} 行', { count: shown.length, total: lines.length })}</span>
       </div>

@@ -9,8 +9,9 @@ import { Bold, Italic, List, ListOrdered, Link as LinkIcon, Code2, Undo2, Redo2 
 import { defineMessages, useI18n, t } from './i18n';
 import { cn } from './cn';
 import { Button } from './button';
-import { fieldGroupFrame, Input, Textarea } from './input';
+import { Textarea } from './input';
 import { Modal } from './dialog';
+import { Input } from './input';
 
 export type RichTextHandle = { insert: (value: string) => void };
 export type RichTextOptions = { siteTemplate?: boolean };
@@ -100,7 +101,7 @@ export const RichTextEditor = forwardRef<RichTextHandle, { value: string; onChan
     [Redo2, tools.redo, () => editor.chain().focus().redo().run(), () => !editor.can().redo()],
   ] : [];
 
-  return <div className={cn(fieldGroupFrame, 'overflow-hidden rounded-xl', className)}>
+  return <div className={cn('overflow-hidden rounded-xl border border-transparent bg-field transition-colors hover:border-line-strong focus-within:border-focus focus-within:ring-2 focus-within:ring-focus', className)}>
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-line bg-surface-alt px-2 py-1.5">
       <div className="flex min-w-0 flex-wrap items-center gap-0.5">
         {toolButtons.map(([Icon, active, command, title]) => (
@@ -124,7 +125,7 @@ export const RichTextEditor = forwardRef<RichTextHandle, { value: string; onChan
       </Button>
     </div>
     {raw
-      ? <Textarea ref={source} aria-label={sourceLabel ?? t('内容源代码')} value={value} maxLength={maxLength} disabled={disabled} onChange={event => onChange(event.target.value)} className="min-h-40 rounded-none border-0 font-mono focus-visible:ring-0" />
+      ? <Textarea ref={source} aria-label={sourceLabel ?? t('内容源代码')} value={value} maxLength={maxLength} disabled={disabled} onChange={event => onChange(event.target.value)} className="min-h-40 rounded-none border-0 font-mono text-sm focus-visible:ring-0" />
       : <EditorContent editor={editor} className="rich-editor-surface rich-surface [&_.tiptap]:px-3 [&_.tiptap]:py-2" />}
     {link && <Modal title={t('插入链接')} onClose={() => setLink(false)}>
       <form className="flex flex-col gap-3" onSubmit={event => { event.preventDefault(); const data = new FormData(event.currentTarget); const address = String(data.get('url') ?? ''); if (!pattern.test(address)) return; insertLink(address); setLink(false); setURL(address); }}>

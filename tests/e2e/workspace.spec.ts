@@ -6,7 +6,7 @@ test('workspace navigation, themes and responsive layout', async ({ page, instan
   await page.goto(instance.url);
   await expect(page.getByRole('button', { name: '账号菜单', exact: true })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: '工作台概览' })).toBeVisible();
-  for (const path of ['/lab', '/files', '/users', '/site', '/storage', '/mail', '/monitor-services', '/login', '/home']) {
+  for (const path of ['/lab', '/files', '/users', '/site', '/storage', '/mail', '/monitor', '/monitor-services', '/monitor-resources', '/monitor-events', '/login', '/home']) {
     await page.goto(`${instance.url}${path}`);
     await expect(page.getByRole('heading', { name: '页面不存在', exact: true })).toBeVisible();
     await expect(page.getByText(/管理员|平台|权限/)).toHaveCount(0);

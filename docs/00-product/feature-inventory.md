@@ -68,7 +68,7 @@
 | 定时任务管理 | 已实现（内置任务 + 白名单执行器） | 不装配（web 仅 localCron 日志保留¹；desktop 无²） | 不装配 | unicore_scheduled_jobs | `internal/scheduler/scheduler.go`、`cmd/server/main.go` |
 | 系统更新 | 条件支持：编译期 updater；管理端（updates:read/apply），配置来源后每 6 小时检查；tar 可更新、Docker 仅检查 | 条件支持：同一编译开关与后台检查；web `/updates` 仅 loopback¹；desktop 原生更新²；关闭时两载体只保留版本号 | 不装配 | 更新缓存（含检查尝试时间）+ 任务状态；日志展开与语言选择不持久化 | `packages/web-ui/src/pages/edition.tsx`、`internal/updates/service.go`、`internal/adapter/http/updates.go`、[更新指南](../product/updates.md) |
 | 审计日志 | 已实现（写入 + 元数据 + 查询/导出/流式跟踪） | 受限：仅写 core 审计表，无查询面（D17 已裁决为设计现状） | 不装配 | unicore_audit_logs(+metadata) | `internal/adapter/storage/sqlstore/audit.go`、`internal/adapter/http/logs.go` |
-| 管理工作台概览 | 已实现：super_admin 全站账号/新增/事件/安全关注，7/30/90 日柱线趋势，Top 5 和安全关注可筛选明细，按操作/账号名搜索和筛选分页明细，操作人使用可读名称，时间左对齐；受限管理员仅已授权入口 | 不装配 | 不适用 | 现有账号与审计表只读聚合，无新增持久化 | `internal/adapter/http/dashboard.go`、`internal/adapter/storage/platformsql/dashboard.go` |
+| 管理工作台概览 | 已实现：super_admin 全站账号/新增/事件/安全关注，7/30/90 日范围，安全关注可筛选明细，第二排应用 API 小时请求趋势与程序状态卡（含机器架构）、明细右侧主机资源卡（三项使用率圆环及网络、磁盘 I/O），两排对齐，按操作/账号名搜索和筛选分页明细，操作人使用可读名称，时间左对齐；受限管理员仅已授权入口 | 不装配 | 不适用 | 现有账号与审计表只读聚合，请求计数按小时保存在实例内存 | `internal/adapter/http/dashboard.go`、`internal/adapter/storage/platformsql/dashboard.go`、`internal/observability/request_hours.go` |
 | 角色高级 API 目录（无独立页面） | 已实现（roles:read；授权需超管） | 不装配 | 不适用 | 契约派生 | `internal/platform/operations.go` |
 | Prometheus 指标 | 条件支持（--monitor-listen） | 条件支持（web 载体 --monitor-listen，仅 loopback；GUI 无指标面）¹ | 不适用 | 内存 | `internal/observability/metrics.go`、`internal/config/config.go` |
 | 日志保留策略 | 已实现（logging.retention_days 设置） | 受限：启动时限值¹；desktop 固定保留² | 不适用 | 日志文件 | `internal/settings/logging.go`、`cmd/server/main.go` |
@@ -94,7 +94,7 @@
 | 健康检查 | 已实现 | 已实现¹ | 不适用 | 无 | `internal/adapter/http/policy.go` |
 | Notes 业务模块 | 「我的笔记」只列本人；「笔记管理」按标题、作者及状态即时筛选，列显隐使用设备偏好，列表不返回正文或附件；按权限和数据范围预览正文、编辑标题和正文、修改状态、软删除；写入留审计；管理入口仅在管理员工作台业务区；用户工作区只呈现「我的笔记」；FEATURE_NOTES 可裁剪；应用模板由 clean `framework-template` 导出，不含 Notes（框架源码保留 demo） | 已实现（local scope）；两载体同开关¹²，不提供管理页 | 不装配（模块特性关闭） | unicore_example_notes（复用，无迁移） | `internal/modules/notes/`、[业务样板](../03-runbooks/business-example.md)、[ADR-0055](../adr/ADR-0055-clean-application-template-baseline.md) |
 | Notes demo 概览（可裁剪示例） | Notes 能力与显式授权下只统计本人，含本期 KPI、继续工作卡片、快捷筛选、最近 5 篇更新及明细；不扩大部门范围 | 已实现，local scope；Web 与 Wails 等效，随 Notes 一并裁剪 | 不适用 | 现有笔记表只读聚合，无迁移 | `internal/modules/notes/storage/notessql/overview.go`、`packages/web-ui/src/modules/notes/overview.tsx` |
-| 工作台概览外壳与扩展 | 已实现：双工作台支持 DashboardWidgetRegistry 主区与末尾组件，用户端展示最新公告，复用通知中心详情及回执 | 已实现，两载体共享本地工作台与主区、末尾扩展；Notes 裁剪后仍保留外壳、可用入口及应用组件 | 不适用 | 无新增持久化 | `packages/web-ui/src/pages/overview.tsx`、`packages/web-ui/src/components/overview/shared.tsx`、`packages/web-ui/src/registry.tsx` |
+| 工作台概览外壳与扩展 | 已实现：双工作台支持 DashboardWidgetRegistry 主区与末尾组件，用户端展示最新公告，复用通知中心详情及回执 | 已实现，两载体共享本地工作台与主区、末尾扩展；有业务内容时采用资源趋势、程序状态、主机资源三卡布局，窄屏堆叠，无业务时聚合双卡居中，独立于 Notes，可在装配时整体省略 | 不适用 | 无新增持久化 | `packages/web-ui/src/pages/overview.tsx`、`packages/web-ui/src/components/overview/shared.tsx`、`packages/web-ui/src/components/overview/standalone-status.tsx`、`packages/web-ui/src/registry.tsx` |
 | 可注册业务控制台 | Platform 派生应用可注册独立入口、布局、导航和页面准入；`ConsoleShellProps.workspaces` 与 `WorkspaceSwitcher` 提供会话权限过滤后的 user/admin/custom 工作台切换目标；复用统一会话与既有 API 权限 | 不装配 | 不装配 | 代码注册，无新持久化 | `packages/web-ui/src/console-registry.tsx`、`packages/web-ui/src/workspace-switcher.tsx` |
 
 ### 共享设计系统（UI 基础能力，非新增业务）
@@ -123,17 +123,17 @@ Platform 两工作台与 Standalone 两载体共用紧凑页头（单一页面�
 
 | 功能单元 | Platform | Standalone | CLI | 持久化 | 证据 |
 | --- | --- | --- | --- | --- | --- |
-| 运行概览（状态/版本/时长/核心健康/最近失败） | 已实现（super_admin，「运行监控」目录；刷新状态与操作共用紧凑工具栏） | 已实现（两载体等效单页「概览」Tab） | 不适用 | 无（拉取式快照） | `internal/monitor/`、`internal/adapter/http/monitor.go` |
-| 服务健康（HTTP/数据库/存储/后台任务） | 已实现（HTTP/DB 全量；存储卡、任务卡按装配呈现；任务管理仍在定时任务页） | 已实现（HTTP/DB；Web 显示 HTTP，桌面隐藏 HTTP；两载体均隐藏平台存储与任务卡，本地业务附件服务不启用存储位置管理监控） | 不适用 | 无 | 同上 + `internal/observability/metrics.go` |
-| 资源监控（进程/Go Runtime） | 已实现（Prometheus Go/Process collectors 同源；图表卡片） | 已实现（desktop 经 stdlib 等效；RSS/CPU 桌面不适用） | 不适用 | 无 | `internal/observability/metrics.go`、`monitor.StdlibRuntime` |
-| 运行事件流（环形缓冲 + 事件页；任务事件由调度器源头投递） | 已实现（super_admin「运行事件」页，容量 200 仅内存） | 已实现（单机「运行事件」Tab 等效） | 不适用 | 无（重启即清） | `internal/monitor/events.go`、`GET /api/v1/admin/monitor/events` |
-| 服务健康完整化（连接池上限/等待耗时、存储逐位置手动探活、失败任务运行记录关联） | 已实现 | 已实现（平台存储管理/任务卡完全隐藏） | 不适用 | 无 | `internal/monitor/monitor.go`（`ProbeStorage`）、`internal/adapter/http/monitor.go`（存储探活 handler） |
+| 运行概览（状态/版本/时长/核心健康/最近失败） | 已实现（super_admin，工作台资源行右侧状态卡含单行运行时长、机器架构及八项指标，设独立「运行监控」目录；详细页刷新状态与操作共用紧凑工具栏） | 已实现（`@unicore/web-ui/widgets/standalone` 公开组合、主机资源卡和程序状态卡，显示健康、单行运行时长、机器架构及八项指标，已启用的分区在快照不可用时保留卡位） | 不适用 | 无（拉取式快照） | `internal/monitor/`、`internal/adapter/http/monitor.go` |
+| 服务健康（HTTP/数据库/存储/后台任务） | 已实现（HTTP/DB 全量；存储卡、任务卡按装配呈现；任务管理仍在定时任务页） | 仅保留快照能力，不提供服务健康页 | 不适用 | 无 | 同上 + `internal/observability/metrics.go` |
+| 资源监控（进程/Go Runtime） | 已实现（Prometheus Go/Process collectors 同源；图表卡片） | 保留采样，不提供进程图表 | 不适用 | 无 | `internal/observability/metrics.go`、`monitor.StdlibRuntime` |
+| 运行事件流（环形缓冲 + 事件页；任务事件由调度器源头投递） | 已实现（super_admin「运行事件」页，容量 200 仅内存） | 已实现（保留内存缓冲，不提供事件页） | 不适用 | 无（重启即清） | `internal/monitor/events.go`、`GET /api/v1/admin/monitor/events` |
+| 服务健康完整化（连接池上限/等待耗时、存储逐位置手动探活、失败任务运行记录关联） | 已实现 | 无详情页及平台探活入口 | 不适用 | 无 | `internal/monitor/monitor.go`（`ProbeStorage`）、`internal/adapter/http/monitor.go`（存储探活 handler） |
 
-| 宿主机硬件视图（身份/CPU 逐核/内存/Swap/磁盘/负载/网络累计+服务端速率/温度/cgroup 限额，图表卡片 + 会话趋势） | 已实现（gopsutil 只读采样，D20 追记上提 P0；P1 补深度指标） | 已实现（两载体等效） | 不适用 | 无（拉取式，不落库） | `internal/monitor/host.go`、`packages/web-ui/src/widgets/monitor-charts.tsx` |
+| 宿主机硬件视图（身份/CPU 逐核/内存/Swap/磁盘/负载/网络累计+服务端速率/温度/cgroup 限额，图表卡片 + 会话趋势） | 已实现（gopsutil 只读采样，D20 追记上提 P0；P1 补深度指标） | 默认摘要显示 CPU、逻辑核心、内存及数据盘；另可单独选用 CPU、内存、数据盘、网络和机器信息卡 | 不适用 | 无（拉取式，不落库） | `internal/monitor/host.go`、`packages/web-ui/src/widgets/monitor-charts.tsx`、`packages/web-ui/src/components/overview/standalone-status.tsx` |
 | 告警（规则/检测/事件） | 已实现（T4 方案二：superAdmin 规则端点 + 后台检测 + notifycontent 通知，见 [设计 §9.3](design-runtime-monitor.md)） | 已实现（T4 方案二：内置默认规则本地告警，写入运行事件，不发外部通知；Web/GUI 等效） | 不适用（CLI 不装配） | 告警事件=运行事件缓冲（进程内，200 条）；Platform 规则=Settings 基建（`alerts.rules` 内部键）；Standalone 规则=内置常量 | `internal/monitor/alert.go`、`GET/PUT /api/v1/admin/monitor/alert-rules` |
-| 本地只读快照接口 | —（走超管接口） | 已实现（`GET /monitor`，access local + loopback（Host 与对端本机回环），只读脱敏，D19 随 D3 修订） | 不装配 | 无 | `packages/contracts/openapi.json`（monitorSnapshot） |
+| 本地只读快照接口 | —（走超管接口） | 已实现（`GET /api/v1/monitor`，access local + loopback（Host 与对端本机回环），只读脱敏，D19 随 D3 修订） | 不装配 | 无 | `packages/contracts/openapi.json`（monitorSnapshot） |
 
-监控界面在 Platform 四页与 Standalone 两载体的对应标签页共享细边框面板、可读指标和响应式分组。运行事件对接口最近返回的窗口提供搜索、类型/级别筛选、分页与完整详情；暂停和手动刷新同时作用于快照及事件。Platform 告警规则采用分组字段与上置标签，数据库/任务规则不显示不适用的百分比阈值，读取失败可重试、保存失败保留草稿。无新契约或持久化。
+完整监控界面仅在 Platform 管理端装配。运行事件对接口最近返回的窗口提供搜索、类型/级别筛选、分页与完整详情；暂停和手动刷新同时作用于快照及事件。Platform 告警规则采用分组字段与上置标签，数据库/任务规则不显示不适用的百分比阈值，读取失败可重试、保存失败保留草稿。无新契约或持久化。
 
 ## J. 平台集成（Platform 专属）
 

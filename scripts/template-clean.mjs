@@ -361,7 +361,7 @@ function writeCleanDocs(root) {
     '',
     '1. 首次打开会进入 `/install`。读取 `data/bootstrap.token`，将一次性安装凭据填入向导。',
     '2. 选择 Platform 或 Standalone，再选择 SQLite 或已准备的数据库。Platform 需要创建管理员账号；Standalone 直接进入本地工作区。',
-    '3. 完成安装后打开工作台，确认框架入口、账号安全、文件存储、通知和运行监控可用。',
+    '3. 完成安装后打开工作台。平台检查账号安全、文件存储、通知和管理端运行监控；单机在本机访问时检查概览的主机资源与程序状态。',
     '4. 按 [应用开发](development.md) 把自己的业务模块接入 `internal/modules/<slug>`。',
     '',
     '安装会在 `data/` 保存数据库、配置、文件及密钥。保留完整目录，正常重启无需再次安装。一次性安装凭据用于保护向导，与数据库密码和数据加密密钥不同。',
@@ -402,6 +402,8 @@ function writeCleanDocs(root) {
     '## 工作台概览',
     '',
     '工作台外壳、KPI、趋势、面板与筛选规范由共享组件提供。应用通过 `DashboardWidgetRegistry` 注册唯一 id 的 widget，并传入对应的 `Workspace` 或 `AdminWorkspace`；widget 按形态、工作台和授权读取真实数据，服务端独立鉴权。没有数据来源时不显示虚构的零指标或占位统计。',
+    '单机主业务组件使用 `placement: "primary"`。有业务内容时默认显示资源趋势、含机器架构的程序状态及业务区右侧的主机资源三张定制卡，窄屏堆叠，无业务时聚合双卡居中，系统更新只保留在侧栏。用 `new DashboardWidgetRegistry({ standaloneStatus: false })` 省略默认组合，再从 `@unicore/web-ui/widgets/standalone` 引入 `StandaloneStatus`。已有卡片注册时设 `framed: false`，避免重复包框。',
+    '用 `<StandaloneStatus cards={["cpu", "memory", "disk", "network", "machine"]} />` 按需选用和排列指标，也可在子函数中把共享快照传给 `CpuUsageCard`、`MemoryUsageCard`、`DiskUsageCard`、`NetworkCard`、`MachineInfoCard`、`HostResourcesCard` 或 `AppStatusCard`。',
     '',
     'Platform 用户工作台只呈现本人可访问的入口；管理工作台只呈现已授权的治理页面。Standalone 工作台使用本地业务数据与同一套外观偏好。',
     '',
@@ -411,7 +413,7 @@ function writeCleanDocs(root) {
     '',
     '## 文件与监控',
     '',
-    '文件服务支持本地与对象存储、上传规则、授权下载、迁移和到期清理；业务保存 `file_id`，不保存磁盘路径或临时 URL。运行监控提供进程、Go Runtime、数据库、存储、任务和主机资源视图。',
+    '文件服务支持本地与对象存储、上传规则、授权下载、迁移和到期清理；业务保存 `file_id`，不保存磁盘路径或临时 URL。平台管理端运行监控提供进程、Go Runtime、数据库、存储、任务和主机资源视图。单机不设监控页或菜单。',
     '',
     '文件存储见 [文件与对象存储](storage.md)，通知配置见 [通知与邮件](notifications.md)，安全边界见 [安全加固](security.md)。',
   ]);
@@ -610,7 +612,7 @@ export function applyCleanTemplate(root) {
   edit(root, 'packages/web-ui/src/pages/admin/audit-labels.ts', text => text
     .replace("  'notes.created': '新增笔记', 'notes.updated': '更新笔记', 'notes.deleted': '删除笔记',\n", ''));
   edit(root, 'packages/web-ui/src/navigation.ts', text => text
-    .replace("    if (!platform && (id === 'note-management' || group === 'administration' || (group === 'monitor' && id !== 'monitor') || (group === 'system' && id !== 'edition'))) continue;", "    if (!platform && (group === 'administration' || (group === 'monitor' && id !== 'monitor') || (group === 'system' && id !== 'edition'))) continue;"));
+    .replace("id === 'note-management' || group === 'administration'", "group === 'administration'"));
   edit(root, 'packages/web-ui/src/pages/admin/role-editor.tsx', text => text
     .replace("'数据范围决定角色成员在笔记、文件等业务列表中能看到的数据。'", "'数据范围决定角色成员在业务数据、文件等列表中能看到的数据。'"));
   edit(root, 'packages/web-ui/src/pages/admin/departments.tsx', text => text

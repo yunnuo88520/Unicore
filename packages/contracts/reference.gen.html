@@ -7227,6 +7227,31 @@
     },
     &quot;p95_duration_ms&quot;: {
       &quot;type&quot;: &quot;integer&quot;
+    },
+    &quot;request_hours&quot;: {
+      &quot;type&quot;: &quot;array&quot;,
+      &quot;description&quot;: &quot;Platform-only application API requests grouped by UTC hour since process start. Unobserved hours are absent.&quot;,
+      &quot;maxItems&quot;: 48,
+      &quot;items&quot;: {
+        &quot;$ref&quot;: &quot;#/components/schemas/MonitorRequestHour&quot;
+      }
+    }
+  }
+}</pre></details><details id="schema-MonitorRequestHour"><summary>MonitorRequestHour</summary><pre>{
+  &quot;type&quot;: &quot;object&quot;,
+  &quot;additionalProperties&quot;: false,
+  &quot;required&quot;: [
+    &quot;hour&quot;,
+    &quot;count&quot;
+  ],
+  &quot;properties&quot;: {
+    &quot;hour&quot;: {
+      &quot;type&quot;: &quot;integer&quot;,
+      &quot;description&quot;: &quot;Unix seconds at the start of the UTC hour.&quot;
+    },
+    &quot;count&quot;: {
+      &quot;type&quot;: &quot;integer&quot;,
+      &quot;minimum&quot;: 0
     }
   }
 }</pre></details><details id="schema-MonitorDatabase"><summary>MonitorDatabase</summary><pre>{
@@ -7571,6 +7596,9 @@
     &quot;net_recv_per_sec&quot;: {
       &quot;type&quot;: &quot;number&quot;
     },
+    &quot;disk_io&quot;: {
+      &quot;$ref&quot;: &quot;#/components/schemas/MonitorDiskIO&quot;
+    },
     &quot;container&quot;: {
       &quot;$ref&quot;: &quot;#/components/schemas/MonitorContainerView&quot;
     },
@@ -7579,6 +7607,28 @@
       &quot;items&quot;: {
         &quot;$ref&quot;: &quot;#/components/schemas/MonitorSensor&quot;
       }
+    }
+  }
+}</pre></details><details id="schema-MonitorDiskIO"><summary>MonitorDiskIO</summary><pre>{
+  &quot;type&quot;: &quot;object&quot;,
+  &quot;description&quot;: &quot;Best-effort aggregate I/O for whole disks visible to the operating system. Rates are bytes per second between samples of the same devices.&quot;,
+  &quot;additionalProperties&quot;: false,
+  &quot;required&quot;: [
+    &quot;read_bytes&quot;,
+    &quot;written_bytes&quot;
+  ],
+  &quot;properties&quot;: {
+    &quot;read_bytes&quot;: {
+      &quot;type&quot;: &quot;integer&quot;
+    },
+    &quot;written_bytes&quot;: {
+      &quot;type&quot;: &quot;integer&quot;
+    },
+    &quot;read_per_sec&quot;: {
+      &quot;type&quot;: &quot;number&quot;
+    },
+    &quot;write_per_sec&quot;: {
+      &quot;type&quot;: &quot;number&quot;
     }
   }
 }</pre></details><details id="schema-MonitorDiskUsage"><summary>MonitorDiskUsage</summary><pre>{

@@ -33,8 +33,9 @@ it.skipIf(__FEATURE_NOTES__).each(['web-platform','web-standalone','desktop'])('
  const root=createRootRoute({component:()=>createElement(OverviewPage,props)});
  const router=createRouter({routeTree:root,history:createMemoryHistory({initialEntries:['/']})});
  render(createElement(RouterProvider,{router}));
- expect(await screen.findByRole('heading',{name:profile==='web-platform'?'我的工作台':'本地工作台'})).toBeVisible();
- expect(screen.getByText('Application work summary')).toBeVisible();
+ expect(await screen.findByText('Application work summary')).toBeVisible();
+ if(profile==='web-platform') expect(screen.getByRole('heading',{name:'我的工作台'})).toBeVisible();
+ else expect(screen.queryByRole('heading',{name:'本地工作台'})).toBeNull();
  expect(screen.queryByRole('region',{name:'笔记统计'})).toBeNull();
  expect(screen.queryByRole('heading',{name:'继续工作'})).toBeNull();
  expect(screen.queryByRole('region',{name:'笔记明细'})).toBeNull();

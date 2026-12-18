@@ -20,7 +20,7 @@ metadata:
 1. 阅读 PRD、架构、ADR-0002 和 docs/02-standards/frontend.md；页面放 packages/web-ui，shell 只创建 transport。页面归属先查 docs/00-product/product-forms.md（产品形态为 Platform / Standalone（web 与桌面两载体等效）/ CLI），呈现与访问规则见 docs/00-product/feature-presentation.md。
    路径/权限登记 routes.ts，在 router.tsx 的 createWorkspaceRouter 挂载 page 模块（TanStack Router 代码式路由树）；管理菜单/直达页按管理员域会话 + routes.ts 权限点判定（保留集操作另按 superAdmin 语义，见 ADR-0034/0036），普通用户无设置页面，通过右上角调整设备外观，不请求全局设置/品牌管理接口；未知路由由 NotFoundPage 明确展示，无权已登记页面为独立 403。新页面进入导航时同步默认区域定义与菜单节点，编辑器/侧栏/图标栏/移动抽屉消费同一导航模型，不添加 KeepAlive、CloseTab 等无运行效果的假开关。
 2. 通过 AppClient 请求，用 TanStack Query 管理服务端状态；新 DTO 先改 OpenAPI 并生成。沿用 SessionBoundary，不能另存用户令牌或绕过统一失效处理。表单复用公共 Form 的契约校验、字段错误和聚焦。
-3. 首页扩展走 DashboardWidgetRegistry，以唯一 id 注册真实数据卡片。
+3. 首页扩展走 DashboardWidgetRegistry，以唯一 id 注册真实业务数据，主内容放 `placement: 'primary'`。单机两载体由框架提供资源趋势、含机器架构的程序状态以及业务区右侧的主机资源三张定制卡，窄屏堆叠，无业务时聚合双卡居中，不重复实现，不在概览放系统更新入口。自定义布局用 `{ standaloneStatus: false }` 省略默认组合，从 `@unicore/web-ui/widgets/standalone` 复用组件；已有卡片以 `framed: false` 注册，见 `docs/product/development.md`。
 4. 实现 loading/empty/error/success 和适用的 permission-denied；表单有 label，图形有文字说明。
 5. 使用现有 CSS tokens，验证三态主题、375px、键盘和桌面复用。
 

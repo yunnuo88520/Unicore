@@ -21,6 +21,7 @@ type HTTPStats struct {
 	ErrorsTotal    int
 	AvgDurationMs  int
 	P95DurationMs  int
+	RequestHours   []contracts.MonitorRequestHour
 }
 
 // RuntimeStats carries the Go runtime and process view; RSS/CPU stay optional
@@ -89,6 +90,7 @@ type Service struct {
 	containerCpuOK  bool
 	netSent         uint64
 	netRecv         uint64
+	lastDiskIO      diskIOSample
 	probes          map[string]contracts.MonitorStorageLocation
 }
 
@@ -202,7 +204,7 @@ func (s *Service) Snapshot(ctx context.Context) contracts.MonitorSnapshot {
 		UptimeSeconds: int(time.Since(s.options.StartedAt).Seconds()),
 		Status:        "healthy",
 	}
-	snapshot.HttpService = s.httpView()
+	snapshot.HttpService = s.httpView(profile)
 	snapshot.Database = s.databaseView(ctx)
 	s.detectDatabaseEvent(snapshot.Database)
 	if snapshot.Database.Status == "unavailable" {
@@ -253,10 +255,7 @@ func (s *Service) runtimeView() contracts.MonitorRuntimeStats {
 	}
 	stats := s.options.Runtime()
 	view = contracts.MonitorRuntimeStats{Goroutines: stats.Goroutines, HeapAllocBytes: stats.HeapAlloc, HeapSysBytes: stats.HeapSys, GcCycles: stats.GcCycles}
-	if stats.PauseTotalMs > 0 {
-		pause := stats.PauseTotalMs
-		view.PauseTotalMs = &pause
-	}
+	view.PauseTotalMs = &stats.PauseTotalMs
 	if stats.RssBytes > 0 {
 		rss, cpu := stats.RssBytes, stats.CpuTimeMs
 		view.RssBytes = &rss
@@ -282,7 +281,6 @@ func (s *Service) hostView(ctx context.Context) contracts.MonitorHostStats {
 	// byte counters and timestamps fit int comfortably.
 	memTotal, memUsed, memAvailable := int(stats.MemTotalBytes), int(stats.MemUsedBytes), int(stats.MemAvailableBytes)
 	swapTotal, swapUsed := int(stats.SwapTotalBytes), int(stats.SwapUsedBytes)
-	netSent, netRecv := int(stats.NetSentBytes), int(stats.NetRecvBytes)
 	sampledAt := int(stats.SampledAt)
 	view = contracts.MonitorHostStats{Available: true, Hostname: &stats.Hostname, Os: &stats.Os, Platform: &stats.Platform,
 		PlatformVersion: &stats.PlatformVersion, KernelVersion: &stats.KernelVersion, KernelArch: &stats.KernelArch,
@@ -291,7 +289,7 @@ func (s *Service) hostView(ctx context.Context) contracts.MonitorHostStats {
 		CpuPercent: &stats.CpuPercent, CpuPerCore: &stats.CpuPerCore,
 		MemTotalBytes: &memTotal, MemUsedBytes: &memUsed, MemAvailableBytes: &memAvailable,
 		MemUsedPercent: &stats.MemUsedPercent, SwapTotalBytes: &swapTotal, SwapUsedBytes: &swapUsed,
-		NetSentBytes: &netSent, NetRecvBytes: &netRecv, SampledAt: &sampledAt}
+		SampledAt: &sampledAt}
 	if stats.HasLoad {
 		load1, load5, load15 := stats.Load1, stats.Load5, stats.Load15
 		view.Load1, view.Load5, view.Load15 = &load1, &load5, &load15
@@ -304,9 +302,14 @@ func (s *Service) hostView(ctx context.Context) contracts.MonitorHostStats {
 	view.Disks = &disks
 	// Server-side rates over the pull gap; the first pull answers without
 	// rates and the client keeps its own delta fallback for that case.
-	if sentPerSec, recvPerSec, ok := s.netRates(stats); ok {
-		view.NetSentPerSec, view.NetRecvPerSec = &sentPerSec, &recvPerSec
+	if stats.HasNetwork {
+		netSent, netRecv := int(stats.NetSentBytes), int(stats.NetRecvBytes)
+		view.NetSentBytes, view.NetRecvBytes = &netSent, &netRecv
+		if sentPerSec, recvPerSec, ok := s.netRates(stats); ok {
+			view.NetSentPerSec, view.NetRecvPerSec = &sentPerSec, &recvPerSec
+		}
 	}
+	view.DiskIo = s.diskIOView(stats.DiskIO)
 	if stats.Container.Detected {
 		container := contracts.MonitorContainerView{Detected: true}
 		if stats.Container.MemoryLimitSet {
@@ -380,7 +383,33 @@ func (s *Service) netRates(stats HostStats) (float64, float64, bool) {
 	return float64(stats.NetSentBytes-s.netSent) / seconds, float64(stats.NetRecvBytes-s.netRecv) / seconds, true
 }
 
-func (s *Service) httpView() contracts.MonitorHttpService {
+// Disk rates use adjacent samples of the same devices. A reset or changed
+// device set starts a fresh baseline. Concurrent pulls cannot rewind it.
+func (s *Service) diskIOView(sample diskIOSample) *contracts.MonitorDiskIO {
+	if sample.at.IsZero() {
+		return nil
+	}
+	view := &contracts.MonitorDiskIO{ReadBytes: int(sample.read), WrittenBytes: int(sample.written)}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	previous := s.lastDiskIO
+	if !sample.at.After(previous.at) {
+		return view
+	}
+	if previous.at.IsZero() || previous.devices != sample.devices || sample.read < previous.read || sample.written < previous.written {
+		s.lastDiskIO = sample
+		return view
+	}
+	seconds := sample.at.Sub(previous.at).Seconds()
+	if seconds >= 0.5 {
+		read, write := float64(sample.read-previous.read)/seconds, float64(sample.written-previous.written)/seconds
+		view.ReadPerSec, view.WritePerSec = &read, &write
+		s.lastDiskIO = sample
+	}
+	return view
+}
+
+func (s *Service) httpView(profile contracts.Profile) contracts.MonitorHttpService {
 	view := contracts.MonitorHttpService{Applicable: false}
 	if s.options.HTTP == nil {
 		return view
@@ -390,6 +419,9 @@ func (s *Service) httpView() contracts.MonitorHttpService {
 	avg, p95 := stats.AvgDurationMs, stats.P95DurationMs
 	view = contracts.MonitorHttpService{Applicable: true, ActiveRequests: &active, RequestsTotal: &total,
 		ErrorsTotal: &errors, AvgDurationMs: &avg, P95DurationMs: &p95}
+	if profile == "web-platform" && len(stats.RequestHours) > 0 {
+		view.RequestHours = &stats.RequestHours
+	}
 	return view
 }
 

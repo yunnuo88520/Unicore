@@ -1,10 +1,10 @@
 // Author: yunnuo <ymz@ebox.vip>
-// Description: Runtime monitor console: shared snapshot sections, the platform super-admin pages and the single local tabbed page, with live host hardware charts.
+// Description: Platform administrator runtime monitor console with live host hardware charts.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState, type ComponentProps, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Activity, AlertTriangle, ArrowRight, BellRing, CheckCircle2, Cpu, Database, HardDrive, MemoryStick, Network, Pause, Play, Radar, RefreshCw, Server, XCircle } from 'lucide-react';
-import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, ControlLabelProvider, Input, Modal, PageContainer, PageHeader, SimpleSelect, Skeleton, Switch, Tabs, Tooltip, useMessage } from '@unicore/ui';
+import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, ControlLabelProvider, Input, Modal, PageContainer, PageHeader, SimpleSelect, Skeleton, Switch, Tooltip, useMessage } from '@unicore/ui';
 import { cn } from '@unicore/ui/cn';
 import { currentLocale, defineMessages, t, useI18n, useLocale } from '../i18n';
 import { MeterBar, RingGauge, Sparkline, TrendArea, type TrendPoint, type TrendSeries } from '../widgets/monitor-charts';
@@ -13,29 +13,14 @@ import type { PageProps } from '../router';
 import { createColumnHelper, createPaginatedRowModel, rowPaginationFeature, tableFeatures, useTable, type PaginationState } from '@tanstack/react-table';
 import { DataTable, DataTablePagination, DataTableToolbar } from '../components/data-table';
 import { PageLoader, type PageSkeletonVariant } from '../components/page-loader';
+import { STATUS_LABELS, formatBytes, formatUptime } from '../runtime-format';
 
-const STATUS_LABELS = defineMessages({ healthy: '运行正常', degraded: '部分异常', unavailable: '不可用' });
 const STATUS_TONES: Record<string, string> = {
   healthy: 'bg-success-soft text-success',
   degraded: 'bg-warning-soft text-warning',
   unavailable: 'bg-danger-soft text-danger',
 };
 const STATUS_DOTS: Record<string, string> = { healthy: 'bg-success', degraded: 'bg-warning', unavailable: 'bg-danger' };
-
-/** One pull-based snapshot shared by every surface; refresh stays explicit and cheap. */
-export function useMonitorSnapshot(client: AppClient) {
-  return useQuery({
-    queryKey: ['monitor-snapshot'],
-    queryFn: () => {
-      if (!client.monitorSnapshot) throw new Error(t('此版本未提供运行监控'));
-      return client.monitorSnapshot();
-    },
-    enabled: !!client.monitorSnapshot,
-    staleTime: 5_000,
-    refetchInterval: 15_000,
-    retry: 1,
-  });
-}
 
 // The session series keeps the last ~15 minutes at a 5s cadence; it lives only
 // in this page view and is never persisted (see the section footnotes).
@@ -62,7 +47,6 @@ function pointFrom(snapshot: MonitorSnapshot): TrendPoint {
   if (snapshot.database.status === 'healthy') point.latency = snapshot.database.latency_ms;
   return point;
 }
-
 /** Pages poll every 5 seconds and accumulate a session-local trend series for the charts. */
 export function useMonitorHistory(client: AppClient) {
   const [paused, setPaused] = useState(false);
@@ -86,27 +70,6 @@ export function useMonitorHistory(client: AppClient) {
     setHistory(previous => [...previous.slice(-(HISTORY_LIMIT - 1)), pointFrom(snapshot)]);
   }, [snapshot]);
   return { query, history, paused, setPaused };
-}
-
-function formatUptime(seconds: number): string {
-  const days = Math.floor(seconds / 86400);
-  const hours = Math.floor((seconds % 86400) / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
-  if (days > 0) return `${days} ${t('天')} ${hours} ${t('小时')}`;
-  if (hours > 0) return `${hours} ${t('小时')} ${minutes} ${t('分钟')}`;
-  if (minutes > 0) return `${minutes} ${t('分钟')}`;
-  return `${seconds} ${t('秒')}`;
-}
-
-function formatBytes(value: number): string {
-  if (!Number.isFinite(value)) return '—';
-  const magnitude = Math.abs(value);
-  if (magnitude >= 1073741824) return `${(value / 1073741824).toFixed(1)} GB`;
-  if (magnitude >= 1048576) return `${(value / 1048576).toFixed(1)} MB`;
-  if (magnitude >= 1024) return `${(value / 1024).toFixed(1)} KB`;
-  // Sub-kilobyte rates need the decimal, or a 0.4 B/s axis tick reads "0 B".
-  if (magnitude < 10) return `${value.toFixed(1)} B`;
-  return `${Math.round(value)} B`;
 }
 
 function formatRate(value: number): string {
@@ -630,7 +593,7 @@ const eventColumns = eventHelper.columns([
 ]);
 
 /** Filters and pagination apply to the latest event window returned by the existing buffer API. */
-export function EventsSection({ client, local = false, paused = false }: { client: AppClient; local?: boolean; paused?: boolean }) {
+export function EventsSection({ client, paused = false }: { client: AppClient; paused?: boolean }) {
   const { t } = useI18n();
   const [search, setSearch] = useState('');
   const [type, setType] = useState('');
@@ -671,9 +634,9 @@ export function EventsSection({ client, local = false, paused = false }: { clien
     <details className="rounded-xl border border-line bg-surface px-4 py-3 text-sm text-muted">
       <summary className="cursor-pointer font-medium text-ink">{t('关于运行事件')}</summary>
       <ul className="mt-3 flex flex-col gap-2 leading-6">
-        <li>{local ? t('记录应用启动、数据库健康变化，以及本机告警的触发、恢复与归因变化。数据库健康变化仅在查看监控时检测。') : t('记录范围：实例启动生命周期、定时任务失败与恢复（调度器完成时直接投递）、对象存储探活失败（手动触发）、数据库健康翻转（仅在监控页面被查看期间检测）、告警触发/恢复/归因转移（后台检测引擎）。')}</li>
+        <li>{t('记录范围：实例启动生命周期、定时任务失败与恢复（调度器完成时直接投递）、对象存储探活失败（手动触发）、数据库健康翻转（仅在监控页面被查看期间检测）、告警触发/恢复/归因转移（后台检测引擎）。')}</li>
         <li>{t('列表筛选最近返回的 {{count}} 条事件；缓冲上限 {{capacity}} 条，应用重启后清空。', { count: events.length, capacity: query.data?.capacity ?? 0 })}</li>
-        <li>{local ? t('此处展示应用自身的运行事件，不保证覆盖所有异常。') : t('运行事件不等同于操作日志、系统通知或持久化审计，也不保证覆盖尚未接入事件源的所有异常。')}</li>
+        <li>{t('运行事件不等同于操作日志、系统通知或持久化审计，也不保证覆盖尚未接入事件源的所有异常。')}</li>
       </ul>
     </details>
     {detail && <Modal title={t('事件详情')} onClose={() => setDetail(null)}>
@@ -786,28 +749,4 @@ export function AdminMonitorResourcesPage({ client }: PageProps) {
 /** Platform super-admin events page: the fourth monitor directory entry. */
 export function AdminMonitorEventsPage({ client }: PageProps) {
   return <SectionShell client={client} title={t('运行事件')} description={t('应用实例自身产生的运行事件流：生命周期、服务健康变化与任务异常。')} loadingVariant="list">{(innerClient, _snapshot, _history, paused) => <EventsSection client={innerClient} paused={paused} />}</SectionShell>;
-}
-
-const LOCAL_TABS = defineMessages({ overview: '运行概览', services: '服务健康', resources: '资源监控', events: '运行事件' });
-
-/** Standalone and desktop collapse the monitor group into one tabbed console page. */
-export function MonitorPage({ client }: PageProps) {
-  useLocale();
-  const [tab, setTab] = useState('overview');
-  const { t } = useI18n();
-  return <SectionShell client={client} title={t('运行监控')} description={t('本机实例的运行状态、资源与服务健康。')}>
-    {(innerClient, snapshot, history, paused) => <div className="flex flex-col gap-4">
-      <Tabs id="local-monitor" label={t('运行监控分区')} value={tab} onChange={setTab}
-        items={Object.entries(LOCAL_TABS).map(([id, label]) => ({ id, label: t(label) }))} />
-      <div role="tabpanel" id={`local-monitor-panel-${tab}`} aria-labelledby={`local-monitor-tab-${tab}`} tabIndex={0}>
-      {tab === 'overview'
-        ? <OverviewSection client={innerClient} snapshot={snapshot} history={history} />
-        : tab === 'services'
-          ? <ServicesSection client={innerClient} snapshot={snapshot} history={history} paused={paused} />
-          : tab === 'resources'
-            ? <ResourcesSection client={innerClient} snapshot={snapshot} history={history} paused={paused} />
-            : <EventsSection client={innerClient} local paused={paused} />}
-      </div>
-    </div>}
-  </SectionShell>;
 }

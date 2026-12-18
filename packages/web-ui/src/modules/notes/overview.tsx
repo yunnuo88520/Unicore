@@ -11,6 +11,7 @@ import { useI18n } from '../../i18n';
 import { canAction } from '../../permissions';
 import type { PageProps } from '../../router';
 import { DataTable, DataTablePagination, DataTableToolbar } from '../../components/data-table';
+import { RuntimeOverview } from '../../components/overview/standalone-status';
 import { Metric, OverviewError, OverviewHeader, OverviewLoading, OverviewMetricsLoading, Panel, SnapshotBadge, timeText } from '../../components/overview/shared';
 
 const features = tableFeatures({});
@@ -51,7 +52,8 @@ function ContinueNoteCard({ note, canOpen, wide }: { note: NoteOverview['recent'
   return canOpen ? <Link to="/notes" search={{ search: note.title, create: '' }} className={className}>{content}</Link> : <article className={className}>{content}</article>;
 }
 
-export function NotesOverview({ client, metadata }: PageProps) {
+export function NotesOverview(props: PageProps & { showRuntime?: boolean }) {
+  const { client, metadata, showRuntime } = props;
   const { t } = useI18n();
   const api = client.notes!;
   const local = metadata.profile !== 'web-platform';
@@ -69,23 +71,13 @@ export function NotesOverview({ client, metadata }: PageProps) {
     setQuery(current => ({ ...current, search: '', status, page: 1 }));
     requestAnimationFrame(() => revealDetails(details.current));
   };
-  return <>
-    <OverviewHeader section={t('我的笔记')} days={days} onDays={setDays} generatedAt={summary.isPlaceholderData ? undefined : data?.generated_at} busy={summary.isFetching} onRefresh={() => void cache.invalidateQueries({ queryKey: ['notes'] })} />
-    {summary.isPending ? <OverviewLoading variant="personal" /> : summary.isError ? <OverviewError busy={summary.isFetching} retry={() => void summary.refetch()} /> : data && <>
-      {summary.isPlaceholderData ? <div role="status" aria-label={t('正在加载概览')}><OverviewMetricsLoading /></div> : <section aria-label={t('笔记统计')} className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-        <Metric icon={NotebookText} label={t('全部笔记')} value={data.total} detail={t('已完成 {{count}} 篇', { count: data.done })} status={<SnapshotBadge />} />
-        <Metric icon={Circle} label={t('进行中笔记')} value={data.open} detail={t('等待继续整理的内容')} status={<SnapshotBadge />} />
-        <Metric icon={FilePlus2} label={t('本期新增')} value={data.created} previous={data.previous_created} />
-        <Metric icon={PencilLine} label={t('本期编辑')} value={data.updated} previous={data.previous_updated} />
-      </section>}
-      <p className="-mt-2 text-xs leading-relaxed text-muted">{t('本期编辑按最近编辑日期去重统计笔记数，不代表编辑次数。')}</p>
-      <div className="grid min-w-0 items-start gap-4 lg:grid-cols-12">
-        <Panel title={t('继续工作')} hint={t('最近更新的进行中笔记，不受统计范围限制。')} className="lg:col-span-8"
+  const continuation = data && !summary.isError && <div className="grid min-w-0 items-start gap-4 @min-[40rem]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <Panel title={t('继续工作')} hint={t('最近更新的进行中笔记，不受统计范围限制。')}
           action={canList && <Button variant="ghost" size="sm" onClick={() => filterDetails('open')} aria-controls="personal-note-details">{t('查看全部')}<ArrowRight size={14} aria-hidden="true" /></Button>}>
           {data.recent.length ? <div className="grid gap-3 p-5 sm:grid-cols-2">{data.recent.slice(0, 4).map(note => <ContinueNoteCard key={note.id} note={note} canOpen={canList} wide={data.recent.length === 1} />)}</div> : <EmptyState icon={NotebookPen} title={t('暂时没有进行中的笔记')} description={data.total ? t('当前笔记均已完成，可以查看已完成内容或开始一篇新笔记。') : t('新建一篇笔记，让下一件事有个开始。')}
             action={data.total && canList ? <Button variant="secondary" onClick={() => filterDetails('done')}>{t('查看已完成笔记')}</Button> : canCreate ? <NewNoteLink /> : undefined} />}
         </Panel>
-        <Panel title={t('快捷入口')} className="lg:col-span-4">
+        <Panel title={t('快捷入口')}>
           <div className="flex min-w-0 flex-col gap-4 p-5">
             {canCreate && <NewNoteLink compact />}
             {canList && <>
@@ -98,11 +90,24 @@ export function NotesOverview({ client, metadata }: PageProps) {
             {!canCreate && !canList && <p className="text-xs leading-relaxed text-muted">{t('当前仅可查看笔记概况。')}</p>}
           </div>
         </Panel>
-      </div>
-    </>}
-    {canList && <section id="personal-note-details" ref={details} tabIndex={-1} aria-label={t('笔记明细')} className="scroll-mt-24 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-focus">
+      </div>;
+  const detailPanel = canList && <section id="personal-note-details" ref={details} tabIndex={-1} aria-label={t('笔记明细')} className="scroll-mt-24 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-focus">
       <PersonalDetails client={client} local={local} canCreate={canCreate} query={query} setQuery={setQuery} search={search} setSearch={setSearch} />
-    </section>}
+    </section>;
+  return <>
+    <OverviewHeader section={t('我的笔记')} days={days} onDays={setDays} generatedAt={summary.isPlaceholderData ? undefined : data?.generated_at} busy={summary.isFetching} onRefresh={() => void cache.invalidateQueries({ queryKey: ['notes'] })} />
+    {summary.isPending ? <OverviewLoading variant="personal" /> : summary.isError ? <OverviewError busy={summary.isFetching} retry={() => void summary.refetch()} /> : data && <>
+      {summary.isPlaceholderData ? <div role="status" aria-label={t('正在加载概览')}><OverviewMetricsLoading /></div> : <section aria-label={t('笔记统计')} className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+        <Metric icon={NotebookText} label={t('全部笔记')} value={data.total} detail={t('已完成 {{count}} 篇', { count: data.done })} status={<SnapshotBadge />} />
+        <Metric icon={Circle} label={t('进行中笔记')} value={data.open} detail={t('等待继续整理的内容')} status={<SnapshotBadge />} />
+        <Metric icon={FilePlus2} label={t('本期新增')} value={data.created} previous={data.previous_created} />
+        <Metric icon={PencilLine} label={t('本期编辑')} value={data.updated} previous={data.previous_updated} />
+      </section>}
+      <p className="-mt-2 text-xs leading-relaxed text-muted">{t('本期编辑按最近编辑日期去重统计笔记数，不代表编辑次数。')}</p>
+    </>}
+    <RuntimeOverview source={props} enabled={showRuntime ?? false}>
+      {local && showRuntime ? <>{detailPanel}{continuation}</> : <>{continuation}{detailPanel}</>}
+    </RuntimeOverview>
   </>;
 }
 
@@ -128,7 +133,7 @@ function PersonalDetails({ client, local, canCreate, query, setQuery, search, se
   const list = useQuery({ queryKey: ['notes', 'overview-list', query], queryFn: () => client.notes!.listNotes(query, 'mine'), placeholderData: keepPreviousData });
   const filtered = !!query.search || !!query.status;
   const columns = helper.columns([
-    helper.display({ id: 'title', header: () => t('笔记标题'), cell: info => <div className="min-w-0"><Link className="block max-w-96 truncate font-medium text-ink hover:text-primary max-sm:max-w-40" to="/notes" search={{ search: info.row.original.title, create: '' }}>{info.row.original.title}</Link><time className="mt-1 block text-xs tabular-nums text-muted sm:hidden">{timeText(info.row.original.updated_at)}</time></div> }),
+    helper.display({ id: 'title', header: () => t('笔记标题'), cell: info => <div className="min-w-0"><Link className="block max-w-56 truncate font-medium text-ink hover:text-primary max-sm:max-w-40" to="/notes" search={{ search: info.row.original.title, create: '' }}>{info.row.original.title}</Link><time className="mt-1 block text-xs tabular-nums text-muted sm:hidden">{timeText(info.row.original.updated_at)}</time></div> }),
     helper.display({ id: 'status', header: () => t('状态'), cell: info => <Badge variant={info.row.original.status === 'done' ? 'success' : 'subtle'}>{info.row.original.status === 'done' ? t('已完成') : t('进行中')}</Badge> }),
     helper.display({ id: 'updated', header: () => t('最近更新'), cell: info => <time className="block whitespace-nowrap tabular-nums text-muted">{timeText(info.row.original.updated_at)}</time> }),
   ]);

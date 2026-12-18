@@ -15,6 +15,7 @@
     "./upload": "./src/file-upload-dialog.tsx",
     "./router": "./src/router.tsx",
     "./widgets/activity": "./src/widgets/activity.tsx",
+    "./widgets/standalone": "./src/components/overview/standalone-status.tsx",
     "./pages/forbidden": "./src/pages/forbidden.tsx"
   },
   "dependencies": {

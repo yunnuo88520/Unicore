@@ -312,16 +312,12 @@ test('scheduled execution, persisted enablement, real admin charts and Scalar co
   }
 
   await page.goto(`${instance.url}/admin`);
-  // The scoped dashboards render the activity trend inline on the governance
-  // overview (heading 平台活动, accessible chart image) instead of the old
-  // standalone widget region.
-  const activity = page.getByRole('img', { name: '操作事件与需关注的每日趋势', exact: true });
-  await expect(activity).toBeVisible();
-  const chart = activity.locator('.recharts-wrapper');
-  await expect(chart).toBeVisible();
-  await expect(chart.locator('svg.recharts-surface')).toBeVisible();
+  const status = page.getByRole('region', { name: '运行状态摘要' });
+  await expect(status.getByRole('article')).toHaveCount(2);
+  await expect(status.getByRole('heading', { name: '程序状态' })).toBeVisible();
+  await expect(page.getByRole('article', { name: '主机资源' })).toBeVisible();
   expect((await api.web.adminDashboard()).activity_7d.some(day => day.count > 0)).toBe(true);
-  await evidence(page, info, '管理端活动图表');
+  await evidence(page, info, '管理端运行状态摘要');
 
   const contract = page.waitForResponse(response => new URL(response.url()).pathname === '/openapi.json' && response.status() === 200);
   await page.goto(`${instance.url}/api-docs`);

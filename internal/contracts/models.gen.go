@@ -1794,12 +1794,18 @@ type LogTailResponse struct {
 }
 
 type MonitorHttpService struct {
-	Applicable     bool `json:"applicable"`
-	ActiveRequests *int `json:"active_requests,omitempty"`
-	RequestsTotal  *int `json:"requests_total,omitempty"`
-	ErrorsTotal    *int `json:"errors_total,omitempty"`
-	AvgDurationMs  *int `json:"avg_duration_ms,omitempty"`
-	P95DurationMs  *int `json:"p95_duration_ms,omitempty"`
+	Applicable     bool                  `json:"applicable"`
+	ActiveRequests *int                  `json:"active_requests,omitempty"`
+	RequestsTotal  *int                  `json:"requests_total,omitempty"`
+	ErrorsTotal    *int                  `json:"errors_total,omitempty"`
+	AvgDurationMs  *int                  `json:"avg_duration_ms,omitempty"`
+	P95DurationMs  *int                  `json:"p95_duration_ms,omitempty"`
+	RequestHours   *[]MonitorRequestHour `json:"request_hours,omitempty"`
+}
+
+type MonitorRequestHour struct {
+	Hour  int `json:"hour"`
+	Count int `json:"count"`
 }
 
 type MonitorDatabase struct {
@@ -1902,8 +1908,16 @@ type MonitorHostStats struct {
 	Disks             *[]MonitorDiskUsage   `json:"disks,omitempty"`
 	NetSentPerSec     *float64              `json:"net_sent_per_sec,omitempty"`
 	NetRecvPerSec     *float64              `json:"net_recv_per_sec,omitempty"`
+	DiskIo            *MonitorDiskIO        `json:"disk_io,omitempty"`
 	Container         *MonitorContainerView `json:"container,omitempty"`
 	Sensors           *[]MonitorSensor      `json:"sensors,omitempty"`
+}
+
+type MonitorDiskIO struct {
+	ReadBytes    int      `json:"read_bytes"`
+	WrittenBytes int      `json:"written_bytes"`
+	ReadPerSec   *float64 `json:"read_per_sec,omitempty"`
+	WritePerSec  *float64 `json:"write_per_sec,omitempty"`
 }
 
 type MonitorDiskUsage struct {

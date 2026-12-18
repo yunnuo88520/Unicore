@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -46,9 +47,11 @@ type HostStats struct {
 	MemUsedPercent    float64
 	SwapTotalBytes    uint64
 	SwapUsedBytes     uint64
+	HasNetwork        bool
 	NetSentBytes      uint64
 	NetRecvBytes      uint64
 	Disks             []HostDisk
+	DiskIO            diskIOSample
 	Container         ContainerStats
 	Sensors           []SensorReading
 	SampledAt         int64
@@ -109,7 +112,9 @@ func DefaultHost(dataDir func() string) HostSource {
 			stats.SwapTotalBytes, stats.SwapUsedBytes = swap.Total, swap.Used
 		}
 		stats.Disks = dataDirDisks(dataDir)
+		stats.DiskIO = sampleDiskIO(ctx, runtime.GOOS)
 		if counters, err := net.IOCountersWithContext(ctx, false); err == nil && len(counters) > 0 {
+			stats.HasNetwork = true
 			stats.NetSentBytes, stats.NetRecvBytes = counters[0].BytesSent, counters[0].BytesRecv
 		}
 		if runtime.GOOS == "linux" {
@@ -118,6 +123,52 @@ func DefaultHost(dataDir func() string) HostSource {
 		stats.Sensors = SampleSensors(ctx)
 		return stats
 	}
+}
+
+type diskIOSample struct {
+	at      time.Time
+	devices string
+	read    uint64
+	written uint64
+}
+
+// Whole disks only. On Linux, /proc/diskstats includes partitions and virtual
+// devices that would count the same transfers again.
+func sampleDiskIO(ctx context.Context, goos string) diskIOSample {
+	var devices []string
+	switch goos {
+	case "linux":
+		entries, err := os.ReadDir("/sys/block")
+		if err != nil {
+			return diskIOSample{}
+		}
+		for _, entry := range entries {
+			path, err := filepath.EvalSymlinks(filepath.Join("/sys/block", entry.Name()))
+			if err == nil && !strings.Contains(path, "/devices/virtual/") {
+				devices = append(devices, entry.Name())
+			}
+		}
+		if len(devices) == 0 {
+			return diskIOSample{}
+		}
+	case "darwin": // IOKit returns whole media.
+	default:
+		return diskIOSample{}
+	}
+	counters, err := disk.IOCountersWithContext(ctx, devices...)
+	if err != nil || len(counters) == 0 {
+		return diskIOSample{}
+	}
+	sample := diskIOSample{at: time.Now()}
+	names := make([]string, 0, len(counters))
+	for name, counter := range counters {
+		names = append(names, name)
+		sample.read += counter.ReadBytes
+		sample.written += counter.WriteBytes
+	}
+	slices.Sort(names)
+	sample.devices = strings.Join(names, ",")
+	return sample
 }
 
 // SensorReading is one best-effort hardware temperature; unavailable sensors

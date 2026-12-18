@@ -19,7 +19,7 @@ import './home.css';
 const defaultDescription = defineMessages('面向团队协作、个人本地工作与命令行工具的可扩展应用框架。选择合适的形态，构建自己的业务。');
 const forms = defineMessages([
   { id: 'platform', name: '多用户平台', icon: Users, title: '让团队在同一处协作', description: '通过浏览器访问，共享业务空间，以账号、角色和权限管理协作边界。', points: ['统一账号与角色权限', '业务数据、附件与通知', '独立的管理工作台'], carrier: 'Web' },
-  { id: 'standalone', name: '单机', icon: Laptop, title: '把专注留给自己的工作', description: '通过本地 Web 或桌面应用使用，同一套单机业务，无需创建账号或登录。', points: ['本地业务数据与附件', 'Web 与桌面两种载体', '设备外观与本机运行监控'], carrier: 'Web / Desktop' },
+  { id: 'standalone', name: '单机', icon: Laptop, title: '把专注留给自己的工作', description: '通过本地 Web 或桌面应用使用，同一套单机业务，无需创建账号或登录。', points: ['本地业务数据与附件', 'Web 与桌面两种载体', '设备外观与本机状态概览'], carrier: 'Web / Desktop' },
   { id: 'cli', name: '命令行', icon: Terminal, title: '让工具融入现有流程', description: '从终端直接调用共享核心，处理标准输入与结构化输出，不启动图形界面。', points: ['直接调用共享核心', '支持脚本与管道', '无界面、无自身持久化'], carrier: 'CLI' },
 ]);
 const features = defineMessages([

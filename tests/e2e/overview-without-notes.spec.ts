@@ -41,11 +41,12 @@ for (const profile of ['web-platform', 'web-standalone'] as const) {
       ] as const) await admin.createAnnouncement({ title, content, type, format: 'markdown', note: '', status: 'published', publish_at: now - hours * 3600, ends_at: 0, notify_mode: 'silent', audience: 'all', recipient_ids: [] });
       await adminLogin(page, instance.url, 'admin', 'administrator-password-strong');
       await expect(page.getByRole('region', { name: '平台统计', exact: true })).toBeVisible();
-      await expect(page.getByRole('heading', { name: '高频操作 Top 5', exact: true })).toBeVisible();
+      await expect(page.getByRole('region', { name: '运行状态摘要' })).toContainText('运行正常');
       await preview('management');
-      await page.getByRole('button', { name: /新增平台公告/ }).click();
-      await expect(page.getByRole('searchbox', { name: '搜索操作或操作人' })).toHaveValue('announcements.created');
-      await expect(page.getByRole('region', { name: '操作明细' })).toBeFocused();
+      const search = page.getByRole('searchbox', { name: '搜索操作或操作人' });
+      await search.fill('announcements.created');
+      await search.press('Enter');
+      await expect(page.getByRole('table')).toContainText('announcements.created');
       await page.context().clearCookies();
       await workspaceLogin(page, instance.url, 'member');
       await expect(page.getByRole('heading', { name: '最新公告' })).toBeVisible();
@@ -60,7 +61,10 @@ for (const profile of ['web-platform', 'web-standalone'] as const) {
     } else {
       await installStandalone(instance);
       await page.goto(instance.url);
-      await expect(page.getByRole('heading', { name: '本地工作台', exact: true })).toBeVisible();
+      await expect(page.getByRole('region', { name: '运行状态摘要' })).toContainText('运行正常');
+      await expect(page.locator('main')).not.toContainText('系统更新');
+      await expect(page.locator('main')).not.toContainText('暂无可用的业务模块');
+      await preview('standalone');
     }
     await expect(page.getByRole('heading', { name: '工作台概览', exact: true })).toBeVisible();
     await expect(page.getByRole('region', { name: '笔记统计', exact: true })).toHaveCount(0);

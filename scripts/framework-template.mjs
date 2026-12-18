@@ -8,7 +8,11 @@ import { pathToFileURL } from 'node:url';
 import { copyDistribution } from './distribution.mjs';
 import { applyCleanTemplate, cleanFlavor, writeTemplateFlavor } from './template-clean.mjs';
 
-const git = (root, ...args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+// Every child command gets a total deadline: git and helper calls would otherwise
+// hang for hours on a stalled TLS connection inside a degraded runner network window.
+const COMMAND_TIMEOUT=30*60*1000;
+
+const git = (root, ...args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: COMMAND_TIMEOUT }).trim();
 
 // The template tree is the explicit project-template whitelist plus the framework's own product.identity.json.
 // History starts from an orphan root commit, so no non-whitelisted file or framework history can leak into it.
@@ -34,7 +38,7 @@ export function exportTemplateTree(root = process.cwd(), { readmes } = {}) {
     // The template tree ships its generated AI context so a fresh checkout passes
     // make test without a prior make docs run. Fixtures without the generator skip it.
     if (existsSync(join(root, 'scripts', 'ai-context.mjs'))) {
-      execFileSync(process.execPath, [join(root, 'scripts', 'ai-context.mjs')], { cwd: staging, stdio: ['ignore', 'pipe', 'inherit'] });
+      execFileSync(process.execPath, [join(root, 'scripts', 'ai-context.mjs')], { cwd: staging, stdio: ['ignore', 'pipe', 'inherit'], timeout: COMMAND_TIMEOUT });
     }
     git(root, '-C', staging, 'init', '-q');
     git(root, '-C', staging, 'add', '-A');

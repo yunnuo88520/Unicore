@@ -119,10 +119,10 @@ for (const kind of ['management', 'api-only'] as const) {
       await expect(grant.getByRole('checkbox', { name: 'createUser', exact: true })).not.toBeChecked();
     } else {
       await grant.getByRole('tab', { name: '高级授权', exact: true }).click();
-      await grant.getByRole('textbox', { name: '按名称筛选', exact: true }).fill('listFiles');
+      await grant.getByRole('searchbox', { name: '按名称筛选', exact: true }).fill('listFiles');
       await grant.getByRole('checkbox', { name: 'listFiles', exact: true }).check();
       await expect(grant.getByRole('checkbox', { name: '读取文件', exact: true })).toBeChecked();
-      await grant.getByRole('textbox', { name: '按名称筛选', exact: true }).fill('fileAccess');
+      await grant.getByRole('searchbox', { name: '按名称筛选', exact: true }).fill('fileAccess');
       await grant.getByRole('checkbox', { name: 'fileAccess', exact: true }).check();
       await expect(grant.getByRole('checkbox', { name: 'fileAccess', exact: true })).toBeChecked();
     }

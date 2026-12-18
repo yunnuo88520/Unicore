@@ -9,7 +9,7 @@ import type { AppClient, StorageClient, StorageLocation, StorageLocationInput } 
 import { defineMessages, t, useLocale } from '../../i18n';
 import { AppField, AppForm, useAppForm } from '@unicore/form';
 import { cn } from '@unicore/ui/cn';
-import { Badge, Button, Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, Input, Switch, Tabs, Textarea, useMessage } from '@unicore/ui';
+import { FieldFeedback, Badge, Button, Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, Input, Switch, Tabs, Textarea, useMessage } from '@unicore/ui';
 import { FormPageShell } from '../../components/page-shells';
 import { routes } from '../../routes';
 import { useNavigate } from '@tanstack/react-router';
@@ -84,7 +84,7 @@ function StoragePanel({ client, storage }: { client: AppClient; storage: Storage
         <span className="text-muted">{t('全局默认')}</span>
         <strong className="font-medium">{providerName(active?.provider ?? 'local')}</strong>
         <Badge variant="success">{t('使用中')}</Badge>
-        <span className="w-full text-xs text-muted sm:ms-auto sm:w-auto">{t('用于新上传的文件')}</span>
+        <span className="w-full text-sm text-muted sm:ms-auto sm:w-auto">{t('用于新上传的文件')}</span>
       </CardContent>
     </Card>
     <Tabs id="storage-settings" label={t('存储设置')} value={section} items={sections.map(tab => ({ id: tab.id, label: t(tab.label) }))}
@@ -93,7 +93,7 @@ function StoragePanel({ client, storage }: { client: AppClient; storage: Storage
       <>
         <div role="group" aria-label={t('存储方式')} className="grid grid-cols-3 gap-2 sm:grid-cols-5">
           {providers.map(({ id, label, icon: Icon }) => <button key={id} type="button" aria-pressed={provider === id} disabled={action.isPending || saving} onClick={() => change({ provider: id })}
-            className={cn('flex min-h-20 min-w-0 flex-col items-center justify-center gap-2 rounded-xl border px-2 py-3 text-xs transition-colors outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-55', provider === id ? 'border-accent bg-primary-soft text-accent ring-1 ring-accent' : 'border-line bg-surface text-muted hover:bg-surface-hover')}>
+            className={cn('flex min-h-20 min-w-0 flex-col items-center justify-center gap-2 rounded-xl border px-2 py-3 text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-55', provider === id ? 'border-accent bg-primary-soft text-accent ring-1 ring-accent' : 'border-line bg-surface text-muted hover:bg-surface-hover')}>
             <Icon size={21} aria-hidden="true" /><span className="text-center">{t(label)}</span>
           </button>)}
         </div>
@@ -106,19 +106,19 @@ function StoragePanel({ client, storage }: { client: AppClient; storage: Storage
           </CardHeader>
           {provider === 'local' ? <>
             <CardContent className="flex flex-col gap-5 py-5">
-              <div className="flex items-center gap-3 border-b border-line pb-5"><HardDrive size={26} className="shrink-0 text-accent" aria-hidden="true" /><div><p className="text-sm font-medium">{t('由应用统一管理文件')}</p><p className="mt-1 text-xs text-muted">{t('文件保持私有，通过授权链接访问。')}</p></div></div>
-              <div className="flex flex-col gap-2 text-sm font-medium"><Input label={t('存储目录')} value="APP_DATA_DIR / files" readOnly /><span className="text-xs font-normal text-muted">{t('由服务器启动配置决定')}</span></div>
-              <p className="flex items-start gap-2 rounded-lg bg-surface-alt p-3 text-xs leading-relaxed text-muted"><Info size={16} className="shrink-0" aria-hidden="true" />{t('上传路径和文件类型限制在“上传规则”中统一设置。')}</p>
+              <div className="flex items-center gap-3 border-b border-line pb-5"><HardDrive size={26} className="shrink-0 text-accent" aria-hidden="true" /><div><p className="text-sm font-medium">{t('由应用统一管理文件')}</p><p className="mt-1 text-sm text-muted">{t('文件保持私有，通过授权链接访问。')}</p></div></div>
+              <div className="flex flex-col gap-2 text-sm font-medium"><Input label={t('存储目录')} value="APP_DATA_DIR / files" readOnly /><span className="text-sm font-normal text-muted">{t('由服务器启动配置决定')}</span></div>
+              <p className="flex items-start gap-2 rounded-lg bg-surface-alt p-3 text-sm leading-relaxed text-muted"><Info size={16} className="shrink-0" aria-hidden="true" />{t('上传路径和文件类型限制在“上传规则”中统一设置。')}</p>
             </CardContent>
             <CardFooter className="flex-wrap justify-between gap-2">{testControl(item)}{activateControl}</CardFooter>
           </> : <LocationEditor key={item?.id ?? provider} storage={storage} provider={provider} item={item} busy={action.isPending}
             onBusy={setSaving} onSaved={() => cache.invalidateQueries({ queryKey: ['storage-locations'] })} testControl={testControl(item)} activateControl={activateControl} />}
         </Card>
-        {provider !== 'local' && <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-muted">
+        {provider !== 'local' && <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted">
           <p className="min-w-0 flex-1 leading-relaxed">{t('请使用浏览器可访问的 Endpoint；HTTPS 站点需使用 HTTPS 地址。部分 MinIO 版本需在服务端配置本站 CORS。')}</p>
           <Button variant="ghost" size="sm" disabled={!item || action.isPending || saving} pending={pending === 'browser'} onClick={() => action.mutate({ kind: 'browser', item })}><Globe size={15} />{t('配置本站跨域')}</Button>
         </div>}
-        <p className="text-xs leading-relaxed text-muted">{t('全局同时只有一个生效位置，新文件随当前配置上传。历史文件保留原引用；可在文件管理中进行本地与云端迁移。')}</p>
+        <p className="text-sm leading-relaxed text-muted">{t('全局同时只有一个生效位置，新文件随当前配置上传。历史文件保留原引用；可在文件管理中进行本地与云端迁移。')}</p>
       </>
     </div>
     <div role="tabpanel" id="storage-settings-panel-rules" aria-labelledby="storage-settings-tab-rules" data-state={section === 'rules' ? 'active' : 'inactive'} className="flex min-w-0 flex-col gap-5 data-[state=inactive]:hidden">
@@ -171,7 +171,7 @@ function LocationEditor({ storage, provider, item, busy, onBusy, onSaved, testCo
         <AppField name="prefix" label={t('对象前缀')} className="sm:col-span-2"><Input maxLength={200} readOnly={locked} /></AppField>
       </div>
       {['minio', 's3'].includes(provider) && <AppSwitchField name="path_style" label={t('S3 路径式寻址')} disabled={locked || provider === 'minio' || pending} />}
-      <p className="flex items-start gap-2 rounded-lg bg-surface-alt p-3 text-xs leading-relaxed text-muted"><ShieldCheck size={16} className="shrink-0" aria-hidden="true" />{locked ? t('已保存的目标地址、Bucket、Region 和前缀固定，以保护历史文件引用。密钥留空保留原值，轮换时自动验证。') : t('使用私有 Bucket 和限定前缀权限。保存配置后测试连接、配置本站跨域，再设为全局默认。')}</p>
+      <p className="flex items-start gap-2 rounded-lg bg-surface-alt p-3 text-sm leading-relaxed text-muted"><ShieldCheck size={16} className="shrink-0" aria-hidden="true" />{locked ? t('已保存的目标地址、Bucket、Region 和前缀固定，以保护历史文件引用。密钥留空保留原值，轮换时自动验证。') : t('使用私有 Bucket 和限定前缀权限。保存配置后测试连接、配置本站跨域，再设为全局默认。')}</p>
     </fieldset>
     <CardFooter className="flex-wrap justify-between gap-2">
       <fieldset className="contents" disabled={form.formState.isSubmitting || form.formState.isDirty}>{testControl}</fieldset>
@@ -224,14 +224,14 @@ function StoragePolicy({ client, cleanup }: { client: AppClient; cleanup: React.
           <fieldset disabled={save.isPending} className="min-w-0">
             <div className="flex flex-col gap-3 border-b border-line px-4 py-5">
 
-              <p className="text-xs leading-relaxed text-muted">{t('第一个路径为默认，上传时可选择其他路径；留空使用托管根目录。')}</p>
-              <div className="flex flex-wrap gap-2">{paths.map(item => <span key={item} className="flex min-w-0 items-center gap-2 rounded-md border border-line bg-surface-alt py-1 ps-2.5 text-xs"><span className="break-all">{item}</span><Button type="button" variant="ghost" size="icon" className="size-7 shrink-0" aria-label={t('移除路径 {{path}}', { path: item })} onClick={() => setDraft(current => ({ ...current, 'storage.upload_paths': paths.filter(candidate => candidate !== item).join('\n') }))}><X size={13} aria-hidden="true" /></Button></span>)}</div>
+              <p className="text-sm leading-relaxed text-muted">{t('第一个路径为默认，上传时可选择其他路径；留空使用托管根目录。')}</p>
+              <div className="flex flex-wrap gap-2">{paths.map(item => <span key={item} className="flex min-w-0 items-center gap-2 rounded-md border border-line bg-surface-alt py-1 ps-2.5 text-sm"><span className="break-all">{item}</span><Button type="button" variant="ghost" size="icon" className="size-7 shrink-0" aria-label={t('移除路径 {{path}}', { path: item })} onClick={() => setDraft(current => ({ ...current, 'storage.upload_paths': paths.filter(candidate => candidate !== item).join('\n') }))}><X size={13} aria-hidden="true" /></Button></span>)}</div>
               <div className="flex gap-2"><Input label={t('自定义上传路径')} id="storage-upload-path" className="min-w-0 sm:max-w-sm" value={path} maxLength={200} placeholder={t('例如 reports/2026')} aria-invalid={!!pathError} aria-describedby={pathError ? 'storage-path-error' : undefined} onChange={event => { setPath(event.target.value); setPathError(''); }} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); addPath(); } }} /><Button type="button" variant="secondary" onClick={addPath}><Plus size={14} />{t('添加')}</Button></div>
-              {pathError && <p id="storage-path-error" role="alert" className="text-xs text-danger">{pathError}</p>}
+              <FieldFeedback id="storage-path" message={pathError} />
             </div>
-            <div className="flex flex-col gap-3 border-b border-line px-4 py-5"><Textarea label={t('允许的文件扩展名')} id="storage-extensions" rows={3} maxLength={16000} value={value('storage.allowed_extensions')} onChange={event => setDraft(current => ({ ...current, 'storage.allowed_extensions': event.target.value }))} /><p className="text-xs text-muted">{t('每行一个扩展名，如 jpg、png、tar.gz，不区分大小写；留空允许所有类型。')}</p></div>
-            <div className="grid gap-4 border-b border-line px-4 py-5 sm:grid-cols-2 2xl:grid-cols-3">{fields(['storage.max_size_mb', 'storage.url_ttl', 'storage.retention_days'])}<p className="self-end text-xs leading-relaxed text-muted 2xl:col-span-3">{t('保留天数只作用于新上传的文件。0 表示永久保留；临时访问链接默认 5 分钟失效。')}</p></div>
-            <details className="px-4 py-5"><summary className="cursor-pointer text-sm font-medium">{t('分片上传与自动清理')}</summary><div className="mt-4 grid gap-4 sm:grid-cols-2 2xl:grid-cols-4">{fields(['storage.part_size_mb', 'storage.parallelism', 'storage.upload_ttl', 'storage.pending_hours'])}</div><div className="mt-4 flex flex-wrap items-center justify-between gap-3"><p className="text-xs leading-relaxed text-muted">{t('未完成上传与到期文件由后台定时清理。已签发的云下载链接会在有效期内继续可用。')}</p>{cleanup}</div></details>
+            <div className="flex flex-col gap-3 border-b border-line px-4 py-5"><Textarea label={t('允许的文件扩展名')} id="storage-extensions" rows={3} maxLength={16000} value={value('storage.allowed_extensions')} onChange={event => setDraft(current => ({ ...current, 'storage.allowed_extensions': event.target.value }))} /><p className="text-sm text-muted">{t('每行一个扩展名，如 jpg、png、tar.gz，不区分大小写；留空允许所有类型。')}</p></div>
+            <div className="grid gap-4 border-b border-line px-4 py-5 sm:grid-cols-2 2xl:grid-cols-3">{fields(['storage.max_size_mb', 'storage.url_ttl', 'storage.retention_days'])}<p className="self-end text-sm leading-relaxed text-muted 2xl:col-span-3">{t('保留天数只作用于新上传的文件。0 表示永久保留；临时访问链接默认 5 分钟失效。')}</p></div>
+            <details className="px-4 py-5"><summary className="cursor-pointer text-sm font-medium">{t('分片上传与自动清理')}</summary><div className="mt-4 grid gap-4 sm:grid-cols-2 2xl:grid-cols-4">{fields(['storage.part_size_mb', 'storage.parallelism', 'storage.upload_ttl', 'storage.pending_hours'])}</div><div className="mt-4 flex flex-wrap items-center justify-between gap-3"><p className="text-sm leading-relaxed text-muted">{t('未完成上传与到期文件由后台定时清理。已签发的云下载链接会在有效期内继续可用。')}</p>{cleanup}</div></details>
             <CardFooter className="flex-wrap justify-end gap-2"><Button type="button" variant="ghost" disabled={!Object.keys(draft).length} onClick={() => { setDraft({}); setPath(''); setPathError(''); }}><RotateCcw size={14} />{t('重置')}</Button><Button type="submit" pending={save.isPending} disabled={!Object.keys(draft).length}><Save size={14} />{t('保存上传规则')}</Button></CardFooter>
           </fieldset>
         </form>}

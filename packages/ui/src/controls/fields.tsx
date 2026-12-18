@@ -13,7 +13,7 @@ export const SearchField = forwardRef<HTMLInputElement, TextFieldProps>(function
   const { t } = useControlI18n();
   const [text, setText] = useControllable(value, defaultValue, onValueChange);
   const input = useRef<HTMLInputElement>(null);
-  return <div className={cn('relative flex min-w-0 items-center', className)}><Input ref={node => { input.current = node; assignRef(ref, node); }} type="search" aria-label={t(label)} placeholder={t(label)} value={text} disabled={disabled} readOnly={readOnly} leadingIcon={<Search size={15} />} className="rounded-full pe-10 [&::-webkit-search-cancel-button]:hidden" {...props} onChange={event => setText(event.target.value)} />{text && !readOnly && <CloseButton label="Clear search" disabled={disabled} className="absolute end-2 top-1/2 -translate-y-1/2" onClick={() => { setText(''); input.current?.focus(); }} />}</div>;
+  return <div className={cn('relative flex min-w-0 items-center', className)}><Input ref={node => { input.current = node; assignRef(ref, node); }} type="search" aria-label={t(label)} placeholder={t(label)} value={text} disabled={disabled} readOnly={readOnly} leadingIcon={<Search size={16} />} className="pe-10 [&::-webkit-search-cancel-button]:hidden" {...props} onChange={event => setText(event.target.value)} />{text && !readOnly && <CloseButton label="Clear search" disabled={disabled} className="absolute end-1 top-1/2 size-7 -translate-y-1/2" onClick={() => { setText(''); input.current?.focus(); }} />}</div>;
 });
 export type SliderProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'value' | 'defaultValue' | 'onChange'> & { label: string; value?: number; defaultValue?: number; onValueChange?: (value: number) => void; valueText?: string };
 export const Slider = forwardRef<HTMLInputElement, SliderProps>(function Slider({ label, value, defaultValue = 0, onValueChange, valueText, className, ...props }, ref) {
@@ -41,7 +41,7 @@ export const NumberField = forwardRef<HTMLInputElement, NumberFieldProps>(functi
     setNumber(bound(Number(next.toPrecision(12))));
   };
   return <div className="flex items-center gap-1">{showSteppers && <IconButton variant="secondary" label="Decrease value" disabled={disabled || readOnly || (number !== '' && number <= lower)} onClick={() => move(-1)}><Minus size={16} /></IconButton>}
-    <Input ref={ref} type="number" aria-label={t(label)} value={number} min={Number.isFinite(lower) ? lower : undefined} max={Number.isFinite(upper) ? upper : undefined} step={increment} disabled={disabled} readOnly={readOnly} className={className} {...props}
+    <Input ref={ref} type="number" aria-label={t(label)} value={number} min={Number.isFinite(lower) ? lower : undefined} max={Number.isFinite(upper) ? upper : undefined} step={increment} disabled={disabled} readOnly={readOnly} className={cn(showSteppers && '[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none', className)} {...props}
       onBlur={event => { onBlur?.(event); if (!event.defaultPrevented && !disabled && !readOnly && number !== '' && Number.isFinite(number)) setNumber(bound(number)); }}
       onChange={event => { if (disabled || readOnly) return; const next = event.target.valueAsNumber; setNumber(Number.isFinite(next) ? next : ''); }} />
     {showSteppers && <IconButton variant="secondary" label="Increase value" disabled={disabled || readOnly || (number !== '' && number >= upper)} onClick={() => move(1)}><Plus size={16} /></IconButton>}</div>;

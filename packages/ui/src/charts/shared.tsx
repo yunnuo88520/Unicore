@@ -4,6 +4,7 @@ import { useId, useState, type ReactNode } from 'react';
 import './charts.css';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '../card';
 import { cn } from '../cn';
+import { Label, NativeSelect } from '../input';
 import { defineMessages, useI18n } from '../i18n';
 import { finiteValue } from './data';
 import type { ChartCardProps, ChartHover, ChartMessages, ChartSeries, ChartTableRow, ChartValue, ChartFormatContext } from './types';
@@ -47,7 +48,7 @@ export function ChartFrame({ props, series, rows, children, hover, invalid = fal
   const any = rows.some(row => series.some(item => finiteValue(row.values[item.key])));
   return <Card className={cn('ui-chart min-w-0', props.className)} data-motion={props.animate === false ? 'off' : 'on'} role="region" aria-labelledby={id} dir="ltr">
     <CardHeader><div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><CardTitle id={id}>{props.title}</CardTitle>{props.description && <CardDescription>{props.description}</CardDescription>}</div>
-      {props.range && <label className="flex items-center gap-2 text-xs text-muted"><span>{messages.range}</span><select className="max-w-full rounded-md border border-line bg-surface px-2 py-1 text-ink" value={props.range.value} onChange={event => props.range!.onChange(event.target.value)}>{props.range.options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>}</div>
+      {props.range && <Label className="flex min-w-0 items-center gap-2"><span className="shrink-0">{messages.range}</span><NativeSelect className="min-w-0 max-w-full appearance-auto" value={props.range.value} onChange={event => props.range!.onChange(event.target.value)}>{props.range.options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</NativeSelect></Label>}</div>
     </CardHeader>
     <CardContent className="flex flex-col gap-4">
       {(headline || props.delta) && <div className="ui-chart-entrance flex flex-wrap items-baseline gap-3" data-chart-headline="true" aria-live={inspectionHeadline ? 'polite' : undefined}>{headline && <dl><dt className="text-xs text-muted">{headline.label}</dt><dd className="text-3xl font-semibold tabular-nums text-ink">{format(headline.value, { purpose: 'tile', datumId: inspectionHeadline ? hover?.id : undefined })}</dd></dl>}{props.delta && <p className={cn('flex items-center gap-1 text-xs tabular-nums', props.delta.tone === 'success' ? 'text-success' : props.delta.tone === 'danger' ? 'text-danger' : 'text-muted')}><span>{formatChartValue(props.delta.value, { locale, missing: messages.missing, percent: props.delta.format === 'percent', signed: true })}</span><span>{props.delta.label}</span></p>}</div>}

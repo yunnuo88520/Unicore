@@ -6,6 +6,7 @@ import { Check, ChevronDown } from 'lucide-react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { t, useLocale } from './i18n';
 import { cn } from './cn';
+import { fieldFrame, fieldText } from './input';
 
 import { Combobox } from './controls/combobox';
 import { assignRef } from './controls/utils';
@@ -13,9 +14,8 @@ import { assignRef } from './controls/utils';
 export const Select = SelectPrimitive.Root;
 export const SelectValue = SelectPrimitive.Value;
 
-// The aria-invalid:* selector reacts to the DOM attribute, mirroring the input control surface.
 export const selectTriggerVariants = cva(
-  'flex h-9 items-center justify-between gap-2 rounded-lg border border-line bg-surface px-3 text-base text-ink transition-colors outline-none hover:border-line-strong focus-visible:border-focus focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-55 aria-invalid:border-danger data-[placeholder]:text-subtle [&>span]:truncate',
+  [fieldFrame, fieldText, 'flex h-9 min-w-0 items-center justify-between gap-2 px-3 text-start font-normal data-[placeholder]:text-muted [&>span]:truncate'],
   {
     variants: {
       width: {
@@ -27,26 +27,29 @@ export const selectTriggerVariants = cva(
   },
 );
 
-export const SelectTrigger = forwardRef<HTMLButtonElement, React.ComponentPropsWithoutRef<typeof SelectPrimitive.Trigger> & VariantProps<typeof selectTriggerVariants>>(function SelectTrigger({ className, width, children, ...props }, ref) {
+export const SelectTrigger = forwardRef<HTMLButtonElement, React.ComponentPropsWithoutRef<typeof SelectPrimitive.Trigger> & VariantProps<typeof selectTriggerVariants> & { readOnly?: boolean }>(function SelectTrigger({ className, width, children, readOnly, ...props }, ref) {
   return <SelectPrimitive.Trigger ref={ref} data-slot="select-trigger"
     className={cn(selectTriggerVariants({ width }), className)}
-    {...props}>
+    {...props} aria-readonly={readOnly || props['aria-readonly']}
+    onPointerDown={event => { props.onPointerDown?.(event); if (readOnly) { event.preventDefault(); event.currentTarget.focus(); } }}
+    onClick={event => { props.onClick?.(event); if (readOnly) event.preventDefault(); }}
+    onKeyDown={event => { props.onKeyDown?.(event); if (readOnly && (event.key.length === 1 || ['Enter', 'ArrowDown', 'ArrowUp'].includes(event.key))) event.preventDefault(); }}>
     {children}
-    <SelectPrimitive.Icon asChild><ChevronDown size={15} className="shrink-0 opacity-60 transition-transform duration-150 [[data-state=open]>&]:rotate-180" aria-hidden="true" /></SelectPrimitive.Icon>
+    <SelectPrimitive.Icon asChild><ChevronDown size={16} className="shrink-0 text-muted transition-transform duration-150 [[data-state=open]>&]:rotate-180" aria-hidden="true" /></SelectPrimitive.Icon>
   </SelectPrimitive.Trigger>;
 });
 
 export const SelectContent = forwardRef<HTMLDivElement, React.ComponentPropsWithoutRef<typeof SelectPrimitive.Content>>(function SelectContent({ className, children, position = 'popper', ...props }, ref) {
   return <SelectPrimitive.Portal>
     <SelectPrimitive.Content ref={ref} position={position} sideOffset={4}
-      className={cn('z-50 max-h-[min(18rem,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-2xl border border-line bg-surface p-2 text-base shadow-floating ui-motion-floating', className)} {...props}>
+      className={cn(fieldText, 'z-50 max-h-[min(18rem,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-2xl border border-line bg-surface p-2 shadow-floating ui-motion-floating', className)} {...props}>
       <SelectPrimitive.Viewport className="max-h-[min(18rem,var(--radix-select-content-available-height))] overscroll-contain">{children}</SelectPrimitive.Viewport>
     </SelectPrimitive.Content>
   </SelectPrimitive.Portal>;
 });
 
 export const SelectItem = forwardRef<HTMLDivElement, React.ComponentPropsWithoutRef<typeof SelectPrimitive.Item>>(function SelectItem({ className, children, ...props }, ref) {
-  return <SelectPrimitive.Item ref={ref} className={cn('relative flex min-h-9 cursor-pointer select-none items-center rounded-lg py-2 ps-8 pe-3 text-ink outline-none data-[highlighted]:bg-surface-hover data-[disabled]:pointer-events-none data-[disabled]:opacity-50', className)} {...props}>
+  return <SelectPrimitive.Item ref={ref} className={cn(fieldText, 'relative flex min-h-9 cursor-pointer select-none items-center rounded-lg py-2 ps-8 pe-3 outline-none data-[highlighted]:bg-surface-hover data-[disabled]:pointer-events-none data-[disabled]:opacity-50', className)} {...props}>
     <span className="absolute start-2 flex size-4 items-center justify-center"><SelectPrimitive.ItemIndicator><Check size={13} /></SelectPrimitive.ItemIndicator></span>
     <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
   </SelectPrimitive.Item>;
@@ -56,6 +59,7 @@ type SimpleSelectProps = Omit<React.ComponentPropsWithoutRef<typeof SelectPrimit
   label?: string; value: string; onChange: (value: string) => void; options: readonly { value: string; label: string; disabled?: boolean }[]; placeholder?: string; name?: string;
   /** Compact filters may explicitly retain a dropdown; form choices default to count-based presentation. */
   presentation?: 'auto' | 'dropdown' | 'combobox';
+  readOnly?: boolean;
   /** Width preset for the trigger: full width in forms, auto-sized inline in toolbars. */
   width?: 'full' | 'auto';
   onBlur?: React.FocusEventHandler<HTMLElement>;
@@ -78,9 +82,7 @@ export const SimpleSelect = forwardRef<HTMLElement, SimpleSelectProps>(function 
   const emptyValue = useId();
   const dropdownValue = value === '' && options.some(option => option.value === '') ? emptyValue : value;
   const accessibleLabel = props['aria-label'] ?? (label ? t(label) : undefined);
-  // Form choices stay dropdowns regardless of the option count; a handful of
-  // exclusive toggles belongs in an explicit RadioGroup, not a select surprise.
-  if (presentation === 'combobox' || presentation === 'auto' && options.length > 20) return <Combobox ref={node => assignRef(ref, node)} id={id} name={name} label={accessibleLabel ?? ''} value={value} onValueChange={onChange} options={options} disabled={disabled} className={className} aria-invalid={props['aria-invalid']} aria-describedby={props['aria-describedby']} onBlur={props.onBlur} />;
+  if (presentation === 'combobox' || presentation === 'auto' && options.length > 20) return <Combobox ref={node => assignRef(ref, node)} id={id} name={name} label={accessibleLabel ?? ''} placeholder={placeholder ? t(placeholder) : undefined} value={value} onValueChange={onChange} options={options} disabled={disabled} readOnly={props.readOnly} className={className} aria-labelledby={props['aria-labelledby']} aria-invalid={props['aria-invalid']} aria-describedby={props['aria-describedby']} onBlur={props.onBlur} />;
   return <Select value={dropdownValue} onValueChange={next => onChange(next === emptyValue ? '' : next)} disabled={disabled} name={name}>
     <SelectTrigger {...props} ref={node => assignRef(ref, node)} name={name} id={id} width={width} aria-label={accessibleLabel} className={className}>
       <SelectValue placeholder={placeholder ? t(placeholder) : undefined} />

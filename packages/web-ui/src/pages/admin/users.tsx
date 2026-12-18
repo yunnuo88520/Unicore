@@ -12,10 +12,10 @@ import { usePermissions } from '../../permissions';
 import { roleDisplayLabels, roleDisplayLabel } from '../../role-display';
 import { UserAvatar, displayLabel } from '../../user-avatar';
 import { useColumnVisibility } from '../../column-visibility';
-import { AppControllerField, AppField, AppForm, AppFormBody, AppFormFooter, useAppForm } from '@unicore/form';
-import { Alert, Badge, Button, Checkbox, ConfirmDialog, FormDrawer, Input, Modal, RadioGroup, RadioGroupItem, SimpleSelect, DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, Popover, PopoverClose, PopoverTrigger, PopoverContent, Tooltip, useMessage } from '@unicore/ui';
+import { AppControllerField, AppField, AppForm, AppFormBody, AppFormFooter, AppFormSection as UserFormSection, useAppForm } from '@unicore/form';
+import { Label, FormDrawerCancel, Alert, Badge, Button, Checkbox, ConfirmDialog, FormDrawer, Input, Modal, RadioGroup, RadioGroupItem, SimpleSelect, DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, Popover, PopoverClose, PopoverTrigger, PopoverContent, Tooltip, useMessage } from '@unicore/ui';
 import { DataTableRowActions, useDataTableSelection } from '../../components/data-table';
-import { UserRoleSelect, UserPostSelect, UserFormSection } from './user-selects';
+import { UserRoleSelect, UserPostSelect } from './user-selects';
 import { UserDetailsDialog } from './user-details';
 import { UserBulkDialog, type UserBulkAction } from './user-bulk';
 import { ListPageShell } from '../../components/page-shells';
@@ -316,7 +316,7 @@ function UserListPanel({ web, metadata, administrators, routeSearch, setRouteSea
             ]} />
             {canDepartments && <DepartmentSelect label={t('筛选部门')} value={departmentFilter} mode="filter"
               onChange={id => setFilter('department_id', id)} items={departments.data?.items} emptyLabel={t('全部部门')} />}
-            {canDepartments && departmentFilter && <label className="flex items-center gap-2 text-sm"><Checkbox checked={includeDescendants} onChange={checked => setFilter('include_descendants', String(checked))} />{t('包含下级部门')}</label>}
+            {canDepartments && departmentFilter && <Label className="flex items-center gap-2"><Checkbox checked={includeDescendants} onChange={checked => setFilter('include_descendants', String(checked))} />{t('包含下级部门')}</Label>}
             {roleOptions.data && <SimpleSelect aria-label={t('筛选角色')} value={roleFilter} onChange={value => setFilter('role_id', value)} options={[{ value: '', label: t('全部角色') }, ...roleOptions.data.items.map(role => ({ value: role.id, label: roleDisplayLabel(role) }))]} />}
             {canPosts && <SimpleSelect aria-label={t('筛选岗位')} value={postFilter} onChange={value => setFilter('post_id', value)} options={[{ value: '', label: t('全部岗位') }, ...(posts.data?.items ?? []).map(post => ({ value: post.id, label: post.name }))]} />}
             <SimpleSelect aria-label={t('筛选登录方式')} value={loginMethodFilter} onChange={value => setFilter('login_method', value)} options={[
@@ -412,10 +412,10 @@ function UserCreateDialog({ web, kind, role, administrators, departmentsEnabled,
         {!postsEnabled && <DirectoryNotice allowed={false} error={null} retry={() => {}} />}
       </UserFormSection>}
       <UserFormSection title={t('角色分配')}>
-        <AppControllerField name="role_ids" label={t('角色')} required>{({ value, onChange, ...field }) => <UserRoleSelect field={field} options={options.data?.items ?? []} value={(value ?? []) as string[]} onChange={onChange} loading={options.isLoading} error={options.error} retry={() => void options.refetch()} />}</AppControllerField>
+        <AppControllerField name="role_ids" label={t('角色')} required hint={t('可选择多个角色，至少保留一个。')}>{({ value, onChange, ...field }) => <UserRoleSelect field={field} options={options.data?.items ?? []} value={(value ?? []) as string[]} onChange={onChange} loading={options.isLoading} error={options.error} retry={() => void options.refetch()} />}</AppControllerField>
       </UserFormSection>
     </AppFormBody><AppFormFooter>
-      <Button variant="secondary" disabled={form.formState.isSubmitting} onClick={onClose}>{t('取消')}</Button>
+      <FormDrawerCancel disabled={form.formState.isSubmitting} />
       <Button type="submit" disabled={!roleIds.length || options.isLoading || options.isError} pending={form.formState.isSubmitting}>{t('创建{{v0}}', { v0: kind })}</Button>
     </AppFormFooter></AppForm>
   </FormDrawer>;
@@ -470,7 +470,7 @@ function UserEditForm({ web, administrators, user, rolesEditable, canCredentials
       {reloadError && <Alert variant="danger">{t(reloadError.message)}</Alert>}
       {conflicted && <Button variant="secondary" onClick={() => setConfirmReload(true)}>{t('重新读取')}</Button>}
       <UserFormSection title={t('基本资料')}>
-        <label className="flex flex-col gap-1.5 text-sm"><span className="font-medium text-ink">{t('账号')}</span><Input value={user.username} readOnly aria-readonly="true" aria-label={t('账号')} /></label>
+        <Input label={t('账号')} value={user.username} readOnly aria-readonly="true" />
         <AppField name="display_name" label={t('昵称')}><Input maxLength={80} autoComplete="nickname" placeholder={user.username} /></AppField>
         <AppField name="email" label={t('邮箱')} hint={!credentialsEnabled ? t('修改邮箱需要凭据管理权限；管理权限账号仅超级管理员可修改。') : undefined}><Input type="email" maxLength={254} readOnly={!credentialsEnabled} aria-readonly={!credentialsEnabled} /></AppField>
       </UserFormSection>
@@ -483,10 +483,10 @@ function UserEditForm({ web, administrators, user, rolesEditable, canCredentials
         {(!postsEnabled || posts.isError) && <DirectoryNotice allowed={postsEnabled} error={posts.error} retry={() => void posts.refetch()} />}
       </UserFormSection>}
       <UserFormSection title={t('角色分配')}>
-        <AppControllerField name="role_ids" label={t('角色')} required>{({ value, onChange, ...field }) => <UserRoleSelect field={field} options={options.data?.items ?? []} value={(value ?? []) as string[]} retained={user.roles} retainedNames={user.role_names} onChange={onChange} disabled={!rolesEditable} loading={rolesEditable && options.isLoading} error={rolesEditable ? options.error : undefined} retry={() => void options.refetch()} />}</AppControllerField>
+        <AppControllerField name="role_ids" label={t('角色')} required hint={rolesEditable ? t('可选择多个角色，至少保留一个。') : t('角色由超级管理员调整。')}>{({ value, onChange, ...field }) => <UserRoleSelect field={field} options={options.data?.items ?? []} value={(value ?? []) as string[]} retained={user.roles} retainedNames={user.role_names} onChange={onChange} disabled={!rolesEditable} loading={rolesEditable && options.isLoading} error={rolesEditable ? options.error : undefined} retry={() => void options.refetch()} />}</AppControllerField>
       </UserFormSection>
     </AppFormBody><AppFormFooter>
-      <Button variant="secondary" disabled={saving} onClick={onClose}>{t('取消')}</Button>
+      <FormDrawerCancel disabled={saving} />
       <Button type="submit" pending={saving} disabled={conflicted || !form.watch('role_ids')?.length || rolesEditable && (options.isLoading || options.isError)}>{t('保存')}</Button>
     </AppFormFooter></AppForm>
     {confirmReload && <ConfirmDialog title={t('重新读取')} description={t('重新读取会丢弃当前草稿，是否继续？')} confirmLabel={t('重新读取')} cancelLabel={t('取消')} pending={reloading} onCancel={() => setConfirmReload(false)} onConfirm={async () => {

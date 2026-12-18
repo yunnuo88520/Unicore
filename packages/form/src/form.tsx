@@ -1,16 +1,18 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: React Hook Form layer bound to contract schemas: pending, server field errors, first-error focus.
 import { t, useLocale } from '@unicore/ui/i18n';
-import { cloneElement, createContext, isValidElement, useContext, useId, useMemo, useRef, useState, type ReactElement, type ReactNode, type InputHTMLAttributes } from 'react';
-import { useForm, FormProvider, useFormContext, Controller, type DefaultValues, type FieldValues, type RegisterOptions, type Resolver, type UseFormReturn, type Path } from 'react-hook-form';
+import { cloneElement, createContext, isValidElement, useContext, useEffect, useId, useMemo, useRef, useState, type ReactElement, type ReactNode, type InputHTMLAttributes } from 'react';
+import { useForm, FormProvider, useFormContext, Controller, useWatch, type DefaultValues, type FieldValues, type RegisterOptions, type Resolver, type UseFormReturn, type Path } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { AppError, constraints, constraintsToZod, type SchemaName } from '@unicore/sdk';
 import { cn } from '@unicore/ui/cn';
-import { Input, Textarea } from '@unicore/ui';
+import { ControlLabelProvider, FieldFeedback, fieldText, Input, Label, Textarea, useDrawerFormState } from '@unicore/ui';
+export { FieldFeedback } from '@unicore/ui';
 
 type Constraint = { $ref?: string; type?: string; properties?: Record<string, Constraint>; required?: readonly string[]; minLength?: number; maxLength?: number; minimum?: number; maximum?: number; format?: string };
 type FieldDesign = { schema?: SchemaName; requiredMode: 'required' | 'optional' };
 const FieldDesignContext = createContext<FieldDesign>({ requiredMode: 'required' });
+const PanelSummary = createContext<ReactNode>(null);
 function fieldConstraint(schema: SchemaName | undefined, name: string) {
   let node: Constraint | undefined = schema ? (constraints as Record<string, Constraint>)[schema] : undefined;
   let required = false;
@@ -22,7 +24,7 @@ function fieldConstraint(schema: SchemaName | undefined, name: string) {
   return { ...node, required };
 }
 function FieldMark({ required, mode }: { required: boolean; mode: FieldDesign['requiredMode'] }) {
-  return mode === 'optional' ? !required && <span className="ms-1 text-xs font-normal text-muted">{t('（选填）')}</span> : required && <span aria-hidden="true" className="ms-1 text-danger">*</span>;
+  return mode === 'optional' ? !required && <span className="ms-1 text-sm font-normal text-muted">{t('（选填）')}</span> : required && <span aria-hidden="true" className="ms-1 text-danger">*</span>;
 }
 
 type AppFormOptions<T extends FieldValues> = {
@@ -49,8 +51,7 @@ export function useAppForm<T extends FieldValues>({ schema, defaultValues, onSub
   // derived from T at compile time. Keep that boundary explicit.
   const resolver = useMemo(() => (schema ? (zodResolver(constraintsToZod(schema) as never) as unknown as Resolver<T>) : undefined), [schema]);
   const form = useForm<T, never, T>({ resolver, defaultValues: defaultValues as DefaultValues<T>, mode: 'onBlur', reValidateMode: 'onBlur' });
-  const requiredCount = Object.keys(defaultValues).filter(name => fieldConstraint(schema, name).required).length;
-  const fieldDesign: FieldDesign = { schema, requiredMode: requiredCount > Object.keys(defaultValues).length / 2 ? 'optional' : 'required' };
+  const fieldDesign: FieldDesign = { schema, requiredMode: 'required' };
   const submit: AppForm<T>['submit'] = event => form.handleSubmit(async values => { setServerError(null); await onSubmit(values); })(event);
   function applyServerError(error: unknown) {
     if (!(error instanceof AppError)) return;
@@ -72,7 +73,7 @@ export function useAppForm<T extends FieldValues>({ schema, defaultValues, onSub
   return Object.assign(form, { submit, applyServerError, serverError, focusScope: scope, fieldDesign }) as AppForm<T>;
 }
 
-export function AppForm<T extends FieldValues>({ form, className, children, requiredMode, layout = 'default', ...props }: { form: AppForm<T>; className?: string; children: ReactNode; requiredMode?: FieldDesign['requiredMode']; layout?: 'default' | 'panel' } & Omit<React.FormHTMLAttributes<HTMLFormElement>, 'onSubmit' | 'children'>) {
+export function AppForm<T extends FieldValues>({ form, className, children, requiredMode, labelLayout = 'stacked', layout = 'default', ...props }: { form: AppForm<T>; className?: string; children: ReactNode; requiredMode?: FieldDesign['requiredMode']; labelLayout?: 'stacked' | 'floating'; layout?: 'default' | 'panel' } & Omit<React.FormHTMLAttributes<HTMLFormElement>, 'onSubmit' | 'children'>) {
   useLocale();
   const rootMessage = form.formState.errors.root?.message as string | undefined;
   // Banner only for errors WITHOUT field targets: field-carrying errors render
@@ -80,8 +81,9 @@ export function AppForm<T extends FieldValues>({ form, className, children, requ
   // the message twice breaks strict-mode queries.
   const nonField = form.serverError != null && Object.keys(form.serverError.fields ?? {}).length === 0;
   const serverMessage = rootMessage ?? (nonField ? form.serverError?.message ?? null : null);
+  const summary = <FormSummary message={serverMessage} />;
   return <FormProvider {...form}><FieldDesignContext.Provider value={{ ...form.fieldDesign, requiredMode: requiredMode ?? form.fieldDesign.requiredMode }}>
-    <form {...props} ref={element => { form.focusScope.current = element; }} className={cn(layout === 'panel' ? 'flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden' : 'flex min-w-0 flex-col gap-4', className)} noValidate aria-busy={form.formState.isSubmitting} onSubmit={event => {
+    <form {...props} ref={element => { form.focusScope.current = element; }} className={cn(layout === 'panel' ? 'flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden' : 'form-flow min-w-0 gap-4', className)} noValidate aria-busy={form.formState.isSubmitting} onSubmit={event => {
       event.preventDefault();
       // Nested editors render their own <form>s (link dialogs and similar);
       // their submit events bubble through the React tree — only submit when
@@ -89,16 +91,29 @@ export function AppForm<T extends FieldValues>({ form, className, children, requ
       if (event.target !== event.currentTarget) return;
       void form.submit(event);
     }}>
-      {/* Pass the resolved message explicitly: FormProvider omits custom properties. */}
-      <FormSummary message={serverMessage} />
-      {children}
+      <ControlLabelProvider layout={labelLayout}>
+        {layout === 'panel' ? <PanelForm dirty={form.formState.isDirty} pending={form.formState.isSubmitting} summary={summary}>{children}</PanelForm> : <>{children}{summary}</>}
+      </ControlLabelProvider>
     </form>
   </FieldDesignContext.Provider></FormProvider>;
 }
 
+function PanelForm({ dirty, pending, summary, children }: { dirty: boolean; pending: boolean; summary: ReactNode; children: ReactNode }) {
+  useDrawerFormState(dirty, pending);
+  return <PanelSummary.Provider value={summary}>{children}</PanelSummary.Provider>;
+}
+
 /** Scrollable content region for forms hosted in a side panel or drawer. */
 export function AppFormBody({ className, children, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div {...props} data-slot="app-form-body" className={cn('flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain p-5 sm:p-6', className)}>{children}</div>;
+  const summary = useContext(PanelSummary);
+  return <div {...props} data-slot="app-form-body" className={cn('form-flow min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-5 sm:p-6', className)}>{children}{summary}</div>;
+}
+
+/** Flat groups inside a panel use the same field flow as an ungrouped form. */
+export function AppFormSection({ title, children }: { title: ReactNode; children: ReactNode }) {
+  return <section className="form-flow border-t border-line pt-4 first:border-t-0 first:pt-0">
+    <h3 className="-mb-1 text-md font-semibold leading-5 text-ink">{title}</h3>{children}
+  </section>;
 }
 
 /** Stable action region for panel forms; short actions stay together at every viewport. */
@@ -119,7 +134,7 @@ export function AppField<T extends FieldValues>({ name, label, hint, rules, onFi
   children: ReactElement<InputHTMLAttributes<HTMLInputElement>>;
   className?: string;
   required?: boolean;
-  /** Stack the label above a native input/textarea so placeholders stay visible; default floats the caption inside the control. */
+  /** False forces an external label; otherwise native controls follow AppForm's layout. */
   floating?: boolean;
 }) {
   useLocale();
@@ -131,19 +146,15 @@ export function AppField<T extends FieldValues>({ name, label, hint, rules, onFi
   const constraint = fieldConstraint(design.schema, name);
   const required = requiredProp ?? (!!rules?.required || children.props.required || constraint.required);
   const floating = floatingProp ?? (children.type === Input || children.type === Textarea);
+  const counted = children.props.maxLength != null && ((children.props as { showCount?: boolean }).showCount ?? children.type === Textarea);
+  const countValue = useWatch({ name, disabled: !counted });
   const mark = <FieldMark required={required} mode={design.requiredMode} />;
-  // Once a field has shown an error the message row stays reserved (invisible
-  // after the error resolves): blur validation would otherwise add or remove
-  // the row between a submit button's mousedown and mouseup, moving the button
-  // so the click lands outside it — on narrow viewports the submit becomes a
-  // silent no-op.
-  const lastError = useRef('');
-  if (message) lastError.current = message;
   return <div data-app-field="" data-invalid={!!message || undefined} className={cn('flex min-w-0 flex-col gap-1.5', className)}>
-    {!floating && <label htmlFor={id} className="text-sm font-medium text-ink">{label}{mark}</label>}
+    {!floating && <Label htmlFor={id} className={cn(children.props.disabled && 'opacity-55')}>{label}{mark}</Label>}
     {isValidElement(children) ? cloneElement(children, {
       id,
       ...(floating ? { label, labelSuffix: mark } : {}),
+      ...(counted ? { value: countValue ?? '' } : {}),
       name: registration.name,
       'aria-required': required || undefined,
       'aria-label': children.props['aria-label'] ?? (typeof label === 'string' ? label : undefined),
@@ -159,8 +170,7 @@ export function AppField<T extends FieldValues>({ name, label, hint, rules, onFi
       'aria-invalid': !!message,
       'aria-describedby': [hint ? `${id}-hint` : '', message ? `${id}-error` : '', children.props['aria-describedby']].filter(Boolean).join(' ') || undefined,
     } as InputHTMLAttributes<HTMLInputElement>) : children}
-    {lastError.current && <p id={`${id}-error`} role={message ? 'alert' : undefined} className={cn('text-xs', message ? 'text-danger' : 'invisible')}>{t(lastError.current)}</p>}
-    {hint && <p id={`${id}-hint`} className="text-xs leading-5 text-muted">{hint}</p>}
+    <FieldFeedback id={id} message={message} hint={hint} />
   </div>;
 }
 
@@ -208,13 +218,10 @@ function ControlledFieldShell({ id, label, hint, required, mode, invalid, messag
   className?: string;
   children: ReactNode;
 }) {
-  const lastError = useRef('');
-  if (message) lastError.current = message;
   return <div data-app-field="" data-invalid={invalid || undefined} className={cn('flex min-w-0 flex-col gap-1.5', className)}>
-    {label && <label htmlFor={id} className={cn('text-sm font-medium text-ink', floating && 'sr-only')}><span id={`${id}-label`}>{label}</span><FieldMark required={required} mode={mode} /></label>}
+    {label && <Label htmlFor={id} className={cn(floating && 'sr-only', isValidElement<{ disabled?: boolean }>(children) && children.props.disabled && 'opacity-55')}><span id={`${id}-label`}>{label}</span><FieldMark required={required} mode={mode} /></Label>}
     {children}
-    {lastError.current && <p id={`${id}-error`} role={message ? 'alert' : undefined} className={cn('min-h-4 text-xs', message ? 'text-danger' : 'invisible')}>{message ? t(message) : t(lastError.current)}</p>}
-    {hint && <p id={`${id}-hint`} className="text-xs leading-5 text-muted">{hint}</p>}
+    <FieldFeedback id={id} message={message} hint={hint} />
   </div>;
 }
 
@@ -229,8 +236,14 @@ export function FormSummary({ message: suppliedMessage }: { message?: string | n
   const server = (form as unknown as { serverError?: AppError | null }).serverError ?? null;
   const nonField = server && Object.keys(server.fields ?? {}).length === 0;
   const message = suppliedMessage ?? root ?? (nonField ? server.message : null);
+  const banner = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!message) return;
+    banner.current?.focus({ preventScroll: true });
+    banner.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [message, form.formState.submitCount]);
   if (!message) return null;
-  return <div role="alert" aria-label={t('表单校验')} tabIndex={-1} className="mb-3 rounded-md border border-danger-line bg-danger-soft px-3 py-2 text-sm text-danger">
+  return <div ref={banner} role="alert" aria-label={t('表单校验')} tabIndex={-1} className="shrink-0 scroll-mt-5 rounded-md border border-danger-line bg-danger-soft px-3 py-2 text-sm text-danger outline-hidden focus-visible:ring-2 focus-visible:ring-danger/15">
     <p>{t(message)}</p>
   </div>;
 }
@@ -239,7 +252,7 @@ export function FormSummary({ message: suppliedMessage }: { message?: string | n
 export function StaticField({ label, children }: { label: ReactNode; children: ReactNode }) {
   useLocale();
   return <div className="flex flex-col gap-1">
-    <span className="text-xs text-muted">{label}</span>
-    <span className="text-sm text-ink">{children}</span>
+    <span className="text-sm text-muted">{label}</span>
+    <span className={fieldText}>{children}</span>
   </div>;
 }

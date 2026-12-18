@@ -7,8 +7,8 @@ import {
   MoreHorizontal, MousePointerClick, Pencil, Plus, RotateCcw, Save, ShieldCheck, SquarePen, Trash2, type LucideIcon,
 } from 'lucide-react';
 import { Accordion } from '@unicore/ui/controls';
-import { Alert, Badge, Button, Checkbox, ConfirmDialog, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, FormDrawer, Input, Modal, SimpleSelect, Skeleton, Switch, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableDragHandle, useTableRowDrag, useMessage } from '@unicore/ui';
-import { AppFormBody, AppFormFooter } from '@unicore/form';
+import { Label, FormDrawerCancel, Alert, Badge, Button, Checkbox, ConfirmDialog, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, FormDrawer, Input, Modal, SimpleSelect, Skeleton, Switch, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableDragHandle, useTableRowDrag, useMessage } from '@unicore/ui';
+import { FieldFeedback, AppFormBody, AppFormFooter } from '@unicore/form';
 import { AppError, type AppClient, type Bootstrap, type MenuList, type MenuSaveInput, type NavigationNode, type NavigationSection, type RoleList, type WebClient } from '@unicore/sdk';
 import {
   buildMenuTree, configuredPageSurfaces, copyMenuNode, defaultNavigation, filterMenuTree, isRegisteredPage, menuNodeLabel, menuNodeTarget,
@@ -432,10 +432,10 @@ function MenuPanel({ web, metadata }: { web: WebClient; metadata: Bootstrap }) {
         <Button variant="secondary" size="sm" disabled={pending} onClick={addSection}><Plus size={14} />{t('添加区域')}</Button>
         <Button size="sm" disabled={!pageSection} onClick={() => { if (pageSection) setNodeDialog({ mode: 'create', type: 'page', sectionId: pageSection.id }); }}><Plus size={14} />{t('添加页面')}</Button></>,
     }}
-    beforeTable={<>{config.isFetching && <p role="status" className="text-xs text-muted">{t('正在刷新菜单配置…')}</p>}
+    beforeTable={<>{config.isFetching && <p role="status" className="text-sm text-muted">{t('正在刷新菜单配置…')}</p>}
       {canAssign && roleList.isError && <LoadError error={roleList.error} onRetry={() => void roleList.refetch()} />}
-      {canAssign && roleList.isSuccess && !roleList.data.items.some(role => !role.builtin) && <p className="text-xs text-muted">{t('还没有自定义角色')}{' '}<a href="roles" className="text-accent hover:underline" onClick={event => { if (dirty) { event.preventDefault(); message.error(t('请先保存菜单配置再前往角色管理')); } }}>{t('前往角色管理')}</a></p>}</>}
-    footer={dirty && <span role="status" className="text-xs text-warning">{t('有未保存的更改')}</span>}
+      {canAssign && roleList.isSuccess && !roleList.data.items.some(role => !role.builtin) && <p className="text-sm text-muted">{t('还没有自定义角色')}{' '}<a href="roles" className="text-accent hover:underline" onClick={event => { if (dirty) { event.preventDefault(); message.error(t('请先保存菜单配置再前往角色管理')); } }}>{t('前往角色管理')}</a></p>}</>}
+    footer={dirty && <span role="status" className="text-sm text-warning">{t('有未保存的更改')}</span>}
     overlays={<>
     {assigning && config.data && <MenuRolesDialog web={web} node={assigning.node}
       config={{ ...config.data, version: assigning.version }} roles={roleList.data} loading={roleList.isPending} error={roleList.error}
@@ -469,10 +469,10 @@ function LoadError({ error, onRetry }: { error: { message: string }; onRetry: ()
 
 // Keep visible field labels in dialogs; row switches use their column heading and accessible name.
 function LabeledSwitch({ label, checked, onChange, disabled }: { label: string; checked: boolean; onChange: (value: boolean) => void; disabled?: boolean }) {
-  return <label className="inline-flex items-center gap-1.5 text-xs text-muted">
+  return <Label className="inline-flex items-center gap-1.5 text-muted">
     <span>{label}</span>
     <Switch showStateText={false} aria-label={label} checked={checked} onChange={onChange} disabled={disabled} />
-  </label>;
+  </Label>;
 }
 
 function countAll(items: MenuTreeNode[]): number { return items.reduce((sum, item) => sum + 1 + countAll(item.children), 0); }
@@ -689,7 +689,7 @@ type NodeForm = {
 
 // These fields already have stacked labels; remove the combobox's extra top inset
 // and center its clear button in the same row as the input.
-const nodeField = 'flex min-w-0 flex-col gap-1.5 text-sm font-medium text-ink [&>div]:pt-0 [&>div>button]:top-1/2 [&>div>button]:-translate-y-1/2';
+const nodeField = 'flex min-w-0 flex-col gap-1.5';
 
 // The dialog is the only editor for one layout node: directory, page or link.
 // Action nodes are authorization units managed in the role editor, so they
@@ -735,6 +735,7 @@ function NodeDialog({ state, draft, pages, onClose, onSubmit }: {
     badgeDot: editing?.badge_dot ?? false,
   });
   const [errors, setErrors] = useState<{ name?: string; url?: string; route?: string }>({});
+  const original = useRef({ type, form });
   const [parentKind, ...parentKey] = form.parentId.split(':');
   const parentID = parentKey.join(':');
   const targetSection = draft.sections.find(section => section.id === (parentKind === 'top' ? parentID : nodeIndex(draft.nodes).get(parentID)?.section_id));
@@ -787,68 +788,68 @@ function NodeDialog({ state, draft, pages, onClose, onSubmit }: {
     onSubmit(node, !editing);
     onClose();
   };
-  return <FormDrawer title={editing ? t('编辑节点') : t('添加{{type}}', { type: t(TYPE_LABELS[type]) })} onClose={onClose} size="lg">
+  return <FormDrawer dirty={type !== original.current.type || JSON.stringify(form) !== JSON.stringify(original.current.form)} title={editing ? t('编辑节点') : t('添加{{type}}', { type: t(TYPE_LABELS[type]) })} onClose={onClose} size="lg">
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden"><AppFormBody>
     <div className="flex flex-col gap-5">
       <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
-        {!editing && <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium text-ink">{t('菜单类型')}
+        {!editing && <Label className="flex min-w-0 flex-col gap-1.5">{t('菜单类型')}
           <SimpleSelect label={t('菜单类型')} value={type} onChange={value => { setType(value as NavigationNode['type']); setErrors({}); }}
             options={CREATABLE_TYPES.map(candidate => ({ value: candidate, label: t(TYPE_LABELS[candidate]) }))} />
-        </label>}
-        <label className={`${nodeField}${editing ? ' sm:col-span-2' : ''}`}>{t('上级菜单')}
+        </Label>}
+        <Label className={`${nodeField}${editing ? ' sm:col-span-2' : ''}`}>{t('上级菜单')}
           <SimpleSelect label={t('上级菜单')} value={form.parentId} onChange={value => patch({ parentId: value })} options={parentOptions} />
-        </label>
-        {type === 'page' && <label className={`${nodeField} sm:col-span-2`}>{t('目标页面（仅已注册路由）')}
+        </Label>
+        {type === 'page' && <Label className={`${nodeField} sm:col-span-2`}>{t('目标页面（仅已注册路由）')}
           <SimpleSelect label={t('目标页面（仅已注册路由）')} value={form.routeId} placeholder={targetOptions.length ? t('选择页面') : t('没有可添加的页面')}
-            aria-invalid={!!errors.route || undefined}
+            aria-invalid={!!errors.route || undefined} aria-describedby={errors.route ? 'menu-route-error' : undefined}
             onChange={value => patch({ routeId: value })}
-            disabled={!targetOptions.length} className="disabled:opacity-100 data-[placeholder]:text-muted" options={targetOptions} />
-          {form.routeId && <small className="text-xs font-normal text-muted">{t('适用工作台：{{surfaces}}', { surfaces: routeSurfaces(form.routeId).map(surface => t(SURFACE_LABELS[surface])).join(' · ') })}</small>}
-          {errors.route && <small role="alert" className="text-xs font-normal text-danger">{errors.route}</small>}
-        </label>}
-        {type === 'link' && <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium text-ink sm:col-span-2">{t('链接地址')}
+            disabled={!targetOptions.length} options={targetOptions} />
+          {form.routeId && <small className="text-sm font-normal text-muted">{t('适用工作台：{{surfaces}}', { surfaces: routeSurfaces(form.routeId).map(surface => t(SURFACE_LABELS[surface])).join(' · ') })}</small>}
+          <FieldFeedback id="menu-route" message={errors.route} />
+        </Label>}
+        {type === 'link' && <Label className="flex min-w-0 flex-col gap-1.5 sm:col-span-2">{t('链接地址')}
           <Input value={form.url} maxLength={2048} inputMode="url" aria-label={t('链接地址')} placeholder="https://example.com/help"
-            aria-invalid={!!errors.url || undefined} onChange={event => patch({ url: event.target.value })} />
-          {errors.url && <small role="alert" className="text-xs font-normal text-danger">{errors.url}</small>}
-          <small className="text-xs font-normal text-muted">{t('站内地址需指向已注册页面，不能指向任意文件路径。')}</small>
-        </label>}
-        <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium text-ink">{t('显示名称')}
+            aria-invalid={!!errors.url || undefined} aria-describedby={errors.url ? 'menu-url-error' : undefined} onChange={event => patch({ url: event.target.value })} />
+          <FieldFeedback id="menu-url" message={errors.url} />
+          <small className="text-sm font-normal text-muted">{t('站内地址需指向已注册页面，不能指向任意文件路径。')}</small>
+        </Label>}
+        <Label className="flex min-w-0 flex-col gap-1.5">{t('显示名称')}
           <Input aria-label={t('显示名称')} value={form.name} maxLength={64} autoComplete="off" placeholder={type === 'page' ? t('留空使用页面默认名称') : t('请输入名称')}
-            aria-invalid={!!errors.name || undefined} onChange={event => patch({ name: event.target.value })} />
-          {errors.name && <small role="alert" className="text-xs font-normal text-danger">{errors.name}</small>}
-        </label>
+            aria-invalid={!!errors.name || undefined} aria-describedby={errors.name ? 'menu-name-error' : undefined} onChange={event => patch({ name: event.target.value })} />
+          <FieldFeedback id="menu-name" message={errors.name} />
+        </Label>
         <NavigationIconPicker value={form.icon} onChange={icon => patch({ icon })} />
-        <label className="flex items-center justify-between gap-3 text-sm font-medium text-ink sm:col-span-2">
+        <Label className="flex items-center justify-between gap-3 sm:col-span-2">
           {t('允许在导航中显示')}
           <Switch showStateText={false} aria-label={t('允许在导航中显示')} className="shrink-0 whitespace-nowrap" checked={form.visible} onChange={value => patch({ visible: value })} />
-        </label>
+        </Label>
       </div>
       <Accordion items={[{ id: 'display', title: t('排序与显示选项'), content: <div className="grid gap-4 sm:grid-cols-2">
-        <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium text-ink">{t('排序')}
+        <Label className="flex min-w-0 flex-col gap-1.5">{t('排序')}
           <Input type="number" value={form.sort} onChange={event => patch({ sort: event.target.value })} />
-        </label>
-        {type !== 'directory' && <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium text-ink">{t('打开方式')}
+        </Label>
+        {type !== 'directory' && <Label className="flex min-w-0 flex-col gap-1.5">{t('打开方式')}
           <SimpleSelect label={t('打开方式')} value={form.openMode} onChange={value => patch({ openMode: value as NavigationNode['open_mode'] })}
             options={[{ value: 'same_tab', label: t('当前页') }, { value: 'new_tab', label: t('新标签') }]} />
-        </label>}
-        <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium text-ink">{t('角标文字')}
+        </Label>}
+        <Label className="flex min-w-0 flex-col gap-1.5">{t('角标文字')}
           <Input value={form.badgeText} maxLength={12} onChange={event => patch({ badgeText: event.target.value })} />
-        </label>
-        <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium text-ink">{t('角标样式')}
+        </Label>
+        <Label className="flex min-w-0 flex-col gap-1.5">{t('角标样式')}
           <SimpleSelect label={t('角标样式')} value={form.badgeColor} onChange={value => patch({ badgeColor: value })}
             options={Object.entries(BADGE_COLORS).map(([value, label]) => ({ value, label: t(label) }))} />
-        </label>
-        <label className="flex items-center justify-between gap-3 text-sm font-medium text-ink sm:col-span-2">
+        </Label>
+        <Label className="flex items-center justify-between gap-3 sm:col-span-2">
           {t('圆点角标')}
           <Switch showStateText={false} aria-label={t('圆点角标')} className="shrink-0 whitespace-nowrap" checked={form.badgeDot} onChange={value => patch({ badgeDot: value })} />
-        </label>
-        {type !== 'action' && <label className={`${nodeField} sm:col-span-2`}>{t('高亮菜单（active_menu）')}
+        </Label>
+        {type !== 'action' && <Label className={`${nodeField} sm:col-span-2`}>{t('高亮菜单（active_menu）')}
           <SimpleSelect label={t('高亮菜单（active_menu）')} value={form.activeMenu} placeholder={t('默认按目标高亮')} onChange={value => patch({ activeMenu: value })}
             options={routeOptions.map(id => ({ value: id, label: t(routes[id].label) }))} />
-        </label>}
+        </Label>}
       </div> }]} />
     </div></AppFormBody><AppFormFooter>
-      <Button variant="secondary" onClick={onClose}>{t('取消')}</Button>
+      <FormDrawerCancel />
       <Button onClick={submit}>{t('确定')}</Button>
     </AppFormFooter></div>
   </FormDrawer>;
@@ -872,10 +873,10 @@ function MoveDialog({ draft, node, onClose, onConfirm }: {
     : sections.map(section => ({ value: `top:${section.id}`, label: t('顶层 · {{name}}', { name: sectionTitle(section) }) }))
         .concat(directories.map(item => ({ value: `dir:${item.id}`, label: `${'　'.repeat(Math.max(0, depthOf(draft.nodes, item.id) - 1))}${menuNodeLabel(item)}` })));
   return <Modal title={t('移动节点')} onClose={onClose} className="flex flex-col gap-3">
-    <p className="text-xs text-muted">{t('选择目标区域顶层，或嵌套到其他目录之下；深度最多 {{count}} 层。', { count: MAX_DEPTH })}</p>
-    <label className="flex flex-col gap-1 text-xs text-muted">{t('目标位置')}
+    <p className="text-sm text-muted">{t('选择目标区域顶层，或嵌套到其他目录之下；深度最多 {{count}} 层。', { count: MAX_DEPTH })}</p>
+    <Label className="flex flex-col gap-1 text-muted">{t('目标位置')}
       <SimpleSelect label={t('目标位置')} value={value} onChange={setValue} options={options} />
-    </label>
+    </Label>
     <div className="flex shrink-0 justify-end gap-2 border-t border-line pt-3">
       <Button variant="secondary" onClick={onClose}>{t('取消')}</Button>
       <Button onClick={() => {
@@ -912,18 +913,18 @@ function LoadedMenuRolesDialog({ web, node, config, roles, onClose, onSaved }: {
   const save = useMutation({ mutationFn: () => web.assignMenuRoles(node.id, { version: config.version, expected_role_ids: expected, role_ids: selected }), onSuccess: onSaved, onError: () => { void invalidateAfter(cache, 'roles'); } });
   return <Modal title={t('分配角色：{{name}}', { name: menuNodeLabel(node) })} onClose={onClose} pending={save.isPending}>
     <p className="text-sm text-muted">{t('仅修改当前菜单的角色分配。新增页面包含祖先菜单和浏览接口；取消菜单保留独立按钮与 API 授权。')}</p>
-    <p className="text-xs text-muted">{t('显式分配角色不等于最终可访问；适用工作台由路由决定，区域或祖先菜单隐藏、禁用时仍不可见。超级管理员默认访问，但不绕过隐藏与禁用约束。')}</p>
+    <p className="text-sm text-muted">{t('显式分配角色不等于最终可访问；适用工作台由路由决定，区域或祖先菜单隐藏、禁用时仍不可见。超级管理员默认访问，但不绕过隐藏与禁用约束。')}</p>
     {reserved && <p className="text-sm text-muted">{t('仅超级管理员')}</p>}
     <p className="text-sm text-muted">{t('适用工作台：{{surfaces}}', { surfaces: node.surfaces.map(surface => surface === 'user' ? t('用户工作台') : t('管理工作台')).join(' · ') })}</p>
-    <label className="mt-4 flex items-center gap-2 text-sm"><Checkbox aria-label={roleDisplayName('super_admin')} checked disabled onChange={() => {}} />{roleDisplayName('super_admin')}<span className="text-xs text-muted">{t('默认访问，不可取消')}</span></label>
+    <Label className="mt-4 flex items-center gap-2"><Checkbox aria-label={roleDisplayName('super_admin')} checked disabled onChange={() => {}} />{roleDisplayName('super_admin')}<span className="text-sm text-muted">{t('默认访问，不可取消')}</span></Label>
     {!roles.items.some(role => !role.builtin) && <p className="text-sm text-muted">{t('还没有自定义角色')}{' '}<a href="roles" className="underline">{t('前往角色管理')}</a></p>}
     {save.error && <p role="alert" className="text-sm text-danger">{t(save.error.message)}</p>}
     <div className="my-4 flex max-h-80 flex-col gap-3 overflow-y-auto" role="group" aria-label={t('角色')}>
-      {roles.items.filter(role => role.id !== 'super_admin').map(role => <label key={role.id} className="flex items-center gap-2 text-sm">
+      {roles.items.filter(role => role.id !== 'super_admin').map(role => <Label key={role.id} className="flex items-center gap-2">
         <Checkbox aria-label={roleDisplayLabel(role)} disabled={save.isPending || (!selected.includes(role.id) && (reserved || (role.id === 'user' && !!definition && !definition.assignable)))}
           checked={selected.includes(role.id)} onChange={checked => setSelected(current => checked ? [...current, role.id] : current.filter(id => id !== role.id))} />
         {roleDisplayLabel(role)}
-      </label>)}
+      </Label>)}
     </div>
     <div className="flex justify-end gap-2"><Button variant="secondary" disabled={save.isPending} onClick={onClose}>{t('取消')}</Button><Button pending={save.isPending} onClick={() => save.mutate()}>{t('保存')}</Button></div>
   </Modal>;

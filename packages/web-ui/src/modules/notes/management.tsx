@@ -5,7 +5,7 @@ import { columnVisibilityFeature, createColumnHelper, createPaginatedRowModel, r
 import { NotebookPen, Save } from 'lucide-react';
 import { AppField, AppForm, AppFormBody, AppFormFooter, useAppForm } from '@unicore/form';
 import { AppError, type ManagedNoteDetail, type ManagedNoteEditInput, type NoteManagementEntry } from '@unicore/sdk';
-import { Badge, Button, ConfirmDialog, DialogFooter, FormDrawer, Input, Modal, SimpleSelect, Textarea, useMessage } from '@unicore/ui';
+import { FormDrawerCancel, Badge, Button, ConfirmDialog, DialogFooter, FormDrawer, Input, Modal, SimpleSelect, Textarea, useMessage } from '@unicore/ui';
 import { useColumnVisibility } from '../../column-visibility';
 import { DataTable, DataTablePagination, DataTableRowActions, DataTableToolbar, type DataTableAction } from '../../components/data-table';
 import { currentLocale, defineMessages, t, useI18n } from '../../i18n';
@@ -199,7 +199,7 @@ function ManagedNoteForm({ detail, pending, onClose, onSubmit }: {
     <AppField name="body" label={t('正文')}><Textarea maxLength={5000} rows={8} /></AppField>
     </AppFormBody>
     <AppFormFooter>
-      <Button variant="secondary" onClick={onClose} disabled={pending}>{t('取消')}</Button>
+      <FormDrawerCancel disabled={pending} />
       <Button type="submit" pending={pending}>{!pending && <Save size={14} aria-hidden="true" />}{t('保存笔记')}</Button>
     </AppFormFooter>
   </AppForm>;

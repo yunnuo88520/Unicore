@@ -47,4 +47,4 @@ Web 用户与管理员分别从 main.tsx/admin.tsx 装配；全局管理页仅�
 
 公告用户入口统一使用 announcement-center 顶部铃铛，不再注册工作台轮播 widget。服务端状态走 TanStack Query；弹窗须明确确认并在已读保存成功后关闭，失败保留重试；保持 SessionBoundary、详情重新鉴权及中英文支持，见 [公告手册](../03-runbooks/announcements.md)。
 
-表单控件选择、实体上置标签、验证码、帮助与校验时机遵循[表单交互规范](../product/form-interaction.md)。实体表单默认单列、surface 底色与细边框，避免灰色块、重复卡片和帮助文字造成的大空白。
+表单控件选择、实体上置标签、验证码、帮助与校验时机遵循[表单交互规范](../product/form-interaction.md)。实体表单使用 `AppFormBody` 与 `AppFormSection` 自动排列短字段，长字段跨列；采用 surface 底色与细边框，避免灰色块、重复卡片和帮助文字造成的大空白。

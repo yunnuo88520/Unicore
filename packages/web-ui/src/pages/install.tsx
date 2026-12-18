@@ -12,7 +12,7 @@ import { ClientControls } from '../client-controls';
 import { productName, productSlug } from '../product.gen';
 import { AppField, AppForm, useAppForm } from '@unicore/form';
 import { AppCheckboxField, AppControllerField } from '@unicore/form/fields';
-import { Button, ControlLabelProvider, FormGrid, Input, RadioGroup, RadioGroupItem, SimpleSelect } from '@unicore/ui';
+import { FieldFeedback, Button, ControlLabelProvider, FormGrid, Input, RadioGroup, RadioGroupItem, SimpleSelect } from '@unicore/ui';
 import { InstallationSteps } from '../components/installation-steps';
 
 type Profile = Bootstrap['profile'];
@@ -220,7 +220,7 @@ function InstallWizard({ web, initialProfile, onDone }: { web: WebClient; initia
         </dl>
         <Button onClick={() => onDone(result)}>{t('进入工作空间')}<ArrowRight size={15} aria-hidden="true" /></Button>
       </div> : <ControlLabelProvider layout="stacked">
-        <AppForm form={form} requiredMode="optional" className="gap-5 md:p-9 lg:px-12">
+        <AppForm form={form} className="gap-5 md:p-9 lg:px-12">
           <h2 ref={stepHeading} tabIndex={-1} className="text-2xl font-semibold text-ink outline-none">{titles[current]}</h2>
           {current === 'credentials' && <>
             <p className="-mt-3 text-base text-muted">{t('从服务器私有数据目录的 bootstrap.token 文件中复制一次性凭据。')}</p>
@@ -238,8 +238,7 @@ function InstallWizard({ web, initialProfile, onDone }: { web: WebClient; initia
             {status.data?.status === 'INSTALL_FAILED' && <p className="text-sm text-muted">{t('上次安装未完成。修正配置后可持原凭据重试；已完成的实例不会再次安装。')}</p>}
             <div className="flex flex-col gap-2">
               <Input label={t('一次性安装凭据')} id={tokenID} name="bootstrap_token" type="password" strength={false} required autoComplete="off" minLength={TOKEN_MIN} maxLength={TOKEN_MAX} aria-describedby={[`${tokenID}-hint`, tokenError && `${tokenID}-error`].filter(Boolean).join(' ')} aria-invalid={tokenError ? true : undefined} value={token} onChange={event => { setToken(event.target.value); setTokenError(''); verify.reset(); }} />
-              {tokenError && <p id={`${tokenID}-error`} role="alert" className="text-xs text-danger">{tokenError}</p>}
-              <p id={`${tokenID}-hint`} className="text-xs leading-5 text-muted">{t('填写 {{min}} 至 {{max}} 个字符', { min: TOKEN_MIN, max: TOKEN_MAX })}</p>
+              <FieldFeedback id={tokenID} message={tokenError} hint={t('填写 {{min}} 至 {{max}} 个字符', { min: TOKEN_MIN, max: TOKEN_MAX })} />
             </div>
             <details className="text-sm text-muted"><summary className="w-fit cursor-pointer font-medium text-accent">{t('安装凭据在哪里？')}</summary><p className="mt-3 leading-relaxed text-muted">{t('用于确认你拥有服务器，防止他人抢先创建管理员。服务器首次启动已自动生成，请从私有数据目录的 bootstrap.token 文件读取；它与加密密钥不同，也不会存入浏览器。凭据失效时，删除数据目录中的 bootstrap.token 并重启服务即可重新生成。')}</p></details>
           </>}
@@ -346,7 +345,7 @@ function DatabaseFields({ database, onEdit, onUpdate }: {
       </RadioGroup>}
     </AppControllerField>
     {sqlite ? <p className="text-base text-muted">{t('数据库文件将保存在服务器私有数据目录下的 unicore.db。')}</p> : <>
-      <FormGrid className="sm:grid-cols-[minmax(0,1fr)_10rem]">
+      <FormGrid columns={2} className="sm:grid-cols-[minmax(0,1fr)_10rem]">
         <AppField required name="database.host" label={t('主机地址')} onFieldChange={onEdit}>
           <Input maxLength={253} />
         </AppField>

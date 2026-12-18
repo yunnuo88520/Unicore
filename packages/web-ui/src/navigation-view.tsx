@@ -27,11 +27,10 @@ export function NavigationTree({ navigation, page, rail, onNavigate, onExpand }:
   }
   const sections = navigation.sections.map(section => ({ ...section, entries: filter(section.entries) })).filter(section => section.entries.length);
   return <div className="flex min-h-0 flex-1 flex-col gap-3">
-    {rail ? <Tooltip label={t('搜索菜单或按钮')} side="right"><button type="button" aria-label={t('搜索菜单或按钮')} onClick={onExpand} className="flex size-9 items-center justify-center rounded-full bg-surface-inset text-muted"><Search size={18} aria-hidden="true" /></button></Tooltip>
+    {rail ? <Tooltip label={t('搜索菜单或按钮')} side="right"><button type="button" aria-label={t('搜索菜单或按钮')} onClick={onExpand} className="flex size-9 items-center justify-center rounded-full bg-surface-inset text-muted"><Search size={16} aria-hidden="true" /></button></Tooltip>
       : <div className="relative shrink-0">
         <label id={`${id}-label`} htmlFor={id} className="sr-only">{t('搜索菜单或按钮')}</label>
-        <Search size={18} aria-hidden="true" className="pointer-events-none absolute start-2.5 top-2.5 z-10 text-muted" />
-        <Input id={id} type="search" aria-labelledby={`${id}-label`} appearance="search" placeholder={t('搜索菜单或按钮')} value={search} onChange={event => setSearch(event.target.value)} onKeyDown={event => { if (event.key === 'Escape' && search) { event.preventDefault(); event.stopPropagation(); setSearch(''); } }} className="ps-9" />
+        <Input id={id} type="search" aria-labelledby={`${id}-label`} leadingIcon={<Search size={16} />} placeholder={t('搜索菜单或按钮')} value={search} onChange={event => setSearch(event.target.value)} onKeyDown={event => { if (event.key === 'Escape' && search) { event.preventDefault(); event.stopPropagation(); setSearch(''); } }} />
       </div>}
     <nav aria-label={t('主导航')} data-navigation-mode={rail ? 'rail' : 'normal'} className={`flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pb-1 ${rail ? 'items-center' : ''}`}>
       {sections.map(section => <section key={section.id} data-nav-section={section.id} className={`flex flex-col gap-1 ${rail ? 'items-center' : ''}`}>

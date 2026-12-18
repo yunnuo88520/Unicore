@@ -7,7 +7,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { Boxes, Building2, Globe, Image as ImageIcon, KeyRound, Mail, Save, ScrollText, ShieldCheck, UserPlus, Wrench, type LucideIcon } from 'lucide-react';
 import { invalidateAfter } from '../queries';
 import { BrandingPanel } from '../branding-panel';
-import { Button, FormActionsBar, FormGrid, FormSection, Input, Modal, SimpleSelect, Switch, Tabs, Textarea, useMessage, selectOptions } from '@unicore/ui';
+import { Label, Button, FormActionsBar, FormGrid, FormSection, Input, Modal, SimpleSelect, Switch, Tabs, Textarea, useMessage, selectOptions } from '@unicore/ui';
 import { FormPageShell } from '../components/page-shells';
 import { routes } from '../routes';
 import { cn } from '@unicore/ui/cn';
@@ -302,7 +302,7 @@ function SettingField({ entry, draft, cleared, onValue, onClear }: {
   const current = draft[entry.key] ?? entry.value;
   const id = `setting-${entry.key}`;
   return <div className={cn("flex min-w-0 flex-col gap-1.5", ['site.footer_html', 'maintenance.message', 'account.email_domains', 'account.nickname_blacklist', 'account.username_blacklist', 'account.password_blacklist', 'account.ip_blacklist'].includes(entry.key) && "sm:col-span-2 2xl:col-span-3")}>
-    {(entry.value_type === 'boolean' || !!entry.options?.length || ['mail.tls', 'account.email_domain_mode'].includes(entry.key)) && <label htmlFor={id} className="text-sm font-medium text-ink">{label}</label>}
+    {(entry.value_type === 'boolean' || !!entry.options?.length || ['mail.tls', 'account.email_domain_mode'].includes(entry.key)) && <Label htmlFor={id}>{label}</Label>}
     {entry.options?.length
       ? <SimpleSelect id={id} label={label} value={current} onChange={value => onValue(entry.key, value)} options={entry.options.map(option => ({ value: option.value, label: locale === 'en' ? option.label_en : option.label }))} />
       : entry.value_type === 'boolean'

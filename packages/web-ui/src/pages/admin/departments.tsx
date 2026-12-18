@@ -6,7 +6,7 @@ import { Building, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Fo
 import { AppError } from '@unicore/sdk';
 import type { Bootstrap, Department, DepartmentSaveInput, WebClient } from '@unicore/sdk';
 import { AppControllerField, AppField, AppForm, AppFormBody, AppFormFooter, useAppForm } from '@unicore/form';
-import { Alert, Badge, Button, ConfirmDialog, EmptyState, FormDrawer, Input, PageHeader, Switch, Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow, Textarea, useMessage } from '@unicore/ui';
+import { FormDrawerCancel, Alert, Badge, Button, ConfirmDialog, EmptyState, FormDrawer, Input, PageHeader, Switch, Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow, Textarea, useMessage } from '@unicore/ui';
 import { cn } from '@unicore/ui/cn';
 import { currentLocale, t, useLocale } from '../../i18n';
 import { buildDepartmentTree, departmentEffectiveEnabled, filterDepartmentTree, findDepartmentNode, flattenDepartmentTree, invalidateAfter, useDepartmentsQuery, type DepartmentNode } from '../../queries';
@@ -184,7 +184,7 @@ function DepartmentConsole({ web, metadata }: { web: WebClient; metadata: Bootst
                 </div>
               </div>
               <div className="px-3 pb-2 pt-3">
-                <Input appearance="search" leadingIcon={<Search size={14} />} aria-label={t('搜索部门名称 / 编码')} placeholder={t('搜索部门名称 / 编码')}
+                <Input type="search" leadingIcon={<Search size={16} />} aria-label={t('搜索部门名称 / 编码')} placeholder={t('搜索部门名称 / 编码')}
                   value={treeQuery} onChange={event => setTreeQuery(event.target.value)} />
               </div>
               <div className="min-h-0 max-h-[32vh] overflow-y-auto px-2 pb-2 lg:max-h-[60vh]" aria-live="polite">
@@ -277,7 +277,7 @@ function DepartmentConsole({ web, metadata }: { web: WebClient; metadata: Bootst
                       <span className="text-xs text-muted">{t('{{count}} 个直属下级', { count: selected.children.length.toLocaleString(currentLocale()) })}</span>
                     </div>
                     <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
-                      <Input appearance="search" leadingIcon={<Search size={14} />} aria-label={t('筛选部门名称 / 编码')} placeholder={t('筛选部门名称 / 编码')}
+                      <Input type="search" leadingIcon={<Search size={16} />} aria-label={t('筛选部门名称 / 编码')} placeholder={t('筛选部门名称 / 编码')}
                         value={childQuery} onChange={event => setChildQuery(event.target.value)} className="min-w-0 flex-1 sm:w-52 sm:flex-none" />
                       {canCreate && <Button size="sm" className="shrink-0" disabled={!selectedEffective || create.isPending}
                         title={selectedEffective ? undefined : t('部门已停用')} onClick={() => setCreating({ parent: selected })}><Plus size={14} />{t('新增下级部门')}</Button>}
@@ -480,11 +480,11 @@ function DepartmentEditor({ web, canSelectLeader, items, parent, department, onC
           : t('调整部门层级会改变相关角色的数据范围，并使全站登录会话失效。请确认成员与超管的归属。')}
           confirmLabel={t('确认保存')} cancelLabel={t('返回编辑')} pending={impactSaving} onCancel={() => setImpact(null)} onConfirm={() => void saveInput(impact)} />}
         {editing
-          ? <AppControllerField name="parent_id" label={t('上级部门')} hint={t('不能选择本部门或其下级部门作为上级；停用部门不可作为上级。移动部门会使全站登录会话失效。')}>{field =>
+          ? <AppControllerField name="parent_id" className="col-span-full" label={t('上级部门')} hint={t('不能选择本部门或其下级部门作为上级；停用部门不可作为上级。移动部门会使全站登录会话失效。')}>{field =>
               <DepartmentSelect {...field} label={t('上级部门')} value={String(field.value ?? '')} items={items}
                 mode="parent" excludeBranch={department?.id} emptyLabel={t('作为根部门')} />}
             </AppControllerField>
-          : <Input label={t('上级部门')} readOnly disabled value={parent?.name ?? t('（顶级部门）')} />}
+          : <div className="col-span-full"><Input label={t('上级部门')} readOnly disabled value={parent?.name ?? t('（顶级部门）')} /></div>}
         <AppField name="name" label={t('部门名称')}><Input maxLength={64} autoComplete="off" placeholder={t('例如：BMC 开发部')} /></AppField>
         <AppField name="code" label={t('部门编码')} required hint={t('以字母或数字开头，可含 - 和 _，同级不可重复。')}
           onFieldChange={event => form.setValue('code', event.target.value.toUpperCase(), { shouldDirty: true })}>
@@ -502,7 +502,7 @@ function DepartmentEditor({ web, canSelectLeader, items, parent, department, onC
         </AppControllerField>
       </AppFormBody>
       <AppFormFooter>
-        <Button variant="secondary" disabled={form.formState.isSubmitting} onClick={onClose}>{t('取消')}</Button>
+        <FormDrawerCancel disabled={form.formState.isSubmitting} />
         <Button type="submit" disabled={conflicted} pending={form.formState.isSubmitting}>{editing ? t('保存') : t('创建')}</Button>
       </AppFormFooter>
     </AppForm>

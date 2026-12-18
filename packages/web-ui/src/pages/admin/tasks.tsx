@@ -6,7 +6,7 @@ import { ListChecks, Play, Plus } from 'lucide-react';
 import { AppError } from '@unicore/sdk';
 import type { TaskEntry, WebClient } from '@unicore/sdk';
 import { AppControllerField, AppField, AppForm, AppFormBody, AppFormFooter, useAppForm } from '@unicore/form';
-import { Badge, Button, ConfirmDialog, FormDrawer, Input, Modal, SimpleSelect, PageHeader, Switch as Toggle, Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow, Textarea, useMessage, selectOptions } from '@unicore/ui';
+import { FormDrawerCancel, Badge, Button, ConfirmDialog, FormDrawer, Input, Modal, SimpleSelect, PageHeader, Switch as Toggle, Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow, Textarea, useMessage, selectOptions } from '@unicore/ui';
 import { currentLocale, t, useI18n, useLocale } from '../../i18n';
 import { DataTableEmpty, DataTableToolbar } from '../../components/data-table';
 import { invalidateAfter } from '../../queries';
@@ -154,7 +154,7 @@ function TaskEditor({ web, executors, entry, onClose, onSaved }: {
       </AppField>
       <small className="text-xs text-muted">{t('支持 5 位或 6 位（含秒）cron 表达式，以及 @daily、@hourly、@every 30m 等描述符；保存时校验。')}</small>
     </AppFormBody><AppFormFooter>
-        <Button variant="secondary" disabled={save.isPending} onClick={onClose}>{t('取消')}</Button>
+        <FormDrawerCancel disabled={save.isPending} />
         <Button type="submit" pending={save.isPending}>{t('保存')}</Button>
     </AppFormFooter></AppForm>
   </FormDrawer>;

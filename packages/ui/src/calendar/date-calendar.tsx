@@ -69,7 +69,7 @@ export function DateCalendar(props: DateCalendarProps) {
   return <div ref={root} className={cn('min-w-0 space-y-3 text-ink', props.className)} aria-label={props['aria-label'] ?? t('Date calendar')}>
     <div className="flex items-center justify-between gap-2">
       <Button variant="ghost" size="icon" aria-label={t('Previous month')} disabled={props.disabled || !previous || !!(props.min && addMonths(month, 0) <= monthStart(props.min))} onClick={() => previous && changeMonth(previous)}><ChevronLeft size={16} /></Button>
-      <span className="text-sm font-medium" aria-live="polite">{formatDate(month, locale, { month: 'long', year: 'numeric' })}{count === 2 && ` – ${formatDate(addMonths(month, 1), locale, { month: 'long', year: 'numeric' })}`}</span>
+      <span className="text-base font-medium" aria-live="polite">{formatDate(month, locale, { month: 'long', year: 'numeric' })}{count === 2 && ` – ${formatDate(addMonths(month, 1), locale, { month: 'long', year: 'numeric' })}`}</span>
       <Button variant="ghost" size="icon" aria-label={t('Next month')} disabled={props.disabled || !next || !!(props.max && addMonths(month, count - 1) >= monthStart(props.max))} onClick={() => next && changeMonth(next)}><ChevronRight size={16} /></Button>
     </div>
     <div className={cn('grid gap-5', count === 2 && 'sm:grid-cols-2')}>
@@ -78,9 +78,9 @@ export function DateCalendar(props: DateCalendarProps) {
         const titleId = `${id}-${monthIndex}`;
         const days = monthDays(visibleMonth, weekStartsOn);
         return <div key={visibleMonth} className="min-w-0">
-          <h3 id={titleId} className="mb-2 text-center text-sm font-medium">{formatDate(visibleMonth, locale, { month: 'long', year: 'numeric' })}</h3>
+          <h3 id={titleId} className={count === 1 ? 'sr-only' : 'mb-2 text-center text-base font-medium'}>{formatDate(visibleMonth, locale, { month: 'long', year: 'numeric' })}</h3>
           <table role="grid" aria-labelledby={titleId} aria-multiselectable={props.mode === 'range' || undefined} className="w-full table-fixed border-collapse text-center text-sm">
-            <thead><tr>{Array.from({ length: 7 }, (_, i) => <th key={i} scope="col" className="h-8 text-xs font-normal text-muted" abbr={formatDate(addDays('2024-01-07', (weekStartsOn + i) % 7), locale, { weekday: 'long' })}>{formatDate(addDays('2024-01-07', (weekStartsOn + i) % 7), locale, { weekday: 'short' })}</th>)}</tr></thead>
+            <thead><tr>{Array.from({ length: 7 }, (_, i) => <th key={i} scope="col" className="h-8 text-sm font-normal text-muted" abbr={formatDate(addDays('2024-01-07', (weekStartsOn + i) % 7), locale, { weekday: 'long' })}>{formatDate(addDays('2024-01-07', (weekStartsOn + i) % 7), locale, { weekday: 'short' })}</th>)}</tr></thead>
             <tbody>{Array.from({ length: 6 }, (_, row) => <tr key={row}>{days.slice(row * 7, row * 7 + 7).map((date, column) => {
               if (!date || monthStart(date) !== visibleMonth) return <td key={column} />;
               const disabled = isDateDisabled(date, props);

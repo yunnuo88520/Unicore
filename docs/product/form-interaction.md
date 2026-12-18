@@ -5,6 +5,10 @@
 
 ## 控件与行为
 
+输入、文本域、搜索和选择器使用一致的细边框。聚焦时原边框直接变为主题焦点色，紧贴同色的半透明外环；下拉展开时保留焦点样式。外环为 2px、15% 同色，错误态边框与外环同步使用危险色，标签不变红。只读使用弱底色，不响应悬停，保留键盘焦点与复制能力；禁用时标签和控件同步变淡。悬停不覆盖焦点和校验状态。标签输入、富文本等组合控件在外框呈现编辑焦点，内部编辑区不重复描边。列表首行与固定顶栏之间须留出完整外环的空间。
+
+默认输入值与占位提示采用 14px，上置标签 13px，帮助与校验文字 12px，随设备字号偏好缩放。表单分组标题与字段标签应有层级区别。字段说明通过 `AppField` / `AppControllerField` 的 `hint` 传入，与控件建立可访问关联。列表和导航搜索共用字段圆角和 16px 图标。`AppForm` 默认统一上置标签；纯文本表单可整体指定 `labelLayout="floating"`，不得混排两种高度。`Textarea` 设置 `maxLength` 时默认显示右对齐计数，`Input` 用 `showCount` 启用；90% 起警示，计数关联到控件并礼貌播报。
+
 | 场景 | 统一规则与入口 |
 | --- | --- |
 | 文本、邮箱、数值、多行输入 | 实体抽屉内 `Input` / `Textarea` 使用固定上置标签，36px 高的普通输入、细边框和 surface 底色；不以大面积灰底区分控件。`FormDrawer` 统一提供标签布局，业务页不逐个覆盖。Web 安装向导通过 `ControlLabelProvider layout="stacked"` 统一输入框与下拉框的标签位置和高度。独立认证流程可保留浮动标签。label 始终存在，placeholder 只用于示例，不能作为唯一标签。`AppField` 自动传入 label、id 与校验关联；表格内编辑仍保留可访问标签。 |
@@ -20,14 +24,14 @@
 | 角色、岗位等既有目录多选 | `MultiSelect` 使用锚定浮层、搜索与多选列表，保持选中标签，方向键移动、Enter 切换选项、Escape 回到触发器；Enter 没有活动候选时不提交父表单。加载/错误/重试不清空原选择，业务禁用项由宿主提供；不支持随意创建目录值。 |
 | 兴趣、技能等多值 | `TagInput` 按 Enter 提交标签，IME 确认不提交，标签提供独立删除按钮；空输入 Backspace 聚焦最后一个标签的删除按钮，重复/数量限制给出就地提示。后台字段仍由业务契约决定。 |
 | 公开账号表单 | 登录、注册、找回密码使用固定上置标签和单列输入，输入框统一 44px 高，提交按钮与验证码刷新按钮同高。图形验证码与输入框同排，校验错误显示在输入框下方。找回密码第一步只填邮箱，收到验证码请求的响应后显示验证码和新密码输入；更换邮箱时清空验证码与密码。 |
-| 密码 | 真实密码输入默认提供眼睛按钮，切换后保留值与焦点；设置新密码时显示弱/中/强的分段强度条，由 danger/warning/success 令牌表达，文字同时说明状态。强度条在有输入后才渲染，空值时保持单个控件高度。强度仅作本地填写建议，不能替代服务端密码规则。已存储密钥、安装凭据等秘密不按用户密码估分，传 `strength={false}`。 |
+| 密码 | 眼睛图标表示当前状态：密文为带斜线的眼睛，明文为睁眼；按钮标题与可访问名称说明下一步动作。切换时保留值与输入焦点。新密码分段强度条在输入框内侧显示，通过段数、语义色和可访问文字表达弱/中/强，输入和清空不改变高度。强度仅作本地填写建议，不能替代服务端密码规则。已存储密钥、安装凭据等秘密不按用户密码估分，传 `strength={false}`。 |
 | 单值选项 | 表单的常规单值选项用下拉；需要直接比较的少量互斥选项由页面显式使用 RadioGroup，大量或需要检索的项用 Combobox。`SimpleSelect` 默认使用下拉，超过 20 项自动使用 Combobox，宿主可用 `presentation="combobox"` 明确声明搜索语义。紧凑工具栏可显式保留下拉，不把菜单/操作按钮当作表单选项机械替换。布尔值仍用 Switch 或 Checkbox。 |
-| 校验与帮助 | 默认失焦校验，提交检查所有适用字段；修改时不逐键新增错误，服务端返回错误立即映射并聚焦。未修改字段的服务端错误不能被失焦清除，避免下方链接在点击过程中跳动；修改该字段后清除旧服务端错误，下次失焦继续本地校验。错误紧贴对应控件下方，说明修改方式；错误行一旦出现过就保留占位（修正后隐形不占可见样式），失焦校验的增删不得在提交按钮的按下与抬起之间改变表单高度，否则窄屏上按钮移位会让点击落空、提交静默失败。帮助文字是显式设计决策，只用于 placeholder 与标签表达不了的规则（单位、保留值、关联影响），不按长度或格式约束机械生成。登录、注册、找回密码等认证表单不放常驻帮助：输入要求写进框内 placeholder，仅在输入不合法时报错。两者同时通过 `aria-describedby` 关联。 |
-| 必填与选填 | 少量必填字段在 label 后加 danger 色星号，星号不参与可访问名称；大部分字段必填时只标“选填”。`AppForm` 从契约/defaultValues 推导默认方式，条件式/多步骤表单可显式 `requiredMode="optional"`，字段按契约、rules/native required 或显式 required 判断，不能把可选业务字段误标必填。 |
+| 校验与帮助 | 默认失焦校验，提交检查所有适用字段；修改时不逐键新增错误，服务端返回错误立即映射并聚焦。未修改字段的服务端错误不能被失焦清除，避免下方链接在点击过程中跳动；修改该字段后清除旧服务端错误，下次失焦继续本地校验。错误紧贴对应控件下方，说明修改方式；`FieldFeedback` 从首帧保留一个行高，错误临时取代可见帮助，修正后恢复帮助，不保留旧错误节点。长消息可点击或键盘展开，完整文本仍关联到控件。首次报错和修正均不能移动后续字段或提交按钮。帮助文字是显式设计决策，只用于 placeholder 与标签表达不了的规则（单位、保留值、关联影响），不按长度或格式约束机械生成。登录、注册、找回密码等认证表单不放常驻帮助：输入要求写进框内 placeholder，仅在输入不合法时报错。两者同时通过 `aria-describedby` 关联。 |
+| 必填与选填 | 所有必填字段统一在 label 后加 danger 色星号，星号不参与可访问名称；选填项不标记，不按必填比例切换。仅特殊表单显式使用 `requiredMode="optional"` 时标注选填项，字段按契约、rules/native required 或显式 required 判断，不能把可选业务字段误标必填。 |
 
 ## 接线方式
 
-实体新增/编辑使用 `FormDrawer` + `AppForm layout="panel"`。抽屉固定标题区，`AppFormBody` 独立滚动、字段间隔 16px，`AppFormFooter` 固定操作；业务页不自拼 `overflow-y-auto`、sticky footer 或抽屉尺寸。字段默认单列，不为短表单额外套分组标题和分隔线。仅语义相关、都较短且没有长帮助文字的字段可在宽屏成对排列，采用 `grid-cols-1 items-start sm:grid-cols-2`，375px 必须回到单列；不得把一侧提示留成另一字段下的大块空白。字段较多时可用 `size="lg"`。确认、查看详情和少量字段的短临时任务继续使用 `Modal`；危险操作使用 `ConfirmDialog`。认证、安装和设置保留各自页面/流程。
+实体新增/编辑使用 `FormDrawer` + `AppForm layout="panel"`。非字段错误自动滚动并聚焦到正文末尾的 `FormSummary`。关闭按钮、Esc 和 `FormDrawerCancel` 统一触发未保存修改确认，提交时禁止关闭，成功后直接结束。非 RHF 编辑器向 `FormDrawer` 提供 `dirty`。抽屉固定标题区，`AppFormBody` 独立滚动、列间隔 16px，`AppFormFooter` 固定操作；业务页不自拼 `overflow-y-auto`、sticky footer 或抽屉尺寸。将字段直接放在 `AppFormBody`，分组用 `AppFormSection`。短字段按容器宽度自动成对排列，落单字段、长文本和开关独占一行，375px 单列。短表单无需分组标题和分隔线。字段较多时可用 `size="lg"`。确认、查看详情和少量字段的短临时任务继续使用 `Modal`；危险操作使用 `ConfirmDialog`。认证、安装和设置保留各自页面/流程。
 
 系统设置是不进抽屉的页面级配置：页面自带唯一 `PageHeader`（路由图标、标题与说明），正文使用 `FormPageShell`（宽屏 96rem 居中画布）+ `FormSection`（卡片分组）+ `FormGrid` + `FormActionsBar` 并统一 stacked 标签；不再在卡片内重复同名标题或显示“持久化”类内部徽标。分组标题使用浅主色底与强调色图标，卡片以较强边框和轻阴影与画布分层；输入框静止边框需能从画布辨认。分组字段仍包在带 aria-label 的 `fieldset` 中，便于无障碍分组与既有验收；分组表单在 2xl 使用三列、长文本跨列，低于 2xl 保持两列并在移动端回到单列。主保存动作只有一个——基础设置/账户安全/邮件设置放在页面底部操作栏并保持视口内可见，存储/通知/模板继续使用各自卡片或工具栏底部的唯一保存按钮，品牌图片等自带保存动作的子面板不重复。分组选项卡保持单行滚动，不换行或增加第二级 Tab；账户安全与邮件设置是独立路由，不增加页面级选项卡。
 
@@ -39,18 +43,18 @@
       <AppField name="email" label={t('邮箱')}><Input type="email" required /></AppField>
     </AppFormBody>
     <AppFormFooter>
-      <Button type="button" variant="secondary" onClick={close}>{t('取消')}</Button>
+      <FormDrawerCancel disabled={save.isPending} />
       <Button type="submit" pending={save.isPending}>{t('保存')}</Button>
     </AppFormFooter>
   </AppForm>
 </FormDrawer>}
 ```
 
-可选双列只包裹语义相关的短字段，例如姓名与工号；长文本、帮助说明和复杂控件保持单列。不要给整个抽屉正文套两列栅格，也不要在 footer 旁重复状态提示。
+按阅读顺序相邻放置姓名和工号等相关字段。独立 `AppForm` 默认限宽 48rem；它与 `AppFormBody`、`AppFormSection` 及未指定列数的 `FormGrid` 均依据容器空间排版，每列至少 14.5rem 才配对。长地址、复杂选择器等用 `className="col-span-full"` 显式占整行。不嵌套额外的列布局，避免破坏自动配对和键盘顺序。
 
 ```tsx
 const form = useAppForm({ schema: 'UserCreate', defaultValues, onSubmit });
-<AppForm form={form} requiredMode="optional">
+<AppForm form={form}>
   <AppField name="username" label={t('账号')} hint={t('用作登录，创建后不可修改。')}>
     <Input required minLength={3} maxLength={64} autoComplete="username" />
   </AppField>

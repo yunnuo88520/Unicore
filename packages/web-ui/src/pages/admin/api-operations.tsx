@@ -29,7 +29,7 @@ export function OperationCatalogue({ web, selected, onChange, permissions, disab
   return <div className="flex min-w-0 flex-col gap-3">
     <div className="flex min-w-0 flex-wrap items-center gap-2">
       <div className="min-w-[12rem] flex-1">
-        <Input appearance="search" leadingIcon={<Search size={15} />} aria-label={t('按名称筛选')} placeholder={t('搜索名称、接口或路径')} value={filters.name}
+        <Input type="search" leadingIcon={<Search size={16} />} aria-label={t('按名称筛选')} placeholder={t('搜索名称、接口或路径')} value={filters.name}
           onChange={event => setFilters(current => ({ ...current, name: event.target.value }))} />
       </div>
       <SimpleSelect aria-label={t('按方法筛选')} className="w-32" value={filters.method}

@@ -9,7 +9,7 @@ import { Eye, Megaphone, Pencil, Plus, Trash2 } from 'lucide-react';
 import type { AnnouncementEntry, AnnouncementInput, AnnouncementQuery, AnnouncementSelection, WebClient } from '@unicore/sdk';
 import { currentLocale, defineMessages, t, useI18n } from '../../i18n';
 import { AppField, AppForm, AppFormBody, AppFormFooter, useAppForm } from '@unicore/form';
-import { Badge, Button, Checkbox, ConfirmDialog, FormDrawer, Input, Label, Modal, SimpleSelect, PageHeader, Switch, Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow, Textarea, Tooltip, useMessage, selectOptions } from '@unicore/ui';
+import { fieldErrorText, Badge, Button, Checkbox, ConfirmDialog, FormDrawer, FormDrawerCancel, Input, Label, Modal, SimpleSelect, PageHeader, Switch, Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow, Textarea, Tooltip, useMessage, selectOptions } from '@unicore/ui';
 import { RichTextEditor } from '@unicore/ui/editor';
 import { DataTable, DataTablePagination, DataTableToolbar, selectionDeleteAction, useDataTableSelection } from '../../components/data-table';
 import { RichContent } from '../../rich-content';
@@ -255,10 +255,10 @@ function AnnouncementEditor({ web, entry, onClose, onSaved }: { web: WebClient; 
       <AppField name="title" label={t('公告标题')}><Input required maxLength={200} disabled={pending} /></AppField>
       <div className="flex min-w-0 flex-col gap-1.5">
         <div className="flex items-center justify-between gap-3">
-          <Label htmlFor="announcement-content">{t('公告内容')}</Label>
+          <Label htmlFor="announcement-content">{t('公告内容')}<span aria-hidden="true" className="ms-1 text-danger">*</span></Label>
           <div className="flex items-center gap-3">
-            <small className="text-2xs text-muted">{[...content].length} / 10000</small>
-            <SimpleSelect aria-label={t('内容格式')} className="h-7 w-auto py-0 text-xs" disabled={pending} value={format}
+            {format === 'html' && <small aria-live="polite" className="text-sm text-muted">{[...content].length} / 10000</small>}
+            <SimpleSelect aria-label={t('内容格式')} className="h-7 w-auto py-0" disabled={pending} value={format}
               onChange={event => { setPreview(false); form.setValue('format', event as AnnouncementInput['format'], { shouldDirty: true }); }} options={selectOptions(<>
               <option value="markdown">Markdown</option>
               <option value="html">HTML</option>
@@ -270,7 +270,7 @@ function AnnouncementEditor({ web, entry, onClose, onSaved }: { web: WebClient; 
               placeholder={t('输入公告内容，支持 Markdown。')} onChange={event => { setPreview(false); form.setValue('content', event.target.value, { shouldDirty: true }); }} />
           : <RichTextEditor value={content} label={t('公告内容')} sourceLabel={t('公告内容源代码')} disabled={pending}
               onChange={value => { setPreview(false); form.setValue('content', value, { shouldDirty: true }); }} />}
-        <small className="text-xs text-muted">{t('支持安全 Markdown 或 HTML；不允许脚本、图片或嵌入页面。')}</small>
+        <small className="text-sm text-muted">{t('支持安全 Markdown 或 HTML；不允许脚本、图片或嵌入页面。')}</small>
       </div>
       <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
         <Controller control={form.control} name="publish_at" render={({ field }) => (
@@ -283,24 +283,24 @@ function AnnouncementEditor({ web, entry, onClose, onSaved }: { web: WebClient; 
         <Controller control={form.control} name="ends_at" render={({ field }) => <div className="flex min-w-0 flex-col gap-1.5"><Input label={t('结束时间（可选）')} type="datetime-local" className="max-w-56" disabled={pending} value={field.value ? localDate(field.value) : ''} min={localDate(values.publish_at ?? Math.floor(Date.now() / 1000))} onChange={event => field.onChange(event.target.value ? Math.floor(new Date(event.target.value).getTime() / 1000) : 0)} /></div>} />
         <AppSelectField name="notify_mode" label={t('通知方式')} className="max-w-40" disabled={pending} options={[{ value: 'silent', label: notifyModes.silent }, { value: 'popup', label: notifyModes.popup }]} />
         <Controller control={form.control} name="type" render={({ field }) => (
-          <label className="flex min-w-0 flex-col gap-1.5">
-            <span className="text-sm font-medium text-ink">{t('公告类型')}</span>
+          <Label className="flex min-w-0 flex-col gap-1.5">
+            {t('公告类型')}
             <SimpleSelect aria-label={t('公告类型')} className="max-w-40" disabled={pending} value={field.value ?? 'info'} onChange={event => { setPreview(false); field.onChange(event); }} options={selectOptions(<>
               {/* Offer the two editorial types only; success/warning stay renderable for legacy entries. */}
               <option value="info">{t(announcementTypes.info)}</option>
               <option value="error">{t(announcementTypes.error)}</option>
             </>)} />
-          </label>
+          </Label>
         )} />
         <Controller control={form.control} name="status" render={({ field }) => (
-          <label className="flex min-w-0 flex-col gap-1.5">
-            <span className="text-sm font-medium text-ink">{t('发布状态')}</span>
+          <Label className="flex min-w-0 flex-col gap-1.5">
+            {t('发布状态')}
             <SimpleSelect aria-label={t('发布状态')} className="max-w-40" disabled={pending} value={field.value ?? 'draft'} onChange={event => { setPreview(false); field.onChange(event); }} options={selectOptions(<>
               <option value="published">{t((values.publish_at ?? 0) > Date.now() / 1000 ? '定时发布' : '发布')}</option>
               <option value="draft">{t('草稿')}</option>
               <option value="archived">{t('已归档')}</option>
             </>)} />
-          </label>
+          </Label>
         )} />
         <Controller control={form.control} name="note" render={({ field }) => (
           <div className="flex min-w-0 flex-col gap-1.5">
@@ -310,16 +310,16 @@ function AnnouncementEditor({ web, entry, onClose, onSaved }: { web: WebClient; 
           </div>
         )} />
       </div>
-      <Controller control={form.control} name="audience" render={({field})=><label className="flex min-w-0 flex-col gap-1.5"><span className="text-sm font-medium text-ink">{t('接收范围')}</span><SimpleSelect aria-label={t('接收范围')} className="max-w-40" value={field.value} disabled={pending} onChange={event=>{field.onChange(event);if(event==='all')form.setValue('recipient_ids',[]);}} options={selectOptions(<><option value="all">{t('全部用户')}</option><option value="selected">{t('指定用户')}</option></>)} /></label>}/>
+      <Controller control={form.control} name="audience" render={({field})=><Label className="flex min-w-0 flex-col gap-1.5">{t('接收范围')}<SimpleSelect aria-label={t('接收范围')} className="max-w-40" value={field.value} disabled={pending} onChange={event=>{field.onChange(event);if(event==='all')form.setValue('recipient_ids',[]);}} options={selectOptions(<><option value="all">{t('全部用户')}</option><option value="selected">{t('指定用户')}</option></>)} /></Label>}/>
       {values.audience==='selected' && <RecipientPicker web={web} selected={values.recipient_ids ?? []} disabled={pending} onChange={ids=>form.setValue('recipient_ids',ids,{shouldDirty:true})}/>}
-      <p className="text-xs text-muted">{t('修改公告不会重置已读记录；需要重新提醒时，请新建公告。')}</p>
+      <p className="text-sm text-muted">{t('修改公告不会重置已读记录；需要重新提醒时，请新建公告。')}</p>
       {preview && render.data && <div className="announcement-preview max-h-44 overflow-auto rounded-lg border border-line bg-surface-alt p-3"><RichContent html={render.data.content_html} /></div>}
     </AppFormBody><AppFormFooter className="sm:justify-between">
         <Button variant="secondary" disabled={pending || !content.trim()} onClick={() => render.mutate(current())}>
           <Eye size={14} />{t('预览')}
         </Button>
         <span className="flex-1" />
-        <Button variant="secondary" disabled={pending} onClick={onClose}>{t('取消')}</Button>
+        <FormDrawerCancel disabled={pending} />
         <Button type="submit" disabled={pending} pending={save.isPending}>{values.status === 'draft' ? t('保存草稿') : values.status === 'published' ? publishLabel(values.publish_at ?? 0) : t('保存')}</Button>
     </AppFormFooter></AppForm>
     {publication && <ConfirmDialog title={t('确认发布公告')} description={t('发布「{{title}}」给{{audience}}，{{mode}}。发布时间：{{time}}。', {
@@ -338,9 +338,9 @@ function RecipientPicker({ web, selected, disabled, onChange }: { web: WebClient
   return <div className="rounded-lg border border-line p-3">
     <p className="mb-2 text-xs text-muted">{t('已选择 {{count}} 位用户（最多 500 位）', { count: selected.length })}</p>
     <Input aria-label={t('搜索接收用户')} placeholder={t('搜索')} value={search} maxLength={128} disabled={disabled} onChange={event => { setSearch(event.target.value); setPage(1); }} />
-    {users.isError ? <div role="alert" className="mt-2"><span className="text-xs text-danger">{t(users.error.message)}</span><Button variant="link" onClick={() => void users.refetch()}>{t('重试')}</Button></div>
+    {users.isError ? <div role="alert" className="mt-2"><span className={fieldErrorText}>{t(users.error.message)}</span><Button variant="link" onClick={() => void users.refetch()}>{t('重试')}</Button></div>
       : users.isPending ? <p role="status" className="py-3 text-xs text-muted">{t('加载中…')}</p>
-      : <div className="my-2 flex max-h-40 flex-col gap-2 overflow-y-auto">{users.data.items.map(user => <label key={user.id} className="flex items-center gap-2 text-sm"><Checkbox checked={selected.includes(user.id)} disabled={disabled || (!selected.includes(user.id) && selected.length >= 500)} onChange={checked => onChange(checked ? [...selected, user.id] : selected.filter(id => id !== user.id))} /><span className="min-w-0 truncate">{user.username} · {user.email}</span></label>)}{!users.data.items.length && <p className="text-xs text-muted">{t('没有匹配的用户')}</p>}</div>}
+      : <div className="my-2 flex max-h-40 flex-col gap-2 overflow-y-auto">{users.data.items.map(user => <Label key={user.id} className="flex items-center gap-2"><Checkbox checked={selected.includes(user.id)} disabled={disabled || (!selected.includes(user.id) && selected.length >= 500)} onChange={checked => onChange(checked ? [...selected, user.id] : selected.filter(id => id !== user.id))} /><span className="min-w-0 truncate">{user.username} · {user.email}</span></Label>)}{!users.data.items.length && <p className="text-xs text-muted">{t('没有匹配的用户')}</p>}</div>}
     <div className="flex justify-end gap-2"><Button size="sm" variant="ghost" disabled={disabled || page === 1 || users.isFetching} onClick={() => setPage(value => value - 1)}>{t('上一页')}</Button><Button size="sm" variant="ghost" disabled={disabled || !users.data || page * users.data.page_size >= users.data.total || users.isFetching} onClick={() => setPage(value => value + 1)}>{t('下一页')}</Button><Button size="sm" variant="secondary" disabled={disabled || !selected.length} onClick={() => onChange([])}>{t('清空选择')}</Button></div>
   </div>;
 }

@@ -3,7 +3,7 @@
 import { forwardRef, useEffect, useId, useRef, useState, type ButtonHTMLAttributes } from 'react';
 import { Check, ChevronDown, LoaderCircle } from 'lucide-react';
 import { Button } from '../button';
-import { Input } from '../input';
+import { fieldFrame, fieldText, Input } from '../input';
 import { Popover, PopoverContent, PopoverTrigger } from '../popover';
 import { cn } from '../cn';
 import { MatchText, type ComboboxOption } from './combobox';
@@ -15,13 +15,14 @@ export type MultiSelectProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'va
   value: readonly string[];
   onValueChange: (value: string[]) => void;
   placeholder?: string;
+  readOnly?: boolean;
   loading?: boolean;
   error?: string;
   onRetry?: () => void;
 };
 
 export const MultiSelect = forwardRef<HTMLButtonElement, MultiSelectProps>(function MultiSelect({
-  label, options, value, onValueChange, placeholder, loading, error, onRetry, disabled, className, id, ...props
+  label, options, value, onValueChange, placeholder, loading, error, onRetry, disabled, readOnly, className, id, ...props
 }, ref) {
   const { t, locale } = useControlI18n();
   const generated = useId();
@@ -38,18 +39,18 @@ export const MultiSelect = forwardRef<HTMLButtonElement, MultiSelectProps>(funct
     if (open && current) document.getElementById(optionId(current.value))?.scrollIntoView({ block: 'nearest' });
   }, [open, active]);
   const toggle = (option: ComboboxOption) => {
-    if (disabled || loading || error || option.disabled) return;
+    if (disabled || readOnly || loading || error || option.disabled) return;
     onValueChange(value.includes(option.value) ? value.filter(id => id !== option.value) : [...value, option.value]);
   };
-  return <Popover open={open && !disabled} onOpenChange={next => { setOpen(next); if (!next) { setQuery(''); setActive(undefined); } }}>
+  return <Popover open={open && !disabled && !readOnly} onOpenChange={next => { if (readOnly) return; setOpen(next); if (!next) { setQuery(''); setActive(undefined); } }}>
     <PopoverTrigger asChild>
-      <button {...props} ref={ref} id={base} type="button" role="combobox" aria-label={label} aria-expanded={open && !disabled}
-        onKeyDown={event => { props.onKeyDown?.(event); if (!event.defaultPrevented && !disabled && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) { event.preventDefault(); setOpen(true); setActive((event.key === 'ArrowDown' ? enabled[0] : enabled.at(-1))?.value); } }}
-        aria-haspopup="listbox" aria-controls={open && !disabled ? `${base}-list` : undefined} disabled={disabled}
-        className={cn('flex min-h-9 w-full min-w-0 items-center gap-2 rounded-lg border border-line bg-surface px-3 py-1.5 text-left text-sm text-ink outline-none transition-colors hover:border-primary-line focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-55 aria-invalid:border-danger', className)}>
+      <button {...props} ref={ref} id={base} type="button" role="combobox" aria-readonly={readOnly} aria-label={label} aria-expanded={open && !disabled && !readOnly}
+        onKeyDown={event => { props.onKeyDown?.(event); if (!event.defaultPrevented && !disabled && !readOnly && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) { event.preventDefault(); setOpen(true); setActive((event.key === 'ArrowDown' ? enabled[0] : enabled.at(-1))?.value); } }}
+        aria-haspopup="listbox" aria-controls={open && !disabled && !readOnly ? `${base}-list` : undefined} disabled={disabled}
+        className={cn(fieldFrame, fieldText, 'flex min-h-9 w-full min-w-0 items-center gap-2 px-3 py-1.5 text-left', className)}>
         <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
-          {value.length ? <>{value.slice(0, 2).map(id => <span key={id} className="max-w-full truncate rounded bg-surface-hover px-1.5 py-0.5 text-xs">{options.find(option => option.value === id)?.label ?? id}</span>)}
-            {value.length > 2 && <span className="shrink-0 text-xs text-muted" aria-label={t('{{count}} more selected', { count: value.length - 2 })}>+{value.length - 2}</span>}</>
+          {value.length ? <>{value.slice(0, 2).map(id => <span key={id} className="max-w-full truncate rounded-sm bg-surface-alt px-2 py-0.5">{options.find(option => option.value === id)?.label ?? id}</span>)}
+            {value.length > 2 && <span className="shrink-0 text-muted" aria-label={t('{{count}} more selected', { count: value.length - 2 })}>+{value.length - 2}</span>}</>
             : <span className="truncate text-muted">{placeholder ?? t('Select options')}</span>}
         </span>
         {loading ? <LoaderCircle size={16} className="shrink-0 animate-spin motion-reduce:animate-none text-muted" aria-hidden="true" /> : <ChevronDown size={16} className="shrink-0 text-muted" aria-hidden="true" />}
@@ -71,12 +72,12 @@ export const MultiSelect = forwardRef<HTMLButtonElement, MultiSelectProps>(funct
         }} />
       <div role="listbox" id={`${base}-list`} aria-label={label} aria-multiselectable="true" aria-busy={loading || undefined} className="mt-2 max-h-56 overflow-y-auto overscroll-contain">
         {!loading && !error && shown.map(option => <div key={option.value} id={optionId(option.value)} role="option" aria-selected={value.includes(option.value)} aria-disabled={option.disabled || undefined}
-          className={cn('flex min-h-10 cursor-pointer items-start gap-2 rounded-lg px-2 py-2 text-sm text-ink hover:bg-surface-hover', active === option.value && 'bg-surface-hover', option.disabled && 'cursor-not-allowed opacity-55')}
+          className={cn(fieldText, 'flex min-h-10 cursor-pointer items-start gap-2 rounded-lg px-2 py-2 hover:bg-surface-hover', active === option.value && 'bg-surface-hover', option.disabled && 'cursor-not-allowed opacity-55')}
           onPointerMove={() => { if (!option.disabled) setActive(option.value); }} onPointerDown={event => event.preventDefault()} onClick={() => toggle(option)}>
           <span aria-hidden="true" className={cn('mt-0.5 flex size-4 shrink-0 items-center justify-center rounded border border-line', value.includes(option.value) && 'border-button bg-button text-on-primary')}>
             {value.includes(option.value) && <Check size={12} />}
           </span>
-          <span className="min-w-0 flex-1 break-words"><MatchText text={option.label} query={query} />{option.description && <small className="mt-0.5 block text-xs text-muted">{option.description}</small>}</span>
+          <span className="min-w-0 flex-1 break-words"><MatchText text={option.label} query={query} />{option.description && <small className="mt-0.5 block text-sm text-muted">{option.description}</small>}</span>
         </div>)}
       </div>
       {loading ? <p role="status" className="p-2 text-sm text-muted">{t('Loading')}</p> : error ? <div role="alert" className="p-2 text-sm text-danger">{error}{onRetry && <Button variant="link" size="sm" onClick={onRetry}>{t('Retry')}</Button>}</div> : !shown.length && <p role="status" className="p-2 text-sm text-muted">{t('No results')}</p>}

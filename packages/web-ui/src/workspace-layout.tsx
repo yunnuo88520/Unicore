@@ -32,11 +32,12 @@ export function WorkspaceLayout({ navigation, header, children, footer, overlays
     <div data-canvas={canvas} className="main-shell flex min-h-dvh min-w-0 w-full flex-col bg-workspace">
       <main id="main-content" tabIndex={-1} className="flex min-h-0 min-w-0 flex-1 flex-col outline-none">
         <header className="topbar sticky top-0 z-20 shrink-0 bg-workspace">
-          <div className="workspace-heading mx-auto flex w-full items-center justify-between gap-3 px-3 py-4 max-md:gap-1.5 max-md:px-4 max-md:py-3">
+          <div className="workspace-heading mx-auto flex w-full items-center justify-between gap-3 px-3 pt-4 pb-3 max-md:gap-1.5 max-md:px-4 max-md:pt-3 max-md:pb-2">
             {header(<div className="min-w-0" ref={setTitleTarget} />)}
           </div>
         </header>
-        <div className={`main-content mx-auto flex min-h-0 w-full min-w-0 flex-1 flex-col px-3 max-md:px-4 ${contentClassName}`}>
+        {/* Keep one spacing unit below the sticky layer so first-row focus rings stay visible. */}
+        <div className={`main-content mx-auto flex min-h-0 w-full min-w-0 flex-1 flex-col px-3 pt-1 max-md:px-4 ${contentClassName}`}>
           <PageTitleTarget.Provider value={titleTarget}>{children}</PageTitleTarget.Provider>
         </div>
       </main>

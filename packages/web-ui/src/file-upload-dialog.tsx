@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, File, FileArchive, FileImage, FileSpreadsheet, FileText, LoaderCircle, Pause, Play, RotateCcw, ShieldCheck, Trash2, Upload, X } from 'lucide-react';
 import { AppError, type AppClient, type FileEntry, type UploadProgress, type UploadStage } from '@unicore/sdk';
 import { t, useLocale } from './i18n';
-import { Alert, Badge, Button, Dialog, DialogContent, DialogDescription, DialogTitle, SimpleSelect, Progress, useMessage, selectOptions } from '@unicore/ui';
+import { fieldErrorText, Label, Alert, Badge, Button, Dialog, DialogContent, DialogDescription, DialogTitle, SimpleSelect, Progress, useMessage, selectOptions } from '@unicore/ui';
 import { cn } from '@unicore/ui/cn';
 
 const bytes = (n: number) => n >= 1073741824 ? `${(n / 1073741824).toFixed(1)} GiB` : n >= 1048576 ? `${(n / 1048576).toFixed(1)} MiB` : `${(n / 1024).toFixed(1)} KiB`;
@@ -559,8 +559,8 @@ export function FileUploadDialog({ client, resume, onClose, onUploaded, multiple
                     ? (queue.length ? t('点击继续添加，或拖入更多文件') : t('将文件拖到这里，支持多选'))
                     : (file ? t('点击替换，或拖入其他文件') : t('将文件拖到这里'))}
             </strong>
-            <span className={cn('text-xs text-muted', staggerLine(idleReveal))}>{typeHint}</span>
-            <span className={cn('text-xs text-muted', staggerLine(idleReveal))}>
+            <span className={cn('text-sm text-muted', staggerLine(idleReveal))}>{typeHint}</span>
+            <span className={cn('text-sm text-muted', staggerLine(idleReveal))}>
               {policy.data
                 ? (multipleMode && maxFiles !== undefined
                   ? t('单文件最大 {{size}} · 最多可同时上传 {{count}} 个文件', { size: bytes(sizeLimit), count: maxFiles })
@@ -571,12 +571,12 @@ export function FileUploadDialog({ client, resume, onClose, onUploaded, multiple
           {(active || busyReveal === 'hiding') && <span aria-hidden className={cn('pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2.5', staggerContainer(busyReveal))}>
             <span className={cn('flex size-11 items-center justify-center rounded-lg border border-line bg-surface text-muted', staggerLine(busyReveal))}><FileGlyph name={busyFileName} /></span>
             <strong className={cn('max-w-[90%] truncate text-sm font-medium text-ink', staggerLine(busyReveal))}>{busyFileName}</strong>
-            {active && !showComplete && <span className={cn('relative block h-5 w-full text-xs text-muted', staggerLine(busyReveal))}>
+            {active && !showComplete && <span className={cn('relative block h-5 w-full text-sm text-muted', staggerLine(busyReveal))}>
               <span className={cn('absolute inset-x-0', busyStage === 'hashing' ? staggerLine('shown') : staggerLine('hidden'))}>{t('正在核对文件内容')}</span>
               <span className={cn('absolute inset-x-0', busyStage === 'uploading' ? staggerLine('shown') : staggerLine('hidden'))}>{t('已上传 {{loaded}} / {{total}} · {{done}} / {{count}} 个分片', { loaded: bytes(busyProgress.loaded), total: bytes(busyProgress.total), done: busyProgress.completedParts, count: busyProgress.totalParts })}</span>
               <span className={cn('absolute inset-x-0', busyStage === 'confirming' ? staggerLine('shown') : staggerLine('hidden'))}>{t('正在确认文件')}</span>
             </span>}
-            {showComplete && <span className={cn('relative block h-5 w-full text-xs text-muted', staggerLine(busyReveal))}><span className={cn('absolute inset-x-0', staggerLine(busyReveal))}>{t('上传完成')}</span></span>}
+            {showComplete && <span className={cn('relative block h-5 w-full text-sm text-muted', staggerLine(busyReveal))}><span className={cn('absolute inset-x-0', staggerLine(busyReveal))}>{t('上传完成')}</span></span>}
           </span>}
         </button>
         {!multipleMode && selected && <div className="upload-file-card flex items-center gap-2.5 rounded-lg border border-line bg-surface-alt px-3 py-2">
@@ -589,9 +589,9 @@ export function FileUploadDialog({ client, resume, onClose, onUploaded, multiple
           {file && !pending && !lock && <Button variant="ghost" size="icon" className="size-7 shrink-0" aria-label={t('移除已选文件')} onClick={() => { pick(null); if (input.current) input.current.value = ''; zone.current?.focus(); }}><X size={17} /></Button>}
         </div>}
         {multipleMode && resolvedQueue.length > 0 && <div className="flex flex-col gap-2">
-          <div className="flex items-center justify-between gap-2 text-xs text-muted">
+          <div className="flex items-center justify-between gap-2 text-sm text-muted">
             <span>{doneCount > 0 ? t('已完成 {{done}} / {{total}} 个文件', { done: doneCount, total: resolvedQueue.length }) : t('已选择 {{count}} 个文件', { count: resolvedQueue.length })}</span>
-            {!pending && !lock && <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={clearQueue}>{t('清空选择')}</Button>}
+            {!pending && !lock && <Button variant="ghost" size="sm" className="h-6 px-2 text-sm" onClick={clearQueue}>{t('清空选择')}</Button>}
           </div>
           <ul className="flex max-h-56 flex-col gap-2 overflow-y-auto" aria-label={t('上传队列')}>
             {resolvedQueue.map(({ item, displayStatus, errorMessage, canRetry }) => {
@@ -611,16 +611,16 @@ export function FileUploadDialog({ client, resume, onClose, onUploaded, multiple
                   {displayStatus === 'paused' && <Badge variant="warning">{t('已暂停')}</Badge>}
                   {displayStatus === 'error' && <Badge variant="danger">{t('上传失败')}</Badge>}
                   {displayStatus === 'queued' && <Badge variant="subtle">{t('待上传')}</Badge>}
-                  {canRetry && !pending && !lock && <Button variant="ghost" size="sm" className="h-7 shrink-0 px-2 text-xs" onClick={() => void runBatch([item.id])}><RotateCcw size={13} aria-hidden="true" />{t('重试')}</Button>}
+                  {canRetry && !pending && !lock && <Button variant="ghost" size="sm" className="h-7 shrink-0 px-2 text-sm" onClick={() => void runBatch([item.id])}><RotateCcw size={13} aria-hidden="true" />{t('重试')}</Button>}
                   {displayStatus !== 'uploading' && !pending && !lock && <Button variant="ghost" size="icon" className="size-7 shrink-0" aria-label={t('移除文件 {{name}}', { name: item.file.name })} onClick={() => removeQueueItem(item.id)}><X size={16} aria-hidden="true" /></Button>}
                 </div>
                 {(displayStatus === 'uploading' || displayStatus === 'paused') && <Progress value={rowPercent} aria-label={item.file.name} />}
-                {displayStatus === 'error' && errorMessage && <p role="alert" className="text-xs text-danger">{errorMessage}</p>}
+                {displayStatus === 'error' && errorMessage && <p role="alert" className={fieldErrorText}>{errorMessage}</p>}
               </li>;
             })}
           </ul>
         </div>}
-        {showUploadPath && <label className="flex flex-col gap-1.5 text-sm font-medium">{t('上传路径')}<SimpleSelect aria-label={t('上传路径')} value={uploadPath || policy.data!.upload_paths![0]} disabled={pending} onChange={event => setUploadPath(event)} options={selectOptions(<>{policy.data!.upload_paths!.map(path => <option key={path} value={path}>{path}</option>)}</>)} /></label>}
+        {showUploadPath && <Label className="flex flex-col gap-1.5">{t('上传路径')}<SimpleSelect aria-label={t('上传路径')} value={uploadPath || policy.data!.upload_paths![0]} disabled={pending} onChange={event => setUploadPath(event)} options={selectOptions(<>{policy.data!.upload_paths!.map(path => <option key={path} value={path}>{path}</option>)}</>)} /></Label>}
         {!multipleMode && invalidType && <p role="alert" className="text-sm text-danger">{typeErrorMessage ?? t('不支持的文件格式，请上传 {{types}}', { types: typeLabel })}</p>}
         {!multipleMode && invalidExtension && !invalidType && <p role="alert" className="text-sm text-danger">{t('文件扩展名不在允许列表中')}</p>}
         {!multipleMode && tooLarge && <p role="alert" className="text-sm text-danger">{exceededBusinessLimit ? t('文件不能超过 {{size}}', { size: bytes(maxSize!) }) : t('文件超过管理员设置的大小上限')}</p>}

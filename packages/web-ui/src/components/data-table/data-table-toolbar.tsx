@@ -49,7 +49,7 @@ export function DataTableColumnMenu({ entries, onToggle }: { entries: readonly C
 
 export function DataTableToolbar({ search, filters, children, actions, columnMenu, className }: DataTableToolbarProps) {
   const field = search && <div className="flex min-w-0 items-center gap-2 max-sm:w-full">
-    <SearchField label={search.label} maxLength={search.maxLength ?? 128} autoComplete="off" value={search.value} onValueChange={search.onChange} className="min-w-0 flex-1 sm:w-56 sm:flex-none [&_input]:h-9" />
+    <SearchField label={search.label} placeholder={search.placeholder} maxLength={search.maxLength ?? 128} autoComplete="off" value={search.value} onValueChange={search.onChange} className="min-w-0 flex-1 sm:w-56 sm:flex-none" />
     {search.action}
   </div>;
   const searchNode = search?.onSubmit

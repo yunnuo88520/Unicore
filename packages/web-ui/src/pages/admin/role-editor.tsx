@@ -12,9 +12,9 @@ import { buildMenuTree, directoryTitle, isRegisteredPage, sectionTitle, type Men
 import { routes } from '../../routes';
 import { buildDepartmentTree, departmentEffectiveEnabled, flattenDepartmentTree, useDepartmentsQuery } from '../../queries';
 import { operationPermissionsAllow } from '../../permissions';
-import { Alert, Badge, Button, Checkbox, ConfirmDialog, FormDrawer, Input, SimpleSelect, Switch, TabsPrimitive, Textarea, useMessage } from '@unicore/ui';
+import { Label, FormDrawerCancel, Alert, Badge, Button, Checkbox, ConfirmDialog, FormDrawer, Input, SimpleSelect, Switch, TabsPrimitive, Textarea, useMessage } from '@unicore/ui';
 import { cn } from '@unicore/ui/cn';
-import { AppFormBody, AppFormFooter } from '@unicore/form';
+import { FieldFeedback, AppFormBody, AppFormFooter } from '@unicore/form';
 
 // Data scopes apply to the resource permissions held by each role.
 const dataScopeLabels = defineMessages({ self: '仅本人', dept: '本部门', dept_and_below: '本部门及以下', custom: '自定义', all: '全部' });
@@ -105,7 +105,7 @@ function SectionHeading({ icon, title, description, aside }: { icon: ReactNode; 
         <h2 className="text-sm font-semibold text-ink">{title}</h2>
         {aside}
       </div>
-      <p className="mt-0.5 text-xs leading-5 text-muted">{description}</p>
+      <p className="mt-0.5 text-sm leading-5 text-muted">{description}</p>
     </div>
   </div>;
 }
@@ -147,6 +147,8 @@ export function RoleEditor({ web, realm, role, source, permissions, mode = 'prof
   const [menuIds, setMenuIds] = useState<string[]>(baseline?.menu_ids ?? []);
   const [actionIds, setActionIds] = useState<string[]>(baseline?.action_ids ?? []);
   const [operationIds, setOperationIds] = useState<string[]>(baseline?.operation_ids ?? []);
+  const draft = JSON.stringify([name, code, description, sort, enabled, grants, dataScope, departmentIds, menuIds, actionIds, operationIds]);
+  const original = useRef(draft);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const [accessTab, setAccessTab] = useState<'pages' | 'advanced'>('pages');
@@ -265,6 +267,7 @@ export function RoleEditor({ web, realm, role, source, permissions, mode = 'prof
       const fresh = data.items.find(item => item.id === role?.id);
       if (!fresh) { message.error(t('角色已不存在，请关闭后重新选择')); return; }
       setVersion(fresh.version);
+      original.current = JSON.stringify([roleDisplayLabel(fresh), fresh.code ?? '', fresh.description ?? '', fresh.sort ?? 0, fresh.enabled !== false, fresh.permissions, fresh.data_scope, fresh.department_ids ?? [], fresh.menu_ids, fresh.action_ids, fresh.operation_ids]);
       setStoredName(fresh.name);
       setName(roleDisplayLabel(fresh));
       setNameEdited(false);
@@ -465,7 +468,7 @@ export function RoleEditor({ web, realm, role, source, permissions, mode = 'prof
                       setOperationIds(current => [...new Set([...current, ...group.nodes.flatMap(node => node.operation_ids)])]);
                     }
                   }} />
-                <span className={cn('min-w-0 flex-1 truncate text-xs', selected ? 'font-medium text-accent' : 'text-ink')}>{group.label}</span>
+                <span className={cn('min-w-0 flex-1 truncate text-sm', selected ? 'font-medium text-accent' : 'text-ink')}>{group.label}</span>
                 {group.ids.length > 1 && <span className="shrink-0 text-2xs text-subtle">×{group.ids.length}</span>}
               </label>;
             })}
@@ -489,7 +492,7 @@ export function RoleEditor({ web, realm, role, source, permissions, mode = 'prof
                   setActionIds(selection.actions);
                 }} />
               <span className="shrink-0 rounded-md border border-primary-line bg-primary-soft px-1.5 py-0.5 font-mono text-2xs font-semibold text-accent">{op.method}</span>
-              <code className="min-w-0 flex-1 truncate font-mono text-xs text-muted">{op.id}</code>
+              <code className="min-w-0 flex-1 truncate font-mono text-sm text-muted">{op.id}</code>
             </label>)}
           </div>
         </div>}
@@ -504,7 +507,7 @@ export function RoleEditor({ web, realm, role, source, permissions, mode = 'prof
       {(!!needle || !collapsed.has(node.id)) && hasChildren && menuChildren.map(child => renderRow(child, depth + 1))}
     </div>;
   };
-  return <FormDrawer title={authorizing && role ? t('分配权限：{{name}}', { name: roleDisplayLabel({ ...role, name: storedName }) }) : t(role ? '编辑角色' : '新建角色')} onClose={onClose} pending={pending} size={authorizing ? 'lg' : 'md'}>
+  return <FormDrawer dirty={draft !== original.current} title={authorizing && role ? t('分配权限：{{name}}', { name: roleDisplayLabel({ ...role, name: storedName }) }) : t(role ? '编辑角色' : '新建角色')} onClose={onClose} pending={pending} size={authorizing ? 'lg' : 'md'}>
     <form className="flex min-h-0 flex-1 flex-col overflow-hidden" onSubmit={event => { event.preventDefault(); submit(); }}>
       {(save.error || conflicted || reload.error) && <div className="flex shrink-0 flex-col gap-2 px-5 pt-4 sm:px-6">
         {/* Guarded saves (403 PERMISSION_DENIED, version conflicts) render inside
@@ -527,16 +530,16 @@ export function RoleEditor({ web, realm, role, source, permissions, mode = 'prof
               aside={role?.builtin ? <Badge variant="primary">{t('内置角色')}</Badge> : undefined} />
             <div className="grid min-w-0 gap-3 sm:grid-cols-2">
               <div className="flex min-w-0 flex-col gap-1">
-                <Input label={t('角色名称')} id="role-editor-name" required maxLength={80} autoComplete="off" value={name} aria-invalid={!!nameError}
+                <Input label={t('角色名称')} id="role-editor-name" aria-describedby={nameError ? 'role-editor-name-error' : undefined} required maxLength={80} autoComplete="off" value={name} aria-invalid={!!nameError}
                   disabled={pending} placeholder={t('例如 运营')}
                   onChange={event => { setName(event.target.value); setNameEdited(true); setNameError(''); }} />
-                {nameError && <p role="alert" className="text-xs text-danger">{nameError}</p>}
+                <FieldFeedback id="role-editor-name" message={nameError} />
               </div>
               <div className="flex min-w-0 flex-col gap-1">
-                <Input label={t('角色编码')} id="role-editor-code" maxLength={64} autoComplete="off" value={code} aria-invalid={!!codeError}
+                <Input label={t('角色编码')} id="role-editor-code" aria-describedby={codeError ? 'role-editor-code-error' : undefined} maxLength={64} autoComplete="off" value={code} aria-invalid={!!codeError}
                   disabled={pending || !!role?.builtin} placeholder={role ? t('留空保留现有编码') : t('留空自动生成')}
                   onChange={event => { setCode(event.target.value.toUpperCase()); setCodeError(''); }} />
-                {codeError && <p role="alert" className="text-xs text-danger">{codeError}</p>}
+                <FieldFeedback id="role-editor-code" message={codeError} />
               </div>
             </div>
             <Textarea label={t('角色说明')} id="role-editor-description" rows={3} maxLength={500} value={description}
@@ -544,41 +547,41 @@ export function RoleEditor({ web, realm, role, source, permissions, mode = 'prof
               onChange={event => setDescription(event.target.value)} />
             <div className="grid min-w-0 items-start gap-3 sm:grid-cols-[minmax(0,8rem)_minmax(0,1fr)]">
               <div className="flex min-w-0 flex-col gap-1">
-                <Input label={t('排序')} id="role-editor-sort" type="number" min={0} max={2147483647} step={1} value={sort}
+                <Input label={t('排序')} id="role-editor-sort" aria-describedby={sortError ? 'role-editor-sort-error' : undefined} aria-invalid={!!sortError} type="number" min={0} max={2147483647} step={1} value={sort}
                   disabled={pending} onChange={event => { setSort(Math.max(0, Number(event.target.value) || 0)); setSortError(''); }} />
-                {sortError && <p role="alert" className="text-xs text-danger">{sortError}</p>}
+                <FieldFeedback id="role-editor-sort" message={sortError} />
               </div>
               <div className="flex min-w-0 flex-col gap-1">
-                <span className="text-sm font-medium text-ink">{t('状态')}</span>
+                <Label htmlFor="role-enabled">{t('状态')}</Label>
                 <div className="flex min-h-9 items-center gap-2.5 px-1">
-                  <Switch aria-label={t('角色状态')} checked={enabled} disabled={pending || !!role?.builtin} showStateText={false}
+                  <Switch id="role-enabled" aria-label={t('角色状态')} checked={enabled} disabled={pending || !!role?.builtin} showStateText={false}
                     onChange={checked => setEnabled(checked)} />
                   <span className={cn('text-sm font-medium', enabled ? 'text-accent' : 'text-muted')}>{enabled ? t('已启用') : t('已停用')}</span>
                 </div>
               </div>
             </div>
-            {role?.builtin && <p className="text-xs leading-5 text-muted">{t('内置角色的编码与状态由系统维护。')}</p>}
+            {role?.builtin && <p className="text-sm leading-5 text-muted">{t('内置角色的编码与状态由系统维护。')}</p>}
           </section>
           <section className="flex min-w-0 flex-col gap-2">
-            <label htmlFor="role-data-scope" className="text-sm font-medium text-ink">{t('数据范围')}</label>
+            <Label htmlFor="role-data-scope">{t('数据范围')}</Label>
             <SimpleSelect id="role-data-scope" aria-describedby="role-data-scope-description" label={t('数据范围')} name="role-data-scope" presentation="dropdown" disabled={pending}
               value={dataScope} onChange={value => setDataScope(value as Role['data_scope'])}
               options={DATA_SCOPES.map(scope => ({ value: scope, label: t(dataScopeLabels[scope]) }))} />
-            <p id="role-data-scope-description" className="text-xs leading-5 text-muted">{t(dataScopeDescriptions[dataScope])}</p>
-            {role?.id === 'user' && <p className="text-xs leading-5 text-muted">{t('该角色是公开注册账号的默认角色；放宽数据范围会让注册成员看到所选范围内的资源。')}</p>}
+            <p id="role-data-scope-description" className="text-sm leading-5 text-muted">{t(dataScopeDescriptions[dataScope])}</p>
+            {role?.id === 'user' && <p className="text-sm leading-5 text-muted">{t('该角色是公开注册账号的默认角色；放宽数据范围会让注册成员看到所选范围内的资源。')}</p>}
 
             {dataScope === 'custom' && <div className="flex flex-col gap-2 rounded-lg border border-primary-line bg-primary-soft/40 p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2">
-                  <h3 className="text-xs font-semibold text-accent">{t('自定义部门')}</h3>
-                  <span className={cn('text-xs', departmentIds.length ? 'font-medium text-accent' : 'text-muted')}>{t('已选 {{count}} 个部门', { count: departmentIds.length })}</span>
+                  <h3 className="text-sm font-semibold text-accent">{t('自定义部门')}</h3>
+                  <span className={cn('text-sm', departmentIds.length ? 'font-medium text-accent' : 'text-muted')}>{t('已选 {{count}} 个部门', { count: departmentIds.length })}</span>
                 </div>
                 <div className="flex items-center gap-1">
                   <Button size="sm" variant="secondary" disabled={pending || !departmentItems.length} onClick={selectAllDepartments}>{t('选择全部')}</Button>
                   <Button size="sm" variant="ghost" disabled={pending || !departmentIds.length} onClick={clearDepartments}>{t('清空选择')}</Button>
                 </div>
               </div>
-              <Input appearance="search" leadingIcon={<Search size={15} />} aria-label={t('搜索部门名称 / 编码')} placeholder={t('搜索部门名称 / 编码')}
+              <Input type="search" leadingIcon={<Search size={16} />} aria-label={t('搜索部门名称 / 编码')} placeholder={t('搜索部门名称 / 编码')}
                 autoComplete="off" value={departmentSearch} disabled={pending} onChange={event => setDepartmentSearch(event.target.value)} />
               {departments.isError
                 ? <p role="alert" className="text-sm text-danger">{t(departments.error.message)} <Button variant="secondary" onClick={() => void departments.refetch()}>{t('重试')}</Button></p>
@@ -587,7 +590,7 @@ export function RoleEditor({ web, realm, role, source, permissions, mode = 'prof
                       ? filteredDepartments.map(({ department, depth }) => {
                           const assigned = departmentIds.includes(department.id);
                           const enabled = departmentStatus.get(department.id) ?? department.enabled;
-                          return <label key={department.id} className="flex min-h-8 items-center gap-2 rounded-md px-1.5 text-sm hover:bg-primary-soft/60" style={{ paddingInlineStart: `${depth * 16 + 6}px` }}>
+                          return <Label key={department.id} className="flex min-h-8 items-center gap-2 rounded-md px-1.5 hover:bg-primary-soft/60" style={{ paddingInlineStart: `${depth * 16 + 6}px` }}>
                             <Checkbox aria-label={department.name} checked={assigned} disabled={pending || (!enabled && !assigned)}
                               onChange={checked => toggleDepartment(department.id, checked)} />
                             <span className="min-w-0 flex-1 truncate">
@@ -595,9 +598,9 @@ export function RoleEditor({ web, realm, role, source, permissions, mode = 'prof
                               <code className="ms-2 font-mono text-2xs text-subtle">{department.code}</code>
                             </span>
                             {!enabled && <Badge variant="warning">{t('已停用')}</Badge>}
-                          </label>;
+                          </Label>;
                         })
-                      : <p className="py-2 text-center text-xs text-muted">{departments.isPending ? t('部门目录加载中…') : departmentSearch.trim() ? t('没有匹配的部门') : t('暂无可选部门')}</p>}
+                      : <p className="py-2 text-center text-sm text-muted">{departments.isPending ? t('部门目录加载中…') : departmentSearch.trim() ? t('没有匹配的部门') : t('暂无可选部门')}</p>}
                   </div>}
             </div>}
           </section>
@@ -605,7 +608,7 @@ export function RoleEditor({ web, realm, role, source, permissions, mode = 'prof
         {authorizing && <section aria-label={t('访问授权')} className="flex min-w-0 flex-col rounded-xl border border-line bg-surface">
           <div className="flex min-w-0 flex-wrap items-start gap-3 border-b border-line px-4 py-4">
             <SectionHeading icon={<ListChecks size={16} />} title={t('访问授权')} description={t('页面、按钮与 API 授权相互独立；页面默认授予浏览接口。')}
-              aside={<div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+              aside={<div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
                 <span className={selectedPages > 0 ? 'font-medium text-accent' : undefined}>{t('已选 {{count}} 个页面', { count: selectedPages })}</span>
                 <span aria-hidden="true" className="text-subtle">·</span>
                 <span className={actionIds.length > 0 ? 'font-medium text-accent' : undefined}>{t('已选 {{count}} 个按钮', { count: actionIds.length })}</span>
@@ -622,7 +625,7 @@ export function RoleEditor({ web, realm, role, source, permissions, mode = 'prof
               <TabsPrimitive.Content value="pages" className="mt-3 flex min-w-0 flex-col gap-3 outline-none focus-visible:ring-2 focus-visible:ring-focus">
                 <div role="search" className="flex min-w-0 flex-wrap items-center gap-2">
                   <div className="min-w-[12rem] flex-1">
-                    <Input appearance="search" leadingIcon={<Search size={15} />} aria-label={t('搜索菜单或按钮')} placeholder={t('搜索菜单或按钮')}
+                    <Input type="search" leadingIcon={<Search size={16} />} aria-label={t('搜索菜单或按钮')} placeholder={t('搜索菜单或按钮')}
                       autoComplete="off" value={search} disabled={pending} onChange={event => setSearch(event.target.value)} />
                   </div>
                   <Button size="sm" variant="ghost" disabled={pending || navigation.isPending || navigation.isError} onClick={selectAllPages}>{t('选择全部页面')}</Button>
@@ -639,40 +642,40 @@ export function RoleEditor({ web, realm, role, source, permissions, mode = 'prof
                     const selected = menuable.filter(node => menuIds.includes(node.id)).length;
                     return <section key={section.id} aria-label={label} className="flex min-w-0 flex-col">
                       <div className="flex items-center gap-2 px-1.5 pb-1">
-                        <h3 className="text-xs font-semibold text-ink">{label}</h3>
+                        <h3 className="text-sm font-semibold text-ink">{label}</h3>
                         <small className={cn('ms-auto text-2xs', selected > 0 ? 'font-medium text-accent' : 'text-subtle')}>{t('已选 {{count}}', { count: selected })}</small>
                       </div>
                       {visible
                         ? <div className="flex min-w-0 flex-col">{visible.map(item => renderRow(item, 0))}</div>
-                        : <p className="py-3 text-center text-xs text-muted">{navigation.isPending ? t('正在加载…') : t('没有匹配的菜单')}</p>}
+                        : <p className="py-3 text-center text-sm text-muted">{navigation.isPending ? t('正在加载…') : t('没有匹配的菜单')}</p>}
                     </section>;
                   })}
-                  {!sections.length && <p className="py-3 text-center text-xs text-muted">{navigation.isPending ? t('正在加载…') : t('没有可授权的菜单')}</p>}
+                  {!sections.length && <p className="py-3 text-center text-sm text-muted">{navigation.isPending ? t('正在加载…') : t('没有可授权的菜单')}</p>}
                 </div>
-                <p className="text-xs leading-5 text-muted">{t('勾选页面默认授予浏览接口；写入操作需单独勾选按钮或 API。取消菜单或按钮不撤销独立 API 授权。')}</p>
+                <p className="text-sm leading-5 text-muted">{t('勾选页面默认授予浏览接口；写入操作需单独勾选按钮或 API。取消菜单或按钮不撤销独立 API 授权。')}</p>
               </TabsPrimitive.Content>
               <TabsPrimitive.Content value="advanced" className="mt-3 flex min-w-0 flex-col gap-4 outline-none focus-visible:ring-2 focus-visible:ring-focus">
-                <p className="rounded-lg border border-primary-line bg-primary-soft px-3 py-2 text-xs leading-5 text-muted">{t('高级授权用于没有页面入口的 API 角色，或对已有页面授权做精细补充；与页面、按钮授权相互独立。')}</p>
+                <p className="rounded-lg border border-primary-line bg-primary-soft px-3 py-2 text-sm leading-5 text-muted">{t('高级授权用于没有页面入口的 API 角色，或对已有页面授权做精细补充；与页面、按钮授权相互独立。')}</p>
                 <div className="flex min-w-0 flex-col gap-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-2"><h3 className="text-sm font-semibold text-ink">{t('API 授权')}</h3>
-                      <span className={cn('text-xs', operationIds.length ? 'font-medium text-accent' : 'text-muted')}>{t('已选 {{count}}', { count: operationIds.length })}</span>
+                      <span className={cn('text-sm', operationIds.length ? 'font-medium text-accent' : 'text-muted')}>{t('已选 {{count}}', { count: operationIds.length })}</span>
                     </div>
-                    <p className="text-xs text-muted">{t('选择 API 自动补齐全部匹配所需的权限点；任一匹配的 API 请先选择一个权限点。')}</p>
+                    <p className="text-sm text-muted">{t('选择 API 自动补齐全部匹配所需的权限点；任一匹配的 API 请先选择一个权限点。')}</p>
                   </div>
                   <OperationCatalogue web={web} selected={operationIds} onChange={selectOperations} permissions={effectivePermissions} disabled={pending} businessOnly={role?.id === 'user'} assignablePermissions={permissions.filter(point => point.assignable).map(point => point.id)} permissionLabels={Object.fromEntries(permissions.map(point => [point.id, t(point.name)]))} />
                 </div>
                 <div className="flex min-w-0 flex-col gap-2 border-t border-line pt-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="text-sm font-semibold text-ink">{t('权限点')}</h3>
-                    <small className="text-xs text-muted">{t('页面与操作勾选后自动并入所需权限点；此处可直接为纯 API 角色授权。')}</small>
+                    <small className="text-sm text-muted">{t('页面与操作勾选后自动并入所需权限点；此处可直接为纯 API 角色授权。')}</small>
                   </div>
                   <div role="group" aria-label={t('权限点')} className="flex flex-col gap-3">
                     {groups.map(group => {
                       const selected = group.items.filter(permission => effectivePermissions.includes(permission.id)).length;
                       return <section key={group.group} className="overflow-hidden rounded-lg border border-primary-line/60 bg-surface">
                         <div className="flex items-center justify-between gap-2 border-b border-primary-line/60 px-3 py-2">
-                          <h3 className="text-xs font-semibold text-ink">{t(group.group)}</h3>
+                          <h3 className="text-sm font-semibold text-ink">{t(group.group)}</h3>
                           <small className={cn('text-2xs', selected > 0 ? 'font-medium text-accent' : 'text-subtle')}>{t('已选 {{selected}}/{{total}}', { selected, total: group.items.length })}</small>
                         </div>
                         <div className="grid gap-1.5 p-2 sm:grid-cols-2">
@@ -698,7 +701,7 @@ export function RoleEditor({ web, realm, role, source, permissions, mode = 'prof
                         </div>
                       </section>;
                     })}
-                    {!groups.length && <p className="py-3 text-center text-xs text-muted">{t('权限目录加载中…')}</p>}
+                    {!groups.length && <p className="py-3 text-center text-sm text-muted">{t('权限目录加载中…')}</p>}
                   </div>
                 </div>
               </TabsPrimitive.Content>
@@ -707,8 +710,8 @@ export function RoleEditor({ web, realm, role, source, permissions, mode = 'prof
         </section>}
       </AppFormBody>
       <AppFormFooter>
-        {authorizing && <p className="me-auto hidden max-w-[34rem] text-xs leading-5 text-muted sm:block">{t('{{pages}} 个页面 · {{actions}} 个按钮 · {{apis}} 个 API', { pages: selectedPages, actions: actionIds.length, apis: operationIds.length })}{role && role.user_count > 0 ? ` · ${t('保存会撤销 {{count}} 位成员的会话。', { count: role.user_count })}` : ''}</p>}
-        <Button variant="secondary" disabled={pending} onClick={onClose}>{t('取消')}</Button>
+        {authorizing && <p className="me-auto hidden max-w-[34rem] text-sm leading-5 text-muted sm:block">{t('{{pages}} 个页面 · {{actions}} 个按钮 · {{apis}} 个 API', { pages: selectedPages, actions: actionIds.length, apis: operationIds.length })}{role && role.user_count > 0 ? ` · ${t('保存会撤销 {{count}} 位成员的会话。', { count: role.user_count })}` : ''}</p>}
+        <FormDrawerCancel disabled={pending} />
         <Button type="submit" pending={pending} disabled={(authorizing && (navigation.isPending || navigation.isError)) || conflicted || (!!role && version === undefined)}>{pending ? t('处理中…') : t(authorizing ? '保存权限' : '保存')}</Button>
       </AppFormFooter>
     </form>

@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { KeyRound, Lock, Plug, ShieldCheck } from 'lucide-react';
 import type { McpOauthClient, WebClient } from '@unicore/sdk';
 import { AppControllerField, AppField, AppForm, AppFormBody, AppFormFooter, useAppForm } from '@unicore/form';
-import { Badge, Button, ConfirmDialog, FormDrawer, Input, Modal, PageHeader, SimpleSelect, Switch, Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow, Textarea, useMessage } from '@unicore/ui';
+import { Label, FormDrawerCancel, Badge, Button, ConfirmDialog, FormDrawer, Input, Modal, PageHeader, SimpleSelect, Switch, Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow, Textarea, useMessage } from '@unicore/ui';
 import { defineMessages, t, useLocale } from '../../../i18n';
 import type { PageProps } from '../../../router';
 
@@ -113,7 +113,7 @@ function CreateClient({ web, onClose, onCreated }: { web: WebClient; onClose: ()
           ]} />}</AppControllerField>
           <AppField name="uris" label={t('回调地址')} hint={t('每行一个精确地址；默认仅允许 HTTPS，本机回环可使用 http。')}><Textarea rows={4} /></AppField>
         </AppFormBody><AppFormFooter>
-          <Button type="button" variant="secondary" disabled={form.formState.isSubmitting} onClick={onClose}>{t('取消')}</Button>
+          <FormDrawerCancel disabled={form.formState.isSubmitting} />
           <Button type="submit" pending={form.formState.isSubmitting} disabled={!form.watch('name').trim() || redirectList(form.watch('uris')).length === 0}>{t('注册')}</Button>
         </AppFormFooter></AppForm>}
   </FormDrawer>;
@@ -136,12 +136,12 @@ function EditClient({ web, client, onClose, onSaved }: { web: WebClient; client:
     <AppForm form={form} layout="panel"><AppFormBody>
       <AppField name="name" label={t('名称')}><Input required maxLength={80} autoComplete="off" /></AppField>
       <AppField name="uris" label={t('回调地址')} hint={t('每行一个精确地址；默认仅允许 HTTPS，本机回环可使用 http。')}><Textarea rows={4} /></AppField>
-      <label className="flex items-center justify-between gap-3 text-sm">
+      <Label className="flex items-center justify-between gap-3">
         <span className="flex items-center gap-2"><ShieldCheck size={15} className="text-muted" aria-hidden="true" />{t('允许发起新授权')}</span>
         <Switch checked={form.watch('enabled')} onChange={value => form.setValue('enabled', value, { shouldDirty: true })} aria-label={t('允许发起新授权')} />
-      </label>
+      </Label>
     </AppFormBody><AppFormFooter>
-      <Button type="button" variant="secondary" disabled={form.formState.isSubmitting} onClick={onClose}>{t('取消')}</Button>
+      <FormDrawerCancel disabled={form.formState.isSubmitting} />
       <Button type="submit" pending={form.formState.isSubmitting} disabled={!form.watch('name').trim() || redirectList(form.watch('uris')).length === 0}>{t('保存')}</Button>
     </AppFormFooter></AppForm>
   </FormDrawer>;

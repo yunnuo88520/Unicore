@@ -91,9 +91,12 @@ for (const locale of ['zh-CN', 'en'] as const) for (const theme of ['light', 'da
     await expectVisibleField(token);
     await expect(token).toHaveAccessibleDescription(/32/);
     await capture('install-credentials-empty');
+    const nextY = () => button('下一步').evaluate(el => el.getBoundingClientRect().top + window.scrollY);
+    const beforeValidation = await nextY();
     await token.fill('short');
     await button('下一步').click();
     await expect(token).toHaveAttribute('aria-invalid', 'true');
+    expect(await nextY()).toBeCloseTo(beforeValidation, 0);
     await expect(token).toHaveAccessibleDescription(/32/);
     await capture('install-credentials-error');
     await token.fill(instance.token);
@@ -208,6 +211,8 @@ for (const locale of ['zh-CN', 'en'] as const) for (const theme of ['light', 'da
       expect(Math.abs(inputBox.y - refreshBox.y)).toBeLessThan(2);
       expect(refreshBox.x).toBeGreaterThan(inputBox.x + inputBox.width);
       await capture(`${realm}-login-empty`);
+      const submitY = () => button('登录工作空间').evaluate(el => el.getBoundingClientRect().top + window.scrollY);
+      const originalY = await submitY();
 
       await field('账号或邮箱').fill('admin');
       await field('密码').fill('administrator-password-strong');
@@ -215,6 +220,7 @@ for (const locale of ['zh-CN', 'en'] as const) for (const theme of ['light', 'da
       await button('登录工作空间').click();
       await expect(captcha).toHaveAttribute('aria-invalid', 'true');
       await expect(captcha).toHaveAccessibleDescription(new RegExp(t('请输入 6 位图形验证码')));
+      expect(await submitY()).toBeCloseTo(originalY, 0);
       await capture(`${realm}-login-error`);
       const oldImage = await image.getAttribute('src');
       await button('刷新验证码').click();
@@ -227,6 +233,7 @@ for (const locale of ['zh-CN', 'en'] as const) for (const theme of ['light', 'da
       await expectRaisedLabel(field('账号或邮箱'));
       await expectRaisedLabel(field('密码'));
       await capture(`${realm}-login-filled`);
+      expect(await submitY()).toBeCloseTo(originalY, 0);
       await button('登录工作空间').click();
       await expect(page.getByRole('heading', { name: t('工作台概览'), exact: true })).toBeVisible();
     }

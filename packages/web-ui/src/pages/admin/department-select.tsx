@@ -1,9 +1,9 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Searchable department tree for assignments, parent changes and directory filters.
-import { forwardRef, useId, useMemo, useRef, useState, type ButtonHTMLAttributes } from 'react';
+import { forwardRef, useId, useImperativeHandle, useMemo, useRef, useState, type ButtonHTMLAttributes } from 'react';
 import { Check, ChevronDown, Search } from 'lucide-react';
 import type { Department } from '@unicore/sdk';
-import { Input, Popover, PopoverContent, PopoverTrigger, selectTriggerVariants } from '@unicore/ui';
+import { fieldText, Input, Popover, PopoverContent, PopoverTrigger, selectTriggerVariants } from '@unicore/ui';
 import { cn } from '@unicore/ui/cn';
 import { TreeView, type TreeNode } from '@unicore/ui/controls';
 import { t, useLocale } from '../../i18n';
@@ -27,6 +27,9 @@ export const DepartmentSelect = forwardRef<HTMLButtonElement, DepartmentSelectPr
   const treeId = useId();
   const emptyId = useId();
   const search = useRef<HTMLInputElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const restoreFocus = useRef(false);
+  useImperativeHandle(ref, () => trigger.current!, []);
   const tree = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -55,7 +58,7 @@ export const DepartmentSelect = forwardRef<HTMLButtonElement, DepartmentSelectPr
     if (node.children.length) branches.push(node.id);
     return { id: node.id, label: display(node.name, node.id), children: build(node.children),
       disabled: !directory.enabled.get(node.id) && mode !== 'filter',
-      trailing: <><span className="ms-auto max-w-[35%] truncate font-mono text-xs text-muted" title={node.code}>{node.code}</span>{check(node.id)}</>,
+      trailing: <><span className="ms-auto max-w-[35%] truncate font-mono text-sm text-muted" title={node.code}>{node.code}</span>{check(node.id)}</>,
     };
   });
   const nodes = open ? build(filterDepartmentTree(directory.roots, query)) : [];
@@ -63,17 +66,23 @@ export const DepartmentSelect = forwardRef<HTMLButtonElement, DepartmentSelectPr
   const changeOpen = (next: boolean) => { setOpen(next); setQuery(''); setExpanded(undefined); };
   return <Popover open={open && !disabled} onOpenChange={changeOpen}>
     <PopoverTrigger asChild>
-      <button {...props} type="button" role="combobox" ref={ref} aria-label={label} disabled={disabled} title={caption}
+      <button {...props} type="button" role="combobox" ref={trigger} aria-label={label} disabled={disabled} title={caption}
         aria-haspopup="tree" aria-expanded={open && !disabled} aria-controls={open ? treeId : undefined}
         className={cn(selectTriggerVariants(), 'min-w-0 text-start', className)}
         // Focus the search after the click: blur validation above can otherwise move the trigger before mouseup.
         onMouseDown={event => { if (event.button === 0) event.preventDefault(); }}
         onKeyDown={event => { if (event.key === 'ArrowDown') { event.preventDefault(); changeOpen(true); } }}>
-        <span className="min-w-0 truncate">{caption}</span><ChevronDown size={15} aria-hidden="true" className="shrink-0 text-muted" />
+        <span className="min-w-0 truncate">{caption}</span><ChevronDown size={16} aria-hidden="true" className="shrink-0 text-muted" />
       </button>
     </PopoverTrigger>
     <PopoverContent aria-label={label} className="flex max-h-[var(--radix-popover-content-available-height)] w-[var(--radix-popover-trigger-width)] min-w-[min(20rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] flex-col gap-2 p-2"
-      onOpenAutoFocus={event => { event.preventDefault(); search.current?.focus(); }} onEscapeKeyDown={event => event.stopPropagation()}>
+      onOpenAutoFocus={event => { event.preventDefault(); search.current?.focus(); }}
+      onEscapeKeyDown={event => { event.stopPropagation(); restoreFocus.current = true; }}
+      onCloseAutoFocus={event => {
+        if (!restoreFocus.current) return;
+        event.preventDefault(); restoreFocus.current = false;
+        trigger.current?.focus({ preventScroll: true });
+      }}>
       <Input ref={search} leadingIcon={<Search />} aria-label={t('搜索部门名称 / 编码')} placeholder={t('搜索部门名称 / 编码')} autoComplete="off"
         value={query} onChange={event => { setQuery(event.target.value); setExpanded(undefined); }}
         onKeyDown={event => {
@@ -81,7 +90,7 @@ export const DepartmentSelect = forwardRef<HTMLButtonElement, DepartmentSelectPr
           if (event.key === 'Enter') event.preventDefault();
           if (event.key === 'ArrowDown') { event.preventDefault(); tree.current?.querySelector<HTMLElement>('[tabindex="0"]')?.focus(); }
         }} />
-      <TreeView ref={tree} id={treeId} label={label} nodes={nodes} translateOptions={false} className="min-h-0 max-h-64 overflow-y-auto overscroll-contain"
+      <TreeView ref={tree} id={treeId} label={label} nodes={nodes} translateOptions={false} className={cn(fieldText, 'min-h-0 max-h-64 overflow-y-auto overscroll-contain')}
         expandedIds={expanded ?? branches} onExpandedChange={setExpanded} selectedIds={[selectedId]}
         onSelectionChange={([id]) => { onChange(id === emptyId ? '' : id); changeOpen(false); }} />
       {!nodes.length && <p role="status" className="p-2 text-sm text-muted">{t('未找到匹配的部门')}</p>}

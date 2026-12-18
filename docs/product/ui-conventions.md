@@ -34,7 +34,7 @@
 5. **动效统一走令牌原语**：`@unicore/theme` 提供绑定 `--motion-fast`（150ms）/ `--motion-normal`（220ms）/ `--motion-slow`（320ms）与 `--motion-ease-*` 的合成动效工具类（`animate-in`/`animate-out`、`fade-in-0`、`zoom-in-95`、`slide-in-from-*`）及语义预设（`ui-motion-fade`、`ui-motion-modal`、`ui-motion-floating`、`ui-motion-drawer-end`/`start`、`ui-skeleton`、`ui-busy-bar`、`ui-collapsible`）。常规状态过渡只写 `transition-colors`（或显式列出属性），禁止 `transition-all`、`hover:scale` 大位移、装饰性脉冲和动画 top/left。所有动效均受 `prefers-reduced-motion` 统管，减少动态时自动退化为静态表面并保留文字状态与最终值。
    页面淡入使用仅改变透明度的 `ui-motion-fade`，避免在页面祖先上保留 transform，使批量操作等 fixed 后代继续相对视口定位。
 6. **文案**：界面文字无感叹号、无句号结尾、按钮用动词、占位符用名词短词（"搜索"而非"搜索xxx…"）；所有文案必须经 `t()` 并同步 en.json。
-7. **表单**：字段一律包 `AppField` 系（自带 label/aria-invalid/错误展示）；错误信息来自契约校验，不手写。新建/编辑实体默认用 FormDrawer，固定标题和 footer、正文独立滚动；Modal 留给确认、查看和短临时任务。字段默认单列，成对短字段才在 `sm` 起双列，375px 单列。业务页不得自行设置滚动区、sticky footer 或 Drawer 尺寸。
+7. **表单**：字段一律包 `AppField` 系（自带 label/aria-invalid/错误展示）；错误信息来自契约校验，不手写。新建/编辑实体默认用 FormDrawer，固定标题和 footer、正文独立滚动；Modal 留给确认、查看和短临时任务。短字段按容器宽度自动成对排列，落单字段、长文本和开关独占一行，375px 单列。业务页不得自行设置滚动区、sticky footer 或 Drawer 尺寸。
 
 ## 组合模式
 

@@ -8,7 +8,7 @@ import { Combobox } from '@unicore/ui/controls';
 import { Bot, Copy, KeyRound } from 'lucide-react';
 import type { AdminPersonalTokenInput, AppClient, PersonalToken, PersonalTokenCreated, PersonalTokenInput, PersonalTokenRenewInput, WebClient } from '@unicore/sdk';
 import { AppControllerField, AppField, AppForm, AppFormBody, AppFormFooter, useAppForm, type ControlledField } from '@unicore/form';
-import { Badge, Button, Card, CardContent, ConfirmDialog, FormDrawer, Input, Modal, SimpleSelect, Textarea, useMessage } from '@unicore/ui';
+import { FormDrawerCancel, Badge, Button, Card, CardContent, ConfirmDialog, FormDrawer, Input, Modal, SimpleSelect, Textarea, useMessage } from '@unicore/ui';
 import { DataTable, DataTableToolbar, DataTablePagination, DataTableRowActions, useDataTableSelection } from '../components/data-table';
 import { defineMessages, t, useLocale } from '../i18n';
 import { useColumnVisibility } from '../column-visibility';
@@ -180,7 +180,7 @@ function CreateToken({ web, userID, manage, onClose, onCreated }: { web: WebClie
   }, onSuccess: result => { setCreated(result); onCreated(); }, onError: form.applyServerError });
   return <FormDrawer title={t('创建访问令牌')} onClose={onClose} pending={save.isPending}>
     {created ? <div className="flex min-h-0 flex-1 flex-col"><AppFormBody><p role="status">{t('令牌仅显示这一次。请立即复制并妥善保存，关闭后无法再次查看。')}</p><Input label={t('新访问令牌')} autoComplete="off" readOnly value={created.token} onFocus={event => event.currentTarget.select()} /></AppFormBody><AppFormFooter><Button onClick={onClose}>{t('完成')}</Button></AppFormFooter></div> : <AppForm form={form} layout="panel"><AppFormBody>
-      {manage && <AppControllerField name="user_id" label={t('所属用户')} floating hint={t('输入用户名或邮箱搜索，再选择令牌所属用户')}>{field => <UserPicker web={web} field={field} onChange={id => { field.onChange(id); form.setValue('role_id', ''); }} />}</AppControllerField>}
+      {manage && <AppControllerField name="user_id" label={t('所属用户')} hint={t('输入用户名或邮箱搜索，再选择令牌所属用户')}>{field => <UserPicker web={web} field={field} onChange={id => { field.onChange(id); form.setValue('role_id', ''); }} />}</AppControllerField>}
       <AppField name="name" label={t('令牌名称')} rules={{ required: t('此项为必填') }}><Input maxLength={80} autoComplete="off" /></AppField>
       <AppControllerField name="role_id" label={t('绑定角色')} hint={t('只能选择该用户已拥有的一个角色。令牌仅可调用可委托的开放操作；系统治理类接口（设置、存储、更新、监控、日志等）仅限管理员登录使用。')}>
         {field => <SimpleSelect {...field} label={t('绑定角色')} value={String(field.value)} onChange={field.onChange} disabled={!target || roles.isPending || !!roles.error || save.isPending} placeholder={t('请选择角色')} options={(roles.data?.items ?? []).map(role => ({ value: role.id, label: roleDisplayLabel(role) }))} />}
@@ -189,7 +189,7 @@ function CreateToken({ web, userID, manage, onClose, onCreated }: { web: WebClie
       {!!target && roles.isSuccess && !roles.data.items.length && <p role="status">{t('当前用户没有可绑定的角色')}</p>}
       <LifetimeField />
       <AppField name="remark" label={t('备注')}><Textarea maxLength={500} rows={3} /></AppField>
-      </AppFormBody><AppFormFooter><Button type="button" variant="secondary" disabled={save.isPending} onClick={onClose}>{t('取消')}</Button><Button type="submit" pending={save.isPending} disabled={!form.watch('role_id') || !target}>{t('生成令牌')}</Button></AppFormFooter>
+      </AppFormBody><AppFormFooter><FormDrawerCancel disabled={save.isPending} /><Button type="submit" pending={save.isPending} disabled={!form.watch('role_id') || !target}>{t('生成令牌')}</Button></AppFormFooter>
     </AppForm>}
   </FormDrawer>;
 }

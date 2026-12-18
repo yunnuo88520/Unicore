@@ -1,13 +1,13 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Accessible side panels and entity editors with a fixed header and independently scrolling content.
-import { forwardRef, useRef, type ComponentPropsWithoutRef, type ReactNode } from 'react';
+import { createContext, forwardRef, useContext, useLayoutEffect, useRef, useState, type ComponentPropsWithoutRef, type ReactNode } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { cva } from 'class-variance-authority';
 import { X } from 'lucide-react';
 import { t, useLocale } from './i18n';
 import { cn } from './cn';
 import { Button } from './button';
-import { FOCUSABLE } from './dialog';
+import { ConfirmDialog, FOCUSABLE } from './dialog';
 import { ControlLabelProvider } from './input';
 
 export const Drawer = DialogPrimitive.Root;
@@ -85,20 +85,47 @@ export const DrawerContent = forwardRef<HTMLDivElement, DrawerContentProps>(func
   </DialogPrimitive.Portal>;
 });
 
+const DrawerFormContext = createContext<((state: { dirty: boolean; pending: boolean }) => void) | null>(null);
+
+/** Detach when a panel replaces the editor with a success or detail view. */
+export function useDrawerFormState(dirty: boolean, pending: boolean) {
+  const update = useContext(DrawerFormContext);
+  useLayoutEffect(() => {
+    if (!update) return;
+    update({ dirty, pending });
+    return () => update({ dirty: false, pending: false });
+  }, [update, dirty, pending]);
+}
+
+export function FormDrawerCancel({ disabled }: { disabled?: boolean }) {
+  useLocale();
+  return <DrawerClose asChild><Button type="button" variant="secondary" disabled={disabled}>{t('取消')}</Button></DrawerClose>;
+}
+
 /** Entity editor recipe. Pair with AppForm layout="panel", AppFormBody and AppFormFooter. */
-export function FormDrawer({ title, description, onClose, pending = false, size = 'md', children }: {
+export function FormDrawer({ title, description, onClose, dirty = false, pending = false, size = 'md', children }: {
   title: string;
   description?: ReactNode;
   onClose: () => void;
+  dirty?: boolean;
   pending?: boolean;
   size?: 'md' | 'lg';
   children: ReactNode;
 }) {
   useLocale();
-  return <Drawer open onOpenChange={open => { if (!open && !pending) onClose(); }}>
-    <DrawerContent title={title} description={description} size={size} pending={pending} focusBody closeLabel={t('关闭{{v0}}', { v0: title })}
+  const [editor, setEditor] = useState({ dirty: false, pending: false });
+  const [confirm, setConfirm] = useState(false);
+  const busy = pending || editor.pending;
+  return <Drawer open onOpenChange={open => {
+    if (open || busy || confirm) return;
+    if (dirty || editor.dirty) setConfirm(true);
+    else onClose();
+  }}>
+    <DrawerContent title={title} description={description} size={size} pending={busy} focusBody closeLabel={t('关闭{{v0}}', { v0: title })}
       bodyClassName="overflow-hidden p-0 sm:px-0" onInteractOutside={event => event.preventDefault()}>
-      <ControlLabelProvider layout="stacked">{children}</ControlLabelProvider>
+      <DrawerFormContext.Provider value={setEditor}><ControlLabelProvider layout="stacked">{children}</ControlLabelProvider></DrawerFormContext.Provider>
+      {confirm && <ConfirmDialog danger title={t('有未保存的更改')} description={t('关闭后将丢弃本次修改。')} confirmLabel={t('放弃修改')} cancelLabel={t('返回编辑')}
+        pending={busy} onCancel={() => setConfirm(false)} onConfirm={() => { if (!busy) onClose(); }} />}
     </DrawerContent>
   </Drawer>;
 }

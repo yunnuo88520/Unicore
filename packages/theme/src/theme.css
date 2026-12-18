@@ -375,6 +375,23 @@
 }
 
 @layer components {
+  /* A pair must fit the editor itself, not just the browser. Flex growth
+     gives an unpaired field the full row without reordering tab stops. */
+  form.form-flow:not(.flex-col) { max-inline-size: 48rem; }
+  .form-flow:not(.flex-col) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    align-content: flex-start;
+    gap: 1rem;
+  }
+  .form-flow:not(.flex-col) > * { flex-basis: 100%; min-inline-size: 0; }
+  .form-flow:not(.flex-col) > :is([data-app-field], [data-stacked-input], [data-slot="form-grid"] > *):not(.col-span-full):not(:has(textarea, [role="switch"], [role="radiogroup"], [role="checkbox"], [contenteditable="true"])) {
+    flex: 1 1 max(14.5rem, calc(50% - 0.5rem));
+  }
+  /* The feedback line already provides most of the space between rows. */
+  :is(.form-flow, form.gap-4, form.gap-4 > fieldset.contents) > [data-app-field] { margin-block-end: -0.625rem; }
+  [data-app-field]:has(> * > [data-slot="field-feedback"]) > [data-slot="field-feedback"] { display: none; }
   /* Refined token-driven skeleton surface with a subtle synchronized sheen. */
   .ui-skeleton {
     position: relative;

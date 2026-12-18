@@ -81,6 +81,15 @@ it('keeps examples available after a floating label moves out of the field', () 
   expect(screen.getByRole('textbox', { name: 'Notes' })).toHaveAttribute('placeholder', 'Example');
 });
 
+it('hides the native WebView2 password reveal so only the shared eye button shows', () => {
+  render(<>
+    <Input label="密码" type="password" />
+    <Input label="用户名" type="text" />
+  </>);
+  expect(screen.getByLabelText('密码')).toHaveClass('[&::-ms-reveal]:hidden');
+  expect(screen.getByLabelText('用户名')).not.toHaveClass('[&::-ms-reveal]:hidden');
+});
+
 it('keeps a real label and preserves a new password while toggling visibility', async () => {
   const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup();

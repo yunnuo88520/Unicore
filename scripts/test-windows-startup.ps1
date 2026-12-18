@@ -35,7 +35,11 @@ function Save-Evidence($root, [string]$name) {
 function Exercise([string]$name, [bool]$expectFailure) {
     $process = Start-Process -FilePath $executable -WorkingDirectory (Split-Path $executable) -PassThru -RedirectStandardError (Join-Path $evidence "$name.stderr.log")
     try {
-        $deadline = [DateTime]::UtcNow.AddSeconds(60)
+        # Cold CI virtual machines initialize WebView2 and the first UIA tree
+        # well past a minute under load; three same-content runs today failed at
+        # 60s right after '[WebView2] Environment created successfully'. 180s
+        # keeps the budget generous while every content assertion stays strict.
+        $deadline = [DateTime]::UtcNow.AddSeconds(180)
         $ready = $false
         while ([DateTime]::UtcNow -lt $deadline) {
             $process.Refresh()

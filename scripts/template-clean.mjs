@@ -601,9 +601,10 @@ export function applyCleanTemplate(root) {
     .replace("const NotesOverview = __FEATURE_NOTES__ ? lazy(() => import('../modules/notes/overview').then(module => ({ default: module.NotesOverview }))) : null;\n\n", '')
     .replace("  const available = NotesOverview && canAccess('notes', metadata) && !!client.notes?.notesOverview && metadata.identity_realm !== 'administrator';\n", '')
     .replace("  const permitted = metadata.profile !== 'web-platform' || !!metadata.current_user?.roles.includes('super_admin') || !!metadata.current_user?.operation_ids?.includes('notesOverview');\n", '')
+    .replace("  const notes = available && permitted;\n", '')
     .replace("import { canAccess } from '../routes';\n", '')
     .replace('OverviewHeader, OverviewLoading', 'OverviewHeader')
-    .replace('      {available && permitted ? <Suspense fallback={<OverviewLoading variant="personal" />}><NotesOverview {...props} /></Suspense> :\n        !personal', '      {!personal'));
+    .replace('    {notes ? <>\n      <Extensions {...props} placement="primary" />\n      {personal && <RecentAnnouncements web={client.web!} />}\n      <Suspense fallback={<OverviewLoading variant="personal" />}><NotesOverview {...props} showRuntime={showRuntime} /></Suspense>\n      <Extensions {...props} />\n    </> : personal ? <>\n', '    {personal ? <>\n'));
   edit(root, 'packages/web-ui/src/navigation-status.ts', text => text
     .replace("      if ((page === 'notes' || page === 'note-management') && (!__FEATURE_NOTES__ || !metadata.capabilities.features?.notes)) reasons.add('feature');\n", ''));
   edit(root, 'packages/web-ui/src/queries.ts', text => text

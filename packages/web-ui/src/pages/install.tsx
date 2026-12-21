@@ -206,7 +206,7 @@ function InstallWizard({ web, initialProfile, onDone }: { web: WebClient; initia
       <div className="min-w-0 text-xl font-medium text-ink"><BrandLockup size={32} /></div>
       <ClientControls />
     </header>
-    <div className="grid min-w-0 grid-cols-1 gap-6 md:my-auto md:min-h-[34rem] md:grid-cols-[14rem_minmax(0,1fr)] md:gap-0 md:rounded-3xl md:border md:border-line md:bg-surface/50 md:shadow-card">
+    <div data-slot="installation-panel" className="grid min-w-0 grid-cols-1 gap-6 bg-surface md:my-auto md:min-h-[34rem] md:grid-cols-[14rem_minmax(0,1fr)] md:gap-0 md:rounded-3xl md:border md:border-line md:shadow-card">
       <InstallationSteps steps={steps} current={result ? steps.length : step} />
       {result ? <div className="flex min-w-0 flex-col items-start justify-center gap-5 md:p-9 lg:px-12">
         <CheckCircle2 size={36} className="text-success" aria-hidden="true" />

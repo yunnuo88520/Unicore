@@ -1533,6 +1533,7 @@
     "tests/e2e/file-governance.spec.ts",
     "tests/e2e/fixture-auth.spec.ts",
     "tests/e2e/fixtures.ts",
+    "tests/e2e/form-surface.ts",
     "tests/e2e/foundations.spec.ts",
     "tests/e2e/framework-capabilities.spec.ts",
     "tests/e2e/home.spec.ts",

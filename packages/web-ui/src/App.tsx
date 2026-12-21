@@ -183,7 +183,7 @@ function WorkspaceShell() {
     if (data.capabilities.installation && !data.installed && client.web) {
       const props: PageProps = { page: 'overview', client, metadata: data, registry, theme, setTheme, refresh: () => void metadata.refetch() };
       return <PagePropsProvider value={props}>
-        <div className="relative flex min-h-dvh flex-col bg-background">
+        <div className="relative flex min-h-dvh flex-col bg-surface md:bg-background">
           <Suspense fallback={<StandaloneSurfaceLoader label={t('页面加载中…')} />}>
             <InstallPage {...props} />
           </Suspense>

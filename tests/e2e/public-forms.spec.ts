@@ -5,23 +5,7 @@ import { mkdir } from 'node:fs/promises';
 import { test, expect, captchaAnswer, sdkClient, loginClient } from './fixtures';
 import english from '../../packages/web-ui/src/locales/en.json';
 
-// Check the rendered idle field against its nearest painted canvas. This catches
-// ancestor styles that erase both the input fill and its transparent border.
-async function expectVisibleField(field: Locator) {
-  await expect(field).toBeVisible();
-  await expect.poll(() => field.evaluate(element => {
-    const style = getComputedStyle(element);
-    let parent = element.parentElement;
-    while (parent) {
-      const background = getComputedStyle(parent).backgroundColor;
-      if (background !== 'rgba(0, 0, 0, 0)' && background !== 'transparent') {
-        return style.backgroundColor !== background;
-      }
-      parent = parent.parentElement;
-    }
-    return false;
-  }), { message: 'The idle input fill must remain distinguishable from its canvas.' }).toBe(true);
-}
+import { expectFormSurface, expectOutlinedFormControl } from './form-surface';
 
 async function expectRaisedLabel(field: Locator) {
   await expect.poll(() => field.evaluate(element => {
@@ -38,6 +22,7 @@ for (const locale of ['zh-CN', 'en'] as const) for (const theme of ['light', 'da
   test(`installer and auth fields stay readable in ${locale} ${theme}`, async ({ page, instance }, info) => {
     test.setTimeout(120000);
     const t = (message: string) => locale === 'en' ? (english as Record<string, string>)[message] ?? message : message;
+    const expectVisibleField = (field: Locator) => expectOutlinedFormControl(field, theme);
     const field = (label: string) => page.getByLabel(t(label), { exact: true });
     const button = (label: string) => page.getByRole('button', { name: t(label), exact: true });
     const directory = `build/acceptance/public-forms/${info.project.name}/${locale}-${theme}`;
@@ -87,6 +72,7 @@ for (const locale of ['zh-CN', 'en'] as const) for (const theme of ['light', 'da
 
     await page.goto(`${instance.url}/install`);
     await checkSteps(5);
+    await expectFormSurface(page.locator('[data-slot="installation-panel"]'), theme);
     const token = field('一次性安装凭据');
     await expectVisibleField(token);
     await expect(token).toHaveAccessibleDescription(/32/);
@@ -111,6 +97,8 @@ for (const locale of ['zh-CN', 'en'] as const) for (const theme of ['light', 'da
     const tls = page.getByRole('combobox', { name: t('TLS 加密') });
     await expect(driver.getByRole('radio')).toHaveCount(3);
     await expect(driver.getByRole('radio', { name: 'MySQL' })).toBeChecked();
+    await expectVisibleField(driver.getByRole('radio', { name: 'SQLite' }));
+    await expectVisibleField(tls);
     await expect(page.getByRole('heading', { name: t('连接数据库') })).toBeFocused();
     const controlHeight = (await field('主机地址').boundingBox())!.height;
     for (const label of ['主机地址', '端口', '数据库名', '用户名', '密码']) {
@@ -188,12 +176,14 @@ for (const locale of ['zh-CN', 'en'] as const) for (const theme of ['light', 'da
     await admin.patchSettings({ changes: [{ key: 'account.registration_enabled', value: 'true' }] });
     await page.context().clearCookies();
     await page.goto(`${instance.url}/register`);
+    await expectFormSurface(page.locator('main.account-panel'), theme);
     for (const label of ['账号', '密码', '确认密码', '邮箱', '图形验证码']) await expectVisibleField(field(label));
     await capture('register-empty');
 
     for (const [realm, path] of [['user', '/login'], ['administrator', '/admin/login']] as const) {
       await page.context().clearCookies();
       await page.goto(`${instance.url}${path}`);
+      await expectFormSurface(page.locator('main.account-panel'), theme);
       for (const label of ['账号或邮箱', '密码', '图形验证码']) await expectVisibleField(field(label));
       const captcha = field('图形验证码');
       // Image challenges have one ordinary textbox. Email/TOTP retain their own OTP component.

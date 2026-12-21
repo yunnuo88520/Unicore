@@ -6,6 +6,7 @@ import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { baseIds, chartIds, compositeIds } from '../../packages/web-ui/src/pages/ui-preview/catalog';
 import { test, expect } from './ui-system-fixtures';
+import { expectOutlinedFormControl } from './form-surface';
 
 type Locale = 'en' | 'zh-CN';
 const categories = ['foundations', 'base', 'chart', 'composite', 'data-grid'] as const;
@@ -298,3 +299,28 @@ test('catalog component surfaces pass structural axe scans', async ({ page, uiSy
     expect(results.violations.map(violation => ({ id: violation.id, targets: violation.nodes.map(node => node.target) })), `axe violations on ${id}`).toEqual([]);
   }
 });
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`default form control surfaces use the outlined surface in ${theme}`, async ({ page, uiSystem }) => {
+    await page.addInitScript(theme => localStorage.setItem('unicore.preferences.v1', JSON.stringify({ locale: 'en', theme })), theme);
+    await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: theme });
+    await page.goto(`${uiSystem.devURL}/ui-preview`);
+    await category(page, 'base');
+    const sample = (id: string) => page.locator(`[data-catalog-id="${id}"]`);
+    const controls = [
+      sample('input').locator('input').first(),
+      sample('textarea').locator('textarea'),
+      sample('select').locator('[data-slot="select-trigger"]'),
+      sample('select').locator('select').last(),
+      sample('combobox').getByRole('combobox'),
+      sample('number-field').getByRole('spinbutton'),
+      sample('search-field').getByRole('searchbox'),
+      sample('date-picker').locator('select').first(),
+      sample('radio').getByRole('radio', { checked: false }).first(),
+      sample('segmented-control').getByRole('radiogroup'),
+      sample('file-upload').getByRole('group'),
+      sample('input-otp').locator('div[aria-hidden="true"] > span').first(),
+    ];
+    for (const control of controls) await expectOutlinedFormControl(control, theme);
+  });
+}

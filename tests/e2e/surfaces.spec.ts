@@ -3,6 +3,7 @@
 import {mkdir} from 'node:fs/promises';
 import {test,expect,installStandalone} from './fixtures';
 import {openUploadFixture} from './upload-fixture';
+import { expectOutlinedFormControl } from './form-surface';
 
 test('separate entries, registration policy and redesigned file selection',async({page,browser,instance},info)=>{
  const installed=await page.request.post(`${instance.url}/api/v1/install/complete`,{headers:{'X-Bootstrap-Token':instance.token},data:{profile:'web-platform',database:{driver:'sqlite',dsn:''},site_name:'Unicore',base_url:instance.url,admin_username:'admin',admin_email:'admin@example.test',admin_password:'test-password-strong'}});expect(installed.status()).toBe(200);
@@ -31,6 +32,10 @@ test('separate entries, registration policy and redesigned file selection',async
  await openUploadFixture(page,instance.url);await page.getByRole('button',{name:'上传文件',exact:true}).click();
  const dialog=page.getByRole('dialog',{name:'上传文件',exact:true});await expect(dialog.locator('.upload-zone')).toBeFocused();
  await expect(dialog.getByRole('button',{name:'开始上传',exact:true})).toBeDisabled();
+ for(const theme of ['light','dark'] as const){
+  await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
+  await expectOutlinedFormControl(dialog.locator('.upload-zone'),theme);
+ }
  const transfer=await page.evaluateHandle(()=>{const data=new DataTransfer();data.items.add(new File(['private drag bytes'],'drag-example.txt',{type:'text/plain'}));return data;});
  await dialog.locator('.upload-zone').dispatchEvent('drop',{dataTransfer:transfer});await expect(dialog.locator('.upload-file-card')).toContainText('drag-example.txt');
  await dialog.getByRole('button',{name:'移除已选文件',exact:true}).click();await expect(dialog.locator('.upload-file-card')).toHaveCount(0);

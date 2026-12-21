@@ -101,8 +101,8 @@ export const RichTextEditor = forwardRef<RichTextHandle, { value: string; onChan
     [Redo2, tools.redo, () => editor.chain().focus().redo().run(), () => !editor.can().redo()],
   ] : [];
 
-  return <div className={cn('overflow-hidden rounded-xl border border-transparent bg-field transition-colors hover:border-line-strong focus-within:border-focus focus-within:ring-2 focus-within:ring-focus', className)}>
-    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-line bg-surface-alt px-2 py-1.5">
+  return <div data-slot="rich-text-editor" className={cn('overflow-hidden rounded-xl border border-line-strong bg-surface transition-colors hover:border-muted focus-within:border-focus focus-within:ring-2 focus-within:ring-focus', className)}>
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-line bg-surface px-2 py-1.5">
       <div className="flex min-w-0 flex-wrap items-center gap-0.5">
         {toolButtons.map(([Icon, active, command, title]) => (
           <Button key={title} variant="ghost" size="icon" aria-label={t(title)} aria-pressed={active()}

@@ -60,7 +60,7 @@ const form = useAppForm({ schema: 'UserCreate', defaultValues, onSubmit });
 </AppForm>
 ```
 
-非原生控件使用 `AppControllerField`，把 id/name/ref/onBlur/aria 属性接到真实控件；邮箱、短信和身份验证器的六位一次性代码使用 `AppOTPField`，图形验证码使用 `AppField` + `Input` 配图片。自定义搜索选择器仍组合共享 `Combobox`，不复制第二套结果面板。文本框宽度由字段含义和父布局决定：端口等短数值限宽，实体编辑和设置分组保留适当最大宽度，移动端不溢出。页面不通过祖先选择器覆盖共享输入框的底色和边框；静止状态也必须能从周围背景辨认输入区域。
+非原生控件使用 `AppControllerField`，把 id/name/ref/onBlur/aria 属性接到真实控件；邮箱、短信和身份验证器的六位一次性代码使用 `AppOTPField`，图形验证码使用 `AppField` + `Input` 配图片。自定义搜索选择器仍组合共享 `Combobox`，不复制第二套结果面板。文本框宽度由字段含义和父布局决定：端口等短数值限宽，实体编辑和设置分组保留适当最大宽度，移动端不溢出。所有表单容器与可编辑控件默认使用不透明 surface，浅色主题为纯白，深色主题为对应 surface；边界由可见细边框承担。页面不得通过祖先 CSS、背景工具类或透明度覆盖控件默认填充与边框。选中、悬停、禁用和校验状态沿用各自语义。真实浏览器验收同时断言实际表面色与边框，设计检查拒绝页面 CSS 对输入控件背景的覆盖。
 
 ## 验证
 

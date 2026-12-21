@@ -72,6 +72,7 @@ test.setTimeout(90_000);test('bilingual drafts, local drawer, persistence and re
   for (const route of ['', 'notes']) {
     await page.goto(`${instance.url}/${route}`);
     await expect(page.locator('.state-card.error-state')).toHaveCount(0);
+    await expect(page.locator('#boot')).toHaveCount(0);
     expect(await untranslated(page)).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }

@@ -6,8 +6,10 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"os"
@@ -114,49 +116,87 @@ func runDesktop() (result error) {
 		sink.Start(sweepCtx, time.Hour)
 		sink.SetRetention(func() int { return optionsLog.MaxAgeDays })
 	}
-	if !generatingBindings {
-		if err := updateGuard(); err != nil {
-			return err
+	var (
+		appCtx          context.Context
+		startupErr      error
+		closeStore      = func() error { return nil }
+		stopFileCleanup = func() {}
+		stopAlertEngine = func() {}
+		cancelUpdates   = func() {}
+	)
+	defer func() {
+		cancelUpdates()
+		stopAlertEngine()
+		stopFileCleanup()
+		result = errors.Join(result, closeStore())
+	}()
+	var singleInstance *options.SingleInstanceLock
+	if !generatingBindings && desktopDataDir != "" {
+		// Scope the OS single-instance lock to (product, dataDir) so different
+		// derived apps or isolated APP_DATA_DIR sessions can coexist while
+		// re-launching the same app brings its existing window to the foreground.
+		singleInstance = &options.SingleInstanceLock{
+			UniqueId: singleInstanceID(buildinfo.ProductSlug, desktopDataDir),
+			OnSecondInstanceLaunch: func(_ options.SecondInstanceData) {
+				if appCtx == nil {
+					return
+				}
+				wailsruntime.WindowUnminimise(appCtx)
+				wailsruntime.Show(appCtx)
+				wailsruntime.WindowShow(appCtx)
+			},
 		}
-		store, service, err := local.Open(context.Background(), os.Getenv("APP_DATA_DIR"))
-		if err != nil {
-			return err
-		}
-		defer func() { result = errors.Join(result, store.Close()) }()
-		directory, err := local.ResolveDir(os.Getenv("APP_DATA_DIR"))
-		if err != nil {
-			return err
-		}
-		fileService, err := filelocal.NewWithPolicy(store, directory, filelocal.Policy{
-			MaxSizeMB:         optionsUpload.MaxSizeMB,
-			PartSizeMB:        optionsUpload.PartSizeMB,
-			AllowedExtensions: optionsUpload.AllowedExtensions,
-		})
-		if err != nil {
-			return err
-		}
-		stopFileCleanup := filelocal.StartCleanup(fileService)
-		defer stopFileCleanup()
-		bridge = desktop.NewLocal(bootstrap.Core(), service, store, fileService)
-		// No HTTP face on desktop: the snapshot's HTTP card stays not-applicable
-		// while process, Go runtime and SQLite views stay equivalent.
-		monitorEvents := monitor.NewEventSink(200)
-		monitorEvents.Append(monitor.EventLifecycle, monitor.SeverityInfo, "实例已启动", "v"+buildinfo.Version)
-		monitorService := monitor.New(monitor.Options{Profile: runtime.Desktop, StartedAt: startedAt, DB: func() *sql.DB { return store.DB }, Runtime: monitor.StdlibRuntime, Host: monitor.DefaultHost(func() string { return os.Getenv("APP_DATA_DIR") }), Events: monitorEvents})
-		// Local alerting: the built-in default rules run with no external
-		// notification exit, identical to the Web Standalone carrier.
-		alertEngine := monitor.NewAlertEngine(func(ctx context.Context) contracts.MonitorSnapshot { return monitorService.Snapshot(ctx) },
-			monitorEvents, monitor.NoopNotifier{}, false, monitor.AlertOptions{InstanceID: sqlstore.ID()})
-		alertEngine.SetRules(monitor.DefaultAlertRules(false))
-		alertEngine.Start()
-		defer alertEngine.Stop()
-		monitorService.SetAlertEngine(alertEngine)
-		bridge.SetMonitor(monitorService)
 	}
-	cancelUpdates := func() {}
-	defer func() { cancelUpdates() }()
 	if err := wails.Run(&options.App{
+		SingleInstanceLock: singleInstance,
 		OnStartup: func(ctx context.Context) {
+			appCtx = ctx
+			if !generatingBindings {
+				if err := updateGuard(); err != nil {
+					startupErr = err
+					wailsruntime.Quit(ctx)
+					return
+				}
+				store, service, err := local.Open(context.Background(), os.Getenv("APP_DATA_DIR"))
+				if err != nil {
+					startupErr = err
+					wailsruntime.Quit(ctx)
+					return
+				}
+				closeStore = store.Close
+				directory, err := local.ResolveDir(os.Getenv("APP_DATA_DIR"))
+				if err != nil {
+					startupErr = err
+					wailsruntime.Quit(ctx)
+					return
+				}
+				fileService, err := filelocal.NewWithPolicy(store, directory, filelocal.Policy{
+					MaxSizeMB:         optionsUpload.MaxSizeMB,
+					PartSizeMB:        optionsUpload.PartSizeMB,
+					AllowedExtensions: optionsUpload.AllowedExtensions,
+				})
+				if err != nil {
+					startupErr = err
+					wailsruntime.Quit(ctx)
+					return
+				}
+				stopFileCleanup = filelocal.StartCleanup(fileService)
+				bridge.ConfigureLocal(service, store, fileService)
+				// No HTTP face on desktop: the snapshot's HTTP card stays not-applicable
+				// while process, Go runtime and SQLite views stay equivalent.
+				monitorEvents := monitor.NewEventSink(200)
+				monitorEvents.Append(monitor.EventLifecycle, monitor.SeverityInfo, "实例已启动", "v"+buildinfo.Version)
+				monitorService := monitor.New(monitor.Options{Profile: runtime.Desktop, StartedAt: startedAt, DB: func() *sql.DB { return store.DB }, Runtime: monitor.StdlibRuntime, Host: monitor.DefaultHost(func() string { return os.Getenv("APP_DATA_DIR") }), Events: monitorEvents})
+				// Local alerting: the built-in default rules run with no external
+				// notification exit, identical to the Web Standalone carrier.
+				alertEngine := monitor.NewAlertEngine(func(ctx context.Context) contracts.MonitorSnapshot { return monitorService.Snapshot(ctx) },
+					monitorEvents, monitor.NoopNotifier{}, false, monitor.AlertOptions{InstanceID: sqlstore.ID()})
+				alertEngine.SetRules(monitor.DefaultAlertRules(false))
+				alertEngine.Start()
+				stopAlertEngine = alertEngine.Stop
+				monitorService.SetAlertEngine(alertEngine)
+				bridge.SetMonitor(monitorService)
+			}
 			bridge.SetInboxEventEmitter(func(event string) { wailsruntime.EventsEmit(ctx, event) })
 			bridge.SetFileSaver(func(name string, source io.Reader) error {
 				destination, err := wailsruntime.SaveFileDialog(ctx, wailsruntime.SaveDialogOptions{DefaultFilename: name, CanCreateDirectories: true})
@@ -191,7 +231,7 @@ func runDesktop() (result error) {
 			}
 		},
 		OnDomReady: func(ctx context.Context) {
-			if !generatingBindings {
+			if !generatingBindings && startupErr == nil {
 				updateHealthy()
 			}
 		},
@@ -209,7 +249,14 @@ func runDesktop() (result error) {
 	}); err != nil {
 		return err
 	}
-	return nil
+	return startupErr
+}
+
+// singleInstanceID derives a deterministic UUID-shaped lock identifier from the
+// product slug and resolved data directory.
+func singleInstanceID(productSlug, dataDir string) string {
+	sum := sha256.Sum256([]byte(productSlug + "\x00" + filepath.Clean(dataDir)))
+	return fmt.Sprintf("%x-%x-%x-%x-%x", sum[0:4], sum[4:6], sum[6:8], sum[8:10], sum[10:16])
 }
 
 func nativeBackground() *options.RGBA {

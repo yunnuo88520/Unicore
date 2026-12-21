@@ -23,7 +23,7 @@ export {
   type NavigationIconSpec,
 } from './module-registry';
 import { MessageProvider, PageHeader } from '@unicore/ui';
-import { Spinner } from '@unicore/ui/controls';
+import { BootReady, hasActiveBootSplash } from './boot-splash';
 import { SiteFooter } from './site-footer';
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { RouterProvider, Outlet, Navigate, createBrowserHistory, useRouter, useRouterState, type RouterHistory } from '@tanstack/react-router';
@@ -62,6 +62,9 @@ const LiveLogsButton = lazy(() => import('./live-logs').then(module => ({ defaul
 const AuthorizePage = lazy(() => import('./pages/authorize').then(module => ({ default: module.AuthorizePage })));
 
 function StandaloneSurfaceLoader({ label }: { label: string }) {
+  // While the pre-React HTML #boot splash is still covering the viewport, yield
+  // to it so cold loads never reset the animation or stack a second loader.
+  if (hasActiveBootSplash()) return null;
   return <div className="flex min-h-dvh flex-col items-center justify-center bg-[radial-gradient(circle_at_50%_46%,color-mix(in_srgb,var(--brand-accent)_7%,transparent),transparent_48%)] bg-background p-6 text-[13px] tracking-[0.03em] text-muted" role="status">
     <span className="ui-bounce-dots-lg" aria-hidden="true"><span /><span /><span /><span /></span>
     <span className="mt-5">{label}</span>
@@ -166,9 +169,9 @@ function WorkspaceShell() {
         const status = metadata.error instanceof AppError && metadata.error.code === 'HTTP_ERROR'
           ? metadata.error.message.match(/\((\d{3})\)/)?.[1] ?? '503'
           : '503';
-        return <ErrorPage standalone code={status} title={t('暂时无法连接核心')} detail={t(metadata.error.message)}>
+        return <><BootReady /><ErrorPage standalone code={status} title={t('暂时无法连接核心')} detail={t(metadata.error.message)}>
           <Button onClick={() => void metadata.refetch()}><RotateCcw size={15} aria-hidden="true" />{t('重新连接')}</Button>
-        </ErrorPage>;
+        </ErrorPage></>;
       }
       return <StandaloneSurfaceLoader label={t('正在加载…')} />;
     }
@@ -183,9 +186,10 @@ function WorkspaceShell() {
     if (data.capabilities.installation && !data.installed && client.web) {
       const props: PageProps = { page: 'overview', client, metadata: data, registry, theme, setTheme, refresh: () => void metadata.refetch() };
       return <PagePropsProvider value={props}>
-        <div className="relative flex min-h-dvh flex-col bg-background">
+        <div className="relative flex min-h-dvh flex-col bg-surface md:bg-background">
           <Suspense fallback={<StandaloneSurfaceLoader label={t('页面加载中…')} />}>
             <InstallPage {...props} />
+            <BootReady />
           </Suspense>
           <SiteFooter metadata={data} compact />
         </div>
@@ -193,6 +197,7 @@ function WorkspaceShell() {
     }
     if (data.maintenance_enabled && data.identity_realm !== 'administrator') {
       return <main className="min-h-dvh bg-background">
+        <BootReady />
         <div className="fixed top-[15px] end-[20px] z-[45] rounded-lg border border-line bg-surface px-2 py-[5px] shadow-tint"><ClientControls /></div>
         <ErrorPage standalone code="503" title={t('站点维护中')} detail={<>{t('站点暂时不可用，我们会尽快恢复。')}{data.maintenance_message ? <span className="block whitespace-pre-wrap break-words">{data.maintenance_message}</span> : null}</>}>
           <Button variant="secondary" onClick={() => void metadata.refetch()}><RotateCcw size={15} aria-hidden="true" />{t('重新检查')}</Button>
@@ -205,7 +210,7 @@ function WorkspaceShell() {
     const knownPath = !!custom || !basename || basename === 'home' || basename === 'workspace' || Object.hasOwn(routes, basename)
       || ['login', 'register', 'forgot-password', 'email-login', 'resend-verification', 'registration-success'].includes(basename);
     if (page === 'not-found' && !knownPath) {
-      return <main className="min-h-dvh bg-background"><NotFoundPage /></main>;
+      return <main className="min-h-dvh bg-background"><BootReady /><NotFoundPage /></main>;
     }
 
     // A local workspace exposes only its own pages, including direct URLs.
@@ -213,7 +218,7 @@ function WorkspaceShell() {
     if (data.profile !== 'web-platform' && (
       (Object.hasOwn(routes, basename) && !canAccess(page, data)) ||
       ['home', 'workspace', 'login', 'register', 'forgot-password', 'email-login', 'resend-verification', 'registration-success', 'verify-email', 'reset-password'].includes(basename)
-    )) return <main className="min-h-dvh bg-background"><NotFoundPage /></main>;
+    )) return <main className="min-h-dvh bg-background"><BootReady /><NotFoundPage /></main>;
     // / is the public product homepage when enabled; /workspace is the signed-in user workspace.
     const publicHome = data.identity_realm !== 'administrator';
     const rootAuthFlow = !basename && (data.mfa_pending || authCallback || !!notice);
@@ -224,6 +229,7 @@ function WorkspaceShell() {
         return <PagePropsProvider value={props}>
           <Suspense fallback={<StandaloneSurfaceLoader label={t('页面加载中…')} />}>
             <HomePage {...props} />
+            <BootReady />
           </Suspense>
         </PagePropsProvider>;
       }
@@ -240,8 +246,9 @@ function WorkspaceShell() {
         <div className="relative isolate flex min-h-dvh flex-col bg-background">
           {Flow !== NotFoundPage && <AccountBackdrop />}
           <div className="mx-auto flex w-full max-w-[80rem] flex-1 flex-col px-4 py-4 md:items-center md:justify-center md:px-6 md:py-8">
-            <Suspense fallback={<div className="flex min-h-64 items-center justify-center gap-2 text-sm text-muted" role="status"><Spinner size={16} />{t('页面加载中…')}</div>}>
+            <Suspense fallback={<StandaloneSurfaceLoader label={t('页面加载中…')} />}>
               <Flow {...props} />
+              <BootReady />
             </Suspense>
           </div>
           <SiteFooter metadata={data} compact />
@@ -252,7 +259,7 @@ function WorkspaceShell() {
     if (custom) {
       if (data.mfa_enrollment_required) return <Navigate to="/workspace" replace />;
       const access = consoleAccess(custom, data);
-      return access ? <ConsoleView selection={custom} access={access} client={client} metadata={data} consoles={consoles ?? []} /> : <ForbiddenPage client={client} metadata={data} landing={workspaceHomePath(data)} />;
+      return <><BootReady />{access ? <ConsoleView selection={custom} access={access} client={client} metadata={data} consoles={consoles ?? []} /> : <ForbiddenPage client={client} metadata={data} landing={workspaceHomePath(data)} />}</>;
     }
 
     // The OAuth consent page renders without workspace chrome for signed-in
@@ -263,6 +270,7 @@ function WorkspaceShell() {
         <main className="min-h-dvh bg-background">
           <Suspense fallback={<StandaloneSurfaceLoader label={t('页面加载中…')} />}>
             <AuthorizePage {...props} />
+            <BootReady />
           </Suspense>
         </main>
       </PagePropsProvider>;
@@ -281,7 +289,7 @@ function WorkspaceShell() {
     // forced 2FA enrollment keeps its pinned security modal reachable from
     // every denial state.
     if (!permitted) {
-      if (data.profile !== 'web-platform') return <main className="min-h-dvh bg-background"><NotFoundPage /></main>;
+      if (data.profile !== 'web-platform') return <main className="min-h-dvh bg-background"><BootReady /><NotFoundPage /></main>;
       const consoleMatch = (consoles ?? []).find(item => consoleAccess({ console: item, pageID: '', rest: [] }, data));
       const landing = workspaceHomePath(data) || (consoleMatch ? consoleHref(consoleMatch.id) : '');
       // Personal-center callbacks must open their modal before navigation;
@@ -289,13 +297,15 @@ function WorkspaceShell() {
       if (page === 'overview' && !accountCallback && landing && landing !== pathname) return <Navigate to={landing} replace />;
       if (page !== 'overview' && (landing || data.admin_path)) {
         return <main className="min-h-dvh bg-background">
+          <BootReady />
           <ForbiddenPage client={client} metadata={data} landing={landing} adminHref={data.admin_path} />
         </main>;
       }
-      return <main className="min-h-dvh bg-background"><NoAccessPage client={client} metadata={data} /></main>;
+      return <main className="min-h-dvh bg-background"><BootReady /><NoAccessPage client={client} metadata={data} /></main>;
     }
     const props: PageProps = { page, client, metadata: data, registry, theme, setTheme, refresh };
     return <PagePropsProvider value={props}>
+      <BootReady />
       <OpenAnnouncement.Provider value={openAnnouncement}>
       <WorkspaceLayout footer={<SiteFooter metadata={data} />}
         canvas={page === 'overview' ? 'overview' : 'default'}

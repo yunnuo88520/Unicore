@@ -522,7 +522,7 @@ export function FileUploadDialog({ client, resume, onClose, onUploaded, multiple
           }
         }} />
         <button ref={node => { zone.current = node; setZoneNode(node); }} type="button" data-autofocus
-          className={cn('upload-zone relative flex h-44 shrink-0 flex-col items-center justify-center gap-2 overflow-visible rounded-2xl border-2 bg-field px-4 text-center outline-none transition-colors focus-visible:ring-2 focus-visible:ring-focus',
+          className={cn('upload-zone relative flex h-44 shrink-0 flex-col items-center justify-center gap-2 overflow-visible rounded-2xl border-2 bg-surface px-4 text-center outline-none transition-colors focus-visible:ring-2 focus-visible:ring-focus',
             active ? 'border-line' : dragging ? 'border-primary bg-primary-soft' : 'border-dashed border-line-strong hover:border-primary hover:bg-primary-soft')}
           aria-busy={active || undefined}
           disabled={pending}

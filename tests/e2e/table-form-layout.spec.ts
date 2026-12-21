@@ -2,6 +2,7 @@
 // Description: Real platform forms keep actions visible while content scrolls, with bilingual table results at both viewport sizes.
 import { mkdir } from 'node:fs/promises';
 import { test, expect, installPlatform, adminLogin } from './fixtures';
+import { expectFormSurface, expectOutlinedFormControl } from './form-surface';
 
 test('admin list actions share the first toolbar and stay on its trailing side', async ({ page, instance }) => {
   await installPlatform(instance);
@@ -37,6 +38,10 @@ for (const locale of ['zh-CN', 'en'] as const) {
       const drawer = page.getByRole('dialog', { name: en ? 'Add User' : '新增用户', exact: true });
       const username = drawer.getByRole('textbox', { name: en ? 'Account' : '账号', exact: true });
       await expect(username).toBeFocused();
+      await expectFormSurface(drawer, theme);
+      await expectOutlinedFormControl(username, theme);
+      await expectOutlinedFormControl(drawer.getByRole('textbox', { name: en ? 'Email' : '邮箱', exact: true }), theme);
+      await expectOutlinedFormControl(drawer.getByRole('combobox', { name: en ? 'Department' : '部门', exact: true }), theme);
       const body = drawer.locator('[data-slot="app-form-body"]');
       const footer = drawer.locator('[data-slot="app-form-footer"]');
       const submit = drawer.getByRole('button', { name: en ? 'Create User' : '创建用户', exact: true });
@@ -85,6 +90,15 @@ for (const locale of ['zh-CN', 'en'] as const) {
       const actionBounds = await rowAction.boundingBox();
       expect(actionBounds!.x + actionBounds!.width).toBeLessThanOrEqual(page.viewportSize()!.width - 8);
       await page.screenshot({ path: `${directory}/users-table.png`, fullPage: true, animations: 'disabled' });
+
+      await page.goto(`${instance.url}/admin/announcements`);
+      const newAnnouncement = en ? 'New announcement' : '新增公告';
+      await page.getByRole('button', { name: newAnnouncement, exact: true }).click();
+      const announcement = page.getByRole('dialog', { name: newAnnouncement, exact: true });
+      await expectOutlinedFormControl(announcement.getByLabel(en ? 'Announcement content' : '公告内容', { exact: true }), theme);
+      await announcement.getByRole('combobox', { name: en ? 'Content format' : '内容格式', exact: true }).click();
+      await page.getByRole('option', { name: 'HTML', exact: true }).click();
+      await expectOutlinedFormControl(announcement.locator('[data-slot="rich-text-editor"]'), theme);
     });
   }
 }

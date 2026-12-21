@@ -67,3 +67,18 @@ test('brand check still rejects a desynchronized desktop icon', t => {
   put('apps/desktop/public/icon-192.png', 'changed');
   assert.throws(() => checkDesign(root), /desktop\/icon-192.png is stale/);
 });
+
+test('rejects page-level form background overrides that reintroduce gray fields', t => {
+  const { root, put } = fixture(t);
+  put('packages/theme/src/nested/roles.css', ':root { --bg: var(--surface); }');
+  for (const css of [
+    '.account-panel input { background-color: var(--bg); }',
+    '.setup textarea { background: var(--bg); }',
+    '@media (width > 768px) { .settings select { @apply bg-background; } }',
+  ]) {
+    put('packages/web-ui/src/pages/form.css', css);
+    assert.throws(() => checkDesignSources(root), /form control backgrounds belong to shared UI components/);
+  }
+  put('packages/web-ui/src/pages/form.css', '.account-panel input { min-width: 0; }');
+  assert.doesNotThrow(() => checkDesignSources(root));
+});

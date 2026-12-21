@@ -43,6 +43,7 @@ func trayReady(ctx context.Context) {
 	systray.SetIcon(icon)
 	systray.SetTooltip(theme.Current.Brand.Name)
 	restore := func() {
+		wailsruntime.WindowUnminimise(ctx)
 		wailsruntime.Show(ctx)
 		wailsruntime.WindowShow(ctx)
 	}

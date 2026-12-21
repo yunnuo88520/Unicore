@@ -18,7 +18,7 @@
     if (slow) {
       slow.querySelector('button')?.addEventListener('click', () => window.location.reload());
       setTimeout(() => {
-        if (slow.isConnected) slow.classList.add('boot-show');
+        if (slow.isConnected && !root.classList.contains('boot-out')) slow.classList.add('boot-show');
       }, 8000);
     }
   }

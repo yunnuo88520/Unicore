@@ -34,6 +34,16 @@ export function checkDesignSources(root = defaultRoot) {
       if (match[1].endsWith('-') || match[1].startsWith('--radix-')) continue;
       if (!definedTokens.has(match[1])) throw new Error(`${name}: undefined design token ${match[1]}`);
     }
+    // Page styles must leave the shared form controls in charge of their fill.
+    if (name.startsWith('packages/web-ui/src/') && name.endsWith('.css')) {
+      const css = text.replace(/\/\*[\s\S]*?\*\//g, '');
+      for (const [, selector, declarations] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+        if (/\b(?:input|textarea|select)\b|\[contenteditable|select-trigger/.test(selector)
+          && /\bbackground(?:-color)?\s*:|@apply[^;{}]*\bbg-/.test(declarations)) {
+          throw new Error(`${name}: form control backgrounds belong to shared UI components (${selector.trim()})`);
+        }
+      }
+    }
     if (!name.includes('.gen.') && (/#[0-9a-f]{3,8}\b/i.test(text) || /\b(?:rgba?|hsla?|hwb|oklch|oklab|lab|lch|color)\s*\(/i.test(text))) {
       throw new Error(`${name}: move raw palette colors into assets/theme/tokens.json`);
     }

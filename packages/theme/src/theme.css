@@ -20,7 +20,7 @@
   --color-overview-line: var(--overview-border);
   --color-surface: var(--surface);
   --color-surface-soft: var(--surface-soft);
-  --color-field: var(--surface-alt);
+  --color-field: var(--surface);
   --color-surface-alt: var(--surface-alt);
   --color-surface-raised: var(--surface-raised);
   --color-surface-inset: var(--surface-inset);

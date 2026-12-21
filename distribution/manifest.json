@@ -1108,6 +1108,7 @@
     "packages/web-ui/src/rich-content.tsx",
     "packages/web-ui/src/role-display.ts",
     "packages/web-ui/src/router.tsx",
+    "packages/web-ui/src/boot-splash.ts",
     "packages/web-ui/src/routes.ts",
     "packages/web-ui/src/runtime-format.ts",
     "packages/web-ui/src/session.tsx",

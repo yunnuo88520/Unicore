@@ -38,7 +38,15 @@ type Bridge struct {
 func New(core usecase.Executor) *Bridge { return &Bridge{core: core} }
 
 func NewLocal(core usecase.Executor, service *settings.Service, store *sqlstore.Store, fileServices ...*files.Service) *Bridge {
-	b := &Bridge{core: core, settings: service}
+	b := New(core)
+	b.ConfigureLocal(service, store, fileServices...)
+	return b
+}
+
+// ConfigureLocal attaches the local SQLite store, settings, files and module
+// bridge contributions after the single-instance lock has been claimed.
+func (b *Bridge) ConfigureLocal(service *settings.Service, store *sqlstore.Store, fileServices ...*files.Service) {
+	b.settings = service
 	if store != nil {
 		b.inbox = &inboxsql.Repository{Store: store}
 		registry := notify.NewRegistry()
@@ -54,8 +62,7 @@ func NewLocal(core usecase.Executor, service *settings.Service, store *sqlstore.
 	if len(fileServices) > 0 {
 		b.files = fileServices[0]
 	}
-	applyBridgeContributions(b, BridgeDeps{Core: core, Settings: service, Store: store, Files: b.files, Notify: b.Notifications})
-	return b
+	applyBridgeContributions(b, BridgeDeps{Core: b.core, Settings: service, Store: store, Files: b.files, Notify: b.Notifications})
 }
 
 

@@ -5,6 +5,28 @@ All notable changes to Unicore are documented here. 本文件只记录面向使�
 
 ## Unreleased
 
+## 0.2.5 — 2026-12-21
+
+### 中文
+
+- 重设计页面加载与单启动页交接：HTML 首屏启动页移至 `#root` 同级覆盖层，采用随系统明暗与主题预设联动的非品牌四球弹跳动画，等待首屏就绪后再一次性淡出，消除冷启动和刷新时重复加载页、动画重置与白屏闪烁；顶部路由加载条改为 GPU 驱动的平滑 `0–100%` 渐进条；数据表格在翻页与筛选慢响应期间保留旧行并叠加半透明防误点忙碌遮罩。
+- 标准化路由骨架屏与可扩展图标体系：路由骨架屏收敛为 `dashboard` / `list` / `cards` / `form` / `detail` 五类通用原型并支持直接在 `UiRoute` 声明骨架与容器宽度，新增 120ms CSS 延迟淡入防止快切闪烁；激活全套 token 驱动的浮层与弹窗动效、统一明暗主题下的表单表面层级；新增 `Icon` / `IconBadge` 原子与 `registerNavigationIcons` / `UiModule.iconComponents` 扩展机制，升级分组搜索图标选择器并去重内置菜单图标。
+- 业务模块角色与数据权限：支持业务模块在注册时声明预设角色并自动初始化，开放内置用户数据范围由管理员配置，同时修复部门树下拉焦点可达性与负责人名称实时刷新。
+- 运行状态与概览改进：将实例运行状态、磁盘 I/O 与请求趋势融入概览视图，并裁切概览图表容器防止瞬时尺寸变化撑宽工作区壳层。
+- 界面细节与跨平台修复：收紧工作区页头与工具栏对齐，隐藏共享密码输入框在 Windows WebView2 下的原生显隐按钮，桌面端启用原生单实例锁（程序运行中或最小化到托盘时再次双击会直接唤起已有窗口，不再弹出数据目录占用报错），修复模板裁剪在任意目录深度移除 Notes 注册的问题，并为派生项目新增应用级残留白名单扩展点。
+- 依赖与安全更新：同步更新 Go 依赖补丁组、修补 VitePress / Vite 与 semver 安全通告，并加固派生项目校验与 Windows 启动冒烟的 CI 超时边界。
+- 兼容性与迁移：相对 v0.2.4 无新增数据库迁移，迁移目录与 schema 指纹不变，升级与回退均不涉及跨迁移数据降级；升级前照常停服备份数据库、私有数据目录与密钥，回退仍须使用升级前快照与匹配的旧程序。
+
+### English
+
+- Redesign page loading and single-splash handoff: move the pre-React HTML `#boot` overlay out of `#root` as a sibling layer with a non-brand four-orb bouncing animation driven by system light/dark mode and theme presets, fading out once after the first ready view commits so cold loads and refreshes no longer stack duplicate loaders, reset animations, or flash blank frames; replace the top navigation indicator with a GPU-composited smooth `0–100%` progress bar; add a non-destructive translucent busy overlay to `DataTable` during slow pagination and filtering.
+- Standardize route skeletons and extensible icons: consolidate route skeletons into five reusable prototypes (`dashboard`, `list`, `cards`, `form`, `detail`) declared directly on `UiRoute` alongside container width, paired with a 120ms CSS reveal delay to prevent fast-transition flashes; activate token-driven motion utilities across shared overlays and enforce consistent form surfaces across themes; add `Icon`/`IconBadge` primitives, `registerNavigationIcons`/`UiModule.iconComponents` runtime registration, a categorized icon picker, and deduplicated built-in menu icons.
+- Module preset roles and data scope: allow business modules to declare seeded preset roles and make the built-in user data scope operator-configurable, while keeping combobox focus reachable and refreshing department leader names live.
+- Runtime status and overview improvements: fold runtime status, disk I/O, and request trends into overview views, and clip overview chart containers so transient resizes cannot widen the workspace shell.
+- Interface polish and tooling fixes: compact workspace headers and align page toolbars, hide the native WebView2 password reveal button on shared password inputs, enable native desktop single-instance activation so relaunching a running or tray-hidden app focuses the existing window instead of showing a data-directory lock error, strip optional Notes registration at any depth during clean template exports, and add an application-owned residue allow extension point for derived projects.
+- Dependencies and security: apply the Go minor/patch dependency refresh, patch VitePress/Vite and semver security advisories, and tighten CI timeout budgets for derived-project verification and Windows startup smoke checks.
+- Compatibility and migrations: no new database migrations relative to v0.2.4 — the migration catalog and schema fingerprint are unchanged, so upgrading or rolling back to 0.2.4 involves no cross-migration data downgrade; stop the service and back up the database, private data directory, and keys as usual before upgrading, and roll back using the pre-upgrade snapshot with the matching previous binary.
+
 ## 0.2.4 — 2026-12-15
 
 ### 中文

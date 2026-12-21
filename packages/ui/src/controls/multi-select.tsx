@@ -46,7 +46,7 @@ export const MultiSelect = forwardRef<HTMLButtonElement, MultiSelectProps>(funct
       <button {...props} ref={ref} id={base} type="button" role="combobox" aria-label={label} aria-expanded={open && !disabled}
         onKeyDown={event => { props.onKeyDown?.(event); if (!event.defaultPrevented && !disabled && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) { event.preventDefault(); setOpen(true); setActive((event.key === 'ArrowDown' ? enabled[0] : enabled.at(-1))?.value); } }}
         aria-haspopup="listbox" aria-controls={open && !disabled ? `${base}-list` : undefined} disabled={disabled}
-        className={cn('flex min-h-9 w-full min-w-0 items-center gap-2 rounded-lg border border-line bg-surface px-3 py-1.5 text-left text-sm text-ink outline-none transition-colors hover:border-primary-line focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-55 aria-invalid:border-danger', className)}>
+        className={cn('flex min-h-9 w-full min-w-0 items-center gap-2 rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-left text-sm text-ink outline-none transition-colors hover:border-primary-line focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-55 aria-invalid:border-danger', className)}>
         <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
           {value.length ? <>{value.slice(0, 2).map(id => <span key={id} className="max-w-full truncate rounded bg-surface-hover px-1.5 py-0.5 text-xs">{options.find(option => option.value === id)?.label ?? id}</span>)}
             {value.length > 2 && <span className="shrink-0 text-xs text-muted" aria-label={t('{{count}} more selected', { count: value.length - 2 })}>+{value.length - 2}</span>}</>

@@ -5,6 +5,7 @@
 import { Suspense, lazy, useEffect, useState, type ComponentType } from 'react';
 import type { AppClient, Bootstrap } from '@unicore/sdk';
 import { Workspace, type PageProps } from './App';
+import { hasActiveBootSplash } from './boot-splash';
 import { PageLoader, pageSkeletonForPage, pageWidthForPage } from './components/page-loader';
 import { t, useLocale } from './i18n';
 import { DashboardWidgetRegistry } from './registry';
@@ -100,6 +101,7 @@ export function AdminWorkspace({ client, registry }: { client: AppClient; regist
     return () => { alive = false; };
   }, [client]);
   if (!boot) {
+    if (hasActiveBootSplash()) return null;
     return <div className="flex min-h-dvh flex-col items-center justify-center bg-[radial-gradient(circle_at_50%_46%,color-mix(in_srgb,var(--brand-accent)_7%,transparent),transparent_48%)] bg-background p-6 text-[13px] tracking-[0.03em] text-muted" role="status">
       <span className="ui-bounce-dots-lg" aria-hidden="true"><span /><span /><span /><span /></span>
       <span className="mt-5">{t('正在加载…')}</span>

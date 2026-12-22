@@ -332,7 +332,7 @@ func installService(ctx context.Context, o options, c Console) error {
 		}
 	}
 	for _, p := range []string{filepath.Dir(unit), filepath.Dir(binding)} {
-		if e = os.MkdirAll(p, 0755); e != nil {
+		if e = mkdirAllWithMode(p, 0755); e != nil {
 			return e
 		}
 	}
@@ -372,9 +372,14 @@ func installService(ctx context.Context, o options, c Console) error {
 			return e
 		}
 	}
+	if !o.user {
+		if e = process(ctx, c, "runuser", "-u", r.RunAs, "--", "test", "-r", cfg); e != nil {
+			return errors.New("service account cannot read generated service configuration; inspect directory permissions")
+		}
+	}
 	if r.Link != "" {
 		if _, err := os.Lstat(r.Link); errors.Is(err, os.ErrNotExist) {
-			if e = os.MkdirAll(filepath.Dir(r.Link), 0755); e != nil {
+			if e = mkdirAllWithMode(filepath.Dir(r.Link), 0755); e != nil {
 				return e
 			}
 			if e = os.Symlink(executable, r.Link); e != nil {
@@ -399,6 +404,42 @@ func installService(ctx context.Context, o options, c Console) error {
 	}
 	return c.emit(map[string]any{"status": "ok", "service": o.name, "unit": unit, "configuration": cfg, "data_dir": web.DataDir, "command_link": r.Link, "enabled": o.enable, "started": o.now, "user_mode": o.user})
 }
+// mkdirAllWithMode creates dir and any missing parent directories, then
+// explicitly applies mode to every newly created directory so a restrictive
+// caller umask (such as 077) cannot leave system service directories
+// untraversable for the non-root service account. Existing directories keep
+// their current permissions untouched.
+func mkdirAllWithMode(dir string, mode os.FileMode) error {
+	clean := filepath.Clean(dir)
+	var missing []string
+	for current := clean; ; {
+		if _, err := os.Stat(current); err == nil {
+			break
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+		missing = append(missing, current)
+		parent := filepath.Dir(current)
+		if parent == current {
+			break
+		}
+		current = parent
+	}
+	if len(missing) == 0 {
+		return nil
+	}
+	if err := os.MkdirAll(clean, mode); err != nil {
+		return err
+	}
+	// Apply permissions from outermost newly created directory inward.
+	for i := len(missing) - 1; i >= 0; i-- {
+		if err := os.Chmod(missing[i], mode); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func regularExecutable(path string) error {
 	info, e := os.Stat(path)
 	if e != nil {

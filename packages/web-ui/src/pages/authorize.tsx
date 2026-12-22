@@ -3,7 +3,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { Bot, ShieldAlert, ShieldCheck } from 'lucide-react';
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle, SimpleSelect } from '@unicore/ui';
+import { Alert, Badge, Button, Card, CardContent, CardHeader, CardTitle, SimpleSelect } from '@unicore/ui';
 import { defineMessages, t, useLocale } from '../i18n';
 import { useRouteSearch, type PageProps } from '../router';
 import type { AppClient } from '@unicore/sdk';
@@ -99,7 +99,7 @@ export function AuthorizePage({ client }: PageProps) {
             {t('拒绝')}
           </Button>
         </div>
-        {consent.isError && <p role="alert" className="text-sm text-danger">{t('授权未能完成，请重试。')}</p>}
+        {consent.isError && <Alert variant="danger">{t('授权未能完成，请重试。')}</Alert>}
       </CardContent>
     </Card>
   </ConsentShell>;

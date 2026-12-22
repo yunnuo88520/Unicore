@@ -652,14 +652,9 @@ export function FileUploadDialog({ client, resume, onClose, onUploaded, multiple
             {pending ? t('处理中…') : (multipleMode ? resumeBatch : !!session) ? t('继续上传') : t('开始上传')}
           </Button>
         </div>
-        {policy.isError && <p role="alert" className="flex flex-wrap items-center gap-2 text-sm text-danger">
-          {t(policy.error.message)}
-          <Button variant="link" size="sm" className="h-auto px-0" onClick={() => void policy.refetch()}>{t('重试')}</Button>
-        </p>}
-        {status.isError && <p role="alert" className="flex flex-wrap items-center gap-2 text-sm text-danger">
-          {t('上传会话不可用，请删除后重新上传')}
-          <Button variant="link" size="sm" className="h-auto px-0" onClick={() => void status.refetch()}>{t('重试')}</Button>
-        </p>}
+        {(policy.isError || status.isError) && <Alert variant="danger" action={<Button type="button" variant="secondary" size="sm" pending={policy.isFetching || status.isFetching} onClick={() => { if (policy.isError) void policy.refetch(); if (status.isError) void status.refetch(); }}>{t('重试')}</Button>}>
+          {policy.isError ? t(policy.error.message) : t('上传会话不可用，请删除后重新上传')}
+        </Alert>}
       </form>
     </DialogContent>
   </Dialog>;

@@ -169,7 +169,7 @@ function WorkspaceShell() {
         const status = metadata.error instanceof AppError && metadata.error.code === 'HTTP_ERROR'
           ? metadata.error.message.match(/\((\d{3})\)/)?.[1] ?? '503'
           : '503';
-        return <><BootReady /><ErrorPage standalone code={status} title={t('暂时无法连接核心')} detail={t(metadata.error.message)}>
+        return <><BootReady /><ErrorPage standalone code={status} title={t('暂时无法连接服务')} detail={t(metadata.error.message)}>
           <Button onClick={() => void metadata.refetch()}><RotateCcw size={15} aria-hidden="true" />{t('重新连接')}</Button>
         </ErrorPage></>;
       }
@@ -530,11 +530,7 @@ function About({ onClose }: { onClose: () => void }) {
   return <Modal title={productName} onClose={onClose} className="flex flex-col items-center gap-3 text-center">
     <BrandMark size={44} />
     <h2 className="text-lg font-semibold text-ink">{productName}</h2>
-    <p className="text-sm text-muted">{t('一套 Go Core，一套 React UI。')}<br />{t('为 Web、桌面与命令行构建可复用的应用基座。')}</p>
-    <div className="flex flex-wrap justify-center gap-1.5">
-      {['Go', 'React', 'TanStack', 'Tailwind', 'Wails v2', 'Cobra'].map(item => <span key={item} className="rounded-full border border-line bg-surface-alt px-2 py-0.5 font-mono text-2xs text-muted">{item}</span>)}
-    </div>
-    <p className="text-2xs text-subtle">{t('可扩展的业务基座、共享界面与原生桥接。')}<br />{t('完整范围与开发指南请阅读项目文档。')}</p>
+    <p className="text-sm text-muted">{t('为 Web、桌面与命令行构建可复用的应用基座。')}</p>
     {workspaceLinks.documentation && <a className="inline-flex items-center gap-1 text-sm text-accent hover:underline" href={workspaceLinks.documentation} target="_blank" rel="noopener noreferrer">
       {t('开发文档')}<ExternalLink size={13} aria-hidden="true" />
     </a>}

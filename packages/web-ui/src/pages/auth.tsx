@@ -312,9 +312,11 @@ function AuthFlow({ administrator = false, web, siteName, homeHref, onDone, noti
     : mode === 'resend' ? t('输入注册时使用的邮箱，重新获取验证码。')
     : mode === 'email' ? t('输入账号绑定的邮箱，获取登录验证码。')
     : administrator ? t('使用具有管理权限的账号登录。') : t('使用账号或邮箱，继续你的工作。');
+  const loadError = policy.error ?? (needsCaptcha ? captcha.error : null);
   return <AuthLayout siteName={siteName} homeHref={homeHref} scene={scene} caption={caption} steps={steps} current={challenge ? 1 : 0}>
     <AuthHeading title={title} description={closed ? '' : description} complete={complete} />
     {notice && !complete && <p role="status" className="mb-4 rounded-xl bg-primary-soft px-4 py-3 text-sm text-ink">{t(notice)}</p>}
+    {loadError && !complete && !closed && <Alert variant="danger" className="mb-4" action={<Button type="button" variant="secondary" size="sm" pending={policy.isFetching || captcha.isFetching} onClick={() => { void policy.refetch(); if (needsCaptcha) void captcha.refetch(); }}>{t('重试')}</Button>}>{t(loadError.message)}</Alert>}
     {bindState && !complete && <BindLoginCard web={web} state={bindState} onDone={onDone} />}
     {complete ? <div className="flex flex-col items-center gap-6">
       <Link to="/login" replace onClick={beforeNavigation} className={cn(buttonVariants(), 'h-11 w-full')}>{t('返回登录')}<ArrowRight size={17} aria-hidden="true" /></Link>
@@ -363,7 +365,6 @@ function AuthFlow({ administrator = false, web, siteName, homeHref, onDone, noti
               <button type="button" aria-label={t('刷新验证码')} disabled={captcha.isFetching} onClick={() => { form.setValue('captcha_answer', ''); void captcha.refetch(); }} className="mt-[calc(var(--font-12)*1.5+var(--space-unit)*6)] flex h-11 items-center justify-center overflow-hidden rounded-lg border border-line bg-surface focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-50">{captcha.data && !captcha.isFetching && <img src={captcha.data.image} alt={t('六位数字验证码，点击刷新')} />}</button>
             </div>}
             {humanRequired && <HumanCheck widget={humanWidget} required token={humanToken.token} onToken={onHumanToken} resetSignal={humanReset} />}
-            {(policy.error || (needsCaptcha && captcha.error)) && <p role="alert" className="text-sm text-danger">{t((policy.error ?? captcha.error)?.message)}</p>}
             <Button type="submit" className="mt-1 h-11 w-full" pending={submit.isPending} disabled={policy.isPending || humanRequired && !humanToken.token || !!needsCaptcha && (captcha.isFetching || !captcha.data)}>
               {challenge ? purpose === 'reset' ? t('保存新密码') : purpose === 'verify' ? t('确认验证邮箱') : t('验证并登录') : labels[mode]}
               {!submit.isPending && <ArrowRight size={16} aria-hidden="true" />}
@@ -380,7 +381,7 @@ function AuthFlow({ administrator = false, web, siteName, homeHref, onDone, noti
       {mode === 'login' && policy.data?.email_login_enabled && <AuthLink to="/email-login" secondary disabled={busy} onNavigate={beforeNavigation}>
         <Mail size={16} aria-hidden="true" />{t('邮箱验证码登录')}
       </AuthLink>}
-      {mode === 'login' && <EnterpriseLoginBlock web={web} />}
+      {mode === 'login' && <EnterpriseLoginBlock web={web} suppressError={!!loadError} />}
     </>}
   </AuthLayout>;
 }
@@ -426,7 +427,7 @@ function BindLoginCard({ web, state, onDone }: { web: WebClient; state: string; 
 }
 
 /** Enterprise single sign-on entry, including the OIDC result notice carried by the route search. */
-function EnterpriseLoginBlock({ web }: { web: WebClient }) {
+function EnterpriseLoginBlock({ web, suppressError = false }: { web: WebClient; suppressError?: boolean }) {
   useLocale();
   const search = useRouteSearch<{ oidc: string }>();
   const result = search.oidc === 'failed' ? t('企业身份验证未完成或已过期，请重新发起。你仍可使用本地账号登录。')
@@ -436,10 +437,8 @@ function EnterpriseLoginBlock({ web }: { web: WebClient }) {
   const start = useMutation({ mutationFn: () => web.oidcStart(), onSuccess: data => window.location.assign(data.authorization_url) });
   return <div className="mt-4 flex flex-col gap-2">
     {result && <Alert variant="danger">{result}</Alert>}
-    {query.isPending && <p role="status" className="text-sm text-muted">{t('正在读取企业登录方式…')}</p>}
-    {query.error && <p role="alert" className="flex flex-wrap items-center gap-2 text-sm text-danger">{t(query.error.message)}
-      <button type="button" className="text-accent underline-offset-2 hover:underline" onClick={() => query.refetch()}>{t('重试')}</button>
-    </p>}
+    {query.isPending && !suppressError && <p role="status" className="text-sm text-muted">{t('正在读取企业登录方式…')}</p>}
+    {query.error && !suppressError && <Alert variant="danger" action={<Button type="button" variant="secondary" size="sm" pending={query.isFetching} onClick={() => void query.refetch()}>{t('重试')}</Button>}>{t(query.error.message)}</Alert>}
     {query.data?.enabled && <>
       <div className="my-1 flex items-center gap-3 text-2xs text-muted" role="separator">
         <span className="h-px flex-1 bg-line" /><span>{t('企业工作空间')}</span><span className="h-px flex-1 bg-line" />
@@ -477,12 +476,12 @@ function TokenFlow({ kind, web, siteName, homeHref, onDone }: { kind: 'verify' |
     {done ? <div className="flex flex-col items-center gap-6">
       <Link to="/login" className={cn(buttonVariants(), 'h-11 w-full')} onClick={onDone}>{t('返回登录')}</Link>
     </div> : <AppForm form={form} requiredMode="optional" className="flex flex-col gap-4 [&_[data-app-field]_input]:h-11 [&_button[aria-pressed]]:h-11">
+      {!token && <Alert variant="danger">{t('链接缺少凭据，请从最新邮件重新打开。')}</Alert>}
+      {(submit.error || policy.error) && <Alert variant="danger" action={policy.error ? <Button type="button" variant="secondary" size="sm" pending={policy.isFetching} onClick={() => void policy.refetch()}>{t('重试')}</Button> : undefined}>{t((submit.error ?? policy.error)?.message)}</Alert>}
       {kind === 'reset' && <>
         <AppField name="password" label={t('新密码')} floating={false}><Input type="password" required autoComplete="new-password" maxLength={128} placeholder={t('至少 12 个字符')} /></AppField>
         <AppField name="confirm_password" label={t('确认新密码')} floating={false}><Input type="password" required autoComplete="new-password" maxLength={128} placeholder={t('再次输入新密码')} /></AppField>
       </>}
-      {!token && <p role="alert" className="text-sm text-danger">{t('链接缺少凭据，请从最新邮件重新打开。')}</p>}
-      {(submit.error || policy.error) && <p role="alert" className="text-sm text-danger">{t((submit.error ?? policy.error)?.message)}</p>}
       <Button type="submit" className="h-11 w-full" pending={submit.isPending} disabled={policy.isPending || !token}>{kind === 'verify' ? t('确认验证邮箱') : t('保存新密码')}</Button>
       <p className="text-center text-sm"><AuthLink to="/login" disabled={submit.isPending} onNavigate={onDone}>{t('返回登录')}</AuthLink></p>
     </AppForm>}

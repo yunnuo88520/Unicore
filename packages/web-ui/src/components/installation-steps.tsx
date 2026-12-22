@@ -9,27 +9,33 @@ type Step = { id: string; label: string };
 export function InstallationSteps({ steps, current }: { steps: readonly Step[]; current: number }) {
   useLocale();
   const complete = current === steps.length;
-  return <nav aria-label={t('安装步骤')} className="flex min-w-0 flex-col gap-3 md:relative md:overflow-hidden md:rounded-s-3xl md:bg-primary-soft/70 md:px-7 md:pt-9">
-    <div className="flex items-center justify-between gap-2">
-      <h1 className="text-base font-medium text-ink md:text-lg md:font-semibold">{t('安装向导')}</h1>
-      <p className="text-sm tabular-nums text-muted md:sr-only">
-        {t('第 {{current}} 步，共 {{total}} 步', { current: Math.min(current + 1, steps.length), total: steps.length })}
-      </p>
+  return <nav aria-label={t('安装步骤')} className="account-scene flex min-w-0 flex-col gap-3 md:relative md:overflow-hidden md:px-8 md:pt-20">
+    <div className="flex min-w-0 flex-col gap-3 md:mx-auto md:w-60">
+      <div className="flex items-center justify-between gap-2 md:flex-col md:items-start md:gap-1.5">
+        <h1 className="text-base font-medium text-ink md:text-xl md:font-semibold md:tracking-tight">{t('安装向导')}</h1>
+        <p className="hidden text-sm leading-relaxed text-muted md:block">{t('按步骤完成首次初始化配置。')}</p>
+        <p className="text-sm tabular-nums text-muted md:sr-only">
+          {t('第 {{current}} 步，共 {{total}} 步', { current: Math.min(current + 1, steps.length), total: steps.length })}
+        </p>
+      </div>
+      <ol className="flex gap-1.5 md:mt-3 md:flex-col md:gap-1">
+        {steps.map((step, index) => <li key={step.id} aria-current={index === current ? 'step' : undefined}
+          className={cn(
+            'relative flex min-w-0 flex-1 items-center gap-3 md:flex-none md:rounded-xl md:px-3 md:py-2.5',
+            index === current && 'md:bg-surface/85 md:shadow-xs md:ring-1 md:ring-line/70',
+          )}>
+          <span aria-hidden="true" className={cn('h-1 flex-1 rounded-full md:hidden', index <= current ? 'bg-accent' : 'bg-line-strong')} />
+          {index < steps.length - 1 && <span aria-hidden="true" className={cn('absolute start-[27px] top-[42px] hidden h-[calc(100%-12px)] border-s md:block', index < current ? 'border-accent/50' : 'border-line-strong')} />}
+          <span aria-hidden="true" className={cn('relative z-10 hidden size-8 shrink-0 items-center justify-center rounded-full border text-sm font-semibold tabular-nums md:flex',
+            index < current ? 'border-primary-line bg-surface text-accent' : index === current ? 'border-accent bg-accent text-on-primary shadow-xs' : 'border-line-strong bg-surface/70 text-muted')}>
+            {index < current ? <Check size={15} strokeWidth={2.5} /> : index + 1}
+          </span>
+          <span className={cn('sr-only md:not-sr-only md:text-base md:leading-5',
+            index === current ? 'font-semibold text-ink' : index < current ? 'font-medium text-ink' : 'text-muted')}>{step.label}</span>
+        </li>)}
+      </ol>
     </div>
-    <ol className="flex gap-1.5 md:mt-5 md:flex-col md:gap-0">
-      {steps.map((step, index) => <li key={step.id} aria-current={index === current ? 'step' : undefined}
-        className="relative flex min-w-0 flex-1 items-start gap-3 md:flex-none md:pb-6 md:last:pb-0">
-        <span aria-hidden="true" className={cn('h-1 flex-1 rounded-full md:hidden', index <= current ? 'bg-accent' : 'bg-line-strong')} />
-        {index < steps.length - 1 && <span aria-hidden="true" className={cn('absolute bottom-1 start-3.5 top-8 hidden border-s md:block', index < current ? 'border-accent/50' : 'border-line-strong')} />}
-        <span aria-hidden="true" className={cn('hidden size-7 shrink-0 items-center justify-center rounded-full border text-base font-medium tabular-nums md:flex',
-          index < current ? 'border-primary-line bg-surface text-accent' : index === current ? 'border-accent bg-accent text-on-primary' : 'border-line-strong text-muted')}>
-          {index < current ? <Check size={15} strokeWidth={2.5} /> : index + 1}
-        </span>
-        <span className={cn('sr-only md:not-sr-only md:py-1 md:text-base md:leading-5',
-          index === current ? 'font-semibold text-accent' : index < current ? 'font-medium text-ink' : 'text-muted')}>{step.label}</span>
-      </li>)}
-    </ol>
-    <div className="mt-auto hidden min-h-36 md:block">
+    <div className="hidden min-h-36 md:mt-auto md:block">
       <InstallationStack complete={complete} />
     </div>
   </nav>;

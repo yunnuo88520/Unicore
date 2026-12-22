@@ -6,8 +6,8 @@ import { productName } from './product.gen';
 import type { Bootstrap } from '@unicore/sdk';
 
 export function SiteFooter({ metadata, compact = false }: { metadata?: Bootstrap; compact?: boolean }) {
-  const copyright = metadata?.site_copyright ?? 'Crafted by Yunnuo';
-  const credit = copyright === 'Crafted by yunnuo' ? 'Crafted by Yunnuo' : copyright;
+  const copyright = metadata?.site_copyright ?? 'All Rights Reserved';
+  const credit = copyright;
   let link = '';
   try {
     const url = new URL(metadata?.site_icp_url ?? '');

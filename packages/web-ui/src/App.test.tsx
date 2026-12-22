@@ -208,5 +208,5 @@ it('preserves the mounted workspace page when a background bootstrap revalidatio
   await waitFor(() => expect(screen.getByText('连接失败')).toBeInTheDocument());
   expect(heading).toBeVisible();
   expect(overview).toBeVisible();
-  expect(screen.queryByRole('heading', { name: '暂时无法连接核心' })).toBeNull();
+  expect(screen.queryByRole('heading', { name: '暂时无法连接服务' })).toBeNull();
 });

@@ -71,7 +71,12 @@ test('installer adapts its progress to the selected mode and keeps standalone an
   await page.screenshot({ path: `${directory}/install-standalone.png`, fullPage: true });
   await page.getByRole('button', { name: '切换语言', exact: true }).click();
   await page.getByRole('menuitemradio', { name: 'English', exact: true }).click();
-  await page.getByRole('button', { name: 'Toggle theme', exact: true }).click();
+  await page.evaluate(() => {
+    const raw = JSON.parse(localStorage.getItem('unicore.preferences.v1') || '{}');
+    localStorage.setItem('unicore.preferences.v1', JSON.stringify({ ...raw, theme: 'dark' }));
+    window.dispatchEvent(new StorageEvent('storage', { key: 'unicore.preferences.v1' }));
+  });
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.screenshot({ path: `${directory}/install-en-dark.png`, fullPage: true });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole('button', { name: 'Change language', exact: true }).click();

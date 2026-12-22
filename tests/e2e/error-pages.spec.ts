@@ -29,7 +29,7 @@ test('boot failures surface the status page with the real HTTP status', async ({
   // A 500 envelope with an OK code makes the transport raise HTTP_ERROR carrying the status.
   await page.route('**/bootstrap', route => route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ code: 'OK', message: '', request_id: 'test', data: null }) }));
   await page.goto(instance.url);
-  await expect(page.getByRole('heading', { name: '暂时无法连接核心', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '暂时无法连接服务', exact: true })).toBeVisible();
   await expect(page.getByText('500', { exact: true })).toBeVisible();
   await capture(page, info, 'error-500');
 });

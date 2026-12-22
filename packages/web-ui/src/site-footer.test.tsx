@@ -7,7 +7,7 @@ import { SiteFooter } from './site-footer';
 
 const metadata = {
   site_name: 'A very long workspace name that should wrap on narrow screens',
-  site_copyright: 'Crafted by Yunnuo',
+  site_copyright: 'All Rights Reserved',
   site_icp_number: '京ICP备12345678901234567890号',
   site_icp_url: 'https://beian.miit.gov.cn/',
   site_police_number: '京公网安备12345678901234567890号',

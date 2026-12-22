@@ -917,7 +917,7 @@ function LoadedMenuRolesDialog({ web, node, config, roles, onClose, onSaved }: {
     <p className="text-sm text-muted">{t('适用工作台：{{surfaces}}', { surfaces: node.surfaces.map(surface => surface === 'user' ? t('用户工作台') : t('管理工作台')).join(' · ') })}</p>
     <label className="mt-4 flex items-center gap-2 text-sm"><Checkbox aria-label={roleDisplayName('super_admin')} checked disabled onChange={() => {}} />{roleDisplayName('super_admin')}<span className="text-xs text-muted">{t('默认访问，不可取消')}</span></label>
     {!roles.items.some(role => !role.builtin) && <p className="text-sm text-muted">{t('还没有自定义角色')}{' '}<a href="roles" className="underline">{t('前往角色管理')}</a></p>}
-    {save.error && <p role="alert" className="text-sm text-danger">{t(save.error.message)}</p>}
+    {save.error && <Alert variant="danger" className="mt-3">{t(save.error.message)}</Alert>}
     <div className="my-4 flex max-h-80 flex-col gap-3 overflow-y-auto" role="group" aria-label={t('角色')}>
       {roles.items.filter(role => role.id !== 'super_admin').map(role => <label key={role.id} className="flex items-center gap-2 text-sm">
         <Checkbox aria-label={roleDisplayLabel(role)} disabled={save.isPending || (!selected.includes(role.id) && (reserved || (role.id === 'user' && !!definition && !definition.assignable)))}

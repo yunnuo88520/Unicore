@@ -107,7 +107,7 @@ var Definitions = append([]SettingDefinition{
 	{"site.home_enabled", "boolean", "site", "启用产品首页", "true", true, false, oneOf("true", "false")},
 	{"site.base_url", "string", "site", "站点地址", "", true, false, func(v string) bool { return v == "" || (text(2048)(v) && ValidBaseURL(v)) }},
 	{"site.admin_email", "string", "site", "管理员邮箱", "", true, false, func(v string) bool { return v == "" || ValidEmail(v) }},
-	{"site.copyright", "string", "site", "页脚版权", "Crafted by Yunnuo", false, false, text(160)},
+	{"site.copyright", "string", "site", "页脚版权", "All Rights Reserved", false, false, text(160)},
 	{"site.icp_number", "string", "site", "备案号（ICP）", "", false, false, func(v string) bool { return validRegistrationNumber(v, icpNumberPattern) }},
 	{"site.icp_url", "string", "site", "备案查询链接", "https://beian.miit.gov.cn/", false, false, ValidPublicLink},
 	{"site.police_number", "string", "site", "公安备案号", "", true, false, func(v string) bool { return validRegistrationNumber(v, policeNumberPattern) }},

@@ -8,12 +8,13 @@ import { ArrowLeft, ArrowRight, CheckCircle2, LockKeyhole, PlugZap, RotateCw, Us
 import type { Bootstrap, DatabaseCheck, DatabaseInput, InstallInput, InstallResult, WebClient } from '@unicore/sdk';
 import type { PageProps } from '../router';
 import { BrandLockup } from '../brand';
-import { ClientControls } from '../client-controls';
+import { LanguageControl } from '../client-controls';
 import { productName, productSlug } from '../product.gen';
 import { AppField, AppForm, useAppForm } from '@unicore/form';
 import { AppCheckboxField, AppControllerField } from '@unicore/form/fields';
-import { Button, ControlLabelProvider, FormGrid, Input, RadioGroup, RadioGroupItem, SimpleSelect } from '@unicore/ui';
+import { Alert, Button, ControlLabelProvider, FormGrid, Input, RadioGroup, RadioGroupItem, SimpleSelect } from '@unicore/ui';
 import { InstallationSteps } from '../components/installation-steps';
+import './auth.css';
 
 type Profile = Bootstrap['profile'];
 type WizardDatabase = { driver: DatabaseInput['driver']; dsn: string; host: string; port: number; name: string; username: string; password: string; tls: boolean; tls_verify: boolean };
@@ -201,14 +202,16 @@ function InstallWizard({ web, initialProfile, onDone }: { web: WebClient; initia
     // The connection probe must stay runnable before any check exists; consent only gates the next step.
     verify.mutate({ token, database: payloadDatabase(form.getValues('database')) });
   }
-  return <main className="mx-auto flex w-full max-w-[58rem] flex-1 flex-col gap-5 px-4 py-4 md:gap-7 md:px-6 md:py-8">
-    <header className="flex items-center justify-between gap-4">
-      <div className="min-w-0 text-xl font-medium text-ink"><BrandLockup size={32} /></div>
-      <ClientControls />
+  return <main data-slot="installation-panel" className="account-panel relative m-auto flex w-full min-w-0 max-w-lg flex-col gap-7 rounded-3xl border border-line bg-surface px-4 py-6 sm:px-8 md:max-w-[min(66rem,88vw)] md:gap-0 md:overflow-hidden md:p-0">
+    <header className="flex min-w-0 items-center justify-between gap-4 md:absolute md:inset-x-0 md:top-0 md:z-20 md:px-6 md:py-4">
+      <div className="flow-brand min-w-0 text-xl font-medium text-ink"><BrandLockup size={32} /></div>
+      <LanguageControl />
     </header>
-    <div data-slot="installation-panel" className="grid min-w-0 grid-cols-1 gap-6 bg-surface md:my-auto md:min-h-[34rem] md:grid-cols-[14rem_minmax(0,1fr)] md:gap-0 md:rounded-3xl md:border md:border-line md:shadow-card">
+    <div className="grid min-w-0 items-stretch gap-6 md:min-h-[min(48rem,66dvh)] md:grid-cols-[40%_minmax(0,1fr)] md:gap-0">
       <InstallationSteps steps={steps} current={result ? steps.length : step} />
-      {result ? <div className="flex min-w-0 flex-col items-start justify-center gap-5 md:p-9 lg:px-12">
+      <div className="flex min-w-0 flex-col justify-center md:px-8 md:pb-8 md:pt-24 lg:px-12 lg:pb-10 lg:pt-24">
+        <div className="mx-auto flex w-full min-w-0 max-w-[28rem] flex-col">
+      {result ? <div className="flex min-w-0 flex-col items-start justify-center gap-5">
         <CheckCircle2 size={36} className="text-success" aria-hidden="true" />
         <h2 ref={stepHeading} tabIndex={-1} className="text-2xl font-semibold text-ink outline-none">{t('安装完成')}</h2>
         <p className="text-base text-muted">{t('配置已保存。现在可以进入工作空间，重启服务后会自动恢复。')}</p>
@@ -218,15 +221,15 @@ function InstallWizard({ web, initialProfile, onDone }: { web: WebClient; initia
           {result.admin_url ? <><dt className="text-muted">{t('管理后台')}</dt><dd className="break-all text-ink"><a className="text-accent underline underline-offset-4" href={result.admin_url}>{result.admin_url}</a></dd></>
             : <><dt className="text-muted">{t('设置入口')}</dt><dd className="break-all text-ink"><a className="text-accent underline underline-offset-4" href={result.settings_url}>{result.settings_url}</a></dd></>}
         </dl>
-        <Button onClick={() => onDone(result)}>{t('进入工作空间')}<ArrowRight size={15} aria-hidden="true" /></Button>
+        <Button className="h-11" onClick={() => onDone(result)}>{t('进入工作空间')}<ArrowRight size={15} aria-hidden="true" /></Button>
       </div> : <ControlLabelProvider layout="stacked">
-        <AppForm form={form} requiredMode="optional" className="gap-5 md:p-9 lg:px-12">
+        <AppForm form={form} requiredMode="optional" className="flex flex-col gap-4 [&_button[aria-pressed]]:h-11 [&_button[role=combobox]]:h-11 [&_input]:h-11">
           <h2 ref={stepHeading} tabIndex={-1} className="text-2xl font-semibold text-ink outline-none">{titles[current]}</h2>
           {current === 'credentials' && <>
-            <p className="-mt-3 text-base text-muted">{t('从服务器私有数据目录的 bootstrap.token 文件中复制一次性凭据。')}</p>
+            <p className="-mt-2 text-base text-muted">{t('从服务器私有数据目录的 bootstrap.token 文件中复制一次性凭据。')}</p>
             <div className="flex flex-col gap-4 border-y border-line py-5">
               {status.isPending ? <p role="status" className="text-sm text-muted">{t('正在检查环境…')}</p>
-                : status.isError ? <p role="alert" className="text-sm text-danger">{t(status.error.message)}</p>
+                : status.isError ? <Alert variant="danger" action={<Button type="button" variant="secondary" size="sm" pending={status.isFetching} onClick={() => void status.refetch()}>{t('重试')}</Button>}>{t(status.error.message)}</Alert>
                 : status.data.checks.map(item => <div key={item.name} className="flex items-start gap-2">
                     <CheckCircle2 size={17} className="mt-0.5 shrink-0 text-success" aria-hidden="true" />
                     <span className="flex min-w-0 flex-col gap-0.5">
@@ -258,7 +261,7 @@ function InstallWizard({ web, initialProfile, onDone }: { web: WebClient; initia
           </>}
           {current === 'database' && <>
             <DatabaseFields database={input.database} onEdit={touchDatabase} onUpdate={updateDatabase} />
-            {verify.isError && <p role="alert" className="text-sm text-danger">{t(verify.error.message)}</p>}
+            {verify.isError && <Alert variant="danger">{t(verify.error.message)}</Alert>}
             {check && <>
               <div className="flex flex-wrap items-center gap-3">
                 <p role="status" className="flex items-center gap-2 text-base font-medium text-success">
@@ -272,17 +275,17 @@ function InstallWizard({ web, initialProfile, onDone }: { web: WebClient; initia
                     <strong className="text-sm text-danger">{t('将清空数据库 {{name}}', { name: check.database_name })}</strong>
                     <p className="text-sm text-danger">{t('检测到 {{count}} 个表或视图。完成安装将删除这些对象及其数据，此操作无法撤销；请先备份。', { count: check.table_count })}</p>
                     <AppCheckboxField name="reset_database" label={t('我已备份，确认清空目标数据库并初始化')} />
-                    <AppField required name="database_confirmation" label={t('输入数据库名确认')}><Input autoComplete="off" /></AppField>
+                    <AppField required floating={false} name="database_confirmation" label={t('输入数据库名确认')}><Input autoComplete="off" /></AppField>
                   </div>
                 : <p className="text-sm text-muted">{t('目标数据库为空，安装将创建所选形态需要的表和初始配置。')}</p>}
             </>}
           </>}
           {current === 'admin' && <>
-            <p className="-mt-3 text-base text-muted">{t('创建首个管理员账号，用于登录管理后台。')}</p>
-            <AppField required name="site_name" label={t('站点名称')}><Input maxLength={64} /></AppField>
-            <AppField required name="admin_username" label={t('管理员账号')}><Input maxLength={64} autoComplete="username" /></AppField>
-            <AppField required name="admin_email" label={t('管理员邮箱')}><Input type="email" autoComplete="email" /></AppField>
-            <AppField required name="admin_password" label={t('管理员密码')} hint={t('12–128 个字符；请使用独立且足够长的密码。')}><Input type="password" maxLength={128} autoComplete="new-password" /></AppField>
+            <p className="-mt-2 text-base text-muted">{t('创建首个管理员账号，用于登录管理后台。')}</p>
+            <AppField required floating={false} name="site_name" label={t('站点名称')}><Input maxLength={64} /></AppField>
+            <AppField required floating={false} name="admin_username" label={t('管理员账号')}><Input maxLength={64} autoComplete="username" /></AppField>
+            <AppField required floating={false} name="admin_email" label={t('管理员邮箱')}><Input type="email" autoComplete="email" /></AppField>
+            <AppField required floating={false} name="admin_password" label={t('管理员密码')} hint={t('12–128 个字符；请使用独立且足够长的密码。')}><Input type="password" maxLength={128} autoComplete="new-password" /></AppField>
           </>}
           {current === 'confirm' && <>
             <p className="-mt-3 text-base text-muted">{t('请核对以下信息。完成安装后，运行形态将固定。')}</p>
@@ -295,16 +298,16 @@ function InstallWizard({ web, initialProfile, onDone }: { web: WebClient; initia
             {input.reset_database && <p role="alert" className="text-sm text-danger">{t('你已确认清空 {{name}} 中的现有表、视图及数据，再初始化安装。', { name: input.database_confirmation })}</p>}
             <p className="text-sm leading-relaxed text-muted">{t('安装记录、连接配置和密钥保存在服务器私有数据目录。重启、更新或替换容器时保留此目录，即可自动恢复。仅服务器管理员停服删除 install.lock 并重启后，才能重新进入安装向导。')}</p>
           </>}
-          <div className="mt-auto flex flex-wrap items-center justify-end gap-2 border-t border-line pt-5">
-            {step > 0 && <Button type="button" variant="ghost" className="me-auto" disabled={complete.isPending}
+          <div className="mt-2 flex flex-wrap items-center justify-end gap-2 border-t border-line pt-5">
+            {step > 0 && <Button type="button" variant="ghost" className="me-auto h-11" disabled={complete.isPending}
               onClick={() => { setStep(value => value - 1); complete.reset(); }}>
               <ArrowLeft size={15} aria-hidden="true" />{t('上一步')}
             </Button>}
-            {needsTest ? <Button key="install-test" type="button" pending={verify.isPending} onClick={testConnection}>
+            {needsTest ? <Button key="install-test" type="button" className="h-11" pending={verify.isPending} onClick={testConnection}>
               {!verify.isPending && <PlugZap size={16} aria-hidden="true" />}{t('测试连接')}
-            </Button> : last ? <Button key="install-finish" type="submit" pending={complete.isPending}>
+            </Button> : last ? <Button key="install-finish" type="submit" className="h-11" pending={complete.isPending}>
               {t('完成安装')}<ArrowRight size={15} aria-hidden="true" />
-            </Button> : <Button key="install-next" type="button"
+            </Button> : <Button key="install-next" type="button" className="h-11"
               disabled={complete.isPending || (current === 'credentials' && (status.isError || status.isPending)) || (current === 'database' && !canContinue)}
               onClick={() => void advance()}>
               {t('下一步')}<ArrowRight size={15} aria-hidden="true" />
@@ -312,6 +315,8 @@ function InstallWizard({ web, initialProfile, onDone }: { web: WebClient; initia
           </div>
         </AppForm>
       </ControlLabelProvider>}
+        </div>
+      </div>
     </div>
   </main>;
 }
@@ -347,13 +352,13 @@ function DatabaseFields({ database, onEdit, onUpdate }: {
     </AppControllerField>
     {sqlite ? <p className="text-base text-muted">{t('数据库文件将保存在服务器私有数据目录下的 unicore.db。')}</p> : <>
       <FormGrid className="sm:grid-cols-[minmax(0,1fr)_10rem]">
-        <AppField required name="database.host" label={t('主机地址')} onFieldChange={onEdit}>
+        <AppField required floating={false} name="database.host" label={t('主机地址')} onFieldChange={onEdit}>
           <Input maxLength={253} />
         </AppField>
-        <AppField required name="database.port" label={t('端口')} className="w-full max-w-[10rem]" rules={{ valueAsNumber: true }} onFieldChange={onEdit}>
+        <AppField required floating={false} name="database.port" label={t('端口')} className="w-full max-w-[10rem]" rules={{ valueAsNumber: true }} onFieldChange={onEdit}>
           <Input type="number" min={1} max={65535} />
         </AppField>
-        <AppField required name="database.name" label={t('数据库名')} onFieldChange={onEdit}>
+        <AppField required floating={false} name="database.name" label={t('数据库名')} onFieldChange={onEdit}>
           <Input maxLength={63} />
         </AppField>
         <AppControllerField<WizardValues> name="database.tls" label={t('TLS 加密')} className="w-full max-w-[10rem]">
@@ -371,10 +376,10 @@ function DatabaseFields({ database, onEdit, onUpdate }: {
         </AppControllerField>
       </FormGrid>
       <FormGrid>
-        <AppField required name="database.username" label={t('用户名')} onFieldChange={onEdit}>
+        <AppField required floating={false} name="database.username" label={t('用户名')} onFieldChange={onEdit}>
           <Input maxLength={128} autoComplete="off" />
         </AppField>
-        <AppField name="database.password" label={t('密码')} onFieldChange={onEdit}>
+        <AppField floating={false} name="database.password" label={t('密码')} onFieldChange={onEdit}>
           <Input strength={false} type="password" maxLength={1024} autoComplete="new-password" />
         </AppField>
       </FormGrid>

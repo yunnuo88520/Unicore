@@ -180,7 +180,7 @@ MySQL 个人安全关联键由 platform@2 显式采用 `utf8mb4_0900_ai_ci`，�
 | `site.home_enabled` | 启用产品首页，`true` | 访客访问根路径进入 `/home`，登录后根路径仍为工作空间；所有账号均可直接访问 `/home`，账号菜单提供返回入口；关闭后访客进入登录页、已登录访问 `/home` 返回工作空间 |
 | `site.base_url` | 站点地址，默认空时回退安装地址 | http(s) origin，最多 2048 字符；不带凭据、query、fragment 或子路径；用于邮件链接，不修改 Cookie/OIDC origin |
 | `site.admin_email` | 管理员邮箱，默认空 | 系统告警/通知接收地址配置；不等于本人登录邮箱，不自动创建外部监控告警集成 |
-| `site.copyright` | 默认 `Crafted by Yunnuo` | 页脚版权，最多 160 字符 |
+| `site.copyright` | 默认 `All Rights Reserved` | 页脚版权，最多 160 字符 |
 | `site.icp_number` | ICP 备案号，空 | 最多 40 字符；接受 8–12 位数字主体号，可带省级简称 + `ICP备`、`号` 与 `-序号`（后缀可带 `A`）；只校验格式，不校验备案真实性 |
 | `site.icp_url` | 默认 `https://beian.miit.gov.cn/` | 备案查询 HTTPS 地址 |
 | `site.police_number` | 公安备案号，空 | 最多 40 字符；接受 12–18 位备案数字，可带省级简称 + `公网安备` 前缀、`-序号` 及 `号`；只校验格式，不校验备案真实性 |

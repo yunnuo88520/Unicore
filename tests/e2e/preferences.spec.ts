@@ -120,11 +120,11 @@ test('English administrator pages retain appearance settings while authenticatio
   } finally { await other.close(); }
 });
 
-test('installation has the same persisted local language and theme controls', async ({ page, instance }) => {
+test('installation keeps persisted local language switching without theme controls', async ({ page, instance }) => {
   await page.goto(`${instance.url}/install`);
   await page.getByRole('button',{name:'切换语言',exact:true}).click(); await page.getByRole('menuitemradio',{name:'English',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Setup wizard',exact:true})).toBeVisible();
   expect(await untranslated(page)).toEqual([]);
-  await page.getByRole('button',{name:'Appearance',exact:true}).click(); await expect(page.getByRole('dialog')).toBeVisible();
-  await page.keyboard.press('Escape'); await page.reload(); await expect(page.locator('html')).toHaveAttribute('lang','en');
+  await expect(page.getByRole('button', { name: /^(Appearance|Toggle theme)$/ })).toHaveCount(0);
+  await page.reload(); await expect(page.locator('html')).toHaveAttribute('lang','en');
 });

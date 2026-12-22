@@ -61,6 +61,11 @@ const AccountSettingsModal = lazy(() => import('./account-settings/modal').then(
 const LiveLogsButton = lazy(() => import('./live-logs').then(module => ({ default: module.LiveLogsButton })));
 const AuthorizePage = lazy(() => import('./pages/authorize').then(module => ({ default: module.AuthorizePage })));
 
+function RedirectToInstall() {
+  useEffect(() => { window.location.replace('/install'); }, []);
+  return null;
+}
+
 function StandaloneSurfaceLoader({ label }: { label: string }) {
   // While the pre-React HTML #boot splash is still covering the viewport, yield
   // to it so cold loads never reset the animation or stack a second loader.
@@ -184,13 +189,20 @@ function WorkspaceShell() {
     }
 
     if (data.capabilities.installation && !data.installed && client.web) {
+      // Uninstalled instances always canonicalize the URL to /install, including
+      // direct hits to /admin/ (different basepath) or Vite dev routes.
+      if (isAdminRealm(data)) return <RedirectToInstall />;
+      if (basename !== 'install') return <Navigate to="/install" replace />;
       const props: PageProps = { page: 'overview', client, metadata: data, registry, theme, setTheme, refresh: () => void metadata.refetch() };
       return <PagePropsProvider value={props}>
-        <div className="relative flex min-h-dvh flex-col bg-surface md:bg-background">
-          <Suspense fallback={<StandaloneSurfaceLoader label={t('页面加载中…')} />}>
-            <InstallPage {...props} />
-            <BootReady />
-          </Suspense>
+        <div className="relative isolate flex min-h-dvh flex-col bg-background">
+          <AccountBackdrop />
+          <div className="mx-auto flex w-full max-w-[80rem] flex-1 flex-col px-4 py-4 md:items-center md:justify-center md:px-6 md:py-8">
+            <Suspense fallback={<StandaloneSurfaceLoader label={t('页面加载中…')} />}>
+              <InstallPage {...props} />
+              <BootReady />
+            </Suspense>
+          </div>
           <SiteFooter metadata={data} compact />
         </div>
       </PagePropsProvider>;

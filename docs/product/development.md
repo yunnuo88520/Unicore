@@ -180,3 +180,60 @@ const registry = new DashboardWidgetRegistry({ standaloneStatus: false }).regist
 ```
 
 在工作台路由之外，需在 `QueryClientProvider` 下显式传 `source={{ client, metadata }}`。组合组件负责形态和本机检查、加载、重试和刷新；同一布局建议共用一个组合组件。Platform、缺少快照能力或非本机 Web 访问时不读取本机数据。
+
+## 框架内置能力与扩展点速查
+
+派生业务开发前先对照下表，优先接入框架已有插槽，避免重复造轮子（各能力均受产品形态边界约束，CLI 不装配数据库与平台身份）：
+
+| 业务需求 | 框架内置能力 | 扩展点 / 入口 | 适用形态 | 禁止重复造轮子 |
+| --- | --- | --- | --- | --- |
+| 业务模块注册与元数据 | 统一模块清单与装配 | `internal/modules/<slug>` + `module.Module` + `internal/module/manifest.json` | 全部（按适配器装配） | 勿在核心文件硬编码分散注册 |
+| 模块启动配置（`config.yaml`） | 分组 v1 schema、自动发现、相对路径按配置文件目录解析 | `module.Module.ConfigSection` + `config.DecodeModule` | Web / Desktop | 勿绕过校验私读自定义配置文件或散落环境变量 |
+| 运行期可改设置（后台表单） | 设置注册表与校验 | `module.Module.Settings`（`settings.GroupDefinition`） | Platform / Standalone | 勿自建杂项配置表 |
+| 模块预设角色与数据范围 | 首次初始化写入、不覆盖运维修改 | `module.Module.Roles`（`module.RoleDefinition`，支持 `all`/`dept`/`dept_and_below`/`self`） | Platform | 勿用角色名硬编码业务逻辑或强覆盖线上角色 |
+| 后台定时任务 | 内置调度器、管理端启停/手动触发/执行日志 | `module.Module.Executors`（`module.Executor`） | Platform | 勿在业务代码裸起不可控 `time.Ticker` |
+| 站内信、邮件与外部通知 | 原子通知门面、模板与收件历史 | `module.Module.NotificationTypes` / `NotificationEvents` + `notify.Notifier`（含 `NotifyAdmin`）+ 前端 `UiModule.inboxLinks` | Platform / Standalone（按渠道能力） | 勿自建站内信表或业务层直连 SMTP |
+| 文件上传与对象存储 | 统一 `file_id`、分片上传、签名下载与引用清理 | `files.Service` / `filelocal` + `ReferenceChecker` | Platform / Standalone | 勿保存本地磁盘路径或临时签名 URL |
+| 枚举选项与下拉字典 | 后台可维护字典 + 用户端只读接口与表单组件 | `GET /api/v1/dictionaries/{code}` 与共享字典表单组件 | Platform（Standalone 不装配） | 勿在业务表重造通用枚举管理 |
+| 前端模块路由、图标与骨架屏 | 自动注册路由、5 类标准骨架屏、图标选择器扩展 | `registerUiModule` / `UiModule`（`routes` 声明 `skeleton`/`width`、`iconComponents`、`registerNavigationIcons`） | Web / Desktop | 勿手改框架核心路由/图标表 |
+| 列表、表单、概览与独立工作台 | 共享壳层、表格分页遮罩、概览卡片、多工作台 | `WorkspaceLayout`、`ListPageShell`、`FormPageShell`、`DataTable` 套件、`AppForm`、`DashboardWidgetRegistry`、`defineConsoles` | Web / Desktop | 勿手写表格分页、自定义侧栏偏移或重复包框 |
+| 对外 AI / MCP 业务工具 | 内置 MCP Server、PAT/OAuth 授权与调用审计 | 向 MCP 工具注册表注册代码声明的业务工具 | Platform | 勿另起无鉴权 AI 接口 |
+| 数据库迁移与离线备份 | 分方言迁移目录 + 主程序内置停服备份恢复 | `migrations/modules/<slug>` + `migrations/catalog.json`；`backup\|verify\|restore` | Web / Desktop | 勿自动 `DROP`/修改已发布 SQL 字节 |
+
+### 最小接线配方（复制参考）
+
+后端业务模块在 `internal/modules/<slug>/module.go` 中按需声明启用的扩展点（未用到的字段留空即可）：
+
+```go
+var Module = module.Module{
+	Slug:        "orders",
+	Title:       "订单",
+	Enabled:     true,
+	Migrations:  "module.orders",
+	Permissions: []contracts.PermissionDefinition{{Code: "orders:read", Group: "orders", Label: "查看订单"}},
+	Navigation:  []contracts.NavigationPage{{ID: "orders", RouteID: "orders", Permission: "orders:read", Surfaces: []string{"user"}}},
+	Roles:       []module.RoleDefinition{{ID: "orders_operator", Name: "订单专员", Realm: "user", DataScope: "dept_and_below", Permissions: []string{"orders:read"}}},
+	Executors:   []module.Executor{{Key: "orders.reconcile", Description: "定时对账", Fn: reconcileOrders}},
+	ConfigSection: &config.SectionSpec{Namespace: "orders", Description: "订单模块启动参数"},
+	NotificationTypes: []notify.Definition{{Type: "orders.alert", TitleZh: "订单提醒", TitleEn: "Order alert"}},
+}
+```
+
+前端业务模块在 `packages/web-ui/src/modules/<slug>/index.ts` 中一次性声明路由、骨架屏原型、自定义图标与站内信跳转：
+
+```ts
+import { Package } from 'lucide-react';
+import { registerUiModule, defineMessages } from '@unicore/web-ui';
+
+const routes = defineMessages({
+  orders: { label: '订单管理', title: '订单管理', description: '查看与处理业务订单。', permission: 'orders:read', icon: Package, skeleton: 'list' as const },
+});
+
+registerUiModule({
+  slug: 'orders',
+  routes,
+  icons: { orders: 'Package' },
+  iconComponents: { Package: { component: Package, category: 'business', keywords: ['订单', 'order'] } },
+  inboxLinks: { 'orders.alert': entry => (entry.target_id ? `/orders?id=${entry.target_id}` : '/orders') },
+});
+```

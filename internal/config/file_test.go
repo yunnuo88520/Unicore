@@ -436,3 +436,72 @@ func TestWebConfigAutoDiscoveryAndDefaultGenerate(t *testing.T) {
 		t.Fatalf("LoadUpdatesFile env override failed: %+v %v", envOverride, err)
 	}
 }
+
+func TestRegisteredModuleExamplesInGeneratedYAML(t *testing.T) {
+	resetSectionsForTest()
+	t.Cleanup(resetSectionsForTest)
+
+	type sampleCfg struct {
+		Enabled bool   `yaml:"enabled"`
+		Timeout string `yaml:"timeout"`
+	}
+	validateSample := func(raw []byte) error {
+		var cfg sampleCfg
+		ok, err := DecodeModule(map[string][]byte{"sample": raw}, "sample", &cfg)
+		if err != nil || !ok {
+			return errors.New("invalid sample config")
+		}
+		if cfg.Timeout == "" {
+			return errors.New("timeout is required")
+		}
+		return nil
+	}
+
+	// Invalid example is rejected immediately at registration time.
+	if err := RegisterSection(SectionSpec{
+		Namespace: "sample",
+		Validate:  validateSample,
+		Example:   map[string]any{"enabled": true, "timeout": ""},
+	}); err == nil {
+		t.Fatal("expected RegisterSection to reject invalid Example")
+	}
+
+	// Valid example + placeholder-only module coexist cleanly.
+	if err := RegisterSection(SectionSpec{
+		Namespace:   "sample",
+		Description: "Sample module settings",
+		Validate:    validateSample,
+		Example:     map[string]any{"enabled": true, "timeout": "30s"},
+		Comments:    map[string]string{"timeout": "request deadline"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := RegisterSection(SectionSpec{
+		Namespace:   "bare",
+		Description: "Bare module",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	path := filepath.Join(t.TempDir(), DefaultFileName)
+	if err := GenerateForProfile(path, "web-platform"); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(raw)
+	if !bytes.Contains(raw, []byte("modules:\n")) || !bytes.Contains(raw, []byte("  # bare: {} # Bare module\n")) || !bytes.Contains(raw, []byte("  sample: # Sample module settings\n")) || !bytes.Contains(raw, []byte("    timeout: 30s # request deadline\n")) {
+		t.Fatalf("unexpected generated module YAML:\n%s", text)
+	}
+	loaded, err := LoadWeb([]string{"--config", path}, func(string) string { return "" })
+	if err != nil {
+		t.Fatalf("generated YAML with module example failed to load: %v\n%s", err, text)
+	}
+	var decoded sampleCfg
+	ok, err := DecodeModule(loaded.Modules, "sample", &decoded)
+	if err != nil || !ok || !decoded.Enabled || decoded.Timeout != "30s" {
+		t.Fatalf("DecodeModule round-trip failed: ok=%v decoded=%+v err=%v", ok, decoded, err)
+	}
+}

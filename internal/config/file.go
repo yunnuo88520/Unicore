@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -303,16 +304,7 @@ func renderDesktopCommentedYAML(defaults Web) []byte {
 	fmt.Fprintf(&buf, "    part_size_mb: %d\n", defaults.Upload.PartSizeMB)
 	buf.WriteString("    allowed_extensions: \"\"\n")
 
-	if sections := RegisteredSections(); len(sections) > 0 {
-		buf.WriteString("\n# modules:\n")
-		for _, spec := range sections {
-			if spec.Description != "" {
-				fmt.Fprintf(&buf, "#   %s: {} # %s\n", spec.Namespace, spec.Description)
-			} else {
-				fmt.Fprintf(&buf, "#   %s: {}\n", spec.Namespace)
-			}
-		}
-	}
+	writeModuleSections(&buf, RegisteredSections())
 	return buf.Bytes()
 }
 
@@ -344,17 +336,73 @@ func renderCommentedYAML(defaults Web, profile string) []byte {
 		buf.WriteString("    allowed_extensions: \"\"\n")
 	}
 
-	if sections := RegisteredSections(); len(sections) > 0 {
+	writeModuleSections(&buf, RegisteredSections())
+	return buf.Bytes()
+}
+
+func sanitizeComment(text string) string {
+	return strings.TrimSpace(strings.ReplaceAll(strings.ReplaceAll(text, "\r", " "), "\n", " "))
+}
+
+func writeModuleSections(buf *bytes.Buffer, sections []SectionSpec) {
+	if len(sections) == 0 {
+		return
+	}
+	hasExamples := false
+	for _, spec := range sections {
+		if len(spec.Example) > 0 {
+			hasExamples = true
+			break
+		}
+	}
+	if !hasExamples {
 		buf.WriteString("\n# modules:\n")
 		for _, spec := range sections {
-			if spec.Description != "" {
-				fmt.Fprintf(&buf, "#   %s: {} # %s\n", spec.Namespace, spec.Description)
+			if desc := sanitizeComment(spec.Description); desc != "" {
+				fmt.Fprintf(buf, "#   %s: {} # %s\n", spec.Namespace, desc)
 			} else {
-				fmt.Fprintf(&buf, "#   %s: {}\n", spec.Namespace)
+				fmt.Fprintf(buf, "#   %s: {}\n", spec.Namespace)
+			}
+		}
+		return
+	}
+	buf.WriteString("\nmodules:\n")
+	for _, spec := range sections {
+		desc := sanitizeComment(spec.Description)
+		if len(spec.Example) == 0 {
+			if desc != "" {
+				fmt.Fprintf(buf, "  # %s: {} # %s\n", spec.Namespace, desc)
+			} else {
+				fmt.Fprintf(buf, "  # %s: {}\n", spec.Namespace)
+			}
+			continue
+		}
+		if desc != "" {
+			fmt.Fprintf(buf, "  %s: # %s\n", spec.Namespace, desc)
+		} else {
+			fmt.Fprintf(buf, "  %s:\n", spec.Namespace)
+		}
+		keys := make([]string, 0, len(spec.Example))
+		for k := range spec.Example {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			entryBytes, err := yaml.Marshal(map[string]any{k: spec.Example[k]})
+			if err != nil {
+				continue
+			}
+			lines := strings.Split(strings.TrimRight(string(entryBytes), "\n"), "\n")
+			comment := sanitizeComment(spec.Comments[k])
+			for i, line := range lines {
+				if i == 0 && comment != "" {
+					fmt.Fprintf(buf, "    %s # %s\n", line, comment)
+				} else {
+					fmt.Fprintf(buf, "    %s\n", line)
+				}
 			}
 		}
 	}
-	return buf.Bytes()
 }
 
 func decodeJSON(data []byte, desktopOnly bool) (decodedFile, error) {

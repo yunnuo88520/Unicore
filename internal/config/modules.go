@@ -18,6 +18,13 @@ type SectionSpec struct {
 	Namespace   string
 	Description string
 	Validate    func(raw []byte) error
+	// Example optionally supplies a mapping of safe sample settings rendered
+	// under modules.<Namespace> by config generate. When Validate is set,
+	// RegisterSection validates the encoded Example immediately.
+	Example map[string]any
+	// Comments optionally attaches one-line comments to keys in Example when
+	// rendering YAML templates.
+	Comments map[string]string
 }
 
 var (
@@ -31,6 +38,17 @@ var (
 func RegisterSection(spec SectionSpec) error {
 	if !sectionPattern.MatchString(spec.Namespace) {
 		return fmt.Errorf("invalid config section namespace %q", spec.Namespace)
+	}
+	if len(spec.Example) > 0 {
+		raw, err := yaml.Marshal(spec.Example)
+		if err != nil {
+			return fmt.Errorf("invalid config section %q example: %w", spec.Namespace, err)
+		}
+		if spec.Validate != nil {
+			if err := spec.Validate(raw); err != nil {
+				return fmt.Errorf("invalid config section %q example: %w", spec.Namespace, err)
+			}
+		}
 	}
 	sectionMu.Lock()
 	defer sectionMu.Unlock()

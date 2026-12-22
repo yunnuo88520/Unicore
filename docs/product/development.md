@@ -214,7 +214,12 @@ var Module = module.Module{
 	Navigation:  []contracts.NavigationPage{{ID: "orders", RouteID: "orders", Permission: "orders:read", Surfaces: []string{"user"}}},
 	Roles:       []module.RoleDefinition{{ID: "orders_operator", Name: "订单专员", Realm: "user", DataScope: "dept_and_below", Permissions: []string{"orders:read"}}},
 	Executors:   []module.Executor{{Key: "orders.reconcile", Description: "定时对账", Fn: reconcileOrders}},
-	ConfigSection: &config.SectionSpec{Namespace: "orders", Description: "订单模块启动参数"},
+	ConfigSection: &config.SectionSpec{
+		Namespace:   "orders",
+		Description: "订单模块启动参数",
+		Example:     map[string]any{"sync_interval": "5m"},
+		Comments:    map[string]string{"sync_interval": "同步间隔"},
+	},
 	NotificationTypes: []notify.Definition{{Type: "orders.alert", TitleZh: "订单提醒", TitleEn: "Order alert"}},
 }
 ```

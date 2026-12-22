@@ -93,7 +93,7 @@ func run(args []string) (result error) {
 	if err != nil {
 		return err
 	}
-	if err = updateGuard(options.DataDir); err != nil {
+	if err = updateGuard(options.DataDir, options.Updates); err != nil {
 		return err
 	}
 	// File logging is opt-in for web deployments; stdout keeps flowing either
@@ -152,7 +152,7 @@ func run(args []string) (result error) {
 	logger = logger.With("version", metadata.Version)
 	slog.SetDefault(logger)
 	if options.ConfigPath != "" {
-		slog.Info("startup configuration loaded", "event", "config.loaded", "source", "file", "path", options.ConfigPath)
+		slog.Info("startup configuration loaded", "event", "config.loaded", "source", options.ConfigSource, "path", options.ConfigPath)
 	} else {
 		slog.Info("startup configuration loaded", "event", "config.loaded", "source", "defaults")
 	}

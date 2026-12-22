@@ -23,7 +23,7 @@ func updateDirectory() string {
 	return filepath.Join(base, theme.Current.Brand.Name, "desktop")
 }
 func updateHelper(args []string) (bool, error) { return updating.Helper(args) }
-func updateGuard() error                       { return updating.Guard(updateDirectory()) }
+func updateGuard(overrides config.Updates) error { return updating.Guard(updateDirectory(), overrides) }
 func updateHealthy()                           { updating.Healthy(updateDirectory(), "desktop") }
 func updateService(ctx context.Context, overrides config.Updates, stop func()) (updateport.API, error) {
 	return updating.New(ctx, updateDirectory(), "native", func() string { return "desktop" }, stop, overrides)

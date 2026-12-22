@@ -12,6 +12,7 @@
 
 ## 开发
 
+- [框架内置能力与扩展点速查](product/development.md#框架内置能力与扩展点速查)（新增业务前必读）
 - [UI 组件](product/ui-components.md)与[表单交互](product/form-interaction.md)
 - [API 认证](product/api-authentication.md)、[MCP 接入](product/mcp.md)与[通知接入](product/notifications.md)
 - [框架源码升级与问题反馈](product/framework-upgrade.md)

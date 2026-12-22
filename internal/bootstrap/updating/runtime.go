@@ -73,6 +73,37 @@ func configuration(overrides config.Updates) (Configuration, updates.Trust, erro
 	}
 	return c, updates.Trust{Application: identity.BundleID, Keys: c.Keys, AllowUnsignedPlatform: c.AllowUnsigned}, nil
 }
+func resolveHelperOverrides() (config.Updates, error) {
+	if configPath := os.Getenv("APP_CONFIG"); configPath != "" {
+		fromFile, err := config.LoadUpdatesFile(configPath, os.Getenv)
+		if err != nil {
+			return config.Updates{}, err
+		}
+		return resolveOverrides(fromFile), nil
+	}
+	return resolveOverrides(), nil
+}
+
+// helperEnv forwards operator-configured trust and repository overrides from
+// the already-loaded startup configuration into detached update helper
+// processes (apply and recovery). Paths are resolved to absolute form before
+// the helper switches its working directory into the job folder, and keys are
+// never read from plan.json or the incoming release.
+func helperEnv(overrides config.Updates) []string {
+	var extra []string
+	if overrides.TrustFile != "" && os.Getenv("APP_UPDATE_TRUST_FILE") == "" {
+		trustPath := overrides.TrustFile
+		if abs, err := filepath.Abs(trustPath); err == nil {
+			trustPath = abs
+		}
+		extra = append(extra, "APP_UPDATE_TRUST_FILE="+trustPath)
+	}
+	if overrides.Repository != "" && os.Getenv("APP_UPDATE_REPOSITORY") == "" {
+		extra = append(extra, "APP_UPDATE_REPOSITORY="+overrides.Repository)
+	}
+	return extra
+}
+
 func Helper(args []string) (bool, error) {
 	if len(args) == 0 || args[0] != "--internal-apply-update" && args[0] != "--internal-recover-update" {
 		return false, nil
@@ -80,18 +111,22 @@ func Helper(args []string) (bool, error) {
 	if len(args) != 2 {
 		return true, updates.ErrRejected
 	}
-	_, trust, e := configuration(resolveOverrides())
+	resolved, e := resolveHelperOverrides()
+	if e != nil {
+		return true, updates.ErrRejected
+	}
+	_, trust, e := configuration(resolved)
 	if e != nil {
 		return true, e
 	}
 	return true, updateinstall.RunHelper(args[1], trust, buildinfo.Version, args[0] == "--internal-recover-update")
 }
-func Guard(dataDir string) error {
+func Guard(dataDir string, overrides ...config.Updates) error {
 	directory, err := filepath.Abs(dataDir)
 	if err != nil {
 		return err
 	}
-	return updateinstall.Guard(directory, buildinfo.Version)
+	return updateinstall.Guard(directory, buildinfo.Version, helperEnv(resolveOverrides(overrides...))...)
 }
 func currentTarget(profile string) updates.Target {
 	metadata := catalogdata.Catalog
@@ -127,7 +162,7 @@ func New(ctx context.Context, dataDir, deployment string, profile func() string,
 	if e != nil {
 		return nil, e
 	}
-	installer := updateinstall.New(updateinstall.Options{DataDir: directory, InstallDir: resolved.InstallDir, Deployment: deployment, Version: buildinfo.Version, RestartMode: resolved.Restart, Args: os.Args[1:], Target: current, Trust: trust, Provider: provider, Shutdown: shutdown})
+	installer := updateinstall.New(updateinstall.Options{DataDir: directory, InstallDir: resolved.InstallDir, Deployment: deployment, Version: buildinfo.Version, RestartMode: resolved.Restart, Args: os.Args[1:], HelperEnv: helperEnv(resolved), Target: current, Trust: trust, Provider: provider, Shutdown: shutdown})
 	var embedded struct {
 		Releases []updates.Release `json:"releases"`
 	}

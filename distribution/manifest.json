@@ -1045,6 +1045,7 @@
     "internal/webmanage/instance.go",
     "internal/webmanage/menu.go",
     "internal/webmanage/service.go",
+    "internal/webmanage/service_test.go",
     "migrations/README.md",
     "migrations/baselines.go",
     "migrations/catalog.json",

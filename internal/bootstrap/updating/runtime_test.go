@@ -5,6 +5,7 @@ package updating
 import (
 	"encoding/json"
 	"errors"
+	"github.com/yunnuo/unicore/internal/config"
 	"github.com/yunnuo/unicore/internal/edition"
 	"github.com/yunnuo/unicore/internal/updates"
 	"os"
@@ -85,5 +86,54 @@ func TestPackagedSignedTargetMatchesRuntime(t *testing.T) {
 	target.SchemaFingerprint = strings.Repeat("0", 64)
 	if _, _, err = updates.Verify(raw, signature, trust, "1.0.0", "1.0.1", target, time.Now()); !errors.Is(err, updates.ErrRejected) {
 		t.Fatal("different database accepted", err)
+	}
+}
+
+func TestHelperResolvesTrustFileFromStartupConfig(t *testing.T) {
+	dir := t.TempDir()
+	trustPath := filepath.Join(dir, "trust.json")
+	if err := os.WriteFile(trustPath, []byte(`{"repository":"org/app","keys":{"custom":"YWJj"}}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	cfgPath := filepath.Join(dir, "config.yaml")
+	if err := os.WriteFile(cfgPath, []byte("version: 1\nupdates:\n  trust_file: "+trustPath+"\n  repository: org/app\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Setenv("APP_UPDATE_TRUST_FILE", "")
+	t.Setenv("APP_UPDATE_REPOSITORY", "")
+	t.Setenv("APP_CONFIG", "")
+
+	opts, err := config.LoadWeb([]string{"--config", cfgPath}, os.Getenv)
+	if err != nil {
+		t.Fatalf("LoadWeb failed: %v", err)
+	}
+	resolved := resolveOverrides(opts.Updates)
+	if resolved.TrustFile != trustPath {
+		t.Fatalf("regular updater resolved %q, want %q", resolved.TrustFile, trustPath)
+	}
+	// Apply / Guard helper subprocesses receive the operator's resolved trust file via env.
+	forwarded := helperEnv(resolved)
+	var forwardedTrust string
+	for _, entry := range forwarded {
+		if v, ok := strings.CutPrefix(entry, "APP_UPDATE_TRUST_FILE="); ok {
+			forwardedTrust = v
+		}
+	}
+	if forwardedTrust != trustPath {
+		t.Fatalf("helperEnv forwarded %q, want %q", forwardedTrust, trustPath)
+	}
+	// Direct helper invocations with APP_CONFIG resolve the same trust file.
+	t.Setenv("APP_CONFIG", cfgPath)
+	helperResolved, err := resolveHelperOverrides()
+	if err != nil {
+		t.Fatalf("resolveHelperOverrides failed: %v", err)
+	}
+	if helperResolved.TrustFile != trustPath || helperResolved.Repository != "org/app" {
+		t.Fatalf("helper resolved %+v, want trust_file=%q repository=org/app", helperResolved, trustPath)
+	}
+	_, helperTrust, err := configuration(helperResolved)
+	if err != nil || helperTrust.Keys["custom"] != "YWJj" {
+		t.Fatalf("helper configuration did not load custom trust key: %+v err=%v", helperTrust, err)
 	}
 }

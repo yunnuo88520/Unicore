@@ -1,7 +1,16 @@
 <!-- Author: yunnuo <ymz@ebox.vip> -->
 # 应用协作约定
 
-按任务阅读 [开发入口](docs/product/development.md)，只加载相关代码与 Skill，不遍历历史资料。
+按任务阅读 [开发入口](docs/product/development.md) 与 [框架内置能力与扩展点速查](docs/product/development.md#框架内置能力与扩展点速查)，只加载相关代码与 Skill，不遍历历史资料。
+
+## 先用框架能力，不重复造轮子
+
+接到业务需求先对照 [框架内置能力与扩展点速查](docs/product/development.md#框架内置能力与扩展点速查)，优先接入已有扩展点：
+
+- **模块装配**：后端放 `internal/modules/<slug>` 并声明 `module.Module`（`Permissions`、`Navigation`、`Roles`、`Settings`、`ConfigSection`、`Executors`、`NotificationTypes`、`NotificationEvents`、`Migrations`）；前端用 `registerUiModule`（`UiRoute.skeleton`/`width`、`iconComponents`、`inboxLinks`）。
+- **配置与存储**：启动参数走 `ConfigSection` 接入 `config.yaml`（自动发现且 v1 相对路径以文件目录为基准），运行期设置走 `Settings`，文件上传只存 `file_id` 并接 `ReferenceChecker`，枚举选项在 Platform 复用数据字典接口/组件。
+- **后台任务与通知**：定时任务注册到 `module.Module.Executors`（勿裸起 `time.Ticker`）；站内信/邮件/Webhook 走 `notify.Notifier`（含 `NotifyAdmin`），勿自建通知表。
+- **界面与工作台**：复用 `WorkspaceLayout`、`ListPageShell`、`FormPageShell`、`DataTable` 套件、`AppForm`、`DashboardWidgetRegistry` 和 `defineConsoles`；自定义图标通过 `iconComponents` / `registerNavigationIcons` 扩展，不改框架核心表。
 
 ## 遇到疑似框架缺陷时
 

@@ -5,6 +5,8 @@ import { test, expect, installStandalone } from './fixtures';
 
 const chinese = /[\u3400-\u9fff]/;
 async function untranslated(page: import('@playwright/test').Page) {
+  // Wait for the cold-load #boot splash fade-out to finish before scanning UI text.
+  await expect(page.locator('#boot')).toHaveCount(0);
   // User content, product names and release notes are authored data, not interface copy.
   return page.locator('body').evaluate(body => {
     const walk = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);

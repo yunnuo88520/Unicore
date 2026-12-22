@@ -30,6 +30,7 @@ import (
 type Options struct {
 	DataDir, InstallDir, Deployment, Version, RestartMode, Executable string
 	Args                                                              []string
+	HelperEnv                                                         []string
 	Target                                                            func() updates.Target
 	Trust                                                             updates.Trust
 	Provider                                                          updates.Provider
@@ -353,7 +354,7 @@ func (i *Installer) prepare(job contracts.UpdateJob, payload updates.Payload) er
 	}
 	command := exec.Command(helper, "--internal-apply-update", filepath.Join(directory, "plan.json"))
 	command.Dir = directory
-	command.Env = os.Environ()
+	command.Env = append(os.Environ(), i.HelperEnv...)
 	detach(command)
 	if e = command.Start(); e != nil {
 		return e

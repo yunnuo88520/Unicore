@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -151,6 +152,7 @@ type decodedFile struct {
 	values        map[string]string
 	modules       map[string][]byte
 	hasUploadKeys bool
+	isGrouped     bool
 }
 
 func webFileLookup(path string, lookup Lookup) (Lookup, map[string][]byte, bool, error) {
@@ -183,10 +185,37 @@ func readConfigFile(path string, desktopOnly bool) (decodedFile, error) {
 	if err != nil {
 		return decodedFile{}, fmt.Errorf("read startup configuration: %w", err)
 	}
+	var parsed decodedFile
 	if strings.EqualFold(filepath.Ext(path), ".json") {
-		return decodeJSON(data, desktopOnly)
+		parsed, err = decodeJSON(data, desktopOnly)
+	} else {
+		parsed, err = decodeYAML(data, desktopOnly)
 	}
-	return decodeYAML(data, desktopOnly)
+	if err != nil {
+		return decodedFile{}, err
+	}
+	if parsed.isGrouped {
+		resolveFilePaths(path, parsed.values)
+	}
+	return parsed, nil
+}
+
+// resolveFilePaths anchors relative filesystem paths inside a startup config
+// file to the directory containing that file (flags and APP_* env vars stay
+// relative to the process working directory).
+func resolveFilePaths(configPath string, values map[string]string) {
+	absConfig, err := filepath.Abs(configPath)
+	if err != nil {
+		return
+	}
+	baseDir := filepath.Dir(absConfig)
+	for _, key := range []string{"APP_DATA_DIR", "APP_UPDATE_TRUST_FILE", "APP_UPDATE_CA_FILE", "APP_UPDATE_INSTALL_DIR"} {
+		v := strings.TrimSpace(values[key])
+		if v == "" || filepath.IsAbs(v) || strings.HasPrefix(v, "~") {
+			continue
+		}
+		values[key] = filepath.Join(baseDir, v)
+	}
 }
 
 // Generate writes a new private startup file and refuses replacement, including symlinks.
@@ -240,8 +269,8 @@ func GenerateForProfile(path, profile string) error {
 		}
 	} else {
 		defaults.Profile = profile
-		defaults.Deployment = "tar"
 		if strings.EqualFold(filepath.Ext(path), ".json") {
+			defaults.Deployment = "tar"
 			file := FromWeb(defaults)
 			data, err = json.MarshalIndent(file, "", "  ")
 			if err != nil {
@@ -261,122 +290,119 @@ func GenerateForProfile(path, profile string) error {
 
 func renderDesktopCommentedYAML(defaults Web) []byte {
 	var buf bytes.Buffer
-	buf.WriteString("# Unicore 桌面端启动配置 / Desktop startup configuration (<data_dir>/config.yaml)\n")
-	buf.WriteString("# 优先级 / Priority: APP_* env > this file > defaults\n")
-	buf.WriteString("# 桌面端不支持 app / server / monitoring 段；日志默认同时落盘至 <data_dir>/logs。\n")
+	buf.WriteString("# Unicore desktop startup configuration (<data_dir>/config.yaml)\n")
+	buf.WriteString("# Priority: APP_* env > this file > defaults\n")
 	buf.WriteString("version: 1\n\n")
 
 	buf.WriteString("logging:\n")
 	fmt.Fprintf(&buf, "  level: %s # debug | info | warn | error\n", defaults.Log.Level)
-	fmt.Fprintf(&buf, "  format: %s # json | text\n", defaults.Log.Format)
-	fmt.Fprintf(&buf, "  max_age_days: %d # 轮转保留天数，0 表示永久 / rotated retention days (0 = forever)\n", defaults.Log.MaxAgeDays)
-	fmt.Fprintf(&buf, "  max_size_mb: %d # 单文件轮转阈值 (1-512 MiB)\n", defaults.Log.MaxSizeMB)
-	fmt.Fprintf(&buf, "  max_total_mb: %d # 轮转总量上限，0 不限 (MiB)\n\n", defaults.Log.MaxTotalMB)
+	fmt.Fprintf(&buf, "  format: %s # json | text\n\n", defaults.Log.Format)
 
 	buf.WriteString("standalone:\n")
 	buf.WriteString("  upload:\n")
-	fmt.Fprintf(&buf, "    max_size_mb: %d # 单文件上传上限 (1-65536 MiB)\n", defaults.Upload.MaxSizeMB)
-	fmt.Fprintf(&buf, "    part_size_mb: %d # 分片大小 (5-64 MiB)\n", defaults.Upload.PartSizeMB)
-	buf.WriteString("    allowed_extensions: \"\" # 逗号分隔扩展名，留空不限 / comma-separated, empty = unrestricted\n\n")
+	fmt.Fprintf(&buf, "    max_size_mb: %d\n", defaults.Upload.MaxSizeMB)
+	fmt.Fprintf(&buf, "    part_size_mb: %d\n", defaults.Upload.PartSizeMB)
+	buf.WriteString("    allowed_extensions: \"\"\n")
 
-	buf.WriteString("# updates: # 仅编译启用 updater 时生效 / effective only when built with updater\n")
-	buf.WriteString("#   repository: \"\" # owner/repo\n")
-	buf.WriteString("#   feed_url: \"\" # 自定义 HTTPS 更新源 / custom HTTPS feed\n")
-	buf.WriteString("#   trust_file: \"\" # 公钥信任文件 / trust JSON path\n")
-	buf.WriteString("#   ca_file: \"\" # 私有 CA 证书 / private CA bundle path\n\n")
-
-	sections := RegisteredSections()
-	if len(sections) == 0 {
-		buf.WriteString("# modules: # 派生项目/业务模块通过 module.Module.ConfigSection 或 config.RegisterSection 注册\n")
-		buf.WriteString("#   example_module: {}\n")
-	} else {
-		buf.WriteString("# modules: # 已注册的模块启动配置命名空间 / registered module config sections:\n")
-		for _, spec := range sections {
-			if spec.Description != "" {
-				fmt.Fprintf(&buf, "#   %s: {} # %s\n", spec.Namespace, spec.Description)
-			} else {
-				fmt.Fprintf(&buf, "#   %s: {}\n", spec.Namespace)
-			}
-		}
-	}
+	writeModuleSections(&buf, RegisteredSections())
 	return buf.Bytes()
 }
 
 func renderCommentedYAML(defaults Web, profile string) []byte {
 	var buf bytes.Buffer
-	buf.WriteString("# Unicore 启动配置 / Startup configuration (non-secret runtime options only)\n")
-	buf.WriteString("# 优先级 / Priority: flags > APP_* env > this file > defaults\n")
-	buf.WriteString("# 数据库连接、密钥与后台全局设置保存在数据目录/数据库中，勿写入本文件。\n")
+	buf.WriteString("# Unicore startup configuration (flags > APP_* env > this file > defaults)\n")
 	buf.WriteString("# Database credentials, secrets, and admin settings stay in data_dir / DB.\n")
 	buf.WriteString("version: 1\n\n")
 
 	buf.WriteString("app:\n")
 	if profile != "" {
-		fmt.Fprintf(&buf, "  profile: %s # 初始形态，安装后固化 / initial profile (web-platform | web-standalone)\n", profile)
-	} else {
-		buf.WriteString("  profile: \"\" # 留空使用发行包默认形态，安装后固化 / empty uses release default (web-platform | web-standalone)\n")
+		fmt.Fprintf(&buf, "  profile: %s\n", profile)
 	}
-	fmt.Fprintf(&buf, "  data_dir: %s # 私有数据目录（默认当前目录下的 data）/ private data directory\n", defaults.DataDir)
-	fmt.Fprintf(&buf, "  deployment: %s # 交付介质 / deployment kind: development | tar | docker\n\n", defaults.Deployment)
+	fmt.Fprintf(&buf, "  data_dir: %s # relative to this file\n\n", defaults.DataDir)
 
 	buf.WriteString("server:\n")
-	fmt.Fprintf(&buf, "  listen: %s # HTTP 监听地址 / HTTP listen address\n", defaults.Listen)
-	fmt.Fprintf(&buf, "  shutdown_timeout: %s # 优雅停机排空超时 / graceful drain deadline (100ms-2m)\n", defaults.ShutdownTimeout.String())
-	fmt.Fprintf(&buf, "  readiness_timeout: %s # 就绪探针超时 / readiness probe timeout (100ms-10s)\n", defaults.ReadinessTimeout.String())
-	fmt.Fprintf(&buf, "  api_docs: %t # 公开只读 OpenAPI 文档 / publish read-only /api-docs & /openapi.json\n\n", defaults.APIDocs)
+	fmt.Fprintf(&buf, "  listen: %s\n\n", defaults.Listen)
 
 	buf.WriteString("logging:\n")
 	fmt.Fprintf(&buf, "  level: %s # debug | info | warn | error\n", defaults.Log.Level)
 	fmt.Fprintf(&buf, "  format: %s # json | text\n", defaults.Log.Format)
-	fmt.Fprintf(&buf, "  file: %t # 同时落盘至 <data_dir>/logs / also write logs under <data_dir>/logs\n", defaults.Log.File)
-	if profile == "web-platform" {
-		fmt.Fprintf(&buf, "  max_age_days: %d # 平台版运行时由后台「系统设置 -> 日志」覆盖 / overridden by logging.retention_days in Platform\n", defaults.Log.MaxAgeDays)
-	} else {
-		fmt.Fprintf(&buf, "  max_age_days: %d # 轮转保留天数，0 表示永久 / rotated retention days (0 = forever)\n", defaults.Log.MaxAgeDays)
-	}
-	fmt.Fprintf(&buf, "  max_size_mb: %d # 单文件轮转阈值 (1-512 MiB) / single file rotation threshold\n", defaults.Log.MaxSizeMB)
-	fmt.Fprintf(&buf, "  max_total_mb: %d # 轮转总量上限，0 不限 / total rotated log cap in MiB (0 = unlimited)\n\n", defaults.Log.MaxTotalMB)
+	fmt.Fprintf(&buf, "  file: %t # also write rotated logs under <data_dir>/logs\n", defaults.Log.File)
 
-	buf.WriteString("monitoring:\n")
-	buf.WriteString("  listen: \"\" # 独立 /metrics 监听，仅允许字面回环 IP（如 127.0.0.1:9090）/ literal loopback only\n\n")
-
-	buf.WriteString("# updates: # 仅编译启用 updater 时生效 / effective only when built with updater\n")
-	buf.WriteString("#   repository: \"\" # owner/repo\n")
-	buf.WriteString("#   feed_url: \"\" # 自定义 HTTPS 更新源 / custom HTTPS feed\n")
-	buf.WriteString("#   trust_file: \"\" # 公钥信任文件 / trust JSON path\n")
-	buf.WriteString("#   ca_file: \"\" # 私有 CA 证书 / private CA bundle path\n")
-	buf.WriteString("#   install_dir: \"\" # tar 自动安装根目录 / tar auto-install root\n")
-	buf.WriteString("#   restart: \"\" # self | supervisor\n\n")
-
-	if profile == "web-platform" {
-		buf.WriteString("# standalone: # 仅单机形态（web-standalone / desktop）生效；平台版请在管理后台「存储设置」管理\n")
-		buf.WriteString("#   upload:\n")
-		fmt.Fprintf(&buf, "#     max_size_mb: %d\n", defaults.Upload.MaxSizeMB)
-		fmt.Fprintf(&buf, "#     part_size_mb: %d\n", defaults.Upload.PartSizeMB)
-		buf.WriteString("#     allowed_extensions: \"\"\n\n")
-	} else {
-		buf.WriteString("standalone: # 仅单机形态（web-standalone / desktop）生效 / effective only in Standalone\n")
+	if profile == "web-standalone" {
+		buf.WriteString("\nstandalone:\n")
 		buf.WriteString("  upload:\n")
-		fmt.Fprintf(&buf, "    max_size_mb: %d # 单文件上传上限 (1-65536 MiB)\n", defaults.Upload.MaxSizeMB)
-		fmt.Fprintf(&buf, "    part_size_mb: %d # 分片大小 (5-64 MiB)\n", defaults.Upload.PartSizeMB)
-		buf.WriteString("    allowed_extensions: \"\" # 逗号分隔扩展名，留空不限 / comma-separated, empty = unrestricted\n\n")
+		fmt.Fprintf(&buf, "    max_size_mb: %d\n", defaults.Upload.MaxSizeMB)
+		fmt.Fprintf(&buf, "    part_size_mb: %d\n", defaults.Upload.PartSizeMB)
+		buf.WriteString("    allowed_extensions: \"\"\n")
 	}
 
-	sections := RegisteredSections()
+	writeModuleSections(&buf, RegisteredSections())
+	return buf.Bytes()
+}
+
+func sanitizeComment(text string) string {
+	return strings.TrimSpace(strings.ReplaceAll(strings.ReplaceAll(text, "\r", " "), "\n", " "))
+}
+
+func writeModuleSections(buf *bytes.Buffer, sections []SectionSpec) {
 	if len(sections) == 0 {
-		buf.WriteString("# modules: # 派生项目/业务模块通过 config.RegisterSection 注册的启动配置段\n")
-		buf.WriteString("#   example_module: {}\n")
-	} else {
-		buf.WriteString("# modules: # 已注册的模块启动配置命名空间 / registered module config sections:\n")
+		return
+	}
+	hasExamples := false
+	for _, spec := range sections {
+		if len(spec.Example) > 0 {
+			hasExamples = true
+			break
+		}
+	}
+	if !hasExamples {
+		buf.WriteString("\n# modules:\n")
 		for _, spec := range sections {
-			if spec.Description != "" {
-				fmt.Fprintf(&buf, "#   %s: {} # %s\n", spec.Namespace, spec.Description)
+			if desc := sanitizeComment(spec.Description); desc != "" {
+				fmt.Fprintf(buf, "#   %s: {} # %s\n", spec.Namespace, desc)
 			} else {
-				fmt.Fprintf(&buf, "#   %s: {}\n", spec.Namespace)
+				fmt.Fprintf(buf, "#   %s: {}\n", spec.Namespace)
+			}
+		}
+		return
+	}
+	buf.WriteString("\nmodules:\n")
+	for _, spec := range sections {
+		desc := sanitizeComment(spec.Description)
+		if len(spec.Example) == 0 {
+			if desc != "" {
+				fmt.Fprintf(buf, "  # %s: {} # %s\n", spec.Namespace, desc)
+			} else {
+				fmt.Fprintf(buf, "  # %s: {}\n", spec.Namespace)
+			}
+			continue
+		}
+		if desc != "" {
+			fmt.Fprintf(buf, "  %s: # %s\n", spec.Namespace, desc)
+		} else {
+			fmt.Fprintf(buf, "  %s:\n", spec.Namespace)
+		}
+		keys := make([]string, 0, len(spec.Example))
+		for k := range spec.Example {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			entryBytes, err := yaml.Marshal(map[string]any{k: spec.Example[k]})
+			if err != nil {
+				continue
+			}
+			lines := strings.Split(strings.TrimRight(string(entryBytes), "\n"), "\n")
+			comment := sanitizeComment(spec.Comments[k])
+			for i, line := range lines {
+				if i == 0 && comment != "" {
+					fmt.Fprintf(buf, "    %s # %s\n", line, comment)
+				} else {
+					fmt.Fprintf(buf, "    %s\n", line)
+				}
 			}
 		}
 	}
-	return buf.Bytes()
 }
 
 func decodeJSON(data []byte, desktopOnly bool) (decodedFile, error) {
@@ -511,6 +537,7 @@ func decodeYAML(data []byte, desktopOnly bool) (decodedFile, error) {
 	if hasGrouped && hasFlat {
 		return decodedFile{}, errors.New("cannot mix grouped v1 sections with legacy flat startup fields")
 	}
+	result.isGrouped = hasGrouped
 	if desktopOnly {
 		if hasFlat {
 			return decodedFile{}, errors.New("desktop configuration must use grouped v1 format (logging, standalone, updates, modules)")

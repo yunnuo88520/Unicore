@@ -72,7 +72,7 @@ func management(args []string, output io.Writer) (bool, error) {
 		if err := config.GenerateForProfile(*path, *profile); err != nil {
 			return true, err
 		}
-		fmt.Fprintf(output, "配置已生成 / Configuration created: %s\n使用 / Run: %s --config <path>\n", *path, buildinfo.CLIRootCommand)
+		fmt.Fprintf(output, "配置已生成 / Configuration created: %s\n同目录 config.yaml 会自动加载；其他路径请用 / Auto-loaded from ./config.yaml, or run: %s --config %s\n", *path, buildinfo.CLIRootCommand, *path)
 		return true, nil
 	}
 	return false, nil

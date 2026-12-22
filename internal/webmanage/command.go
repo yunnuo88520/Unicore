@@ -159,7 +159,7 @@ func Run(ctx context.Context, args []string, console Console) error {
 		if e != nil {
 			return e
 		}
-		return c.emit(map[string]any{"status": "ok", "configuration": source, "effective": webFile(web)})
+		return c.emit(map[string]any{"status": "ok", "configuration": source, "source": web.ConfigSource, "effective": webFile(web)})
 	case "status", "doctor", "database check", "database configure", "admin list", "admin reset-password", "admin path", "admin set-path", "sessions revoke", "maintenance on", "maintenance off", "site set-url":
 		return instanceCommand(ctx, command, o, c)
 	default:
@@ -193,6 +193,9 @@ func resolve(o options, c Console) (config.Web, string, error) {
 	web, e := config.LoadWeb(args, c.Getenv)
 	if e != nil {
 		return web, source, e
+	}
+	if web.ConfigPath != "" {
+		source = web.ConfigPath
 	}
 	if !filepath.IsAbs(web.DataDir) && c.directory != "" {
 		web.DataDir = filepath.Join(c.directory, web.DataDir)

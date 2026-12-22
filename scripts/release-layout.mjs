@@ -46,18 +46,20 @@ Linux ${arch}, an available TCP port, system CA certificates and DNS for HTTPS/e
 
 ## 首次启动 / First run
 
-在解压目录中执行，建议将私有数据目录放在包目录之外，避免升级时覆盖：
-Run from the extracted directory; keep private data outside the release to avoid overwriting it during upgrades:
+在解压目录中执行，建议将配置文件与私有数据目录放在包目录之外，避免升级时覆盖：
+Run from the extracted directory; keep configuration and private data outside the release to avoid overwriting them during upgrades:
 
 \`\`\`sh
 ${command} help
 ${command} version
 ${command} config generate --output ../config.yaml
-APP_DATA_DIR="$HOME/.local/share/${identity.product.slug}" ${command} --listen 127.0.0.1:3000
+# 按需编辑 ../config.yaml 中的 app.data_dir 与 server.listen / Edit app.data_dir and server.listen in ../config.yaml
+${command} config check --config ../config.yaml
+${command} --config ../config.yaml
 \`\`\`
 
-配置文件可选；指定 --config ../config.yaml 才会加载（环境变量和启动参数优先）。
-Configuration is optional; load it explicitly with --config ../config.yaml (environment variables and flags take precedence).
+配置文件可选：当前目录或程序同目录存在 \`config.yaml\` 时启动会自动加载；放在其他路径时用 \`--config <path>\` 或 \`APP_CONFIG\` 显式指定。优先级：启动参数 > \`APP_*\` 环境变量 > 配置文件 > 默认值（同时传 \`APP_DATA_DIR\` 或 \`--listen\` 会覆盖文件中的对应项）。
+Configuration is optional: a \`config.yaml\` in the current directory or next to the executable is loaded automatically; use \`--config <path>\` or \`APP_CONFIG\` for other locations. Precedence: flags > \`APP_*\` env > config file > defaults (passing \`APP_DATA_DIR\` or \`--listen\` overrides the corresponding YAML fields).
 
 访问 http://127.0.0.1:3000/install，读取上述数据目录中的 bootstrap.token，按向导配置数据库${profile === 'web-platform' ? '与管理员' : ''}。远程试用可通过 SSH 隧道访问；公网部署必须配置 HTTPS。
 Open http://127.0.0.1:3000/install, read bootstrap.token from that private data directory and complete the database${profile === 'web-platform' ? ' and administrator' : ''} setup. Use an SSH tunnel for remote trials; public deployments require HTTPS.
@@ -67,13 +69,11 @@ Open http://127.0.0.1:3000/install, read bootstrap.token from that private data 
 默认数据目录为 ./data；安装受管服务后，管理命令自动复用服务配置，无需反复指定 --data-dir。数据目录可按需在 config.yaml 设置。
 The default data directory is ./data. Once a managed service is installed, management commands reuse its configuration. Set data_dir in config.yaml when needed.
 
-Linux/systemd 可使用同一个程序安装守护服务、启用自启并创建命令链接：
-On Linux/systemd, the same program installs a supervised service, enables autostart and creates a command link:
+Linux/systemd 可使用同一个程序安装守护服务、启用自启并创建命令链接（可直接复用上面校验好的 \`../config.yaml\`）：
+On Linux/systemd, the same program installs a supervised service, enables autostart and creates a command link (reusing the checked \`../config.yaml\` above):
 
 \`\`\`sh
-${command} config generate --output config.yaml
-# 检查配置并按需调整 data_dir / Review configuration and data_dir
-sudo ${command} service install --config config.yaml
+sudo ${command} service install --config ../config.yaml
 sudo ${identity.cli.command} manage
 sudo ${identity.cli.command} start
 sudo ${identity.cli.command} stop

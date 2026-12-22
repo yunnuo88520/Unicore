@@ -26,7 +26,7 @@ func TestStartupFile(t *testing.T) {
 		t.Fatal("existing configuration changed")
 	}
 	options, err := LoadWeb([]string{"--config", path}, func(string) string { return "" })
-	if err != nil || options.Deployment != "tar" || options.DataDir != "data" {
+	if err != nil || options.Deployment != "tar" || options.DataDir != filepath.Join(filepath.Dir(path), "data") {
 		t.Fatal(options, err)
 	}
 	if err = os.WriteFile(path, []byte(`{"listen":"127.0.0.1:9001","log_level":"warn"}`), 0600); err != nil {
@@ -104,7 +104,7 @@ func TestYAMLStartupConfiguration(t *testing.T) {
 		t.Fatal("overwrote YAML configuration")
 	}
 	options, err := LoadWeb([]string{"--config", path}, func(string) string { return "" })
-	if err != nil || options.Listen != "127.0.0.1:3000" || options.Deployment != "tar" {
+	if err != nil || options.Listen != "127.0.0.1:3000" || options.Deployment != "development" {
 		t.Fatal(options, err)
 	}
 	if err := os.WriteFile(path, []byte("# startup settings\nlisten: 127.0.0.1:9001\nlog_level: warn\napi_docs: true\nupload_max_size_mb: 2048\nupload_part_size_mb: 16\nupload_allowed_extensions: iso,tar.gz\n"), 0600); err != nil {
@@ -135,11 +135,11 @@ func TestGroupedStartupConfigurationAndProfiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.Contains(rawPlatform, []byte("version: 1")) || !bytes.Contains(rawPlatform, []byte("data_dir: data")) || !bytes.Contains(rawPlatform, []byte("profile: web-platform")) || !bytes.Contains(rawPlatform, []byte("# standalone:")) {
+	if !bytes.Contains(rawPlatform, []byte("version: 1")) || !bytes.Contains(rawPlatform, []byte("data_dir: data")) || !bytes.Contains(rawPlatform, []byte("profile: web-platform")) || bytes.Contains(rawPlatform, []byte("standalone:")) {
 		t.Fatalf("unexpected platform template:\n%s", string(rawPlatform))
 	}
 	loadedPlatform, err := LoadWeb([]string{"--config", platformPath}, func(string) string { return "" })
-	if err != nil || loadedPlatform.Profile != "web-platform" || loadedPlatform.DataDir != "data" || loadedPlatform.HasStandaloneUpload || loadedPlatform.ConfigPath != platformPath {
+	if err != nil || loadedPlatform.Profile != "web-platform" || loadedPlatform.DataDir != filepath.Join(dir, "data") || loadedPlatform.HasStandaloneUpload || loadedPlatform.ConfigPath != platformPath {
 		t.Fatalf("platform load failed: %+v %v", loadedPlatform, err)
 	}
 
@@ -148,7 +148,7 @@ func TestGroupedStartupConfigurationAndProfiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	loadedStandalone, err := LoadWeb([]string{"--config", standalonePath}, func(string) string { return "" })
-	if err != nil || loadedStandalone.Profile != "web-standalone" || loadedStandalone.DataDir != "data" || !loadedStandalone.HasStandaloneUpload {
+	if err != nil || loadedStandalone.Profile != "web-standalone" || loadedStandalone.DataDir != filepath.Join(dir, "data") || !loadedStandalone.HasStandaloneUpload {
 		t.Fatalf("standalone load failed: %+v %v", loadedStandalone, err)
 	}
 
@@ -193,7 +193,7 @@ standalone:
 	if err != nil {
 		t.Fatal(err)
 	}
-	if opts.Listen != "127.0.0.1:8099" || !opts.APIDocs || opts.DataDir != "./local-data" || opts.Log.Level != "warn" || !opts.Log.File || opts.Log.MaxAgeDays != 14 || opts.MonitorListen != "127.0.0.1:9099" || opts.Updates.Repository != "env/override" || opts.Updates.FeedURL != "https://updates.example.test/feed.json" || opts.Updates.Restart != "supervisor" || opts.Upload.MaxSizeMB != 512 || opts.Upload.PartSizeMB != 16 || opts.Upload.AllowedExtensions != "pdf,png" {
+	if opts.Listen != "127.0.0.1:8099" || !opts.APIDocs || opts.DataDir != filepath.Join(dir, "local-data") || opts.Log.Level != "warn" || !opts.Log.File || opts.Log.MaxAgeDays != 14 || opts.MonitorListen != "127.0.0.1:9099" || opts.Updates.Repository != "env/override" || opts.Updates.FeedURL != "https://updates.example.test/feed.json" || opts.Updates.Restart != "supervisor" || opts.Upload.MaxSizeMB != 512 || opts.Upload.PartSizeMB != 16 || opts.Upload.AllowedExtensions != "pdf,png" {
 		t.Fatalf("unexpected resolved grouped config: %+v", opts)
 	}
 
@@ -364,5 +364,144 @@ modules:
 		if _, err := LoadDesktop(dir, nil); err == nil {
 			t.Errorf("desktop accepted invalid config:\n%s", invalid)
 		}
+	}
+}
+
+func TestWebConfigAutoDiscoveryAndDefaultGenerate(t *testing.T) {
+	dir := t.TempDir()
+	if resolved, err := filepath.EvalSymlinks(dir); err == nil {
+		dir = resolved
+	}
+	cfgPath := filepath.Join(dir, DefaultFileName)
+	if err := Generate(cfgPath); err != nil {
+		t.Fatal(err)
+	}
+	// Default unprofiled generate must stay runnable on the default web-platform profile.
+	raw, err := os.ReadFile(cfgPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(raw, []byte("standalone:")) {
+		t.Fatalf("unprofiled template should omit standalone upload section:\n%s", string(raw))
+	}
+
+	prev, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chdir(dir); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chdir(prev) })
+
+	if err := os.WriteFile(cfgPath, []byte("version: 1\nserver:\n  listen: 127.0.0.1:4321\nupdates:\n  trust_file: ./trust.json\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	wantTrust := filepath.Join(dir, "trust.json")
+	autoLoaded, err := LoadWeb(nil, func(string) string { return "" })
+	if err != nil {
+		t.Fatalf("auto-discovery failed: %v", err)
+	}
+	if autoLoaded.ConfigSource != "auto" || autoLoaded.Listen != "127.0.0.1:4321" || autoLoaded.Updates.TrustFile != wantTrust || autoLoaded.HasStandaloneUpload {
+		t.Fatalf("unexpected auto-discovered config: %+v (want trust %q)", autoLoaded, wantTrust)
+	}
+	// CLI flags still override auto-discovered config values.
+	flagOverride, err := LoadWeb([]string{"--listen", "127.0.0.1:5432"}, func(string) string { return "" })
+	if err != nil || flagOverride.Listen != "127.0.0.1:5432" || flagOverride.ConfigSource != "auto" {
+		t.Fatalf("flag override over auto-discovered config failed: %+v %v", flagOverride, err)
+	}
+
+	// Relative paths inside an external --config file resolve against that file's directory, not CWD.
+	extDir := t.TempDir()
+	extCfg := filepath.Join(extDir, "config.yaml")
+	if err := os.WriteFile(extCfg, []byte("version: 1\napp:\n  data_dir: ./ext-data\nupdates:\n  trust_file: ./keys.json\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	extLoaded, err := LoadWeb([]string{"--config", extCfg}, func(string) string { return "" })
+	if err != nil || extLoaded.ConfigSource != "flag" || extLoaded.DataDir != filepath.Join(extDir, "ext-data") || extLoaded.Updates.TrustFile != filepath.Join(extDir, "keys.json") {
+		t.Fatalf("external config relative path resolution failed: %+v %v", extLoaded, err)
+	}
+
+	updatesOnly, err := LoadUpdatesFile(cfgPath, func(string) string { return "" })
+	if err != nil || updatesOnly.TrustFile != wantTrust {
+		t.Fatalf("LoadUpdatesFile failed: %+v %v", updatesOnly, err)
+	}
+	envOverride, err := LoadUpdatesFile(cfgPath, func(k string) string {
+		if k == "APP_UPDATE_TRUST_FILE" {
+			return "/etc/unicore/trust.json"
+		}
+		return ""
+	})
+	if err != nil || envOverride.TrustFile != "/etc/unicore/trust.json" {
+		t.Fatalf("LoadUpdatesFile env override failed: %+v %v", envOverride, err)
+	}
+}
+
+func TestRegisteredModuleExamplesInGeneratedYAML(t *testing.T) {
+	resetSectionsForTest()
+	t.Cleanup(resetSectionsForTest)
+
+	type sampleCfg struct {
+		Enabled bool   `yaml:"enabled"`
+		Timeout string `yaml:"timeout"`
+	}
+	validateSample := func(raw []byte) error {
+		var cfg sampleCfg
+		ok, err := DecodeModule(map[string][]byte{"sample": raw}, "sample", &cfg)
+		if err != nil || !ok {
+			return errors.New("invalid sample config")
+		}
+		if cfg.Timeout == "" {
+			return errors.New("timeout is required")
+		}
+		return nil
+	}
+
+	// Invalid example is rejected immediately at registration time.
+	if err := RegisterSection(SectionSpec{
+		Namespace: "sample",
+		Validate:  validateSample,
+		Example:   map[string]any{"enabled": true, "timeout": ""},
+	}); err == nil {
+		t.Fatal("expected RegisterSection to reject invalid Example")
+	}
+
+	// Valid example + placeholder-only module coexist cleanly.
+	if err := RegisterSection(SectionSpec{
+		Namespace:   "sample",
+		Description: "Sample module settings",
+		Validate:    validateSample,
+		Example:     map[string]any{"enabled": true, "timeout": "30s"},
+		Comments:    map[string]string{"timeout": "request deadline"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := RegisterSection(SectionSpec{
+		Namespace:   "bare",
+		Description: "Bare module",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	path := filepath.Join(t.TempDir(), DefaultFileName)
+	if err := GenerateForProfile(path, "web-platform"); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(raw)
+	if !bytes.Contains(raw, []byte("modules:\n")) || !bytes.Contains(raw, []byte("  # bare: {} # Bare module\n")) || !bytes.Contains(raw, []byte("  sample: # Sample module settings\n")) || !bytes.Contains(raw, []byte("    timeout: 30s # request deadline\n")) {
+		t.Fatalf("unexpected generated module YAML:\n%s", text)
+	}
+	loaded, err := LoadWeb([]string{"--config", path}, func(string) string { return "" })
+	if err != nil {
+		t.Fatalf("generated YAML with module example failed to load: %v\n%s", err, text)
+	}
+	var decoded sampleCfg
+	ok, err := DecodeModule(loaded.Modules, "sample", &decoded)
+	if err != nil || !ok || !decoded.Enabled || decoded.Timeout != "30s" {
+		t.Fatalf("DecodeModule round-trip failed: ok=%v decoded=%+v err=%v", ok, decoded, err)
 	}
 }

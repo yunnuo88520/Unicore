@@ -339,7 +339,7 @@ func recoverPlan(p Plan, i *Installer, job contracts.UpdateJob) error {
 
 // Guard is called before opening storage. It resumes an orphaned helper, blocks old binaries mid-switch,
 // and requests shutdown if a supervisor-owned unconfirmed process must relinquish its instance lock.
-func Guard(dataDir, version string) error {
+func Guard(dataDir, version string, helperEnv ...string) error {
 	var err error
 	dataDir, err = canonicalDirectory(dataDir)
 	if err != nil {
@@ -373,7 +373,7 @@ func Guard(dataDir, version string) error {
 			helper += ".exe"
 		}
 		command := exec.Command(helper, "--internal-recover-update", filepath.Join(state, "jobs", job.ID, "plan.json"))
-		command.Env = os.Environ()
+		command.Env = append(os.Environ(), helperEnv...)
 		detach(command)
 		if e = command.Start(); e == nil {
 			_ = command.Process.Release()

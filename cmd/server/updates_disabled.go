@@ -11,7 +11,7 @@ import (
 )
 
 func updateHelper(args []string) (bool, error) { return false, nil }
-func updateGuard(directory string) error       { return nil }
+func updateGuard(directory string, overrides config.Updates) error { return nil }
 func updateHealthy(directory, profile string)  {}
 func updateService(ctx context.Context, directory, deployment string, overrides config.Updates, profile func() string, stop func()) (updateport.API, error) {
 	return nil, nil

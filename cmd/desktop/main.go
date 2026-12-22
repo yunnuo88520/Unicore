@@ -152,7 +152,7 @@ func runDesktop() (result error) {
 		OnStartup: func(ctx context.Context) {
 			appCtx = ctx
 			if !generatingBindings {
-				if err := updateGuard(); err != nil {
+				if err := updateGuard(desktopCfg.Updates); err != nil {
 					startupErr = err
 					wailsruntime.Quit(ctx)
 					return

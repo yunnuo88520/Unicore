@@ -180,6 +180,7 @@ type Web struct {
 	APIDocs                                             bool
 	Modules                                             map[string][]byte
 	ConfigPath                                          string
+	ConfigSource                                        string
 	HasStandaloneUpload                                 bool
 }
 
@@ -266,12 +267,52 @@ func LoadDesktop(dataDir string, lookup Lookup) (Desktop, error) {
 	}, nil
 }
 
+// LoadUpdatesFile reads only the updates section from a startup YAML/JSON file,
+// giving APP_UPDATE_* environment variables higher priority than file values.
+func LoadUpdatesFile(path string, lookup Lookup) (Updates, error) {
+	if lookup == nil {
+		lookup = func(string) string { return "" }
+	}
+	if strings.TrimSpace(path) == "" {
+		return UpdatesConfig(lookup)
+	}
+	effective, _, _, err := webFileLookup(path, lookup)
+	if err != nil {
+		return Updates{}, err
+	}
+	return UpdatesConfig(effective)
+}
+
+func discoverWebConfig() string {
+	candidates := []string{}
+	if cwd, err := os.Getwd(); err == nil && cwd != "" {
+		candidates = append(candidates, filepath.Join(cwd, DefaultFileName))
+	}
+	if exe, err := os.Executable(); err == nil && exe != "" {
+		exeDir := filepath.Dir(exe)
+		if resolved, err := filepath.EvalSymlinks(exe); err == nil {
+			exeDir = filepath.Dir(resolved)
+		}
+		candidate := filepath.Join(exeDir, DefaultFileName)
+		if len(candidates) == 0 || filepath.Clean(candidate) != filepath.Clean(candidates[0]) {
+			candidates = append(candidates, candidate)
+		}
+	}
+	for _, candidate := range candidates {
+		info, err := os.Stat(candidate)
+		if err == nil && !info.IsDir() {
+			return candidate
+		}
+	}
+	return ""
+}
+
 type webFlags struct {
 	Web
 	configPath, shutdown, ready, docs                string
 	logFile, logAge, logSize, logTotal               string
 	uploadMaxSize, uploadPartSize, uploadAllowedExts string
-	hasUploadFlag                                    bool
+	hasConfigFlag, hasUploadFlag                     bool
 }
 
 func LoadWeb(args []string, lookup Lookup) (Web, error) {
@@ -282,11 +323,24 @@ func LoadWeb(args []string, lookup Lookup) (Web, error) {
 	if err != nil {
 		return Web{}, err
 	}
+	configSource := "default"
+	switch {
+	case parsed.hasConfigFlag:
+		configSource = "flag"
+	case parsed.configPath != "":
+		configSource = "env"
+	default:
+		if discovered := discoverWebConfig(); discovered != "" {
+			parsed.configPath = discovered
+			configSource = "auto"
+		}
+	}
+	resolvedConfigPath := parsed.configPath
 	var modules map[string][]byte
 	var fileHasUpload bool
 	effectiveLookup := lookup
-	if parsed.configPath != "" {
-		effectiveLookup, modules, fileHasUpload, err = webFileLookup(parsed.configPath, lookup)
+	if resolvedConfigPath != "" {
+		effectiveLookup, modules, fileHasUpload, err = webFileLookup(resolvedConfigPath, lookup)
 		if err != nil {
 			return Web{}, err
 		}
@@ -299,7 +353,8 @@ func LoadWeb(args []string, lookup Lookup) (Web, error) {
 	if err != nil {
 		return Web{}, err
 	}
-	options.ConfigPath = parsed.configPath
+	options.ConfigPath = resolvedConfigPath
+	options.ConfigSource = configSource
 	options.Modules = modules
 	options.HasStandaloneUpload = parsed.hasUploadFlag ||
 		fileHasUpload ||
@@ -340,8 +395,11 @@ func parseWeb(args []string, lookup Lookup) (webFlags, error) {
 	}
 	var emptyConfig bool
 	flags.Visit(func(option *flag.Flag) {
-		if option.Name == "config" && parsed.configPath == "" {
-			emptyConfig = true
+		if option.Name == "config" {
+			parsed.hasConfigFlag = true
+			if parsed.configPath == "" {
+				emptyConfig = true
+			}
 		}
 		if option.Name == "upload-max-size-mb" || option.Name == "upload-part-size-mb" || option.Name == "upload-allowed-extensions" {
 			parsed.hasUploadFlag = true

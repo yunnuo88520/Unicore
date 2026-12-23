@@ -5,6 +5,16 @@ All notable changes to Unicore are documented here. 本文件只记录面向使�
 
 ## Unreleased
 
+### 中文
+
+- 生产构建不再因 Zod 4.6.7 文档注释触发 Rollup `INVALID_ANNOTATION` 警告：共享构建 transform 仅改写两处把纯函数注解写进说明文字的注释，保留真实注解与既有告警阈值；依赖发布修正版本后移除该兼容层。
+- API 文档页改为按需加载本地静态资产形式的 Swagger UI 分发文件，不再把预构建 UMD 重新打包成 1.65 MB chunk；并发打开共享一次加载，加载失败时提示可重试，全程不访问第三方 CDN。
+
+### English
+
+- Production builds no longer emit Rollup `INVALID_ANNOTATION` warnings from Zod 4.6.7 documentation comments: the shared build transform rewords only the two comments that mention the pure annotation in prose, keeping genuine annotations and the regular warning threshold; the compatibility layer is removed once a corrected dependency release lands.
+- The API reference now loads the Swagger UI distribution as a local static asset on demand instead of re-bundling the prebuilt UMD into a 1.65 MB chunk; concurrent openings share one load, failures surface a retryable notice, and no third-party CDN is contacted.
+
 ## 0.2.5 — 2026-12-21
 
 ### 中文

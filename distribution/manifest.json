@@ -1437,6 +1437,8 @@
     "packages/web-ui/src/site-footer.tsx",
     "packages/web-ui/src/site-footer.test.tsx",
     "packages/web-ui/src/swagger-ui-dist.d.ts",
+    "packages/web-ui/src/swagger-ui-loader.test.ts",
+    "packages/web-ui/src/swagger-ui-loader.ts",
     "packages/web-ui/src/test-authorization.ts",
     "packages/web-ui/src/user-avatar.test.tsx",
     "packages/web-ui/src/user-avatar.tsx",

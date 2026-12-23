@@ -2286,6 +2286,7 @@
   "开始导入": "Start import",
   "当前运行形态不提供 API 文档": "API documentation is unavailable in this profile",
   "API 文档不可用，请确认实例已启用 API 文档。": "API documentation is unavailable. Check that it is enabled for this instance.",
+  "API 文档加载失败，请重试。": "The API documentation failed to load. Please retry.",
   "导出文件": "Export files",
   "正在读取活动统计…": "Loading activity statistics…",
   "暂无活动统计": "No activity statistics available",

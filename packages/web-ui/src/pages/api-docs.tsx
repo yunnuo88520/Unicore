@@ -5,22 +5,23 @@ import { useQuery } from '@tanstack/react-query';
 import { useI18n } from '../i18n';
 import { Button, Card, CardContent, PageHeader, Skeleton } from '@unicore/ui';
 import type { PageProps } from '../router';
+import { loadSwaggerUI } from '../swagger-ui-loader';
 import 'swagger-ui-dist/swagger-ui.css';
-
-let swaggerBundle: Promise<typeof import('swagger-ui-dist/swagger-ui-bundle.js')> | undefined;
-const getSwaggerBundle = () => (swaggerBundle ??= import('swagger-ui-dist/swagger-ui-bundle.js'));
 
 function SwaggerReference({ spec }: { spec: Record<string, unknown> }) {
   const { t } = useI18n();
   const hostRef = useRef<HTMLDivElement>(null);
+  const [attempt, setAttempt] = useState(0);
   const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
     let disposed = false;
     setReady(false);
+    setFailed(false);
     // Swagger UI is a plain DOM app without a documented destroy; clearing the host node is the cleanup.
-    void getSwaggerBundle().then(({ default: SwaggerUIBundle }) => {
+    loadSwaggerUI().then(SwaggerUIBundle => {
       if (disposed || !hostRef.current) return;
       hostRef.current.replaceChildren();
       SwaggerUIBundle({
@@ -35,12 +36,13 @@ function SwaggerReference({ spec }: { spec: Record<string, unknown> }) {
         deepLinking: true,
       });
       setReady(true);
-    });
+    }).catch(() => { if (!disposed) setFailed(true); });
     return () => { disposed = true; host.replaceChildren(); };
-  }, [spec]);
+  }, [spec, attempt]);
   return <div className="relative">
     <div ref={hostRef} />
-    {!ready ? <p role="status" className="py-10 text-center text-sm text-muted">{t('正在加载 API 文档…')}</p> : null}
+    {failed ? <div role="alert" className="flex flex-col items-start gap-3 p-4"><p className="text-sm text-danger">{t('API 文档加载失败，请重试。')}</p><Button variant="secondary" onClick={() => setAttempt(value => value + 1)}>{t('重试')}</Button></div>
+      : !ready ? <p role="status" className="py-10 text-center text-sm text-muted">{t('正在加载 API 文档…')}</p> : null}
   </div>;
 }
 

@@ -3,6 +3,7 @@ import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { featureBuild } from '../../scripts/build-features.mjs';
+import { zodAnnotationCompat } from '../../scripts/vite-zod-annotations.mjs';
 
 const features = featureBuild();
 const apiURL = process.env.UNICORE_API_URL ?? 'http://127.0.0.1:3000';
@@ -41,7 +42,7 @@ function manualChunks(id: string): string | undefined {
   return undefined;
 }
 export default defineConfig({
-  plugins: [react(), tailwindcss(), features.plugin, administratorEntry()], define: features.define,
+  plugins: [react(), tailwindcss(), zodAnnotationCompat(), features.plugin, administratorEntry()], define: features.define,
   // Scan both HTML entries and lazy shared pages before serving the first module.
   // This prevents post-login routes from changing Vite's optimizer hash mid-session.
   optimizeDeps: { entries: ['index.html', 'admin.html', '../../packages/web-ui/src/**/*.tsx'] },

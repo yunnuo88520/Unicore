@@ -5,6 +5,14 @@ All notable changes to Unicore are documented here. 本文件只记录面向使�
 
 ## Unreleased
 
+### 中文
+
+- 生产构建不再因 Zod 4.6.7 文档注释触发 Rollup `INVALID_ANNOTATION` 警告：共享构建 transform 仅改写两处把纯函数注解写进说明文字的注释，保留真实注解与既有告警阈值；依赖发布修正版本后移除该兼容层。
+
+### English
+
+- Production builds no longer emit Rollup `INVALID_ANNOTATION` warnings from Zod 4.6.7 documentation comments: the shared build transform rewords only the two comments that mention the pure annotation in prose, keeping genuine annotations and the regular warning threshold; the compatibility layer is removed once a corrected dependency release lands.
+
 ## 0.2.5 — 2026-12-21
 
 ### 中文

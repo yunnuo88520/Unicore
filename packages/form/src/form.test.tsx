@@ -1,6 +1,6 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Contract validation stops transport calls, announces fields and focuses the first invalid control.
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import userEvent from '@testing-library/user-event';
@@ -150,4 +150,61 @@ it('validates on blur and keeps field help associated before and after correctio
   await user.tab();
   expect(screen.queryByRole('alert')).toBeNull();
   expect(input).toHaveAccessibleDescription('请填写完整邮箱');
+});
+
+it('holds the first error row until the active press ends so the click cannot be swallowed', async () => {
+  render(<Harness onSubmit={vi.fn()} />);
+  const user = userEvent.setup();
+  const input = screen.getByLabelText('测试邮箱');
+  // A button press is already down when the field blurs: between pointerdown and
+  // pointerup, exactly like the real click that first reveals a field error.
+  fireEvent.pointerDown(document.body);
+  await user.tab();
+  await user.tab();
+  await waitFor(() => expect(input).toHaveAttribute('aria-invalid', 'true'));
+  // The validation error arrived mid-press: the row must not occupy layout yet.
+  expect(screen.queryByText('至少 3 个字符')).toBeNull();
+  fireEvent.pointerUp(document.body);
+  await waitFor(() => expect(screen.getByText('至少 3 个字符')).toBeTruthy());
+});
+
+it('keeps holding the row while another press of the same gesture stays active', async () => {
+  render(<Harness onSubmit={vi.fn()} />);
+  const user = userEvent.setup();
+  const input = screen.getByLabelText('测试邮箱');
+  fireEvent.pointerDown(document.body);
+  fireEvent.pointerDown(document.body);
+  await user.tab();
+  await user.tab();
+  await waitFor(() => expect(input).toHaveAttribute('aria-invalid', 'true'));
+  fireEvent.pointerUp(document.body);
+  expect(screen.queryByText('至少 3 个字符')).toBeNull();
+  fireEvent.pointerUp(document.body);
+  await waitFor(() => expect(screen.getByText('至少 3 个字符')).toBeTruthy());
+});
+
+it('reveals the first error row immediately when the blur comes from the keyboard', async () => {
+  render(<Harness onSubmit={vi.fn()} />);
+  const user = userEvent.setup();
+  const input = screen.getByLabelText('测试邮箱');
+  input.focus();
+  await user.tab();
+  await user.tab();
+  await waitFor(() => expect(screen.getByText('至少 3 个字符')).toBeTruthy());
+});
+
+it('delivers the press that triggers the first blur error and reveals the row afterwards', async () => {
+  const submit = vi.fn();
+  render(<Harness onSubmit={submit} />);
+  const user = userEvent.setup({ delay: 20 });
+  const input = screen.getByLabelText('测试邮箱');
+  input.focus();
+  // The press itself blurs the field, the async validation resolves mid-press,
+  // and the row must wait: whatever the click hits, the layout was stable.
+  let rowsAtClick: number | null = null;
+  screen.getByRole('button', { name: '保存' }).addEventListener('click', () => { rowsAtClick = document.querySelectorAll('[data-app-field] p').length; }, true);
+  await user.click(screen.getByRole('button', { name: '保存' }));
+  expect(rowsAtClick).toBe(0);
+  expect(submit).not.toHaveBeenCalled();
+  await waitFor(() => expect(screen.getByText('至少 3 个字符')).toBeTruthy());
 });

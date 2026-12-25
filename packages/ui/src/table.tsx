@@ -1,10 +1,24 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Styled table surface for TanStack Table renders; keeps reading order and selection states accessible.
-import { forwardRef, type HTMLAttributes, type TdHTMLAttributes, type ThHTMLAttributes } from 'react';
+import { forwardRef, useEffect, useRef, type HTMLAttributes, type TdHTMLAttributes, type ThHTMLAttributes } from 'react';
 import { cn } from './cn';
 
 export const Table = forwardRef<HTMLTableElement, HTMLAttributes<HTMLTableElement>>(function Table({ className, ...props }, ref) {
-  return <div className="w-full min-w-0 overflow-x-auto overscroll-x-contain">
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  // Wide tables scroll inside this wrapper; sticky-column affordances key off whether the
+  // content actually overflows. The state lands as a DOM attribute so consumers never re-render.
+  useEffect(() => {
+    const wrapper = wrapperRef.current;
+    const table = wrapper?.firstElementChild;
+    if (!wrapper || !(table instanceof HTMLElement)) return;
+    const measure = () => wrapper.toggleAttribute('data-x-scrollable', table.scrollWidth > wrapper.clientWidth + 1);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(wrapper);
+    observer.observe(table);
+    return () => observer.disconnect();
+  }, []);
+  return <div ref={wrapperRef} className="w-full min-w-0 overflow-x-auto overscroll-x-contain">
     <table ref={ref} className={cn('w-full caption-bottom border-collapse type-body text-ink', className)} {...props} />
   </div>;
 });

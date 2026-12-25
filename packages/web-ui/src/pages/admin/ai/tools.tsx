@@ -114,6 +114,8 @@ export function AdminAiToolsPage({ client }: PageProps) {
       </DataTableToolbar>
       <DataTable table={table} pending={list.isPending} busy={list.isFetching || policy.isPending}
         error={list.isError ? { message: list.error.message } : null} onRetry={() => void list.refetch()}
+        className="table-fixed sm:min-w-[860px]"
+        columnClassNames={{ expanded: 'w-10', module: 'w-32', version: 'w-24', effect: 'w-24', state: 'w-28', actions: 'w-44' }}
         empty={{ icon: Wrench, title: t('暂无能力'), hint: t('已装配模块通过代码注册能力后，会出现在这里等待审查。') }}
         afterRow={row => {
           const tool = row.original;
@@ -128,8 +130,7 @@ export function AdminAiToolsPage({ client }: PageProps) {
               </div>
             </TableCell>
           </TableRow>;
-        }}
-        className="min-w-[880px]" />
+        }} />
       <DataTablePagination page={page} pageSize={PAGE_SIZE} total={total}
         onPageChange={next => setPage(next)} disabled={list.isFetching} />
     </div>

@@ -103,6 +103,23 @@ it('drops hidden columns when the instance carries the visibility feature', () =
   expect(screen.getAllByRole('row')).toHaveLength(3); // header + two body rows
 });
 
+it('marks the standard wrapper and action column for the pinned-actions surface (ADR-0065)', () => {
+  const actionsColumns = coreHelper.columns([
+    ...coreColumns,
+    coreHelper.display({ id: 'actions', header: () => '操作', cell: info => <button type="button">{`编辑 ${info.row.original.name}`}</button> }),
+  ]);
+  function ActionsTable() {
+    const table = useTable({ features: coreFeatures, columns: actionsColumns, data: ROWS });
+    return <DataTable table={table} />;
+  }
+  const view = render(<ActionsTable />);
+  expect(view.container.querySelector('.ui-data-table')).toBeInTheDocument();
+  expect(screen.getByRole('columnheader', { name: '操作' })).toHaveAttribute('data-column', 'actions');
+  expect(screen.getByRole('button', { name: '编辑 alpha' }).closest('td')).toHaveAttribute('data-column', 'actions');
+  // jsdom lays nothing out, so the overflow flag that gates the pinned divider stays unset.
+  expect(view.container.querySelector('[data-x-scrollable]')).not.toBeInTheDocument();
+});
+
 it('shows the actual result count, numbered pages and working server pagination', async () => {
   const onPageChange = vi.fn();
   const onPageSizeChange = vi.fn();

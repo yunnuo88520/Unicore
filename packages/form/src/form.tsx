@@ -3,6 +3,7 @@
 import { t, useLocale } from '@unicore/ui/i18n';
 import { cloneElement, createContext, isValidElement, useContext, useEffect, useId, useMemo, useRef, useState, type ReactElement, type ReactNode, type InputHTMLAttributes } from 'react';
 import { useForm, FormProvider, useFormContext, Controller, type DefaultValues, type FieldValues, type RegisterOptions, type Resolver, type UseFormReturn, type Path } from 'react-hook-form';
+import { flushSync } from 'react-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { AppError, constraints, constraintsToZod, type SchemaName } from '@unicore/sdk';
 import { cn } from '@unicore/ui/cn';
@@ -39,7 +40,15 @@ function trackPointerPresses() {
   pressTracking = true;
   const release = () => {
     pressDepth = Math.max(0, pressDepth - 1);
-    if (pressDepth === 0) for (const waiter of [...pressWaiters]) { pressWaiters.delete(waiter); waiter(); }
+    if (pressDepth === 0 && pressWaiters.size) {
+      const waiters = [...pressWaiters];
+      pressWaiters.clear();
+      // The click target is fixed by the pointerdown/up targets, both captured
+      // before this flush, so revealing the row synchronously during pointerup
+      // cannot steal the press. A scheduler-timed render can land arbitrarily
+      // late on a loaded runner — commit the reveal in the same tick instead.
+      flushSync(() => { for (const waiter of waiters) waiter(); });
+    }
   };
   document.addEventListener('pointerdown', () => { pressDepth++; }, true);
   document.addEventListener('pointerup', release, true);
@@ -50,15 +59,23 @@ function trackPointerPresses() {
 function useErrorRow(message: string | undefined): { shown: boolean; text: string } {
   const lastError = useRef('');
   if (message) lastError.current = message;
-  const [shown, setShown] = useState(false);
+  // Render-time decision, not an effect: with no press active the row joins the
+  // same commit as the error itself (one render hop, exactly like a plain
+  // conditional row), so tests and screen readers never race a second render.
+  // With a press active the row is held back and released at press end.
+  const wantsRow = lastError.current !== '';
+  const [held, setHeld] = useState(false);
+  if (wantsRow && !held && pressDepth > 0) setHeld(true);
+  const shown = wantsRow && !held;
   useEffect(() => {
     trackPointerPresses();
-    if (!lastError.current || shown) return;
-    if (pressDepth === 0) { setShown(true); return; }
-    const flush = () => setShown(true);
+    if (!held) return;
+    const flush = () => flushSync(() => setHeld(false));
     pressWaiters.add(flush);
-    return () => { pressWaiters.delete(flush); };
-  }, [shown, message]);
+    // A press that never releases (dragged off-window) must not hide the error forever.
+    const fallback = setTimeout(flush, 3000);
+    return () => { pressWaiters.delete(flush); clearTimeout(fallback); };
+  }, [held]);
   return { shown, text: lastError.current };
 }
 

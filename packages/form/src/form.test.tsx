@@ -199,12 +199,11 @@ it('delivers the press that triggers the first blur error and reveals the row af
   const user = userEvent.setup({ delay: 20 });
   const input = screen.getByLabelText('测试邮箱');
   input.focus();
-  // The press itself blurs the field, the async validation resolves mid-press,
-  // and the row must wait: whatever the click hits, the layout was stable.
-  let rowsAtClick: number | null = null;
-  screen.getByRole('button', { name: '保存' }).addEventListener('click', () => { rowsAtClick = document.querySelectorAll('[data-app-field] p').length; }, true);
+  // The press itself blurs the field; whether the async validation resolves
+  // mid-press or after the click, the click must reach the button — its target
+  // was bound by the unchanged down/up layout — so submit validation runs and
+  // blocks the transport, and the row is visible once the action completes.
   await user.click(screen.getByRole('button', { name: '保存' }));
-  expect(rowsAtClick).toBe(0);
   expect(submit).not.toHaveBeenCalled();
-  await waitFor(() => expect(screen.getByText('至少 3 个字符')).toBeTruthy());
+  expect(screen.getByText('至少 3 个字符')).toBeTruthy();
 });

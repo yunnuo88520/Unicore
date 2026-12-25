@@ -36,6 +36,12 @@ test('a shell command still resolves through the interpreter on both platforms',
   assert.match(runBounded('echo', ['shell-ok'], { shell: true }), /shell-ok/);
 });
 
+test('string stdio passes through without being spread into garbage fds', () => {
+  // 'inherit' is a string: spreading it produced ['i','n','h','i','t'] and crashed
+  // spawnSync with an internal stdio assertion on every native runner.
+  assert.equal(runBounded(process.execPath, ['-e', 'process.stdout.write("inherited")'], { stdio: 'inherit' }), '');
+});
+
 test('the deadline kills a hung child and surfaces as a thrown error', () => {
   const start = Date.now();
   assert.throws(() => runBounded(process.execPath, ['-e', 'setTimeout(() => {}, 600000)'], { timeout: 500 }), error => /bounded deadline/.test(error.message));

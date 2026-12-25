@@ -29,29 +29,32 @@ export function runBounded(command, args, {
   const directory = mkdtempSync(join(tmpdir(), 'unicore-bounded-run-'));
   const owned = [];
   try {
-    const redirected = [...stdio];
-    for (const index of [0, 1, 2]) {
-      if (index === 0 && input !== undefined && ['pipe', 'ignore'].includes(redirected[0])) {
-        // execFileSync semantics: input reaches the child through stdin.
-        writeFileSync(join(directory, 'stdio-0'), input);
-        const fd = openSync(join(directory, 'stdio-0'), 'r');
-        owned.push(fd);
-        redirected[0] = fd;
-        continue;
-      }
-      if (index > 0 && redirected[index] === 'pipe') {
-        const fd = openSync(join(directory, `stdio-${index}`), 'a+');
-        owned.push(fd);
-        redirected[index] = fd;
+    // String stdio ('inherit'/'ignore') passes through untouched; only array entries
+    // get their 'pipe' slots redirected to files so no grandchild can hold a pipe.
+    const redirected = Array.isArray(stdio) ? [...stdio] : stdio;
+    const paths = {};
+    if (Array.isArray(redirected)) {
+      for (const index of [0, 1, 2]) {
+        if (index === 0 && input !== undefined && ['pipe', 'ignore'].includes(redirected[0])) {
+          // execFileSync semantics: input reaches the child through stdin.
+          writeFileSync(join(directory, 'stdio-0'), input);
+          const fd = openSync(join(directory, 'stdio-0'), 'r');
+          owned.push(fd);
+          redirected[0] = fd;
+          continue;
+        }
+        if (index > 0 && redirected[index] === 'pipe') {
+          paths[index] = join(directory, `stdio-${index}`);
+          const fd = openSync(paths[index], 'a+');
+          owned.push(fd);
+          redirected[index] = fd;
+        }
       }
     }
     const result = spawnSync(command, args, { cwd, env, stdio: redirected, shell, timeout });
     const captured = {};
     for (const index of [1, 2]) {
-      if (typeof redirected[index] === 'number') {
-        const path = join(directory, `stdio-${index}`);
-        captured[index === 1 ? 'stdout' : 'stderr'] = encoding ? readFileSync(path, encoding) : readFileSync(path);
-      }
+      if (paths[index]) captured[index === 1 ? 'stdout' : 'stderr'] = encoding ? readFileSync(paths[index], encoding) : readFileSync(paths[index]);
     }
     // Node surfaces the deadline either as an ETIMEDOUT error or as a signal kill
     // depending on version; both mean the bounded deadline fired for a hung child.

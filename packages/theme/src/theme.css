@@ -422,7 +422,7 @@
   .ui-data-table tbody tr[data-state='selected'] > [data-column='actions'] { background: var(--primary-soft); }
   .ui-data-table [data-x-scrollable] [data-column='actions'] {
     border-inline-start: 1px solid var(--border);
-    box-shadow: -12px 0 12px -10px rgb(0 0 0 / 22%);
+    box-shadow: -12px 0 12px -10px var(--shadow-modal);
   }
 
   /* Universal four-orb bouncing loader driven by the active theme accent. */

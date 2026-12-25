@@ -1,8 +1,8 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Export an explicit application template; reject accidental dirty-source copies and retain input provenance.
-import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { copyDistribution, distributionPlan, regularFile, validateDocuments } from './distribution.mjs';
+import { COMMAND_TIMEOUT, runBounded } from './bounded-run.mjs';
 import { exportTemplateTree } from './framework-template.mjs';
 import { applyCleanTemplate, writeTemplateFlavor } from './template-clean.mjs';
 import { applyIdentity, applyRepositoryLinks, validateIdentity, replaceModuleReferences } from './product-identity.mjs';
@@ -12,9 +12,8 @@ import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-// Every child command gets a total deadline: git and helper calls would otherwise
-// hang for hours on a stalled TLS connection inside a degraded runner network window.
-const COMMAND_TIMEOUT=30*60*1000;
+// Child commands run through bounded-run: the deadline always surfaces even when a
+// grandchild outlives a timed-out parent holding the captured output.
 const frameworkRoot = fileURLToPath(new URL('../', import.meta.url));
 
 // The generator owns README rewrites, file mapping and generated context, so a raw
@@ -37,14 +36,14 @@ function templateDrift(git, source, templateRevision, dirty) {
     const readmes = {};
     for (const [key, path] of [['md', 'README.md'], ['en', 'README.en.md']]) {
       // Byte-exact seed: trimming would drop the trailing newline and fake a diff.
-      try { readmes[key] = execFileSync('git', ['-C', source, 'show', `${templateRevision}:${path}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: COMMAND_TIMEOUT }); } catch { /* Old trees without the pair keep the generator default. */ }
+      try { readmes[key] = runBounded('git', ['-C', source, 'show', `${templateRevision}:${path}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: COMMAND_TIMEOUT }); } catch { /* Old trees without the pair keep the generator default. */ }
     }
     let tree;
     const generator = join(exportRoot, 'scripts', 'framework-template.mjs');
     if (existsSync(generator) && readFileSync(generator, 'utf8').includes('--export-tree')) {
       // The generator defaults to the calling directory's checkout: without cwd the
       // export would read the invoker's VERSION and catalog instead of the source's.
-      tree = JSON.parse(execFileSync(process.execPath, [generator, '--export-tree'], { cwd: exportRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: COMMAND_TIMEOUT })).tree;
+      tree = JSON.parse(runBounded(process.execPath, [generator, '--export-tree'], { cwd: exportRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: COMMAND_TIMEOUT })).tree;
     } else {
       // Old checkouts predate --export-tree; reconstruct with this checkout's
       // generator (the whitelist, files and AI context still come from the source).
@@ -79,7 +78,7 @@ export function createProject({ source = frameworkRoot, directory, name, module,
   let plan = distributionPlan(source, 'project-template');
   validateDocuments(source, plan.filter(file => file.target.startsWith('docs/product/')));
   const selected = [...new Set(plan.map(file => file.source))];
-  const git = (...args) => execFileSync('git', ['--no-optional-locks', '-C', source, ...args], {encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: COMMAND_TIMEOUT}).trim();
+  const git = (...args) => runBounded('git', ['--no-optional-locks', '-C', source, ...args], {encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: COMMAND_TIMEOUT}).trim();
   let upstream = null, dirty = false, worktreeModified = false, templateRevision = null;
   // "Source is a repository root" is git's own comparison to make: --show-prefix is
   // empty exactly at the toplevel. String-comparing git's printed path with Node's
@@ -170,7 +169,7 @@ export function createProject({ source = frameworkRoot, directory, name, module,
     // Real checkouts ship the version synchronizer; minimal fixtures without it have
     // no version projections to regenerate.
     if (existsSync(join(staging, 'scripts', 'version.mjs'))) {
-      execFileSync(process.execPath, [join(staging, 'scripts', 'version.mjs')], { cwd: staging, stdio: ['ignore', 'pipe', 'pipe'], timeout: COMMAND_TIMEOUT });
+      runBounded(process.execPath, [join(staging, 'scripts', 'version.mjs')], { cwd: staging, stdio: ['ignore', 'pipe', 'pipe'], timeout: COMMAND_TIMEOUT });
     }
     // Project-facing help and feedback follow its own repository; upstream attribution stays in provenance.
     applyRepositoryLinks(staging, repositoryUrl);
@@ -193,7 +192,7 @@ export function createProject({ source = frameworkRoot, directory, name, module,
     }
     writeAIContext(staging);
     // Initialize the independent Git workspace: one baseline commit from the whitelisted export, plus the read-only framework remote.
-    const targetGit = (...args) => execFileSync('git', ['-C', staging, ...args], {encoding: 'utf8', stdio: ['ignore','pipe','pipe'], timeout: COMMAND_TIMEOUT}).trim();
+    const targetGit = (...args) => runBounded('git', ['-C', staging, ...args], {encoding: 'utf8', stdio: ['ignore','pipe','pipe'], timeout: COMMAND_TIMEOUT}).trim();
     try { targetGit('version'); } catch { throw Error('git is required to initialize the project workspace'); }
     targetGit('init', '-q', '--initial-branch=main');
     if (templateRevision) {

@@ -1456,6 +1456,8 @@
     "scripts/audit-dependencies.mjs",
     "scripts/audit-dependencies.test.mjs",
     "scripts/audit-exceptions.json",
+    "scripts/bounded-run.mjs",
+    "scripts/bounded-run.test.mjs",
     "scripts/build-features.d.mts",
     "scripts/build-features.mjs",
     "scripts/build-features.test.mjs",

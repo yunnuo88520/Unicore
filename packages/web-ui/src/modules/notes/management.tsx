@@ -134,6 +134,8 @@ export default function NoteManagementPage({ client, metadata }: PageProps) {
           options={[{ value: '', label: t('全部状态') }, ...Object.entries(statuses).map(([value, label]) => ({ value, label: t(label) }))]} />
       </DataTableToolbar>
       <DataTable table={table} actionLayout="menu" pending={list.isPending} busy={list.isFetching} error={list.error} onRetry={() => void list.refetch()}
+        className="table-fixed sm:min-w-[720px]"
+        columnClassNames={{ owner_name: 'w-40', status: 'w-24', updated_at: 'w-44', actions: 'w-14' }}
         compactHiddenColumns={compactHiddenColumns} empty={{ icon: NotebookPen, title: t('没有符合条件的笔记') }} />
       <DataTablePagination table={table} total={list.data?.total ?? 0} disabled={list.isFetching} />
     {web && opened && canPreview && <ManagedNoteDialog web={web} opened={opened}

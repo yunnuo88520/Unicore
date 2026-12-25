@@ -398,7 +398,7 @@ export class HttpTransport implements AppClient, WebClient, FileClient, StorageC
     const timeout = AbortSignal.timeout(timeoutMS);
     const signal = init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout;
     try { response = await this.fetcher(`${this.baseURL}${path}`, { credentials: this.bearerToken === undefined ? 'same-origin' : 'omit', ...init, headers, signal }); }
-    catch { throw new AppError(signal.aborted ? (timeout.aborted ? 'REQUEST_TIMEOUT' : 'REQUEST_CANCELLED') : 'NETWORK_ERROR', signal.aborted ? '请求已取消或超时' : '连接服务失败，请确认 Go 服务正在运行'); }
+    catch { throw new AppError(signal.aborted ? (timeout.aborted ? 'REQUEST_TIMEOUT' : 'REQUEST_CANCELLED') : 'NETWORK_ERROR', signal.aborted ? '请求已取消或超时' : '连接服务失败，请检查网络或稍后重试'); }
     if (binary && response.ok) {
       const result = await response.blob();
       if (epoch !== this.epoch) throw new AppError('SESSION_CHANGED', '会话已变化，请重新获取数据');

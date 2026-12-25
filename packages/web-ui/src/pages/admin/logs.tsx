@@ -218,6 +218,8 @@ function LogsPanel({ web, initialTab }: { web: WebClient; initialTab: string }) 
           </DataTableToolbar>
           <DataTable wrapperClassName="audit-table audit-table-wrap" table={auditTable} pending={audit.isPending} busy={audit.isFetching}
             error={audit.error} onRetry={() => void audit.refetch()}
+            className="table-fixed sm:min-w-[920px]"
+            columnClassNames={{ id: 'w-20', action: 'w-28', actor: 'w-36', target: 'w-48', ip: 'w-36', created_at: 'w-44' }}
             empty={{ icon: ScrollText, title: t('没有匹配的操作记录'), hint: t('试试其他类型、关键词或日期范围。') }} />
           <DataTablePagination pageSizeOptions={[20, 50, 100]} className="audit-pagination" page={query.page} pageSize={query.page_size} total={audit.data?.total ?? 0}
             onPageChange={page => setQuery(current => ({ ...current, page }))} onPageSizeChange={size => filter({ page_size: size })} disabled={audit.isFetching} />
@@ -232,7 +234,10 @@ function LogsPanel({ web, initialTab }: { web: WebClient; initialTab: string }) 
               <SimpleSelect label={t('通知渠道')} value={delivery.channel} onChange={channel=>setDelivery({...delivery,channel,page:1})} options={[{value:'',label:t('全部渠道')},{value:'email',label:t('邮件通知')},{value:'wecom',label:t('企业微信群机器人')},{value:'webhook',label:'Webhook'}]} />
             </DataTableToolbar>
             <DataTable table={mailTable} pending={mail.isPending} busy={mail.isFetching} error={mail.error}
-              onRetry={() => void mail.refetch()} empty={{ title: t('暂无投递任务') }} />
+              onRetry={() => void mail.refetch()}
+              className="table-fixed sm:min-w-[760px]"
+              columnClassNames={{ state: 'w-24', channel: 'w-36', attempts: 'w-20', created_at: 'w-44', retry: 'w-40' }}
+              empty={{ title: t('暂无投递任务') }} />
             <DataTablePagination page={delivery.page} pageSize={delivery.page_size} total={mail.data?.total ?? 0} pageSizeOptions={[10,20,50]} disabled={mail.isFetching}
               onPageChange={page=>setDelivery({...delivery,page})} onPageSizeChange={page_size=>setDelivery({...delivery,page_size,page:1})}/>
         </div>}

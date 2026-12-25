@@ -1,18 +1,17 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Maintain the framework-template branch: an independent whitelist-only history whose commits chain per template update.
-import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { COMMAND_TIMEOUT, runBounded } from './bounded-run.mjs';
 import { copyDistribution } from './distribution.mjs';
 import { applyCleanTemplate, cleanFlavor, writeTemplateFlavor } from './template-clean.mjs';
 
-// Every child command gets a total deadline: git and helper calls would otherwise
-// hang for hours on a stalled TLS connection inside a degraded runner network window.
-const COMMAND_TIMEOUT=30*60*1000;
-
-const git = (root, ...args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: COMMAND_TIMEOUT }).trim();
+// Child commands run through bounded-run: git and helper calls cannot hang for hours
+// on a stalled TLS connection inside a degraded runner network window, and a grandchild
+// outliving a timed-out parent cannot stall the deadline on a captured pipe.
+const git = (root, ...args) => runBounded('git', ['-C', root, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: COMMAND_TIMEOUT }).trim();
 
 // The template tree is the explicit project-template whitelist plus the framework's own product.identity.json.
 // History starts from an orphan root commit, so no non-whitelisted file or framework history can leak into it.
@@ -38,7 +37,7 @@ export function exportTemplateTree(root = process.cwd(), { readmes } = {}) {
     // The template tree ships its generated AI context so a fresh checkout passes
     // make test without a prior make docs run. Fixtures without the generator skip it.
     if (existsSync(join(root, 'scripts', 'ai-context.mjs'))) {
-      execFileSync(process.execPath, [join(root, 'scripts', 'ai-context.mjs')], { cwd: staging, stdio: ['ignore', 'pipe', 'inherit'], timeout: COMMAND_TIMEOUT });
+      runBounded(process.execPath, [join(root, 'scripts', 'ai-context.mjs')], { cwd: staging, stdio: ['ignore', 'pipe', 'inherit'], timeout: COMMAND_TIMEOUT });
     }
     git(root, '-C', staging, 'init', '-q');
     git(root, '-C', staging, 'add', '-A');

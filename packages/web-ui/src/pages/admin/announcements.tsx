@@ -197,6 +197,8 @@ function AnnouncementPanel({ web, metadata }: { web: WebClient; metadata: Bootst
           </>)} />
         </DataTableToolbar>
         <DataTable table={table} pending={list.isPending} busy={list.isFetching} error={list.error} onRetry={() => void list.refetch()} selection={tableSelection}
+          className="table-fixed sm:min-w-[1040px]"
+          columnClassNames={{ type: 'w-24', status: 'w-24', publish_at: 'w-48', notify_mode: 'w-24', audience: 'w-24', note: 'w-36', actions: 'w-36' }}
           empty={{ icon: Megaphone, title: query.search || query.status ? t('没有匹配的公告') : t('暂无公告'), hint: t('新增公告，向用户传递平台消息。') }} />
         <DataTablePagination pageSizeOptions={[10, 20, 50]} page={query.page} pageSize={query.page_size} total={list.data?.total ?? 0}
           onPageChange={page => { setQuery(current => ({ ...current, page })); rowSelection.clear(); }} onPageSizeChange={page_size => setFilter({ page_size })} disabled={list.isFetching} />

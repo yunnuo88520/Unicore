@@ -1,5 +1,5 @@
 // Author: yunnuo <ymz@ebox.vip>
-// Description: Standard data table renderer: one header/body loop, per-column skeleton loading, busy progress hairline, error retry and icon empty state.
+// Description: Standard data table renderer: one header/body loop, per-column skeleton loading, busy progress hairline, error retry and icon empty state; wide tables scroll with the action column pinned (see ADR-0065).
 import { Fragment, type HTMLAttributes, type ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { RotateCcw } from 'lucide-react';
@@ -108,7 +108,7 @@ export function DataTable<TFeatures extends TableFeatures, TData extends RowData
   const showBusyBar = busy && !pending;
   const showBusyOverlay = showBusyBar && hasRows && !error;
   return <>
-    <div className={cn('relative min-w-0 overflow-hidden rounded-lg border border-line bg-surface', wrapperClassName)} aria-busy={pending || busy || undefined}>
+    <div className={cn('ui-data-table relative min-w-0 overflow-hidden rounded-lg border border-line bg-surface', wrapperClassName)} aria-busy={pending || busy || undefined}>
       {showBusyBar && <div aria-hidden="true" data-slot="data-table-busy" className="ui-busy-bar" />}
       {error && hasRows && (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-2 border-b border-danger-line bg-danger-soft/70 px-4 py-2 text-sm text-danger">

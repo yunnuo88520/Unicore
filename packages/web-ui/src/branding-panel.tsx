@@ -7,7 +7,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image as ImageIcon } from 'lucide-react';
 import type { AppClient, Branding, BrandingInput } from '@unicore/sdk';
 import { BrandLockup, DefaultBrandMark } from './brand';
-import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, RadioGroup, RadioGroupItem, useMessage } from '@unicore/ui';
+import { Alert, Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, RadioGroup, RadioGroupItem, useMessage } from '@unicore/ui';
 import { invalidateAfter } from './queries';
 
 const slots = defineMessages([
@@ -58,7 +58,7 @@ export function BrandingPanel({ client, canWrite, onSaved, siteName }: { client:
     <CardContent className="flex flex-col gap-5">
       <p className="text-xs text-muted">{t('图片保存后用于网站、登录页和新建邮件。应用安装包图标由项目品牌源生成。')}{!canWrite && t(' 当前账号仅可查看。')}</p>
       {query.isPending ? <p role="status" className="text-sm text-muted">{t('正在读取品牌…')}</p>
-        : query.error ? <p role="alert" className="text-sm text-danger">{t(query.error.message)}<Button variant="link" size="sm" className="ms-2 h-auto p-0" onClick={() => query.refetch()}>{t('重试')}</Button></p>
+        : query.error ? <Alert variant="danger" action={<Button type="button" variant="secondary" size="sm" pending={query.isFetching} onClick={() => void query.refetch()}>{t('重试')}</Button>}>{t(query.error.message)}</Alert>
           : <div className="flex flex-col gap-6">
               <section className="border-t border-line pt-5">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -77,7 +77,7 @@ export function BrandingPanel({ client, canWrite, onSaved, siteName }: { client:
                     </span>
                   </RadioGroupItem>)}
                 </RadioGroup>
-                {saveDisplayMode.error && <p role="alert" className="mt-2 text-xs text-danger">{t(saveDisplayMode.error.message)}</p>}
+                {saveDisplayMode.error && <Alert variant="danger" className="mt-2">{t(saveDisplayMode.error.message)}</Alert>}
               </section>
               <div className="grid gap-x-8 gap-y-6 border-t border-line pt-5 lg:grid-cols-2">
                 {slots.filter(slot => slot.id !== 'favicon').map(slot => <BrandSlot key={slot.id} {...slot} branding={query.data!} client={client} canWrite={canWrite} onSaved={onSaved} siteName={siteName} displayMode={displayMode} />)}

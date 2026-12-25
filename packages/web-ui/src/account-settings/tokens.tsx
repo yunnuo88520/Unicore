@@ -146,6 +146,9 @@ export function TokenManager({ web, userID, manage = false }: { web: WebClient; 
         { id: 'revoke', label: t('批量作废'), disabled: !selection.selected.some(token => !token.revoked), onSelect: () => setBulk({ action: 'revoke', tokens: [...selection.selected] }) },
         { id: 'delete', label: t('删除选中项'), variant: 'danger', onSelect: () => setBulk({ action: 'delete', tokens: [...selection.selected] }) },
       ] }} pending={query.isPending} busy={query.isFetching} error={query.error} onRetry={() => void query.refetch()}
+        className={`table-fixed ${manage ? 'sm:min-w-[1120px]' : 'sm:min-w-[1000px]'}`}
+        compactHiddenColumns={['username', 'created_at', 'last_used_at']}
+        columnClassNames={{ name: 'max-sm:w-36', status: 'w-20', role: 'w-40 max-sm:w-28', username: 'w-32', expires_at: 'w-44', created_at: 'w-44', last_used_at: 'w-44', actions: 'w-14' }}
         empty={{ icon: KeyRound, title: t('暂无访问令牌'), hint: t('创建访问令牌，按绑定角色调用开放 API。') }} />
       {query.data && <DataTablePagination page={page} pageSize={query.data.page_size} total={query.data.total} onPageChange={setPage} disabled={query.isFetching} />}
     </div>

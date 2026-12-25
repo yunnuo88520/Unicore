@@ -53,6 +53,8 @@ export function FilesTable({ entries, locations, catalog, pending, busy, error, 
   ]), [catalog, entries, locale, locations, onDelete, onDetail, onDownload, onPreview, selectionColumn]);
   const table = useTable({ features: fileTableFeatures, columns, data: entries });
   return <DataTable table={table} pending={pending} busy={busy} error={error} onRetry={onRetry} selection={selection}
-    className="[&_th]:whitespace-nowrap [&_th]:px-3 [&_td]:px-3" compactHiddenColumns={['purpose', 'size', 'creator', 'created']} wrapperClassName="max-w-full"
+    className="table-fixed sm:min-w-[840px] [&_th]:whitespace-nowrap [&_th]:px-3 [&_td]:px-3"
+    columnClassNames={{ purpose: 'w-24', size: 'w-24', location: 'w-36', creator: 'w-44', created: 'w-36', actions: 'w-36' }}
+    compactHiddenColumns={['purpose', 'size', 'creator', 'created']} wrapperClassName="max-w-full"
     empty={{ icon: FilePlaceholderIcon, title: t('没有匹配的文件'), hint: t('更改搜索或筛选条件后重试。') }} />;
 }

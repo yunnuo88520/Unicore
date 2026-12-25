@@ -11,11 +11,11 @@
 // scene — proving business sources, theme, module, migrations, data, version and the author
 // policy survive a normal upgrade with a verifiable common ancestor and a pre-sync backup
 // branch.
-import {execFileSync} from 'node:child_process';
 import {existsSync,mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import {dirname,join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {snapshotFramework,verificationGitEnv} from '../tests/tooling/framework-source.mjs';
+import {COMMAND_TIMEOUT,runBounded} from './bounded-run.mjs';
 import {updateTemplateBranch} from './framework-template.mjs';
 import {createProject} from './create-project.mjs';
 import {checkTemplate} from './framework-sync.mjs';
@@ -29,11 +29,9 @@ mkdirSync(join(repository,'build'),{recursive:true});
 const output=mkdtempSync(join(repository,'build/derived-verification-'));
 const app=join(output,'application');
 let fixture=null,creationTemplate=null,creationVersion=null;
-// Every child command runs with a total deadline: a stalled TLS connection
-// during pnpm/go module downloads otherwise hangs the CI job for hours (three
-// such hangs on native runners in two days), while a bounded failure reruns.
-const COMMAND_TIMEOUT=30*60*1000;
-const git=(...args)=>execFileSync('git',['--no-optional-locks','-C',...args],{encoding:'utf8',stdio:['ignore','pipe','pipe'],timeout:COMMAND_TIMEOUT}).trim();
+// Every child runs under bounded-run: its file-redirected capture keeps a
+// grandchild that outlives a timed-out parent from stalling the deadline.
+const git=(...args)=>runBounded('git',['--no-optional-locks','-C',...args],{encoding:'utf8',stdio:['ignore','pipe','pipe'],timeout:COMMAND_TIMEOUT}).trim();
 // The application team owns its identity: business sources (module descriptor, SQL)
 // carry their own author header, and the author-policy checks accept it via identity.
 const goModule='example.test/verification/harbor-desk';
@@ -153,11 +151,11 @@ try{
   // Windows spawn refuses .cmd shims without a shell (Node EINVAL, CVE-2024-27980);
   // resolve pnpm through cmd.exe there, keep direct exec on POSIX.
   const windowsShell=process.platform==='win32';
-  const run=(command,args,cwd=app)=>execFileSync(command,args,{cwd,env:{...process.env,CI:'true'},stdio:'inherit',shell:windowsShell,timeout:COMMAND_TIMEOUT});
+  const run=(command,args,cwd=app)=>runBounded(command,args,{cwd,env:{...process.env,CI:'true'},stdio:'inherit',shell:windowsShell,timeout:COMMAND_TIMEOUT});
   // tryRun captures a failing CLI invocation instead of aborting the drill: the
   // refused old-tool sync IS one of the verified outcomes.
   const tryRun=(command,args,cwd=app)=>{
-    try { return {ok:true, output:execFileSync(command,args,{cwd,env:{...process.env,CI:'true'},encoding:'utf8',stdio:['ignore','pipe','pipe'],shell:windowsShell,timeout:COMMAND_TIMEOUT})}; }
+    try { return {ok:true, output:runBounded(command,args,{cwd,env:{...process.env,CI:'true'},encoding:'utf8',stdio:['ignore','pipe','pipe'],shell:windowsShell,timeout:COMMAND_TIMEOUT})}; }
     catch(error){ return {ok:false, output:`${error.stdout??''}\n${error.stderr??''}`}; }
   };
   if(mode==='upgrade'){
@@ -188,7 +186,7 @@ try{
     // apply its migrations, insert one workorders row and record the ledger.
     mkdirSync(join(output,'data'),{recursive:true});
     process.env.PROBE_DB=join(output,'data','unicore.db');
-    const preSyncProbe=execFileSync('go',['run','./build/probe','write'],{cwd:app,env:{...process.env,CI:'true'},encoding:'utf8',stdio:['ignore','pipe','pipe'],timeout:COMMAND_TIMEOUT});
+    const preSyncProbe=runBounded('go',['run','./build/probe','write'],{cwd:app,env:{...process.env,CI:'true'},encoding:'utf8',stdio:['ignore','pipe','pipe'],timeout:COMMAND_TIMEOUT});
     if(!preSyncProbe.includes('[probe] ledger module.workorders=1')) throw Error(`pre-sync probe did not record the business migration ledger:\n${preSyncProbe}`);
     // A real republication rolls the template forward: a whitelist file is
     // added and the framework version moves on. The application (released
@@ -264,17 +262,17 @@ try{
     console.log(`Synchronized to template ${newTemplate.slice(0,12)}; backup ${backups[0]}; ${upstreamFiles} upstream files`);
     // The upgraded application reads the pre-upgrade row back through its own code,
     // and the business ledger survives at module.workorders=1.
-    const postSyncProbe=execFileSync('go',['run','./build/probe','read'],{cwd:app,env:{...process.env,CI:'true'},encoding:'utf8',stdio:['ignore','pipe','pipe'],timeout:COMMAND_TIMEOUT});
+    const postSyncProbe=runBounded('go',['run','./build/probe','read'],{cwd:app,env:{...process.env,CI:'true'},encoding:'utf8',stdio:['ignore','pipe','pipe'],timeout:COMMAND_TIMEOUT});
     if(!postSyncProbe.includes('[probe] read back: sync-survival-probe')||!postSyncProbe.includes('[probe] ledger module.workorders=1')) throw Error(`post-sync probe lost the business row or ledger:\n${postSyncProbe}`);
     console.log('[probe] business data survived the upgrade:',postSyncProbe.trim().split('\n').join(' | '));
     // The upgraded application registers the business page for the user workspace
     // only: the menu boundary ships with the template and binds the derived module.
-    const navProbe=execFileSync('go',['run','./build/probe','nav'],{cwd:app,env:{...process.env,CI:'true'},encoding:'utf8',stdio:['ignore','pipe','pipe'],timeout:COMMAND_TIMEOUT});
+    const navProbe=runBounded('go',['run','./build/probe','nav'],{cwd:app,env:{...process.env,CI:'true'},encoding:'utf8',stdio:['ignore','pipe','pipe'],timeout:COMMAND_TIMEOUT});
     if(!navProbe.includes('[probe] registered workorders surfaces: [user]')) throw Error(`business page registration exceeds the user workspace:\n${navProbe}`);
     // The application kept its own product version across the framework upgrade,
     // with every projection regenerated from it (version:sync --check passes).
     if(readFileSync(join(app,'VERSION'),'utf8').trim()!=='2.3.4') throw Error('application product version was overwritten by the framework upgrade');
-    execFileSync(process.execPath,['scripts/version.mjs','--check'],{cwd:app,env:{...process.env,CI:'true'},stdio:['ignore','pipe','pipe']});
+    runBounded(process.execPath,['scripts/version.mjs','--check'],{cwd:app,env:{...process.env,CI:'true'},stdio:['ignore','pipe','pipe'],timeout:COMMAND_TIMEOUT});
     // Provenance separates the creation origin from the successfully integrated
     // framework, and the app-owned release history and OTA configuration survive.
     const provenance=JSON.parse(readFileSync(join(app,'project.provenance.json'),'utf8'));

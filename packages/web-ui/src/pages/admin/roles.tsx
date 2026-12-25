@@ -232,6 +232,8 @@ function RolePanel({ web, metadata }: { web: WebClient; metadata: Bootstrap }) {
       busy: list.isFetching,
       error: list.error,
       onRetry: () => void list.refetch(),
+      className: 'table-fixed sm:min-w-[900px]',
+      columnClassNames: { builtin: 'w-20', enabled: 'w-20', permissions: 'w-20', data_scope: 'w-28', user_count: 'w-20', created_at: 'w-40', actions: 'w-16' },
       empty: {
         icon: ShieldCheck,
         title: search || statusFilter !== 'all' ? t('没有匹配的角色') : t('还没有自定义角色'),

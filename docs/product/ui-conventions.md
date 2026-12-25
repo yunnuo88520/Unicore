@@ -19,6 +19,7 @@
 | 页面/节标题 | `PageHeader`（页面默认 h1，节标题显式 `as="h2"`） / `PageSection` | 重复页面标题、以卡片标题冒充页面标题、手拼二级分节间距 |
 | 列表页（搜索+表格+分页） | `ListPageShell`（或 `DataTableToolbar / DataTable / DataTablePagination`） | 每页自拼外层 div/gap/表格壳，或把 DataTable 套进外层 Card |
 | 行选择后的批量操作 | `DataTable` 的 `selection` / `useDataTableSelection` / `SelectionActionBar` | 在工具栏与表格之间插入已选条、页面自拼 fixed 底条、选中后改变列表顶部位置 |
+| 宽表格浏览 | `DataTable` 自带横向滚动与固定操作列（见 [ADR-0065](../adr/ADR-0065-wide-tables-pinned-action-column.md)） | 让列压缩换行、页面自拼 sticky 操作列、或引入 TanStack ColumnPinning 重写渲染 |
 | 配置/表单页 | `FormPageShell` + `FormSection` + `FormGrid` + `FormActionsBar` | 无宽度上限让表单在超宽屏拉满、逐页手拼加载/错误卡片 |
 | 只读状态/属性块 | `DescriptionList` | 拿大块灰底 Card 硬塞两行状态文字 |
 | 表单字段 | `AppField / AppControllerField / AppSelectField…` | 直接 `register()` + 手写错误展示 |

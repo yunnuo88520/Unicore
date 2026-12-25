@@ -406,6 +406,25 @@
     animation: ui-busy-sweep 1.25s var(--motion-ease-standard) infinite;
   }
 
+  /* Wide data tables scroll horizontally with the action column pinned to the inline-end
+     edge (workspace is fixed LTR, so the shadow direction is physical). The pinned cell
+     mirrors the row hover/selected surfaces so each row still reads as one band, and it
+     only grows a divider plus drop shadow once the table actually overflows — tables that
+     fit render exactly as before. Header cells stack above body cells for the same rule. */
+  .ui-data-table [data-column='actions'] {
+    position: sticky;
+    inset-inline-end: 0;
+    z-index: 1;
+    background: var(--surface);
+  }
+  .ui-data-table thead [data-column='actions'] { z-index: 2; }
+  .ui-data-table tbody tr:hover > [data-column='actions'] { background: var(--surface-hover); }
+  .ui-data-table tbody tr[data-state='selected'] > [data-column='actions'] { background: var(--primary-soft); }
+  .ui-data-table [data-x-scrollable] [data-column='actions'] {
+    border-inline-start: 1px solid var(--border);
+    box-shadow: -12px 0 12px -10px rgb(0 0 0 / 22%);
+  }
+
   /* Universal four-orb bouncing loader driven by the active theme accent. */
   .ui-bounce-dots {
     display: inline-flex;

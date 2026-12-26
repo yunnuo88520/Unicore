@@ -59,23 +59,25 @@ function trackPointerPresses() {
 function useErrorRow(message: string | undefined): { shown: boolean; text: string } {
   const lastError = useRef('');
   if (message) lastError.current = message;
-  // Render-time decision, not an effect: with no press active the row joins the
-  // same commit as the error itself (one render hop, exactly like a plain
-  // conditional row), so tests and screen readers never race a second render.
-  // With a press active the row is held back and released at press end.
+  // One-way row lifecycle, decided at render time: idle (never errored) -> held
+  // (first error arrived mid-press; the row stays out of the layout) -> shown
+  // (released; the row then stays in the DOM forever, turning invisible when the
+  // error resolves, so no later transition can shift the layout again). Re-holding
+  // on the error-clearing render would unmount a visible row mid-press and shift
+  // the layout exactly like the bug being fixed.
   const wantsRow = lastError.current !== '';
-  const [held, setHeld] = useState(false);
-  if (wantsRow && !held && pressDepth > 0) setHeld(true);
-  const shown = wantsRow && !held;
+  const [rowState, setRowState] = useState<'idle' | 'held' | 'shown'>('idle');
+  if (wantsRow && rowState === 'idle') setRowState(pressDepth > 0 ? 'held' : 'shown');
+  const shown = rowState === 'shown';
   useEffect(() => {
     trackPointerPresses();
-    if (!held) return;
-    const flush = () => flushSync(() => setHeld(false));
+    if (rowState !== 'held') return;
+    const flush = () => flushSync(() => setRowState('shown'));
     pressWaiters.add(flush);
     // A press that never releases (dragged off-window) must not hide the error forever.
     const fallback = setTimeout(flush, 3000);
     return () => { pressWaiters.delete(flush); clearTimeout(fallback); };
-  }, [held]);
+  }, [rowState]);
   return { shown, text: lastError.current };
 }
 

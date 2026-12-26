@@ -227,6 +227,10 @@ test('linked auth pages, confirmation, duplicate feedback and recovery preview',
   const directory = 'build/acceptance/auth-pages/' + info.project.name;
   const { mkdir } = await import('node:fs/promises');
   await mkdir(directory, { recursive: true });
+  const diagnostics: string[] = [];
+  page.on('console', m => { if (m.type() === 'error') diagnostics.push(`console.error: ${m.text().slice(0, 200)}`); });
+  page.on('pageerror', e => diagnostics.push(`pageerror: ${e.message.slice(0, 200)}`));
+  page.on('requestfailed', r => { if (r.url().includes('/api/')) diagnostics.push(`requestfailed: ${r.url()} ${r.failure()?.errorText ?? ''}`); });
   if (info.project.name === 'chromium') await page.setViewportSize({ width: 1440, height: 1000 });
   async function screenshot(name: string) {
     await page.mouse.move(0, 0);
@@ -296,8 +300,24 @@ test('linked auth pages, confirmation, duplicate feedback and recovery preview',
     await expect(page.getByLabel('密码', { exact: true })).toHaveAttribute('type', 'text');
     await page.getByRole('button', { name: '隐藏密码', exact: true }).click();
     await page.getByLabel('确认密码', { exact: true }).fill(password);
-    await page.getByRole('button', { name: '注册', exact: true }).click();
-    await expect(page).toHaveURL(/\/registration-success$/);
+    diagnostics.push(`pre-click state: ${JSON.stringify(await page.evaluate(() => ({
+      confirm: (document.querySelector('input[name="confirm_password"]') as HTMLInputElement | null)?.value,
+      password: (document.querySelector('input[name="password"]') as HTMLInputElement | null)?.value,
+      registerDisabled: [...document.querySelectorAll('button')].some(b => b.textContent?.trim() === '注册' && b.disabled),
+      errorRows: [...document.querySelectorAll('[data-app-field] p')].map(p => `${p.className}::${p.textContent?.slice(0, 24)}`),
+    })))}`);
+    try {
+      await page.getByRole('button', { name: '注册', exact: true }).click();
+      await expect(page).toHaveURL(/\/registration-success$/);
+    } catch (error) {
+      diagnostics.push(`post-fail state: ${JSON.stringify(await page.evaluate(() => ({
+        url: location.href,
+        confirm: (document.querySelector('input[name="confirm_password"]') as HTMLInputElement | null)?.value,
+        errorRows: [...document.querySelectorAll('[data-app-field] p')].map(p => `${p.className}::${p.textContent?.slice(0, 24)}`),
+      })))}`);
+      await info.attach('registration-diagnostics', { body: diagnostics.join('\n') });
+      throw error;
+    }
     await expect(page.getByRole('heading', { name: '注册成功', exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: '返回登录', exact: true })).toHaveCount(1);
     await expect(page.locator('input[type=password]')).toHaveCount(0);

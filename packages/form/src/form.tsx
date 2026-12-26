@@ -1,8 +1,9 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: React Hook Form layer bound to contract schemas: pending, server field errors, first-error focus.
 import { t, useLocale } from '@unicore/ui/i18n';
-import { cloneElement, createContext, isValidElement, useContext, useId, useMemo, useRef, useState, type ReactElement, type ReactNode, type InputHTMLAttributes } from 'react';
+import { cloneElement, createContext, isValidElement, useContext, useEffect, useId, useMemo, useRef, useState, type ReactElement, type ReactNode, type InputHTMLAttributes } from 'react';
 import { useForm, FormProvider, useFormContext, Controller, type DefaultValues, type FieldValues, type RegisterOptions, type Resolver, type UseFormReturn, type Path } from 'react-hook-form';
+import { flushSync } from 'react-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { AppError, constraints, constraintsToZod, type SchemaName } from '@unicore/sdk';
 import { cn } from '@unicore/ui/cn';
@@ -23,6 +24,61 @@ function fieldConstraint(schema: SchemaName | undefined, name: string) {
 }
 function FieldMark({ required, mode }: { required: boolean; mode: FieldDesign['requiredMode'] }) {
   return mode === 'optional' ? !required && <span className="ms-1 text-xs font-normal text-muted">{t('（选填）')}</span> : required && <span aria-hidden="true" className="ms-1 text-danger">*</span>;
+}
+
+// The first error row shifts every control below it. When that insertion lands
+// between a button's pointerdown and pointerup, the browser dispatches the click
+// to the common ancestor of the two targets and the first press is silently lost.
+// A document-level press tracker lets a field hold its first row back until the
+// active press ends; the row then stays reserved (invisible after resolution)
+// exactly as before, so no later transition moves the layout either.
+const pressWaiters = new Set<() => void>();
+let pressDepth = 0;
+let pressTracking = false;
+function trackPointerPresses() {
+  if (pressTracking || typeof document === 'undefined') return;
+  pressTracking = true;
+  const release = () => {
+    pressDepth = Math.max(0, pressDepth - 1);
+    if (pressDepth === 0 && pressWaiters.size) {
+      const waiters = [...pressWaiters];
+      pressWaiters.clear();
+      // The click target is fixed by the pointerdown/up targets, both captured
+      // before this flush, so revealing the row synchronously during pointerup
+      // cannot steal the press. A scheduler-timed render can land arbitrarily
+      // late on a loaded runner — commit the reveal in the same tick instead.
+      flushSync(() => { for (const waiter of waiters) waiter(); });
+    }
+  };
+  document.addEventListener('pointerdown', () => { pressDepth++; }, true);
+  document.addEventListener('pointerup', release, true);
+  document.addEventListener('pointercancel', release, true);
+}
+
+/** Whether the error message row may occupy layout yet: the first insertion waits out an active press. */
+function useErrorRow(message: string | undefined): { shown: boolean; text: string } {
+  const lastError = useRef('');
+  if (message) lastError.current = message;
+  // One-way row lifecycle, decided at render time: idle (never errored) -> held
+  // (first error arrived mid-press; the row stays out of the layout) -> shown
+  // (released; the row then stays in the DOM forever, turning invisible when the
+  // error resolves, so no later transition can shift the layout again). Re-holding
+  // on the error-clearing render would unmount a visible row mid-press and shift
+  // the layout exactly like the bug being fixed.
+  const wantsRow = lastError.current !== '';
+  const [rowState, setRowState] = useState<'idle' | 'held' | 'shown'>('idle');
+  if (wantsRow && rowState === 'idle') setRowState(pressDepth > 0 ? 'held' : 'shown');
+  const shown = rowState === 'shown';
+  useEffect(() => {
+    trackPointerPresses();
+    if (rowState !== 'held') return;
+    const flush = () => flushSync(() => setRowState('shown'));
+    pressWaiters.add(flush);
+    // A press that never releases (dragged off-window) must not hide the error forever.
+    const fallback = setTimeout(flush, 3000);
+    return () => { pressWaiters.delete(flush); clearTimeout(fallback); };
+  }, [rowState]);
+  return { shown, text: lastError.current };
 }
 
 type AppFormOptions<T extends FieldValues> = {
@@ -136,9 +192,9 @@ export function AppField<T extends FieldValues>({ name, label, hint, rules, onFi
   // after the error resolves): blur validation would otherwise add or remove
   // the row between a submit button's mousedown and mouseup, moving the button
   // so the click lands outside it — on narrow viewports the submit becomes a
-  // silent no-op.
-  const lastError = useRef('');
-  if (message) lastError.current = message;
+  // silent no-op. The very first insertion is held back until the active press
+  // ends (useErrorRow), so the initial reveal cannot swallow a click either.
+  const errorRow = useErrorRow(message);
   return <div data-app-field="" data-invalid={!!message || undefined} className={cn('flex min-w-0 flex-col gap-1.5', className)}>
     {!floating && <label htmlFor={id} className="text-sm font-medium text-ink">{label}{mark}</label>}
     {isValidElement(children) ? cloneElement(children, {
@@ -159,7 +215,7 @@ export function AppField<T extends FieldValues>({ name, label, hint, rules, onFi
       'aria-invalid': !!message,
       'aria-describedby': [hint ? `${id}-hint` : '', message ? `${id}-error` : '', children.props['aria-describedby']].filter(Boolean).join(' ') || undefined,
     } as InputHTMLAttributes<HTMLInputElement>) : children}
-    {lastError.current && <p id={`${id}-error`} role={message ? 'alert' : undefined} className={cn('text-xs', message ? 'text-danger' : 'invisible')}>{t(lastError.current)}</p>}
+    {errorRow.shown && <p id={`${id}-error`} role={message ? 'alert' : undefined} className={cn('text-xs', message ? 'text-danger' : 'invisible')}>{t(errorRow.text)}</p>}
     {hint && <p id={`${id}-hint`} className="text-xs leading-5 text-muted">{hint}</p>}
   </div>;
 }
@@ -208,12 +264,11 @@ function ControlledFieldShell({ id, label, hint, required, mode, invalid, messag
   className?: string;
   children: ReactNode;
 }) {
-  const lastError = useRef('');
-  if (message) lastError.current = message;
+  const errorRow = useErrorRow(message);
   return <div data-app-field="" data-invalid={invalid || undefined} className={cn('flex min-w-0 flex-col gap-1.5', className)}>
     {label && <label htmlFor={id} className={cn('text-sm font-medium text-ink', floating && 'sr-only')}><span id={`${id}-label`}>{label}</span><FieldMark required={required} mode={mode} /></label>}
     {children}
-    {lastError.current && <p id={`${id}-error`} role={message ? 'alert' : undefined} className={cn('min-h-4 text-xs', message ? 'text-danger' : 'invisible')}>{message ? t(message) : t(lastError.current)}</p>}
+    {errorRow.shown && <p id={`${id}-error`} role={message ? 'alert' : undefined} className={cn('min-h-4 text-xs', message ? 'text-danger' : 'invisible')}>{message ? t(message) : t(errorRow.text)}</p>}
     {hint && <p id={`${id}-hint`} className="text-xs leading-5 text-muted">{hint}</p>}
   </div>;
 }

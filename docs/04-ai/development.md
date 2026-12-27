@@ -34,6 +34,14 @@
 
 按相同的工具权限、起点和验收条件复测。把模型与工具版本、首轮结果、人工纠正、越界改动和漏测项放在 build/ 或 CI 产物中。脚手架回归与独立 AI 任务分开记录。
 
+### 独立 CLI 评测
+
+在框架根目录运行 `node tests/tooling/cli-eval.mjs prepare`。它用当前分发输入在系统临时目录创建带独立 Git 历史的应用，输出运行编号、应用目录和题面路径。每位助手各准备一次，只开放对应应用目录，发送 task.txt 正文。保持题面、工具权限与可用时间一致。不要把验收程序或其他答案交给助手。
+
+审阅改动后，在隔离的开发环境中从框架根目录运行 `node tests/tooling/cli-eval.mjs check <运行编号> <模型及版本> <累计人工纠正次数>`，首轮填 0。命令会构建并运行候选代码，临时工作目录只用于观察文件变化，不能隔离不受信任的程序。工具不会请求模型服务或发送代码。
+
+每次检查在 `build/<运行编号>/` 新建一份 attempt 记录。对比时确认 inputs 和 grader 一致，保留首轮失败。先检查正常输入，缺少成功样本时拒绝用例标为 no-positive-control。工具检查依赖、CLI 构建、管道输入输出、既有命令和临时目录的文件残留。behaviorPassed 只代表这些检查。另看 changed 所列的已跟踪和新增文件，核对职责分层、越界改动、测试质量与说明，再在应用中运行 make docs、make test 和 make build-cli。未完成的检查单列，不计为成功。
+
 跨任务硬约束以 [AGENTS](../../AGENTS.md) 为准。新增或修改功能时按 [功能分类模板](../00-product/feature-proposal-template.md) 声明形态适用性、权限与呈现，完成后同步 [功能适用性清单](../00-product/feature-inventory.md) 与 [功能呈现与访问规范](../00-product/feature-presentation.md)；源码无法确定的边界记录到 [待维护者决策清单](../00-product/pending-decisions.md)，不擅自定案。命中未决项或新边界冲突时，列出冲突与候选方案并暂停受影响范围的实现，交维护者决策；未决问题不阻塞其他无关功能。`framework.manifest.json` 和 [生成地图](context.gen.md) 是可选导航，不替代契约、代码或权威规范；Skill 正文只在对应任务加载。只有涉及重大选择时追加相关架构/ADR。
 
 开发先查已有能力，复用领域/用例、AppClient、表单、布局、反馈和双语入口；API/DTO 改 OpenAPI 后生成，设置登记 Definition，迁移遵守原字节 checksum 与 Profile 边界。文件通过 file_id 与统一存储 port，业务代码不拼本地路径。

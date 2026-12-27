@@ -215,6 +215,7 @@ test('clean application ships task guidance, executable onboarding and independe
   const script='scripts/module-create.mjs';
   const sample=['accesscard','我的身份','My identity'];
   const skillIndex=read('.agents/skills/develop-application/SKILL.md');
+  assert.ok(!existsSync(join(app,'tests/tooling/cli-eval.mjs')));
   const manifest=JSON.parse(read('framework.manifest.json'));
   const scripts=JSON.parse(read('package.json')).scripts;
   const makefile=read('Makefile');

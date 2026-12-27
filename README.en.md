@@ -54,7 +54,7 @@ make install
 make dev
 ```
 
-The creator replaces product names, the Go module, commands, and desktop identifiers, then initializes an independent Git repository with an upstream reference. It does not create a remote repository or push code. Continue with the [development guide](docs/product/development.md); the framework source [first feature tutorial](docs/product/first-feature.md) remains available for practice but is not exported to applications.
+The creator replaces product names, the Go module, commands, and desktop identifiers, then initializes an independent Git repository with an upstream reference. It does not create a remote repository or push code. Continue with the [development guide](docs/product/development.md); the [first feature tutorial](docs/product/first-feature.md) ships with the application. For AI-assisted work, open the new project root and start with its `AGENTS.md` and `docs/application/README.md`.
 
 ## Framework demo and template trimming
 

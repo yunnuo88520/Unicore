@@ -304,6 +304,13 @@ try{
     addWorkorders('Drill Team <drill@example.test>');
   }
   run('pnpm',['install','--frozen-lockfile']);
+  if (mode === 'full') {
+    const args = ['accesscard', '我的身份', 'My identity', '--apply'];
+    if (windowsShell) {
+      // Pass the multi-word title directly to Node without cmd.exe tokenization.
+      runBounded(process.execPath, ['scripts/module-create.mjs', ...args], {cwd:app,env:{...process.env,CI:'true'},stdio:'inherit',timeout:COMMAND_TIMEOUT});
+    } else run('pnpm', ['module:create', ...args]);
+  }
   if(mode==='full'||mode==='upgrade'){
     run('make',['docs']);
     run('make',['test']);
@@ -313,6 +320,9 @@ try{
     const catalogGo=readFileSync(join(app,'migrations/catalogdata/catalog.gen.go'),'utf8');
     if(!catalogGo.includes('module.workorders')) throw Error('workorders namespace did not survive catalog generation');
     run('make',['build-web','build-cli','build-ops']);
+    if (mode === 'full' && process.env.VERIFY_DERIVED_BROWSER === '1') {
+      run('pnpm', ['exec','playwright','test','tests/e2e/accesscard.spec.ts']);
+    }
     run(join(app,'build/bin',process.platform==='win32'?'harbor-desk.exe':'harbor-desk'),['--help']);
     run(process.execPath,['scripts/check-authors.mjs']);
     if(mode==='full'){

@@ -5,7 +5,7 @@ Unicore 框架源码包含一个可选的个人笔记参考业务；由 `framewo
 
 ## 应用模板默认不含示例业务
 
-`pnpm create:project` 从 clean `framework-template` 导出业务应用：不包含 Notes 源码、接口、页面、权限、迁移和测试，`FEATURE_NOTES` 也不再是该模板的构建开关。模板同时不携带框架回归测试套件，因为共享夹具依赖 Notes 示例而无法作为纯业务基线；应用应按业务补充 Go、Vitest 与 E2E 用例。应用仓库从初始提交起就是干净的业务基线；框架源码中的参考实现仍可用于阅读与对照，不属于应用依赖。
+`pnpm create:project` 从 clean `framework-template` 导出业务应用：不包含 Notes 源码、接口、页面、权限、迁移和测试，`FEATURE_NOTES` 也不再是该模板的构建开关。模板保留不依赖 Notes 的 HTTP 和 SDK 冒烟测试；应用应按业务补充 Go、Vitest 与 E2E 用例。应用仓库从初始提交起就是干净的业务基线；框架源码中的参考实现仍可用于阅读与对照，不属于应用依赖。
 
 升级时 `project.provenance.json` 记录 `template_flavor`。旧版 full 模板创建的应用在 `framework:check` 会看到模板 flavor 变化；`framework:sync` 拒绝静默删除，审阅后执行 `pnpm framework:sync --accept-template-flavor` 完成一次性迁移。已有 Notes 数据或自建在 Notes 上的应用不要切到 clean 模板，应保留自己的业务模块与历史迁移。决策与兼容边界记录在框架维护资料 ADR-0055；应用模板不携带维护者 ADR。
 
@@ -32,4 +32,4 @@ FEATURE_NOTES=false make dev-web
 
 ## 验证
 
-应用模板运行 `make test`、`make docs` 和目标 profile 构建；初始模板没有框架回归测试，`make test` 执行生成、文档、类型与构建检查，业务测试随模块补入。框架源码另用 `pnpm test:notes` 校验 Notes 启用/关闭两种装配。发布桌面产品时，还需在目标系统验证原生包。
+应用模板运行 `make test`、`make docs` 和目标 profile 构建；`make test` 执行生成、文档、类型检查和基础行为测试，业务测试随模块补入。框架源码另用 `pnpm test:notes` 校验 Notes 启用/关闭两种装配。发布桌面产品时，还需在目标系统验证原生包。

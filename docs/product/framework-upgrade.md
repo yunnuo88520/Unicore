@@ -31,7 +31,7 @@ make build-web build-cli build-ops
 
 ## 应用模板的 clean 基线
 
-`framework-template` 发布 clean 业务基线：不包含 Notes 参考业务源码、接口、页面、权限、迁移或测试，也不携带依赖 Notes 夹具的框架回归测试套件。`pnpm create:project` 从该模板导出的应用，初始提交即不含 Notes，`project.provenance.json` 记录 `template_flavor`；应用按业务补充自己的 Go、Vitest 与 E2E 用例。框架仓库的 `main` 仍保留 Notes demo 与完整回归套件，用于源码开发和参考，不会随应用模板导出。决策与数据边界记录在框架维护资料 ADR-0055；应用模板不携带维护者 ADR。
+`framework-template` 发布 clean 业务基线：不包含 Notes 参考业务源码、接口、页面、权限、迁移或测试，也不携带依赖 Notes 夹具的框架回归测试套件。`pnpm create:project` 从该模板导出的应用，初始提交即不含 Notes，`project.provenance.json` 记录 `template_flavor`；模板保留路由契约、鉴权、响应格式及 SDK 并发测试，应用按业务补充自己的 Go、Vitest 与 E2E 用例。同步后复核应用自有的 `docs/application/` 和业务用例。框架仓库的 `main` 仍保留 Notes demo 与完整回归套件，用于源码开发和参考，不会随应用模板导出。决策与数据边界记录在框架维护资料 ADR-0055；应用模板不携带维护者 ADR。
 
 投影将需要编辑的源码统一为 LF，兼容 Windows CRLF 工作副本；不转换已发布的迁移 SQL 字节，迁移校验和继续保持冻结。
 

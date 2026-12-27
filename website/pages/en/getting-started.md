@@ -62,9 +62,27 @@ make dev
 
 Replace the example identity and repository with your own. The creator initializes an independent Git repository and an upstream reference; it does not create a hosted repository or push code. Continue with [application development (中文)](../../../docs/product/development.md) and the [first feature tutorial (中文)](../../../docs/product/first-feature.md).
 
-## Trim the demo
+## Add a first feature
 
-After creating your project, build without the notes business module:
+A clean application already excludes Notes. In a disposable new application with the `module:create` script, stop the development server and preview a read-only Platform page. Review the file list before applying it.
+
+```sh
+pnpm module:create accesscard 我的身份 "My identity"
+pnpm module:create accesscard 我的身份 "My identity" --apply
+make docs
+make test
+make build-web
+pnpm exec playwright install chromium
+pnpm exec playwright test tests/e2e/accesscard.spec.ts
+```
+
+The page displays the signed-in username in the user workspace. The server must reject anonymous requests (401) and users without permission (403). A fresh installation grants no access to the built-in user role. The browser checks cover navigation, refresh, language switching, narrow screens and a 404 response on Standalone Web.
+
+Keep application-specific rules in `docs/application/README.md`. For assisted development, start with `AGENTS.md` and `.agents/skills/develop-application/SKILL.md`. Review [framework upgrades (中文)](../../../docs/product/framework-upgrade.md) before merging changes from a newer template.
+
+## Trim the framework demo
+
+Only in the original framework checkout, build without the notes business module:
 
 ```sh
 FEATURE_NOTES=false make build-web

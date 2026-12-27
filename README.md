@@ -54,7 +54,7 @@ make install
 make dev
 ```
 
-创建器替换产品名称、Go module、命令和桌面标识，初始化独立 Git 仓库并保留框架来源。它不会创建远程仓库或推送代码。接下来阅读 [开发指南](docs/product/development.md)；框架源码中的 [第一个功能教程](docs/product/first-feature.md) 可供练习，但不会随应用模板导出。
+创建器替换产品名称、Go module、命令和桌面标识，初始化独立 Git 仓库并保留框架来源。它不会创建远程仓库或推送代码。接下来阅读 [开发指南](docs/product/development.md)；进入新应用后按[第一个功能](docs/product/first-feature.md)创建受权限保护的双语页。使用 AI 开发时，打开新应用根目录，从其中的 `AGENTS.md` 和 `docs/application/README.md` 开始。
 
 ## 框架源码 demo 与模板裁剪
 

@@ -115,7 +115,7 @@
         "public-site"
       ],
       "slug": "First-Feature",
-      "title": "第一个功能：笔记标签",
+      "title": "第一个功能：受权限保护的页面",
       "site_group": "develop",
       "site_order": 2
     },
@@ -620,6 +620,51 @@
       "source": "distribution/template/framework.manifest.json",
       "target": "framework.manifest.json"
     },
+    "distribution/template/application.md",
+    {
+      "source": "distribution/template/application.md",
+      "target": "docs/application/README.md"
+    },
+    "distribution/template/skills/add-api-operation/SKILL.md",
+    {
+      "source": "distribution/template/skills/add-api-operation/SKILL.md",
+      "target": ".agents/skills/add-api-operation/SKILL.md"
+    },
+    "distribution/template/skills/add-business-module/SKILL.md",
+    {
+      "source": "distribution/template/skills/add-business-module/SKILL.md",
+      "target": ".agents/skills/add-business-module/SKILL.md"
+    },
+    "distribution/template/skills/add-business-page/SKILL.md",
+    {
+      "source": "distribution/template/skills/add-business-page/SKILL.md",
+      "target": ".agents/skills/add-business-page/SKILL.md"
+    },
+    "distribution/template/skills/add-cli-command/SKILL.md",
+    {
+      "source": "distribution/template/skills/add-cli-command/SKILL.md",
+      "target": ".agents/skills/add-cli-command/SKILL.md"
+    },
+    "distribution/template/skills/db-migration/SKILL.md",
+    {
+      "source": "distribution/template/skills/db-migration/SKILL.md",
+      "target": ".agents/skills/db-migration/SKILL.md"
+    },
+    "distribution/template/skills/design-feature/SKILL.md",
+    {
+      "source": "distribution/template/skills/design-feature/SKILL.md",
+      "target": ".agents/skills/design-feature/SKILL.md"
+    },
+    "distribution/template/skills/integrate-framework/SKILL.md",
+    {
+      "source": "distribution/template/skills/integrate-framework/SKILL.md",
+      "target": ".agents/skills/integrate-framework/SKILL.md"
+    },
+    "distribution/template/skills/verify-feature/SKILL.md",
+    {
+      "source": "distribution/template/skills/verify-feature/SKILL.md",
+      "target": ".agents/skills/verify-feature/SKILL.md"
+    },
     "distribution/template/skills/develop-application/SKILL.md",
     {
       "source": "distribution/template/skills/develop-application/SKILL.md",
@@ -630,7 +675,7 @@
       "source": "distribution/template/task-template.md",
       "target": "docs/developer/task-template.md"
     },
-    "examples/notes-tag/apply.mjs",
+    "scripts/module-create.mjs",
     "go.mod",
     "go.sum",
     "internal/adapter/blobcloud/copy.go",

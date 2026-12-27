@@ -86,8 +86,11 @@ jobs:
           UNICORE_ANNOUNCEMENT_POSTGRES_DSN: postgres://unicore:unicore_ci_test@127.0.0.1:5432/announcement_test?sslmode=disable
           UNICORE_ANNOUNCEMENT_MYSQL_DSN: unicore:unicore_ci_test@tcp(127.0.0.1:3306)/announcement_test
       # BEGIN framework-only
+      - run: pnpm exec playwright install --with-deps chromium
       - name: Verify a genuinely renamed downstream application
         if: hashFiles('project.provenance.json') == ''
+        env:
+          VERIFY_DERIVED_BROWSER: "1"
         run: pnpm verify:derived
       # END framework-only
       - run: pnpm build && make build-web build-cli build-ops
@@ -139,7 +142,6 @@ jobs:
           name: upgrade-rehearsal
           path: build/acceptance/developer-kit/upgrade-*.json
           if-no-files-found: ignore
-      - run: pnpm exec playwright install --with-deps chromium
       # The reset step intentionally clears its target. Each viewport owns a
       # separate database in this job's disposable services, with two fixtures.
       - name: Prepare isolated browser installer databases

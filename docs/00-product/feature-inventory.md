@@ -5,6 +5,8 @@
 
 标记语义（已实现/条件支持/受限/不装配/不适用/待决策）见 [形态规范第 2 节](product-forms.md#2-能力状态语义)。Standalone 列覆盖 Web 与 GUI 两个载体，载体差异以 ¹² 脚注标注（¹ = 仅 Standalone Web 载体，² = 仅 Standalone GUI 载体，¹² = 两载体同此差异），允许差异清单见 [形态规范第 5 节](product-forms.md#5-载体层允许的差异)。
 
+派生项目的 [module:create](../product/first-feature.md) 是开发工具，不随产品运行。按需生成的身份卡仅用于 Platform，读取已登录且持有对应权限和 API 授权的当前账号，不增加业务持久化。Standalone 两载体和 CLI 不装配该业务。
+
 ## A. 身份与访问治理（Platform 专属）
 
 装配省略点：`internal/install/manager.go` attach 仅在 web-platform 创建 identity/Accounts/OIDC/mailer；策略层对非平台形态的会话请求一律 404（`internal/adapter/http/policy.go`）。这里的“不装配”指治理服务和入口，不指物理表不存在：当前 Catalog 的三个 UI profile 均包含 platform，platform 包含 ADR-0042 整合后的 @1 终态基线（含收件箱 actions、角色版本列与 MCP 治理/OAuth 存储），并追加 @2 统一 MySQL 个人安全关联键排序规则、@3 收件箱去重键编码、@4 部门档案/状态列、@5 角色目录档案/状态列与 @6 账号/部门/岗位并发版本列；Standalone 同步迁移但不装配身份治理，CLI 无数据库。数据库隔离另行决策，见 [ADR-0046](../adr/ADR-0046-credential-delegation-role-concurrency.md)。

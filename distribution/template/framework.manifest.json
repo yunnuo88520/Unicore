@@ -6,6 +6,7 @@
   "taskTemplate": "docs/developer/task-template.md",
   "readFirst": [
     "AGENTS.md",
+    "docs/application/README.md",
     "docs/product/development.md"
   ],
   "profiles": {
@@ -47,7 +48,16 @@
     "backup": "docs/product/backup.md",
     "notifications": "docs/03-runbooks/notifications.md",
     "notificationIntegration": "docs/product/notifications.md",
-    "frameworkUpgrade": "docs/product/framework-upgrade.md"
+    "frameworkUpgrade": "docs/product/framework-upgrade.md",
+    "firstFeature": "docs/product/first-feature.md",
+    "moduleManifest": "internal/module/manifest.json",
+    "moduleDescriptor": "internal/module/module.go",
+    "httpAssembly": "internal/adapter/http/web.go",
+    "sdk": "packages/sdk/src/index.ts",
+    "router": "packages/web-ui/src/router.tsx",
+    "uiModules": "packages/web-ui/src/modules/index.ts",
+    "policyTests": "internal/adapter/http/policy_test.go",
+    "sdkTests": "packages/sdk/src/dedup.test.ts"
   },
   "commands": {
     "generate": "pnpm generate",
@@ -57,16 +67,24 @@
     "verifyWeb": "make test-web",
     "verifyContracts": "make test-gen",
     "docs": "make docs",
-    "create": "pnpm create:project",
     "doctor": "make doctor",
     "wiki": "make wiki",
     "i18n": "pnpm check:i18n",
     "releaseNotes": "pnpm check:release-notes",
     "frameworkCheck": "pnpm framework:check",
-    "frameworkSync": "pnpm framework:sync"
+    "frameworkSync": "pnpm framework:sync",
+    "moduleHelp": "pnpm module:create"
   },
   "skills": [
     "develop-application",
+    "design-feature",
+    "add-business-module",
+    "add-api-operation",
+    "add-business-page",
+    "db-migration",
+    "integrate-framework",
+    "add-cli-command",
+    "verify-feature",
     "framework-upstream"
   ]
 }

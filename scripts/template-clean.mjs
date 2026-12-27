@@ -102,6 +102,11 @@ function editJSON(root, path, transform) {
 }
 
 function removeFrameworkTests(root) {
+  const smokeTests = new Set([
+    'internal/adapter/http/policy_test.go',
+    'internal/adapter/http/envelope_test.go',
+    'packages/sdk/src/dedup.test.ts',
+  ]);
   // The application template carries the verified framework source and tooling
   // generators, not the framework's exhaustive regression suite. The suite stays
   // in the upstream repository; a business application adds its own unit, browser
@@ -109,9 +114,13 @@ function removeFrameworkTests(root) {
   // Notes fixtures that shared helpers in those suites depend on.
   for (const path of files(root)) {
     if (path.startsWith('build/') || path.startsWith('node_modules/')) continue;
+    if (smokeTests.has(path)) continue;
     if (isTestFile(path)) rmSync(join(root, path), { force: true });
   }
-  remove(root, 'tests/e2e');
+  for (const file of files(root, 'tests/e2e')) {
+    if (file !== 'tests/e2e/fixtures.ts') remove(root, file);
+  }
+  edit(root, 'tests/e2e/fixtures.ts', text => text.replace(" notes: '我的笔记',", ''));
   // Only metrics_test.go imports prometheus/common directly. Keep template
   // creation offline and preserve the version selected by the source module.
   edit(root, 'go.mod', text => {
@@ -121,9 +130,12 @@ function removeFrameworkTests(root) {
     if (!text.includes(anchor)) throw Error('Review clean template Prometheus dependency ordering');
     return text.replace(direct + '\n', '').replace(anchor, direct + ' // indirect\n' + anchor);
   });
-  const setup = join(root, 'tests/setup.ts');
-  if (existsSync(setup)) writeFileSync(setup, `/** Author: yunnuo <ymz@ebox.vip>\n * Description: Application template Vitest setup; add application-specific matchers here.\n */\n`);
-  edit(root, 'vitest.config.ts', text => text.replace("    retry: 0 } });", "    retry: 0, passWithNoTests: true } });"));
+  // All clean routes must match the contract, including application routes
+  // whose names happen to contain the former example's path.
+  replace(root, 'internal/adapter/http/policy_test.go', [
+    ['\t"github.com/yunnuo/unicore/internal/edition"\n', ''],
+    ['\t\tif !edition.Notes && (strings.Contains(key, "/notes")) {\n\t\t\tcontinue\n\t\t}\n', ''],
+  ]);
 }
 
 function pruneOpenAPI(root) {
@@ -199,6 +211,7 @@ function pruneSDK(root) {
 function prunePackage(root) {
   editJSON(root, 'package.json', pkg => {
     pkg.scripts ??= {};
+    pkg.scripts['module:create'] = 'node scripts/module-create.mjs';
     delete pkg.scripts['test:notes'];
     delete pkg.scripts['test:features'];
     delete pkg.scripts['test:migrations'];
@@ -322,7 +335,6 @@ function writeDoc(root, path, lines) {
 }
 
 function writeCleanDocs(root) {
-  remove(root, 'docs/product/first-feature.md');
   writeDoc(root, 'docs/product/index.md', [
     '<!-- Author: yunnuo <ymz@ebox.vip> -->',
     '# 快速开始',
@@ -423,7 +435,7 @@ function writeCleanDocs(root) {
     '',
     '本业务应用模板不包含个人笔记参考业务。业务模块由应用代码接入，框架基础功能（账号、设置、文件、通知、监控）不提供通用裁剪开关。',
     '',
-    '模板也不携带框架自身的回归测试套件：其中共享夹具依赖 Notes 示例，不能作为纯业务基线。应用应为自己的模块补充 Go、Vitest 与 E2E 测试；初始模板的 `make test` 仍执行生成、文档、类型和构建检查。',
+    '模板保留独立的 HTTP 策略、契约、响应格式与 SDK 去重测试，不携带依赖 Notes 的回归套件。为自己的模块补充 Go、Vitest 与 E2E 测试。',
     '',
     '## 可选集成开关',
     '',
@@ -444,32 +456,8 @@ function writeCleanDocs(root) {
     '',
     '接入业务模块、API、页面和迁移见 [应用开发](development.md)。',
   ]);
-  writeDoc(root, 'docs/README.md', [
-    '<!-- Author: yunnuo <ymz@ebox.vip> -->',
-    '# 应用文档',
-    '',
-    '从 [快速开始](product/index.md) 了解运行形态与本地启动，按 [创建应用](product/development.md) 接入自己的业务，按 [功能开关](product/features.md) 配置可选集成。',
-    '',
-    '## 使用与部署',
-    '',
-    '- [框架能力与工作台](product/workspace.md)',
-    '- [Web 部署](product/deployment.md)与[配置参数](product/configuration.md)',
-    '- [桌面与 CLI 安装](product/install-desktop.md)',
-    '- [文件存储](product/storage.md)、[备份恢复](product/backup.md)与[应用更新](product/updates.md)',
-    '',
-    '## 开发',
-    '',
-    '- [框架内置能力与扩展点速查](product/development.md#框架内置能力与扩展点速查)（新增业务前必读）',
-    '- [UI 组件](product/ui-components.md)与[表单交互](product/form-interaction.md)',
-    '- [API 认证](product/api-authentication.md)、[MCP 接入](product/mcp.md)与[通知接入](product/notifications.md)',
-    '- [框架源码升级与问题反馈](product/framework-upgrade.md)',
-    '',
-    '## 协作说明',
-    '',
-    '贡献和维护约定见 [AGENTS](../AGENTS.md)。编程助手的任务指令在 `.agents/skills/`，按任务使用 develop-application 或 framework-upstream；它们不替代应用使用文档。',
-  ]);
+  // docs/README.md comes directly from the mapped template index.
   edit(root, 'docs/product/development.md', text => text
-    .replace('创建后可以先 [裁剪笔记 demo 与可选能力](features.md)，再接入自己的业务；需要练习完整开发流程时，可选做 [笔记标签教程](first-feature.md)。', '创建后按 [功能开关](features.md) 配置可选集成，再接入自己的业务模块。')
     .replace('| `internal/modules/notes/desktop` | 笔记模块的 Wails 桥贡献 |', '| `internal/modules/<slug>/desktop` | 业务模块的 Wails 桥贡献 |')
     .replace('完整示例见 [笔记模块源码导读](https://unicore.ebox.vip/03-runbooks/business-example)，分层规则见', '参考实现见上游框架源码，分层规则见')
     .replace('笔记管理（`internal/adapter/http/notes.go`）是完整参考实现。', '业务管理接口按同样的权限、数据范围与事务锁校验实现。')
@@ -480,7 +468,7 @@ function writeCleanDocs(root) {
     .replace('接入自己的业务时，先关闭或替换 Notes demo，再通过 `DashboardWidgetRegistry` 注册唯一 id 的 widget，并将 registry 传入对应的 `Workspace` 或 `AdminWorkspace`。', '接入自己的业务时，通过 `DashboardWidgetRegistry` 注册唯一 id 的 widget，并将 registry 传入对应的 `Workspace` 或 `AdminWorkspace`。'));
   edit(root, 'docs/product/storage.md', text => text
     .replace('正在被品牌设置、头像或笔记引用的文件不能删除', '正在被品牌设置、头像或业务数据引用的文件不能删除')
-    .replace(/## 在笔记 demo 中体验附件[\s\S]*?## 业务接入与备份/m, '## 业务附件\n\n应用通过 `AppClient.businessFiles(\'avatar\')` 或 files service 使用共享上传、下载与引用检查；数据库保存 `file_id`，不拼磁盘路径，也不持久保存临时签名 URL。上传支持暂停、放弃与分片续传，Web 下载使用有时效的授权链接，桌面使用系统保存对话框。\n\n## 业务接入与备份')
+    .replace(/## 在笔记 demo 中体验附件[\s\S]*?## 业务接入与备份/m, '## 业务附件\n\n头像用途仅用于头像。业务附件需单独定义用途、资源授权、上传下载接口和引用检查，再接入共享文件服务和 SDK。数据库保存 `file_id`，不拼磁盘路径，也不持久保存临时签名 URL。上传支持暂停、放弃与分片续传，Web 下载使用有时效的授权链接，桌面使用系统保存对话框。\n\n## 业务接入与备份')
     .replace('接口和恢复语义见 [配置参数](configuration.md) 与 [笔记源码导读](https://unicore.ebox.vip/03-runbooks/business-example)。', '接口和恢复语义见 [配置参数](configuration.md) 与 [备份恢复](backup.md)。'));
   edit(root, 'docs/product/mcp.md', text => text
     .replace('| 笔记只读示例 | `notes.search`、`notes.get`，按角色数据范围和归属返回数据 |\n| 笔记裁剪 | `FEATURE_NOTES=false` 时不注册笔记工具，MCP 底座保留 |\n', '')

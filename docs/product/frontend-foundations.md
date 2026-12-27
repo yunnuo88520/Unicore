@@ -6,7 +6,7 @@
 ## 新页面标准配方
 
 1. **契约先行**：在 `packages/contracts/openapi.json` 声明 schema 与 operation（含 `x-unicore` 访问策略/权限点），执行 `pnpm generate` 生成 DTO 与 SDK，不在页面里手写类型或直连 URL。
-2. **登记路由**：在业务前端模块（如 `packages/web-ui/src/modules/<module>/index.ts`）用 `defineMessages` 登记 `UiRoute`——`label/title/description/permission/icon`，本地能力页加 `database`/`local`，管理台呈现才声明 `surfaces`，并与后端模块 `NavigationPage.Surfaces` 保持一致；把模块加入 `order`，再在 `packages/web-ui/src/routes.ts` 汇入模块 `routes`。页面标题、骨架与导航投影都由登记事实派生，不手写标题栏或侧栏。
+2. **登记路由**：在业务前端模块（如 `packages/web-ui/src/modules/<module>/index.ts`）用 `defineMessages` 登记 `UiRoute`——`label/title/description/permission/icon`，本地能力页加 `database`/`local`，管理台呈现才声明 `surfaces`，并与后端模块 `NavigationPage.Surfaces` 保持一致；把模块加入 `order`，再在 `packages/web-ui/src/routes.ts` 汇入模块 `routes`。在 `packages/web-ui/src/modules/index.ts` 导入模块，另在 `packages/web-ui/src/router.tsx` 的 `createWorkspaceRouter` 添加 `pageRoute` 和懒加载器。管理页面还需核对 adminEligible 与 admin-app.tsx。仅调用 registerUiModule 或填写 mounts 不会创建路由。见[完整示例](first-feature.md)。
 3. **装配页面**：页面组件接收 `PageProps`（`client`/`metadata`）。列表页用 `ListPageShell`（`title/description/actions/toolbar/table/pagination/overlays`，`packages/web-ui/src/components/page-shells.tsx`）；配置与表单页用 `FormPageShell`。数据用 TanStack Query：列表带 `keepPreviousData` 与含筛选的 `queryKey`，写操作 `useMutation` 后失效刷新。
 4. **接权限**：按钮与操作列用 `usePermissions(metadata).can('operationId')` 控制呈现；服务端授权是唯一执行点，前端隐藏只是体验。
 5. **双语**：正文与属性用 `t()`，模块级常量用 `defineMessages` 并在渲染时翻译，英文词条登记进 `packages/web-ui/src/locales/en.json`；用户输入与业务数据不进 `t()`，不在模块加载期调用 `t()` 固化语言。
@@ -18,7 +18,7 @@
 | --- | --- |
 | 列表页只用 `ListPageShell` | 不外包 `Card`/`CardContent`，不手写 `<table>`、工具栏或分页；页头由 shell 的 `title/description/actions` 承担 |
 | 表格用 DataTable 套件 | `useTable` + `columnHelper` 列定义；分页 `manualPagination` + 服务端 `pageCount`；筛选与改每页条数回到第一页；加载/错误/空态交给 `pending/error/onRetry/empty`，不自制 spinner |
-| 表单走契约约束 | `useAppForm` 的 `schema` 直接填契约输入名（如 `'NoteTagCreateInput'`），服务端 `AppError.fields` 用 `applyServerError` 合并；实体新建/编辑默认 `FormDrawer + AppForm layout="panel"` |
+| 表单走契约约束 | `useAppForm` 的 `schema` 直接填契约输入名（使用当前应用已生成的 schema），服务端 `AppError.fields` 用 `applyServerError` 合并；实体新建/编辑默认 `FormDrawer + AppForm layout="panel"` |
 | 反馈用共享原语 | 成功/失败 `useMessage`，确认与危险操作 `ConfirmDialog`，短临时查看 `Modal`；不自制弹层与浮层 |
 | 布局归 shell | 页面不设侧栏偏移、窗口高度或页脚定位；工作区统一 LTR |
 | 选项按语义选型 | 界面语义枚举用常量 + `defineMessages`；Platform 治理语境的运行时枚举可用数据字典（管理员在字典页维护，业务页消费启用项）；跨形态的用户自定义枚举建业务表 |

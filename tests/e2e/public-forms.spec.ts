@@ -2,7 +2,7 @@
 // Description: Real installer and authentication regressions for visible fields and image CAPTCHA semantics.
 import type { Locator } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
-import { test, expect, captchaAnswer, sdkClient, loginClient } from './fixtures';
+import { captureFormLayout, test, expect, captchaAnswer, sdkClient, loginClient } from './fixtures';
 import english from '../../packages/web-ui/src/locales/en.json';
 
 import { expectFormSurface, expectOutlinedFormControl } from './form-surface';
@@ -77,13 +77,16 @@ for (const locale of ['zh-CN', 'en'] as const) for (const theme of ['light', 'da
     await expectVisibleField(token);
     await expect(token).toHaveAccessibleDescription(/32/);
     await capture('install-credentials-empty');
+    const credentialsLayout = await captureFormLayout(token, button('下一步'));
     await token.fill('short');
     await button('下一步').click();
     await expect(token).toHaveAttribute('aria-invalid', 'true');
     await expect(token).toHaveAccessibleDescription(/32/);
+    await credentialsLayout();
     await capture('install-credentials-error');
     await token.fill(instance.token);
     await token.blur();
+    await credentialsLayout();
     await expectRaisedLabel(token);
     await button('下一步').click();
     await expect(page.getByRole('radio', { name: t('多用户平台'), exact: true })).toBeChecked();
@@ -153,10 +156,13 @@ for (const locale of ['zh-CN', 'en'] as const) for (const theme of ['light', 'da
     await button('测试连接').click();
     await button('下一步').click();
     for (const label of ['站点名称', '管理员账号', '管理员邮箱', '管理员密码']) await expectVisibleField(field(label));
+    const adminLayout = await captureFormLayout(field('管理员邮箱'), field('管理员密码'), button('下一步'));
     await capture('install-admin-empty');
     await button('下一步').click();
     await expect(field('管理员账号')).toHaveAttribute('aria-invalid', 'true');
     await expect(field('管理员邮箱')).toHaveAttribute('aria-invalid', 'true');
+    await adminLayout();
+    await expect(page.locator('[data-floating-error], [data-message-type=error]')).toHaveCount(0);
     await capture('install-admin-error');
     await field('管理员账号').fill('admin');
     await field('管理员邮箱').fill('admin@example.test');
@@ -201,10 +207,12 @@ for (const locale of ['zh-CN', 'en'] as const) for (const theme of ['light', 'da
 
       await field('账号或邮箱').fill('admin');
       await field('密码').fill('administrator-password-strong');
+      const loginLayout = await captureFormLayout(captcha, button('登录工作空间'));
       await captcha.fill('12');
       await button('登录工作空间').click();
       await expect(captcha).toHaveAttribute('aria-invalid', 'true');
       await expect(captcha).toHaveAccessibleDescription(new RegExp(t('请输入 6 位图形验证码')));
+      await loginLayout();
       await capture(`${realm}-login-error`);
       const oldImage = await image.getAttribute('src');
       await button('刷新验证码').click();
@@ -214,6 +222,8 @@ for (const locale of ['zh-CN', 'en'] as const) for (const theme of ['light', 'da
       await captcha.fill(captchaAnswer((await image.getAttribute('src'))!));
       await captcha.blur();
       await expectRaisedLabel(captcha);
+      await expect(captcha).not.toHaveAttribute('aria-invalid', 'true');
+      await loginLayout();
       await expectRaisedLabel(field('账号或邮箱'));
       await expectRaisedLabel(field('密码'));
       await capture(`${realm}-login-filled`);

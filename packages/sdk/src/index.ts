@@ -598,7 +598,7 @@ export class HttpTransport implements AppClient, WebClient, FileClient, StorageC
  mailJobs(filters:DeliveryFilters={}){return this.call('mailJobs',undefined,{query:filters});}
   installStatus() { return this.call('installStatus'); }
   verifyDatabase(token: string, input: DatabaseInput) { return this.call('verifyDatabase', input, { headers: { 'X-Bootstrap-Token': token } }); }
-  completeInstall(token: string, input: InstallInput) { return this.call('completeInstall', input, { headers: { 'X-Bootstrap-Token': token } }); }
+  completeInstall(token: string, input: InstallInput) { return this.call('completeInstall', input, { timeoutMs: 50000, headers: { 'X-Bootstrap-Token': token } }); }
   captcha() { return this.call('captcha'); }
   async login(input: LoginInput) { const session = await this.call('login', input); this.csrf = session.csrf_token; this.identity = session.mfa_pending ? '' : session.user.id; this.authenticated = !session.mfa_pending; this.sessionChanged('authenticated'); return session; }
   async logout() { const data = await this.call('logout'); this.csrf = ''; this.identity = ''; this.authenticated = false; this.sessionChanged('signed-out'); return data; }

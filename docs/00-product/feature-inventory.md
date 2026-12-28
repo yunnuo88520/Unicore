@@ -64,7 +64,7 @@
 
 | 功能单元 | Platform | Standalone | CLI | 持久化 | 证据 |
 | --- | --- | --- | --- | --- | --- |
-| 安装向导 | 已实现（含管理员种子、profile 固化、可选证书与主机名校验） | 已实现：web 向导无账号步骤¹；desktop 自动初始化² | 不装配 | installation.json + unicore_install_state | `internal/install/manager.go`、`internal/bootstrap/local/local.go`、[安装规范](feature-installation.md) |
+| 安装向导 | 已实现（含管理员种子、profile 固化、可选证书与主机名校验，完成安装单独设置初始化时限） | 已实现：web 向导无账号步骤¹；desktop 自动初始化² | 不装配 | installation.json + unicore_install_state | `internal/install/manager.go`、`internal/bootstrap/local/local.go`、[安装规范](feature-installation.md) |
 | 基础设置 | 已实现：实例设置，仅管理端；模块描述符注册业务分组并自动呈现 | 不提供实例设置，外观仅设备偏好 | 不装配 | unicore_system_settings | `internal/settings/service.go`、[设置需求](feature-settings.md) |
 | 维护模式 | 已实现（应用内 + 离线开关） | 不装配（设置组不可见） | 不适用（运维命令面向平台实例） | maintenance.* | `internal/settings/service.go`、`internal/webmanage/instance.go` |
 | 定时任务管理 | 已实现（内置任务 + 白名单执行器） | 不装配（web 仅 localCron 日志保留¹；desktop 无²） | 不装配 | unicore_scheduled_jobs | `internal/scheduler/scheduler.go`、`cmd/server/main.go` |
@@ -100,6 +100,8 @@
 | 可注册业务控制台 | Platform 派生应用可注册独立入口、布局、导航和页面准入；`ConsoleShellProps.workspaces` 与 `WorkspaceSwitcher` 提供会话权限过滤后的 user/admin/custom 工作台切换目标；复用统一会话与既有 API 权限 | 不装配 | 不装配 | 代码注册，无新持久化 | `packages/web-ui/src/console-registry.tsx`、`packages/web-ui/src/workspace-switcher.tsx` |
 
 ### 共享设计系统（UI 基础能力，非新增业务）
+
+消息反馈在 Platform 两工作台和 Standalone Web/GUI 使用同一内存队列。Message 与 FloatingError 按模态上下文投递，同类文本去重、默认最多 3 条普通消息，阅读与窗口失焦时暂停计时。字段错误固定占位，恢复操作持续保留，初次加载失败与后台刷新失败分别处理。沿用当前访问主体，无新增权限、接口、设置、菜单或持久化，CLI 不适用。实现见 `packages/ui/src/message.tsx`，选型与校验见 [前端规范](../02-standards/frontend.md#消息与业务内容)。
 
 共享工作区的页面骨架沿用目标页容器宽度，页面淡入不改变浮动批量操作条的视口定位；导航图标注册接受 Lucide 与普通 React SVG 组件。Platform 两工作台与 Standalone Web/GUI 复用这些呈现能力，沿用各自业务授权，无新增持久化或 API，CLI 不适用。
 
@@ -159,7 +161,7 @@ Platform 两工作台与 Standalone 两载体共用紧凑页头（单一页面�
 - 更新兼容性使用 Catalog 世代与完整 SQL 指纹（D5 已解决）；包含迁移的版本需停服备份后人工升级。
 - 实例默认外观（appearance.theme）、bootstrap theme 和外观页面已移除（D13）：单机/桌面外观只走设备级偏好，右上角切换不受影响。
 
-共享表单交互在 Platform 与 Standalone 两载体统一提供上置/浮动标签、六格一次性代码（邮箱/短信/动态口令）、普通图形验证码输入与刷新图片、常驻帮助、失焦校验、按候选数量选控件、范围/出生日期、双端滑块、自动补全、级联、标签与真实文件进度；实体编辑默认使用固定头尾、正文独立滚动的 FormDrawer 表单模式，字段采用单列、固定上置标签、surface 底色与细边框。数据列表统一为工具栏、单层边框表格与分页，采用默认 14px 正文、13px 深色表头、收敛的选择/操作列与响应式常用动作；直接操作按钮及表头左对齐，三个点菜单及表头右对齐；总数、每页条数与数字页码统一放在表格下方右侧，空列表和单页也保留。用户分页接真实 page_size 并保留 URL，角色与岗位在完整目录上分页，筛选/改条数回到第一页。认证与安装页及共享编辑、上传表单统一使用不透明 surface（浅色纯白），静止状态保留可辨认的边框。Web 安装向导在宽屏使用左侧步骤导航，在窄屏使用顶部进度条。数据库类型可直接比较，输入框统一上置标签，TLS 和端口限宽。仅为 UI 能力，无新增身份、短信服务或业务资料持久化；CLI 不适用。见 [表单交互规范](../product/form-interaction.md)。
+共享表单交互在 Platform 与 Standalone 两载体统一提供上置/浮动标签、六格一次性代码（邮箱/短信/动态口令）、普通图形验证码输入与刷新图片、常驻帮助、失焦校验（窗口失焦或页面隐藏时解除错误行等待）、按候选数量选控件、范围/出生日期、双端滑块、自动补全、级联、标签与真实文件进度；实体编辑默认使用固定头尾、正文独立滚动的 FormDrawer 表单模式，字段采用单列、固定上置标签、surface 底色与细边框。数据列表统一为工具栏、单层边框表格与分页，采用默认 14px 正文、13px 深色表头、收敛的选择/操作列与响应式常用动作；直接操作按钮及表头左对齐，三个点菜单及表头右对齐；总数、每页条数与数字页码统一放在表格下方右侧，空列表和单页也保留。用户分页接真实 page_size 并保留 URL，角色与岗位在完整目录上分页，筛选/改条数回到第一页。认证与安装页及共享编辑、上传表单统一使用不透明 surface（浅色纯白），静止状态保留可辨认的边框。Web 安装向导在宽屏使用左侧步骤导航，在窄屏使用顶部进度条。数据库类型可直接比较，输入框统一上置标签，TLS 和端口限宽。仅为 UI 能力，无新增身份、短信服务或业务资料持久化；CLI 不适用。见 [表单交互规范](../product/form-interaction.md)。
 
 | 框架扩展单元 | Platform | Standalone | CLI | 持久化 | 证据 |
 | --- | --- | --- | --- | --- | --- |
@@ -174,6 +176,6 @@ Platform 两工作台与 Standalone 两载体共用紧凑页头（单一页面�
 | --- | --- | --- | --- | --- | --- |
 | 独立 API 开发者文档 | 条件支持：默认关闭，启用后公开只读 | Web 条件支持；desktop 无 HTTP 端点 | 不适用 | 无新表；启动定向清理退役页面绑定 | [开发者文档](../product/api-reference.md)、[ADR-0054](../adr/ADR-0054-independent-api-reference.md) |
 
-账号与组织治理完善（Platform）：账号、部门、岗位通过 version 拒绝过期草稿；部门停用与账号变更保护实际可登录的恢复超管。角色/部门/岗位成员入口联通带筛选 URL 的账号编辑，列表与导出共享全部筛选，受限目录只读并保留归属，密码重置提供持续可复制结果，375px 组织选择区限制高度。用户详情默认展示资料；“权限诊断”标签要求用户和角色查看权限及 userAccess API，按需展示角色来源与菜单，技术明细折叠 API 和各权限点范围。Standalone Web/desktop 只同步 platform@6 结构，不装配治理；CLI 无 UI/自身持久化。具体边界见 [角色权限](feature-roles.md) 与 [ADR-0060](../adr/ADR-0060-identity-governance-recovery-and-revisions.md)。
+账号与组织治理完善（Platform）：岗位有成员时阻止删除并提供可聚焦的原因，确认只说明对象与不可撤销后果，并发成员变更仍由服务端拒绝。账号、部门、岗位通过 version 拒绝过期草稿；部门停用与账号变更保护实际可登录的恢复超管。角色/部门/岗位成员入口联通带筛选 URL 的账号编辑，列表与导出共享全部筛选，受限目录只读并保留归属，密码重置提供持续可复制结果，375px 组织选择区限制高度。用户详情默认展示资料；“权限诊断”标签要求用户和角色查看权限及 userAccess API，按需展示角色来源与菜单，技术明细折叠 API 和各权限点范围。Standalone Web/desktop 只同步 platform@6 结构，不装配治理；CLI 无 UI/自身持久化。具体边界见 [角色权限](feature-roles.md) 与 [ADR-0060](../adr/ADR-0060-identity-governance-recovery-and-revisions.md)。
 
 角色目录支持除 super_admin 外的当前页多选与受内置/成员/版本校验约束的批量启停、删除。菜单管理使用中性树表与共享拖拽手柄（鼠标、触屏、键盘）；MCP 调用记录使用有界长文本、等高筛选和手机合并摘要。均仅 Platform 装配；共享表格拖拽原语可用于 Standalone 两载体，CLI 无 UI。

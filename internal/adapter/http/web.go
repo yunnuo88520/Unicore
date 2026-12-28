@@ -546,7 +546,11 @@ func mountWeb(api chi.Router, config Config) {
 		if !decode(w, r, &input) {
 			return
 		}
-		ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
+		// A fresh installation can execute many sequential DDL statements.
+		// Extend only this response, leaving time to return a failure to the SDK.
+		const installTimeout = 40 * time.Second
+		_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(installTimeout + 5*time.Second))
+		ctx, cancel := context.WithTimeout(r.Context(), installTimeout)
 		defer cancel()
 		result, user, err := manager.Complete(ctx, r.Header.Get("X-Bootstrap-Token"), input)
 		if err != nil {

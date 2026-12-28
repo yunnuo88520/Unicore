@@ -11,6 +11,13 @@ const directory=mkdtempSync(join(tmpdir(),'unicore-notes-'));
 function run(command,args,env,capture=false){return execFileSync(command,args,{env,encoding:'utf8',stdio:capture?['ignore','pipe','inherit']:'inherit',maxBuffer:16*1024*1024});}
 const targets=['./internal/modules/notes','./internal/modules/notes/desktop','./migrations/runner','./internal/adapter/http'];
 try{
+ if(process.env.GITHUB_ACTIONS === 'true'){
+  for(const driver of ['POSTGRES','MYSQL']){
+   const prefix='UNICORE_NOTES_TEST_'+driver;
+   const cycle=process.env[prefix+'_DSN'], fresh=process.env[prefix+'_FRESH_DSN'];
+   assert(cycle && fresh && cycle!==fresh, driver+' requires distinct Notes cycle and fresh databases');
+  }
+ }
  // Each isolated database survives three differently compiled processes.
  // PostgreSQL/MySQL use explicit UNICORE_NOTES_TEST_<DRIVER>_DSN and
  // _FRESH_DSN values; the fresh-disabled stage must use a different empty DB.

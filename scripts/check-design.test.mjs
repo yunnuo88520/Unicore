@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { checkDesign, checkDesignSources, designSources } from './check-design.mjs';
+import { checkFeedbackSource, checkDesign, checkDesignSources, designSources } from './check-design.mjs';
 
 function fixture(t) {
   const root = mkdtempSync(join(tmpdir(), 'unicore-design-check-'));
@@ -81,4 +81,26 @@ test('rejects page-level form background overrides that reintroduce gray fields'
   }
   put('packages/web-ui/src/pages/form.css', '.account-panel input { min-width: 0; }');
   assert.doesNotThrow(() => checkDesignSources(root));
+});
+
+
+test('feedback checks reject duplicate handlers, inserted operation errors and conditional field slots', () => {
+  const file = 'packages/web-ui/src/example.tsx';
+  const invalid = [
+    `const save = useMutation({}); const view = save.isError && <Alert>{save.error.message}</Alert>;`,
+    `const save = useMutation({}); const view = save.error ? <div role="alert">Failed</div> : null;`,
+    `const save = useMutation({onError: error => { form.applyServerError(error); message.error(error.message); }});`,
+    `try {} catch (error) { form.applyServerError(error); messages.error(error.message); }`,
+    `const view = error && <FieldFeedback message={error} />;`,
+  ];
+  for (const source of invalid) assert.throws(() => checkFeedbackSource(source, file), /feedback|operation failures|validation slot/);
+  const valid = [
+    `const save = useMutation({}); const view = save.error && <FloatingError>{save.error.message}</FloatingError>;`,
+    `const query = useQuery({}); const view = query.isError && <Alert action={<button>Retry</button>}>Failed</Alert>;`,
+    `const save = useMutation({onError: form.applyServerError});`,
+    `try {} catch (error) { if (error instanceof AppError) form.applyServerError(error); else message.error(error.message); }`,
+    `const view = <FieldFeedback message={error} />;`,
+    `const view = step === 'profile' && <FieldFeedback message={error} />;`,
+  ];
+  for (const source of valid) assert.doesNotThrow(() => checkFeedbackSource(source, file));
 });

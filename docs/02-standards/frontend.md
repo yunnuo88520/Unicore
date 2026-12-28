@@ -13,7 +13,7 @@ useSession 从 bootstrap 推导 loading/error/unavailable/authenticated/anonymou
 
 ## 表单与共享组件
 
-共享层按包分工：组件原语在 `@unicore/ui`（packages/ui）、契约表单层在 `@unicore/form`（packages/form）、设计令牌与客户端偏好在 `@unicore/theme`（packages/theme），业务 Workspace 仍在 packages/web-ui。所有提交使用 `@unicore/form` 的 useAppForm + AppForm：resolver 由契约约束生成的 Zod schema（packages/contracts/src/zod-schema.ts 的 constraintsToZod）驱动，pending 阻止重复提交。SDK 发送前执行相同约束（validate() 保留为最终防线），服务端再次验证。AppField 的 name 与契约字段一致，label/hint 收已翻译的 ReactNode，自动生成 id、aria-invalid、aria-describedby；服务端 AppError.fields 经 applyServerError 回填至对应字段并聚焦首个出错控件（聚焦作用域限于本表单，多表单页面不互相干扰）。字段错误就地显示，不重复汇总字段列表；root/无字段目标的失败保留表单级说明。非原生控件（Select/Switch/Checkbox）使用 AppControllerField，保留 render-prop 的 id/name/ref/onBlur/disabled 与 aria 属性到实际可聚焦控件，不只传 value/onChange；AppSelectField/AppSwitchField/AppCheckboxField 已封装这些接线。不得记录表单值或凭据。
+共享层按包分工：组件原语在 `@unicore/ui`（packages/ui）、契约表单层在 `@unicore/form`（packages/form）、设计令牌与客户端偏好在 `@unicore/theme`（packages/theme），业务 Workspace 仍在 packages/web-ui。所有提交使用 `@unicore/form` 的 useAppForm + AppForm：resolver 由契约约束生成的 Zod schema（packages/contracts/src/zod-schema.ts 的 constraintsToZod）驱动，pending 阻止重复提交。SDK 发送前执行相同约束（validate() 保留为最终防线），服务端再次验证。AppField 的 name 与契约字段一致，label/hint 收已翻译的 ReactNode，自动生成 id、aria-invalid、aria-describedby；服务端 AppError.fields 经 applyServerError 回填至对应字段并聚焦首个出错控件（聚焦作用域限于本表单，多表单页面不互相干扰）。字段提示从首次渲染起保留固定高度，内容变化不得移动后续字段与操作按钮。字段错误不重复汇总，root 或找不到字段的失败用 FloatingError 脱离表单布局。非原生控件（Select/Switch/Checkbox）使用 AppControllerField，保留 render-prop 的 id/name/ref/onBlur/disabled 与 aria 属性到实际可聚焦控件，不只传 value/onChange；AppSelectField/AppSwitchField/AppCheckboxField 已封装这些接线。不得记录表单值或凭据。
 
 ## 布局、主题与可访问性
 
@@ -25,7 +25,15 @@ useSession 从 bootstrap 推导 loading/error/unavailable/authenticated/anonymou
 
 ## 消息与业务内容
 
-短暂反馈统一使用 `useMessage()`，由 Workspace 外层 MessageProvider 装配；支持 primary/success/warning/info/error，默认顶部居中、3 秒移除，固定视口层级（z-[70]）保持在 Radix 弹层与富通知之上。需要跨模块使用时从 `@unicore/ui` 导入；`message.success('设置已保存')` 或 `message.open({type:'warning',content:'请先保存',duration:5000})`，每次调用独立叠加，open 可指定 id 替换/重置计时，destroy 手动关闭，MessageProvider 可选 `max` 限制栈深（默认不限，超出丢最旧）；需要标题、头像、操作或停留阅读的浮层反馈使用 `NotificationViewport` + `Notification`（六向定位、z-[65]、悬停或键盘聚焦暂停倒计时、栈高超限时视口内滚动，队列由调用方持有），站内信与历史事件仍用 `NotificationCenter`；SDK 回调等 React 树外场景使用同名的静态 `message` 代理（Provider 未挂载时静默丢弃）。消息 content 渲染调用方传入的原文，组件不做目录查找——业务文本（文件名、错误详情）不会被误翻译，界面文案仍由调用方 t()。视觉 tone 使用对应语义的 soft 背景、line 描边与图标色，`error` 保留为消息方法名。QueryScope 的 MutationCache 统一处理提交失败（忽略 SESSION_CHANGED）；成功由业务 mutation 提供具体文案，不能在保存按钮旁追加占位。字段校验/聚焦、需要重试的加载错误、安装确认和认证完成页保留上下文状态，不将其替换成会消失的唯一说明。
+短暂反馈使用 `useMessage()`，由工作区外层 `MessageProvider` 装配。默认顶部居中、3 秒关闭，同一容器最多保留 3 条普通消息，可通过 `max` 调整。同类型、同文本的重复提示会更新原消息并重新计时，`open` 的 `id` 用于明确替换，`destroy` 用于手动关闭。`duration: 0` 持续显示直到关闭。悬停、键盘聚焦、窗口失焦和页面隐藏时暂停计时，恢复后使用剩余时间。提示使用不透明 surface、语义边框与图标，不透出下面的文字。
+
+`FloatingError` 是同一队列的声明式错误入口，普通错误默认 5 秒，带恢复 `action` 时不自动关闭。新错误可暂时替换恢复提示，原操作入口在新错误消失后恢复。Modal、FormDrawer 与 ConfirmDialog 自动提供上下文容器，浮层位于当前弹窗的可访问子树且不占表单空间。嵌套确认期间只呈现当前容器的消息。关闭弹窗时清除其错误，成功结果保留在上级容器。业务页使用 `useMessage`，SDK 回调才使用静态 `message` 代理。避免把关闭按钮和动作放进 alert/status 的 live region。
+
+复杂内容、标题、多个动作或后台事件详情使用 `NotificationViewport` + `Notification`，站内信与历史通知使用 `NotificationCenter`。富通知是可组合呈现组件，队列由宿主持有，不要把同一失败同时发送到 Message、FloatingError 和 Notification。选择规则参考 [Ant Design Message](https://ant.design/components/message/)、[Notification](https://ant.design/components/notification/) 和 [Alert](https://ant.design/components/alert/)，暂停、键盘与模态上下文参考 [Radix Toast](https://www.radix-ui.com/primitives/docs/components/toast)。这些参考不改变项目的共享主题和字段固定提示行规范。
+
+QueryScope 的 MutationCache 兜底处理提交失败，忽略 SESSION_CHANGED。已声明 `onError` 或 `meta.errorFeedback: 'local'` 时由调用方负责且只展示一次。`applyServerError` 已分发字段与无字段错误，不能再调用 `message.error`。初次取数失败替换内容区域，不能同时声称列表为空。已有数据或编辑草稿时，刷新失败保留内容，浮层提供重试。固定风险说明、批量结果和独立错误页可使用 Alert。`pnpm check:design` 拦截直接插入 mutation 错误横幅、重复错误回调和按错误条件挂载字段提示行，真实浏览器仍需验证位置、遮挡与次数。
+
+消息正文按调用方传入的原文呈现，业务文本不二次翻译，界面文案由调用方 `t()` 提供。
 
 Web 用户与管理员分别从 main.tsx/admin.tsx 装配；全局管理页仅从 admin-app.tsx 注入（administratorPage 渲染器，默认实现指向 pages/admin/*），共享 Workspace 接受管理页渲染器。用户/单机页面不得导入全局配置页。所有 boolean 设置使用共享 Switch，上传使用自定义可键盘选择/拖拽弹窗与真实阶段。登录注册 md 起双栏布局，375px 单列。详见 [ADR-0016](../adr/ADR-0016-separate-client-admin-surfaces.md)。
 

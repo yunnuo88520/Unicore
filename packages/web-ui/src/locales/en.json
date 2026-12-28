@@ -2407,7 +2407,7 @@
   "岗位已保存": "Post saved",
   "岗位已删除": "Post deleted",
   "删除岗位": "Delete post",
-  "确定删除岗位「{{name}}」？已关联用户的岗位不可删除。": "Delete post \"{{name}}\"? Posts with assigned users cannot be deleted.",
+  "确定删除岗位「{{name}}」？此操作无法撤销。": "Delete post \"{{name}}\"? This cannot be undone.",
   "编辑岗位": "Edit post",
   "编辑岗位 {{name}}": "Edit post {{name}}",
   "删除岗位 {{name}}": "Delete post {{name}}",

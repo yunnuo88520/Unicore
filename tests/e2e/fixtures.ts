@@ -120,6 +120,112 @@ export { expect };
 
 export const memberPassword = 'test-password-strong';
 
+// Compare document coordinates, allowing focus to scroll a short viewport.
+export async function captureFormLayout(...controls: Locator[]) {
+  const measure = async () => Promise.all(controls.map(control => control.evaluate(node => {
+    const rect = node.getBoundingClientRect();
+    const body = node.closest('[data-slot="app-form-body"]');
+    return { top: rect.top + scrollY + (body?.scrollTop ?? 0), height: rect.height };
+  })));
+  await controls[0].evaluate(async node => {
+    await document.fonts.ready;
+    const dialog = node.closest('[role="dialog"], [role="alertdialog"]');
+    await Promise.allSettled((dialog?.getAnimations() ?? [])
+      .filter(animation => Number.isFinite(animation.effect?.getComputedTiming().endTime))
+      .map(animation => animation.finished));
+  });
+  const initial = await measure();
+  return async () => {
+    const current = await measure();
+    for (const [i, rect] of current.entries()) {
+      expect(Math.abs(rect.top - initial[i].top), 'Feedback moved ' + controls[i]).toBeLessThanOrEqual(1);
+      expect(Math.abs(rect.height - initial[i].height), 'Feedback resized ' + controls[i]).toBeLessThanOrEqual(1);
+    }
+  };
+}
+
+// Read the title text bounds, since its enclosing block can span the drawer width.
+export async function expectEditorTitleClear(dialog: Locator) {
+  const obscured = await dialog.getByRole('heading').first().evaluate(heading => {
+    const range = document.createRange();
+    range.selectNodeContents(heading);
+    const title = range.getBoundingClientRect();
+    return Array.from(document.querySelectorAll('[data-message-type], [data-floating-error]')).some(message => {
+      const box = message.getBoundingClientRect();
+      return title.left < box.right && title.right > box.left && title.top < box.bottom && title.bottom > box.top;
+    });
+  });
+  expect(obscured, 'A floating message covers the editor title').toBe(false);
+}
+
+/** Check the actual shared drawer after its opening transition, including short viewports.
+ * Pass stacked text controls in reading order, excluding intentionally paired fields.
+ */
+export async function expectEditorLayout(dialog: Locator, controls: Locator[], submit: Locator) {
+  const page = dialog.page();
+  expect(controls.length, 'Pass the stacked editor controls in reading order').toBeGreaterThan(0);
+  await expect(dialog).toBeVisible();
+  await dialog.evaluate(node => Promise.allSettled(node.getAnimations()
+    .filter(animation => Number.isFinite(animation.effect?.getComputedTiming().endTime))
+    .map(animation => animation.finished)).then(() => undefined));
+  await expect(submit).toBeVisible();
+  const body = dialog.locator('[data-slot="app-form-body"]');
+  const footer = dialog.locator('[data-slot="app-form-footer"]');
+  await expect(body).toBeVisible();
+  await expect(footer).toBeVisible();
+  await expect.poll(async () => dialog.evaluate(node => {
+    const rect = node.getBoundingClientRect();
+    return rect.left >= -1 && rect.top >= -1 && rect.right <= innerWidth + 1 && rect.bottom <= innerHeight + 1
+      && document.documentElement.scrollWidth <= innerWidth + 1;
+  }), { message: 'The drawer and page must fit inside the viewport' }).toBe(true);
+  const bounds = async (element: Locator) => element.evaluate(node => {
+    const { top, bottom, left, right } = node.getBoundingClientRect();
+    return { top, bottom, left, right };
+  });
+  const area = await bounds(body);
+  const actions = await bounds(footer);
+  expect(area.bottom).toBeGreaterThan(area.top);
+  expect(area.bottom).toBeLessThanOrEqual(actions.top + 1);
+  await expect(footer).toBeInViewport({ ratio: 1 });
+  expect(await body.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+  const color = await dialog.evaluate(node => getComputedStyle(node).backgroundColor);
+  expect(color).toMatch(/^rgb\(/);
+  if (await page.locator('html').getAttribute('data-theme') === 'light') expect(color).toBe('rgb(255, 255, 255)');
+  let previousBottom = -Infinity;
+  for (const field of controls) {
+    await expect(field).toBeVisible();
+    await expect(field).toHaveAccessibleName(/\S/);
+    await expect(field).toHaveCSS('background-color', color);
+    expect(await field.evaluate(node => {
+      const css = getComputedStyle(node);
+      return parseFloat(css.borderTopWidth) > 0 && css.borderTopStyle !== 'none'
+        && css.borderTopColor !== css.backgroundColor && css.borderTopColor !== 'rgba(0, 0, 0, 0)';
+    }), 'Each resting control needs a visible outline').toBe(true);
+    const fieldRect = await bounds(field);
+    expect(fieldRect.left).toBeGreaterThanOrEqual(area.left - 1);
+    expect(fieldRect.right).toBeLessThanOrEqual(area.right + 1);
+    expect(fieldRect.top).toBeGreaterThanOrEqual(previousBottom);
+    previousBottom = fieldRect.bottom;
+  }
+  await expect(submit).toBeInViewport({ ratio: 1 });
+  const button = await bounds(submit);
+  expect(button.top).toBeGreaterThanOrEqual(actions.top);
+  expect(button.bottom).toBeLessThanOrEqual(actions.bottom);
+  const original = await body.evaluate(node => {
+    const before = node.scrollTop;
+    node.scrollTop = node.scrollHeight;
+    return before;
+  });
+  try {
+    expect(await body.evaluate(node => node.scrollHeight - node.clientHeight - node.scrollTop <= 1),
+      'The last field must be reachable by scrolling the form body').toBe(true);
+    expect(Math.abs((await bounds(footer)).top - actions.top)).toBeLessThanOrEqual(1);
+    await expect(submit).toBeInViewport({ ratio: 1 });
+  } finally {
+    await body.evaluate((node, top) => { node.scrollTop = top; }, original);
+  }
+}
+
 // Install the web-platform profile with the shared synthetic administrator.
 export async function installPlatform(instance: Instance, admin = { username: 'admin', email: 'admin@example.test', password: 'administrator-password-strong' }) {
   const response = await instance.request.post('/api/v1/install/complete', { headers: { 'X-Bootstrap-Token': instance.token }, data: { profile: 'web-platform', database: { driver: 'sqlite', dsn: '' }, site_name: 'Unicore', base_url: instance.url, admin_username: admin.username, admin_email: admin.email, admin_password: admin.password } });

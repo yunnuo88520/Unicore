@@ -6,6 +6,9 @@ import { COMMAND_TIMEOUT, runBounded } from './bounded-run.mjs';
 import { exportTemplateTree } from './framework-template.mjs';
 import { applyCleanTemplate, writeTemplateFlavor } from './template-clean.mjs';
 import { applyIdentity, applyRepositoryLinks, validateIdentity, replaceModuleReferences } from './product-identity.mjs';
+import { brandVectors } from './brand-vectors.mjs';
+import { renderReference } from './contract-artifacts.mjs';
+import { renderHistory } from './update-history.mjs';
 import { writeAIContext } from './ai-context.mjs';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -189,6 +192,18 @@ export function createProject({ source = frameworkRoot, directory, name, module,
         'README.en.md': '\n\nSource upgrades are unavailable: this export has no template ancestor. Create upgradeable projects from a normal Git clone that includes framework-template.\n',
       };
       for (const [path,notice] of Object.entries(notices)) writeFileSync(join(staging,path),readFileSync(join(staging,path),'utf8')+notice);
+    }
+    // The first commit must pass the same clean-generation gate as later edits.
+    // Render from data only, without installing the staged application's dependencies.
+    const json = path => JSON.parse(readFileSync(join(staging, path), 'utf8'));
+    if (existsSync(join(staging, 'packages/contracts/reference.gen.html'))) {
+      const palette = json('assets/theme/resolved.gen.json');
+      const { wordmark } = brandVectors(palette, json('assets/brand/identity.json'));
+      writeFileSync(join(staging, 'assets/brand/wordmark.svg'), wordmark);
+      writeFileSync(join(staging, 'packages/theme/src/resolved.gen.json'), JSON.stringify(palette, null, 2)+'\n');
+      writeFileSync(join(staging, 'packages/contracts/reference.gen.html'),
+        renderReference(json('packages/contracts/openapi.json'), json('assets/theme/tokens.json'), palette));
+      writeFileSync(join(staging, 'assets/updates/history.gen.json'), renderHistory(readFileSync(join(staging, 'CHANGELOG.md'), 'utf8')));
     }
     writeAIContext(staging);
     // Initialize the independent Git workspace: one baseline commit from the whitelisted export, plus the read-only framework remote.

@@ -20,20 +20,44 @@ const derived=existsSync(join(repository,'project.provenance.json'));
 const env={...process.env,GIT_AUTHOR_NAME:'Template regression',GIT_AUTHOR_EMAIL:'template@example.test',GIT_COMMITTER_NAME:'Template regression',GIT_COMMITTER_EMAIL:'template@example.test'};
 const git=(root,...args)=>execFileSync('git',['-C',root,...args],{env,encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();
 
+function checkQualityGate(ci,framework) {
+ const expected=['generated','backend','frontend','packages'];
+ if(framework) expected.push('browser','editions','derived');
+ const quality=ci.match(/^  quality:\n([\s\S]*?)(?=^  [\w-]+:)/m)?.[1]??'';
+ assert.match(quality,/if: always\(\)/);
+ assert.match(quality,/toJSON\(needs\.\*\.result\)/);
+ assert.match(quality,/all\(\. == "success"\)/);
+ assert.deepEqual([...quality.matchAll(/^      - ([\w-]+)$/gm)].map(([,name])=>name),expected);
+ for(const job of expected) assert.match(ci,new RegExp('^  '+job+':','m'));
+}
+
+test('the required quality check aggregates all independent framework suites', {skip:derived},()=>{
+ checkQualityGate(readFileSync(join(repository,'.github/workflows/ci.yml'),'utf8'),true);
+});
+
 function checkApplicationWorkflows(app) {
  const read=path=>readFileSync(join(app,path),'utf8');
  const scripts=JSON.parse(read('package.json')).scripts;
  const makefile=read('Makefile');
  const workflow=name=>read('.github/workflows/'+name+'.yml');
  const ci=workflow('ci'), release=workflow('release');
+ checkQualityGate(ci,false);
  assert.doesNotMatch(ci,/framework-only|verify-derived-project|test:notes|test:tooling|test-upgrade|test-e2e|test-features|release-assets\.test/);
  for(const command of ['make docs','make test','make build-web','make build-desktop','make release','make test-deploy']) assert.ok(ci.includes(command),command);
- assert.match(release,/if: inputs\.upgrade_from_ref != 'none'[\s\S]*hook=scripts\/application-upgrade\.mjs[\s\S]*exit 1[\s\S]*node "\$hook"/);
- assert.match(release,/needs: \[candidate, upgrade\]/);
+ assert.match(release,/if: needs\.baseline\.outputs\.revision != 'none'[\s\S]*hook=scripts\/application-upgrade\.mjs[\s\S]*exit 1[\s\S]*node "\$hook"/);
+ assert.match(release,/needs: \[baseline, candidate, upgrade\]/);
+ assert.match(release,/release-upgrade\.mjs verify[\s\S]*update-sign\.mjs/);
+ assert.match(ci,/make docs[\s\S]*git status --porcelain[\s\S]*make test-gen/);
+ assert.doesNotMatch(ci,/^  (browser|editions|derived):|^      - (browser|editions|derived)$/m);
  assert.match(release,/if-no-files-found: error/);
- for(const source of [ci,release,workflow('security')]){
+ const desktop=JSON.parse(read('apps/desktop/package.json'));
+ for(const source of [ci,release,workflow('security'),workflow('quick'),read('.github/actions/setup-ci/action.yml')]){
   const yaml=source.replace(/^[ \t]*#.*$/gm,'');
-  for(const [,name] of yaml.matchAll(/\bpnpm (?!exec\b|install\b)([\w:-]+)/g)) assert.ok(Object.hasOwn(scripts,name),name);
+  for(const [,workspace,name] of yaml.matchAll(/\bpnpm --filter (\S+) (\S+)/g)){
+   assert.equal(workspace,desktop.name);
+   assert.ok(Object.hasOwn(desktop.scripts,name),name);
+  }
+  for(const [,name] of yaml.matchAll(/\bpnpm (?!exec\b|install\b|--filter\b)([\w:-]+)/g)) assert.ok(Object.hasOwn(scripts,name),name);
   for(const [,targets] of yaml.matchAll(/\bmake ((?:[a-z][a-z-]*\b[ ]*)+)/g)){
    for(const target of targets.trim().split(/ +/)) assert.match(makefile,new RegExp('^'+target+':','m'));
   }

@@ -29,9 +29,14 @@ test('platform: super admin sees monitor pages and the dashboard shows a read-on
   }
   // Monitor pages live on the administrator surface (the user surface 403s
   // them by design, covered in the member test below).
-  const renderedSnapshot = page.waitForResponse(response => response.url() === `${instance.url}/api/v1/admin/monitor` && response.request().method() === 'GET');
+  // The dashboard polls the same endpoint, and task availability changes
+  // during startup. Detach it before observing the new document's request.
+  await page.goto('about:blank');
+  const renderedSnapshot = page.waitForRequest(request => request.url() === `${instance.url}/api/v1/admin/monitor` && request.method() === 'GET');
   await page.goto(`${instance.url}/admin/monitor`);
-  const currentSnapshot = (await (await renderedSnapshot).json()).data;
+  const response = await (await renderedSnapshot).response();
+  expect(response?.ok()).toBe(true);
+  const currentSnapshot = (await response!.json()).data;
   await expect(page.locator('#main-content').getByRole('heading', { name: '运行概览' })).toBeVisible();
   await expect(page.getByText('连接正常')).toBeVisible();
   await expect(page.getByRole('button', { name: '刷新', exact: true })).toBeVisible();

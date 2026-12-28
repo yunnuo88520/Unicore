@@ -46,7 +46,8 @@ for (const profile of ['web-platform', 'web-standalone'] as const) {
       const search = page.getByRole('searchbox', { name: '搜索操作或操作人' });
       await search.fill('announcements.created');
       await search.press('Enter');
-      await expect(page.getByRole('table')).toContainText('announcements.created');
+      const audit = page.getByRole('region', { name: '操作明细', exact: true }).getByRole('table');
+      await expect(audit).toContainText('announcements.created');
       await page.context().clearCookies();
       await workspaceLogin(page, instance.url, 'member');
       await expect(page.getByRole('heading', { name: '最新公告' })).toBeVisible();

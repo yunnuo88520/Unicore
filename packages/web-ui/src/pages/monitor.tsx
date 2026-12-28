@@ -1,5 +1,6 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Platform administrator runtime monitor console with live host hardware charts.
+import { FloatingError } from '@unicore/ui/message';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState, type ComponentProps, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
@@ -229,7 +230,7 @@ function StorageCard({ client, snapshot, compact }: { client: AppClient; snapsho
       <Badge>{storage.provider ?? '—'}</Badge>
     </CardHeader>
     <CardContent className="flex flex-col gap-3">
-      {probeError && <p role="alert" className="break-words text-sm text-danger">{t(probeError)}</p>}
+      {probeError && <FloatingError>{t(probeError)}</FloatingError>}
       <div className="grid grid-cols-2 gap-4">
         <StatTile label={t('当前位置')} value={storage.active_location ?? '—'} />
         <StatTile label={t('位置数量')} value={(storage.locations ?? 0).toLocaleString()} />
@@ -666,7 +667,7 @@ function AlertRulesCard({ client }: { client: AppClient }) {
   });
   const [draft, setDraft] = useState<MonitorAlertRules | null>(null);
   const rules = draft ?? query.data;
-  const save = useMutation({
+  const save = useMutation({ meta: { errorFeedback: 'local' },
     mutationFn: (values: MonitorAlertRules) => client.updateAlertRules!(values),
     onSuccess: saved => {
       cache.setQueryData(['monitor-alert-rules'], saved);
@@ -692,7 +693,7 @@ function AlertRulesCard({ client }: { client: AppClient }) {
     <form onSubmit={event => { event.preventDefault(); if (rules && client.updateAlertRules) save.mutate(rules); }}>
       <ControlLabelProvider layout="stacked">
         <CardContent className="flex flex-col gap-3">
-          {save.isError && <p role="alert" className="text-sm text-danger">{t(save.error.message)}</p>}
+          {save.isError && <FloatingError>{t(save.error.message)}</FloatingError>}
           {rules.rules.map(rule => {
             const percentage = ['cpu_high', 'memory_high', 'disk_data_dir'].includes(rule.id);
             return <fieldset key={rule.id} disabled={save.isPending} className="grid min-w-0 gap-4 rounded-lg border border-line p-4 xl:grid-cols-[minmax(12rem,1fr)_minmax(0,2fr)]">

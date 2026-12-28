@@ -5,6 +5,7 @@ import * as DialogPrimitive from '@radix-ui/react-dialog';
 import * as AlertDialogPrimitive from '@radix-ui/react-alert-dialog';
 import { X } from 'lucide-react';
 import { t, useLocale } from './i18n';
+import { DialogFeedback, preventMessageEscape } from './message';
 import { cn } from './cn';
 import { Button } from './button';
 
@@ -14,7 +15,7 @@ export const DialogClose = DialogPrimitive.Close;
 
 export const FOCUSABLE = 'input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
 
-export const DialogContent = forwardRef<HTMLDivElement, ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & { showClose?: boolean }>(function DialogContent({ className, children, showClose = true, onOpenAutoFocus, onCloseAutoFocus, ...props }, ref) {
+export const DialogContent = forwardRef<HTMLDivElement, ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & { showClose?: boolean }>(function DialogContent({ className, children, showClose = true, onOpenAutoFocus, onCloseAutoFocus, onEscapeKeyDown, ...props }, ref) {
   useLocale();
   // Radix restores focus to its DialogTrigger, which state-controlled dialogs do not render;
   // keep the legacy behavior of returning focus to the element that opened the surface.
@@ -32,6 +33,7 @@ export const DialogContent = forwardRef<HTMLDivElement, ComponentPropsWithoutRef
         const target = root.querySelector<HTMLElement>('[data-autofocus]') ?? root.querySelector<HTMLElement>(FOCUSABLE);
         target?.focus({ preventScroll: true });
       }}
+      onEscapeKeyDown={event => { preventMessageEscape(event); if (!event.defaultPrevented) onEscapeKeyDown?.(event); }}
       onCloseAutoFocus={event => {
         onCloseAutoFocus?.(event);
         if (event.defaultPrevented) return;
@@ -42,7 +44,7 @@ export const DialogContent = forwardRef<HTMLDivElement, ComponentPropsWithoutRef
       // must not discard half-filled forms. Explicit close, cancel or Escape stay.
       onInteractOutside={event => event.preventDefault()}
       {...props}>
-      {children}
+      <DialogFeedback>{children}</DialogFeedback>
       {showClose && <DialogPrimitive.Close asChild><Button variant="ghost" size="icon" className="absolute end-4 top-4" aria-label={t('关闭对话框')}><X size={17} /></Button></DialogPrimitive.Close>}
     </DialogPrimitive.Content>
   </DialogPrimitive.Portal>;
@@ -90,8 +92,8 @@ export function ConfirmDialog({ title, description, confirmLabel, cancelLabel, d
   return <AlertDialogPrimitive.Root open={open} onOpenChange={open => { if (!open && !pending) onCancel(); }}>
     <AlertDialogPrimitive.Portal>
       <AlertDialogPrimitive.Overlay className="fixed inset-0 z-50 bg-scrim/70 backdrop-blur-[2px] ui-motion-overlay" />
-      <AlertDialogPrimitive.Content className="fixed start-1/2 top-1/2 z-50 w-[calc(100%-32px)] max-w-dialog -translate-x-1/2 -translate-y-1/2 rounded-3xl border border-line bg-workspace p-6 shadow-floating outline-none ui-motion-modal">
-        <AlertDialogPrimitive.Title className="text-xl font-medium text-ink">{t(title)}</AlertDialogPrimitive.Title>
+      <AlertDialogPrimitive.Content onEscapeKeyDown={preventMessageEscape} className="fixed start-1/2 top-1/2 z-50 w-[calc(100%-32px)] max-w-dialog -translate-x-1/2 -translate-y-1/2 rounded-3xl border border-line bg-workspace p-6 shadow-floating outline-none ui-motion-modal">
+        <DialogFeedback><AlertDialogPrimitive.Title className="text-xl font-medium text-ink">{t(title)}</AlertDialogPrimitive.Title>
         {description && <AlertDialogPrimitive.Description className="mt-1 text-sm text-muted">{t(description)}</AlertDialogPrimitive.Description>}
         <DialogFooter>
           <AlertDialogPrimitive.Cancel asChild>
@@ -100,7 +102,7 @@ export function ConfirmDialog({ title, description, confirmLabel, cancelLabel, d
           <AlertDialogPrimitive.Action asChild>
             <Button variant={danger ? 'danger' : 'primary'} pending={pending} onClick={event => { event.preventDefault(); onConfirm(); }}>{t(confirmLabel)}</Button>
           </AlertDialogPrimitive.Action>
-        </DialogFooter>
+        </DialogFooter></DialogFeedback>
       </AlertDialogPrimitive.Content>
     </AlertDialogPrimitive.Portal>
   </AlertDialogPrimitive.Root>;

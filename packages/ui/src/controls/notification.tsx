@@ -52,7 +52,8 @@ export const Notification = forwardRef<HTMLDivElement, NotificationProps>(functi
   const [hidden, setHidden] = useState(false);
   const [hovered, setHovered] = useState(false);
   const [focusWithin, setFocusWithin] = useState(false);
-  const paused = hovered || focusWithin;
+  const [inactive, setInactive] = useState(document.hidden);
+  const paused = hovered || focusWithin || inactive;
   const closingRef = useRef(false);
   const dismissRef = useRef(onDismiss);
   const exitTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -62,6 +63,14 @@ export const Notification = forwardRef<HTMLDivElement, NotificationProps>(functi
   const remaining = useRef(total);
   const previousTotal = useRef(total);
   useEffect(() => { dismissRef.current = onDismiss; });
+  useEffect(() => {
+    const blur = () => setInactive(true);
+    const focus = () => setInactive(document.hidden);
+    window.addEventListener('blur', blur);
+    window.addEventListener('focus', focus);
+    document.addEventListener('visibilitychange', focus);
+    return () => { window.removeEventListener('blur', blur); window.removeEventListener('focus', focus); document.removeEventListener('visibilitychange', focus); };
+  }, []);
   useEffect(() => {
     if (previousTotal.current === total) return;
     previousTotal.current = total;

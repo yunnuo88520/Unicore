@@ -1,6 +1,7 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Real structured installation, explicit reset consent and durable restart on all three databases.
 import { mkdir } from 'node:fs/promises';
+import { operations } from '../../packages/contracts/src/operations.gen';
 import { test, expect } from './fixtures';
 
 const DATABASE_LABELS = { mysql: 'MySQL', postgres: 'PostgreSQL', sqlite: 'SQLite' } as const;
@@ -123,8 +124,8 @@ for (const driver of ['sqlite','mysql','postgres'] as const) test(`installer ${d
     if(username)await page.getByLabel('用户名',{exact:true}).fill(username);
     await page.getByLabel('密码',{exact:true}).fill('wrong-password');
     await page.getByRole('button',{name:'测试连接'}).click();
-    // The global notification is also an alert. Check the persistent form error.
-    await expect(page.getByRole('main').getByRole('alert')).toContainText('无法连接');
+    await expect(page.locator('[role=alert]').filter({ hasText: '无法连接' })).toHaveCount(1);
+    await expect(page.locator('[data-floating-error]')).toContainText('无法连接');
     await expect(page.getByRole('button',{name:'下一步'})).toHaveCount(0);
     await page.getByLabel('密码',{exact:true}).fill(process.env.UNICORE_INSTALL_TEST_PASSWORD!);
   }
@@ -155,7 +156,13 @@ for (const driver of ['sqlite','mysql','postgres'] as const) test(`installer ${d
   }
   await page.screenshot({path:`${directory}/${driver}-database.png`,fullPage:true});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.getByRole('button',{name:'下一步'}).click();await page.getByLabel('站点名称',{exact:true}).fill(`安装验收 ${driver}`);await page.getByLabel('管理员账号').fill('admin');await page.getByLabel('管理员邮箱').fill('admin@example.test');await page.getByLabel('管理员密码',{exact:true}).fill('Admin@123456');await page.getByRole('button',{name:'下一步'}).click();
-  await page.getByRole('button',{name:'完成安装'}).click();await expect(page.getByRole('heading',{name:'安装完成',exact:true})).toBeVisible();await expect(page.getByRole('link',{name:`${instance.url}/`,exact:true})).toHaveAttribute('href',`${instance.url}/`);await expect(page.getByRole('link',{name:`${instance.url}/admin`,exact:true})).toHaveAttribute('href',`${instance.url}/admin`);
+  const { method, path } = operations.completeInstall;
+  const [response] = await Promise.all([
+    page.waitForResponse(result => result.url() === instance.url + path && result.request().method() === method),
+    page.getByRole('button', { name: '完成安装' }).click(),
+  ]);
+  expect(response.status()).toBe(200);
+  await expect(page.getByRole('heading',{name:'安装完成',exact:true})).toBeVisible();await expect(page.getByRole('link',{name:`${instance.url}/`,exact:true})).toHaveAttribute('href',`${instance.url}/`);await expect(page.getByRole('link',{name:`${instance.url}/admin`,exact:true})).toHaveAttribute('href',`${instance.url}/admin`);
   await page.getByRole('button',{name:'进入工作空间'}).click();await expect(page.getByRole('heading',{name:'工作台概览'})).toBeVisible();
   const before=(await(await page.request.get(`${instance.url}/api/v1/admin/bootstrap`,{headers:{}})).json()).data;
   for(let attempt=0;attempt<2;attempt++){

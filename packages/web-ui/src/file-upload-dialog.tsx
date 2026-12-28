@@ -1,11 +1,13 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Shared resumable upload dialog with byte progress, pause, retry and explicit abandonment.
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { FloatingError } from '@unicore/ui/message';
+import { FieldFeedback } from '@unicore/form';
+import { useId, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, File, FileArchive, FileImage, FileSpreadsheet, FileText, LoaderCircle, Pause, Play, RotateCcw, ShieldCheck, Trash2, Upload, X } from 'lucide-react';
 import { AppError, type AppClient, type FileEntry, type UploadProgress, type UploadStage } from '@unicore/sdk';
 import { t, useLocale } from './i18n';
-import { Alert, Badge, Button, Dialog, DialogContent, DialogDescription, DialogTitle, SimpleSelect, Progress, useMessage, selectOptions } from '@unicore/ui';
+import { Badge, Button, Dialog, DialogContent, DialogDescription, DialogTitle, SimpleSelect, Progress, useMessage, selectOptions } from '@unicore/ui';
 import { cn } from '@unicore/ui/cn';
 
 const bytes = (n: number) => n >= 1073741824 ? `${(n / 1073741824).toFixed(1)} GiB` : n >= 1048576 ? `${(n / 1048576).toFixed(1)} MiB` : `${(n / 1024).toFixed(1)} KiB`;
@@ -134,7 +136,7 @@ function validateFileCandidate(file: globalThis.File, rules: ValidationRules, sk
   let errorMessage: string | undefined;
   if (invalidType) errorMessage = rules.typeErrorMessage ?? t('不支持的文件格式，请上传 {{types}}', { types: rules.typeLabel });
   else if (invalidExtension) errorMessage = t('文件扩展名不在允许列表中');
-  else if (tooLarge) errorMessage = rules.exceededBusinessLimit ? t('文件不能超过 {{size}}', { size: rules.maxSize! }) : t('文件超过管理员设置的大小上限');
+  else if (tooLarge) errorMessage = rules.exceededBusinessLimit ? t('文件不能超过 {{size}}', { size: bytes(rules.maxSize!) }) : t('文件超过管理员设置的大小上限');
   return { invalidType, invalidExtension, tooLarge, errorMessage };
 }
 
@@ -230,7 +232,7 @@ export function FileUploadDialog({ client, resume, onClose, onUploaded, multiple
   };
   const patchQueueItem = (id: string, patch: Partial<QueueItem>) => applyQueue(prev => prev.map(item => (item.id === id ? { ...item, ...patch } : item)));
 
-  const upload = useMutation({
+  const upload = useMutation({ meta: { errorFeedback: 'local' },
     mutationFn: async () => {
       abort.current = new AbortController();
       setPaused(false); setHashBytes(0);
@@ -328,6 +330,7 @@ export function FileUploadDialog({ client, resume, onClose, onUploaded, multiple
     typeLabel,
     typeErrorMessage,
   };
+  const fileErrorId = useId();
   const singleValidation = validateFileCandidate(file!, validationRules, !file || !!session);
   const { invalidType, invalidExtension, tooLarge } = singleValidation;
   const typeHint = effectiveExtensions.length
@@ -512,7 +515,7 @@ export function FileUploadDialog({ client, resume, onClose, onUploaded, multiple
         }
         if (file && !tooLarge && !invalidExtension && !invalidType) { setDisplayed(0); setRealDone(false); setShowComplete(false); upload.mutate(); }
       }}>
-        {!multipleMode && upload.error && <Alert variant="danger">{t(upload.error.message)}</Alert>}
+        {!multipleMode && upload.error && <FloatingError>{t(upload.error.message)}</FloatingError>}
         <input ref={input} className="sr-only" type="file" multiple={multipleMode} accept={inputAccept} aria-label={t('选择文件')} disabled={pending} tabIndex={-1} onChange={event => {
           if (multipleMode) {
             addFiles(event.target.files);
@@ -524,6 +527,8 @@ export function FileUploadDialog({ client, resume, onClose, onUploaded, multiple
         <button ref={node => { zone.current = node; setZoneNode(node); }} type="button" data-autofocus
           className={cn('upload-zone relative flex h-44 shrink-0 flex-col items-center justify-center gap-2 overflow-visible rounded-2xl border-2 bg-surface px-4 text-center outline-none transition-colors focus-visible:ring-2 focus-visible:ring-focus',
             active ? 'border-line' : dragging ? 'border-primary bg-primary-soft' : 'border-dashed border-line-strong hover:border-primary hover:bg-primary-soft')}
+          aria-invalid={!multipleMode && !!singleValidation.errorMessage || undefined}
+          aria-describedby={!multipleMode && singleValidation.errorMessage ? fileErrorId : undefined}
           aria-busy={active || undefined}
           disabled={pending}
           onClick={() => { if (!active) input.current?.click(); }}
@@ -579,6 +584,7 @@ export function FileUploadDialog({ client, resume, onClose, onUploaded, multiple
             {showComplete && <span className={cn('relative block h-5 w-full text-xs text-muted', staggerLine(busyReveal))}><span className={cn('absolute inset-x-0', staggerLine(busyReveal))}>{t('上传完成')}</span></span>}
           </span>}
         </button>
+        {!multipleMode && <FieldFeedback id={fileErrorId} message={singleValidation.errorMessage} />}
         {!multipleMode && selected && <div className="upload-file-card flex items-center gap-2.5 rounded-lg border border-line bg-surface-alt px-3 py-2">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-md border border-line bg-surface text-muted"><FileGlyph name={file?.name ?? resume?.original_name ?? ''} /></span>
           <div className="min-w-0 flex-1">
@@ -621,9 +627,6 @@ export function FileUploadDialog({ client, resume, onClose, onUploaded, multiple
           </ul>
         </div>}
         {showUploadPath && <label className="flex flex-col gap-1.5 text-sm font-medium">{t('上传路径')}<SimpleSelect aria-label={t('上传路径')} value={uploadPath || policy.data!.upload_paths![0]} disabled={pending} onChange={event => setUploadPath(event)} options={selectOptions(<>{policy.data!.upload_paths!.map(path => <option key={path} value={path}>{path}</option>)}</>)} /></label>}
-        {!multipleMode && invalidType && <p role="alert" className="text-sm text-danger">{typeErrorMessage ?? t('不支持的文件格式，请上传 {{types}}', { types: typeLabel })}</p>}
-        {!multipleMode && invalidExtension && !invalidType && <p role="alert" className="text-sm text-danger">{t('文件扩展名不在允许列表中')}</p>}
-        {!multipleMode && tooLarge && <p role="alert" className="text-sm text-danger">{exceededBusinessLimit ? t('文件不能超过 {{size}}', { size: bytes(maxSize!) }) : t('文件超过管理员设置的大小上限')}</p>}
         {!multipleMode && !active && (session || discard.isPending) && <div role="status" className="flex flex-col gap-1.5 rounded-lg border border-line px-3 py-2.5">
           <div className="flex items-center gap-2">
             {discard.isPending ? <LoaderCircle size={16} className="animate-spin text-accent" aria-hidden="true" /> : <Pause size={16} className="text-muted" aria-hidden="true" />}
@@ -652,9 +655,9 @@ export function FileUploadDialog({ client, resume, onClose, onUploaded, multiple
             {pending ? t('处理中…') : (multipleMode ? resumeBatch : !!session) ? t('继续上传') : t('开始上传')}
           </Button>
         </div>
-        {(policy.isError || status.isError) && <Alert variant="danger" action={<Button type="button" variant="secondary" size="sm" pending={policy.isFetching || status.isFetching} onClick={() => { if (policy.isError) void policy.refetch(); if (status.isError) void status.refetch(); }}>{t('重试')}</Button>}>
+        {(policy.isError || status.isError) && <FloatingError action={<Button type="button" variant="secondary" size="sm" pending={policy.isFetching || status.isFetching} onClick={() => { if (policy.isError) void policy.refetch(); if (status.isError) void status.refetch(); }}>{t('重试')}</Button>}>
           {policy.isError ? t(policy.error.message) : t('上传会话不可用，请删除后重新上传')}
-        </Alert>}
+        </FloatingError>}
       </form>
     </DialogContent>
   </Dialog>;

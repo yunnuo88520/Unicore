@@ -3,15 +3,39 @@ name: Publish framework template
 on:
   workflow_run:
     workflows: [Quality and profile builds]
+    branches: [main]
     types: [completed]
+  schedule:
+    - cron: '43 5 * * *'
+  workflow_dispatch:
 permissions:
   contents: read
   actions: read
-concurrency:
-  group: framework-template-publication
-  cancel-in-progress: true
 jobs:
+  check:
+    if: github.repository == 'yunnuo88520/Unicore' && github.event_name != 'workflow_run'
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with: { node-version: 22 }
+      - name: Compare the published tree with the current main export
+        run: |
+          set -eo pipefail
+          expected="$(node scripts/framework-template.mjs --export-tree | jq -er .tree)"
+          actual="$(git rev-parse 'origin/framework-template^{tree}')"
+          if [ "$expected" != "$actual" ]; then
+            echo "::error::Template differs from main. Check the original main push, security and publication runs before retrying."
+            exit 1
+          fi
   publish:
+    concurrency:
+      group: framework-template-publication
+      cancel-in-progress: false
     if: github.repository == 'yunnuo88520/Unicore' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-22.04
     permissions:
@@ -78,3 +102,4 @@ jobs:
             exit 0
           fi
           git push origin framework-template
+          test "$(git rev-parse framework-template)" = "$(git ls-remote origin refs/heads/framework-template | cut -f1)"

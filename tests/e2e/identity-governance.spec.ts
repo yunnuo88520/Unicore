@@ -1,7 +1,7 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Real account/organization governance regression flows in desktop and 375px viewports.
 import { mkdir } from 'node:fs/promises';
-import { openUserEditor, test, expect, toggleMultiOption, installPlatform, adminLogin, sdkClient, loginClient, memberPassword, menuChain, chainActions, chooseOption } from './fixtures';
+import { captureFormLayout, expectEditorTitleClear, openUserEditor, test, expect, toggleMultiOption, installPlatform, adminLogin, sdkClient, loginClient, memberPassword, menuChain, chainActions, chooseOption } from './fixtures';
 
 const password = 'administrator-password-strong';
 test.setTimeout(120000);
@@ -73,7 +73,7 @@ test('restricted directory access preserves assignments and a large mobile tree 
   await page.screenshot({ path: `build/acceptance/identity/${info.project.name}-organization.png`, fullPage: true });
 });
 
-test('stale account draft cannot restore revoked roles and requires explicit reload', async ({ page, instance }) => {
+test('stale account draft cannot restore revoked roles and requires explicit reload', async ({ page, instance }, info) => {
   await installPlatform(instance);
   const api = sdkClient(instance.url); await loginClient(api, 'admin', password);
   const elevated = await api.web!.createRole({ name: '临时管理员', permissions: ['users:read', 'users:update'], data_scope: 'all', operation_ids: ['listUsers', 'updateUser'] });
@@ -85,8 +85,19 @@ test('stale account draft cannot restore revoked roles and requires explicit rel
   await expect(editor.getByRole('combobox', { name: '角色', exact: true })).toContainText('临时管理员');
   await api.web!.updateUser(target.id, { version: target.version, status: 'active', role_ids: ['user'] });
   await editor.getByRole('textbox', { name: '昵称', exact: true }).fill('保留的旧草稿');
+  const unchanged = await captureFormLayout(editor.getByRole('textbox', { name: '昵称', exact: true }), editor.getByRole('button', { name: '保存', exact: true }));
   await editor.getByRole('button', { name: '保存', exact: true }).click();
   await expect(editor.getByRole('alert')).toContainText('记录已被其他人修改');
+  await expect(page.locator('[data-floating-error], [data-message-type="error"]')).toHaveCount(1);
+  await expect(editor.locator('form [role="alert"]')).toHaveCount(0);
+  await unchanged();
+  await expectEditorTitleClear(editor);
+  const notice = editor.locator('[data-floating-error]');
+  await expect(notice).toHaveCSS('background-color', /^rgb\(/);
+  const footer = editor.locator('[data-slot="app-form-footer"]');
+  expect(await notice.evaluate(node => node.getBoundingClientRect().bottom)).toBeLessThanOrEqual(
+    await footer.evaluate(node => node.getBoundingClientRect().top));
+  await page.screenshot({ path: 'build/acceptance/identity/' + info.project.name + '-conflict.png', animations: 'disabled' });
   await expect(editor.getByRole('textbox', { name: '昵称', exact: true })).toHaveValue('保留的旧草稿');
   await expect(editor.getByRole('button', { name: '保存', exact: true })).toBeDisabled();
   expect((await api.web!.users('stale-member', 1)).items[0].roles).toEqual(['user']);

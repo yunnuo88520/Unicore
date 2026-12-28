@@ -61,12 +61,34 @@ it.each(['registered', 'controlled'])('keeps %s server errors on blur until the 
   expect(screen.queryByRole('alert')).toBeNull();
 });
 
-it('keeps the form-wide banner only for $form-level server errors', async () => {
+it('floats a $form-level rejection outside the form', async () => {
   const submit = vi.fn();
   render(<Harness onSubmit={submit} serverError={new AppError('INVALID_INPUT', '请求无效', 'request', { $form: '请先保存 SMTP 配置并成功发送测试邮件' })} />);
   await userEvent.click(screen.getByRole('button', { name: '应用服务端错误' }));
   expect(screen.getByRole('alert', { name: '表单校验' })).toHaveTextContent('请先保存 SMTP 配置并成功发送测试邮件');
   expect(screen.getAllByRole('alert')).toHaveLength(1);
+  expect(screen.getByRole('alert').closest('form')).toBeNull();
+});
+
+it('uses the existing slot and suppresses a redundant root message when a field matches', async () => {
+  render(<Harness onSubmit={vi.fn()} serverError={new AppError('INVALID_INPUT', 'Invalid', '', { $form: 'Check inputs', recipient: 'Invalid recipient' })} />);
+  const input = screen.getByLabelText('测试邮箱');
+  const slot = input.parentElement!.querySelector('[data-field-feedback]');
+  expect(slot).toBeEmptyDOMElement();
+  await userEvent.click(screen.getByRole('button', { name: '应用服务端错误' }));
+  expect(slot).toContainElement(screen.getByRole('alert'));
+  expect(input).toHaveAccessibleDescription('Invalid recipient');
+  await userEvent.type(input, 'a');
+  expect(slot).toBeInTheDocument();
+  expect(slot).toBeEmptyDOMElement();
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
+it('surfaces a failure once when the field is absent from this step', async () => {
+  render(<Harness onSubmit={vi.fn()} serverError={new AppError('INVALID_INPUT', 'Check settings', '', { other: 'Missing' })} />);
+  await userEvent.click(screen.getByRole('button', { name: '应用服务端错误' }));
+  expect(screen.getByRole('alert')).toHaveTextContent('Check settings');
+  expect(screen.getByRole('alert').closest('form')).toBeNull();
 });
 
 it('renders a root override once instead of duplicating the server rejection', async () => {
@@ -172,15 +194,35 @@ it('keeps holding the row while another press of the same gesture stays active',
   render(<Harness onSubmit={vi.fn()} />);
   const user = userEvent.setup();
   const input = screen.getByLabelText('测试邮箱');
-  fireEvent.pointerDown(document.body);
-  fireEvent.pointerDown(document.body);
+  fireEvent.pointerDown(document.body, { pointerId: 1 });
+  fireEvent.pointerDown(document.body, { pointerId: 2 });
   await user.tab();
   await user.tab();
   await waitFor(() => expect(input).toHaveAttribute('aria-invalid', 'true'));
-  fireEvent.pointerUp(document.body);
+  fireEvent.pointerUp(document.body, { pointerId: 1 });
+  fireEvent.pointerCancel(document.body, { pointerId: 1 });
   expect(screen.queryByText('至少 3 个字符')).toBeNull();
-  fireEvent.pointerUp(document.body);
+  fireEvent.pointerUp(document.body, { pointerId: 2 });
   await waitFor(() => expect(screen.getByText('至少 3 个字符')).toBeTruthy());
+});
+
+it('releases held errors on window blur and does not delay keyboard validation in another form', async () => {
+  const user = userEvent.setup();
+  const first = render(<Harness onSubmit={vi.fn()} />);
+  const input = screen.getByLabelText('测试邮箱');
+  input.focus();
+  fireEvent.pointerDown(document.body, { pointerId: 3 });
+  await user.tab();
+  await waitFor(() => expect(input).toHaveAttribute('aria-invalid', 'true'));
+  expect(screen.queryByRole('alert')).toBeNull();
+  fireEvent.blur(window);
+  expect(screen.getByRole('alert')).toBeVisible();
+  first.unmount();
+  fireEvent.focus(window);
+  render(<Harness onSubmit={vi.fn()} />);
+  screen.getByLabelText('测试邮箱').focus();
+  await user.tab();
+  expect(await screen.findByRole('alert')).toBeVisible();
 });
 
 it('reveals the first error row immediately when the blur comes from the keyboard', async () => {

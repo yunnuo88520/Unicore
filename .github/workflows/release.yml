@@ -19,13 +19,33 @@ on:
         required: true
         type: string
       upgrade_from_ref:
-        description: Trusted previous release tag or commit for the cross-version upgrade gate (the nearest official release; experimental 0.1.x tags are not upgrade sources; pass none for the first official release)
+        description: Latest stable release tag or its full commit SHA (none only for a new application)
         required: true
         type: string
 permissions:
   contents: read
 jobs:
+  baseline:
+    runs-on: ubuntu-22.04
+    outputs:
+      revision: ${{ steps.source.outputs.revision }}
+      version: ${{ steps.source.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Resolve the last published stable version before running old code
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPGRADE_FROM_REF: ${{ inputs.upgrade_from_ref }}
+        run: |
+          test "$GITHUB_REF" = refs/heads/main
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
+          node scripts/release-upgrade.mjs resolve "$RUNNER_TEMP/releases.json"
   candidate:
+    needs: baseline
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -46,7 +66,12 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
-      - run: make docs && git diff --exit-code && make test
+      - run: |
+          make docs
+          git status --short
+          changes="$(git status --porcelain --untracked-files=all)"
+          test -z "$changes"
+          make test
       - run: make release
       - run: cd build/releases && sha256sum --check checksums.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -57,6 +82,7 @@ jobs:
   # The first official release passes 'none': no prior official baseline exists, so the job
   # records a baseline entry instead of a rehearsal and still succeeds.
   upgrade:
+    needs: baseline
     runs-on: ubuntu-22.04
     strategy:
       fail-fast: false
@@ -86,35 +112,35 @@ jobs:
       # First official release: no prior official baseline exists to rehearse from, so the
       # evidence records the baseline decision instead of a cross-version drill.
       - name: Record the first-release baseline instead of a cross-version rehearsal
-        if: inputs.upgrade_from_ref == 'none'
+        if: needs.baseline.outputs.revision == 'none'
         env:
           DRIVER: ${{ matrix.driver }}
         run: |
           mkdir -p build/acceptance/developer-kit
-          printf '{\n  "baseline": true,\n  "from_ref": "none",\n  "to_version": "%s",\n  "driver": "%s",\n  "reason": "First official release; experimental 0.1.x releases are not upgrade sources, so no cross-version upgrade rehearsal runs."\n}\n' "$(cat VERSION)" "$DRIVER" > build/acceptance/developer-kit/upgrade-baseline.json
-      - if: inputs.upgrade_from_ref != 'none'
+          printf '{\n  "baseline": true,\n  "from_ref": "none",\n  "to_revision": "%s",\n  "to_version": "%s",\n  "driver": "%s",\n  "reason": "First application release without a stable predecessor."\n}\n' "$GITHUB_SHA" "$(cat VERSION)" "$DRIVER" > build/acceptance/developer-kit/upgrade-baseline.json
+      - if: needs.baseline.outputs.revision != 'none'
         uses: ./.github/actions/ubuntu-mirrors
-      - if: inputs.upgrade_from_ref != 'none'
+      - if: needs.baseline.outputs.revision != 'none'
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with: { go-version-file: go.mod }
-      - if: inputs.upgrade_from_ref != 'none'
+      - if: needs.baseline.outputs.revision != 'none'
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
         with: { version: 11.25.0 }
-      - if: inputs.upgrade_from_ref != 'none'
+      - if: needs.baseline.outputs.revision != 'none'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with: { node-version: 22, cache: pnpm }
-      - if: inputs.upgrade_from_ref != 'none'
+      - if: needs.baseline.outputs.revision != 'none'
         run: pnpm install --frozen-lockfile
-      - if: inputs.upgrade_from_ref != 'none'
+      - if: needs.baseline.outputs.revision != 'none'
         run: make build-web build-ops
-      - if: inputs.upgrade_from_ref != 'none' && matrix.driver == 'postgres'
+      - if: needs.baseline.outputs.revision != 'none' && matrix.driver == 'postgres'
         run: docker exec ${{ job.services.postgres.id }} psql -U unicore -d unicore_test -c 'CREATE DATABASE upgrade_source' -c 'CREATE DATABASE upgrade_restore'
-      - if: inputs.upgrade_from_ref != 'none' && matrix.driver == 'mysql'
+      - if: needs.baseline.outputs.revision != 'none' && matrix.driver == 'mysql'
         run: docker exec -e MYSQL_PWD=unicore_ci_root ${{ job.services.mysql.id }} mysql -u root -e "CREATE DATABASE upgrade_source; CREATE DATABASE upgrade_restore; GRANT ALL ON upgrade_source.* TO 'unicore'@'%'; GRANT ALL ON upgrade_restore.* TO 'unicore'@'%';"
       - name: Exercise the cross-version upgrade, restart and restore rehearsal
-        if: inputs.upgrade_from_ref != 'none'
+        if: needs.baseline.outputs.revision != 'none'
         env:
-          UPGRADE_FROM_REF: ${{ inputs.upgrade_from_ref }}
+          UPGRADE_FROM_REF: ${{ needs.baseline.outputs.revision }}
           UPGRADE_DRIVER: ${{ matrix.driver }}
           UPGRADE_DSN: ${{ matrix.driver == 'postgres' && 'postgres://unicore:unicore_ci_test@127.0.0.1:5432/upgrade_source?sslmode=disable' || matrix.driver == 'mysql' && 'unicore:unicore_ci_test@tcp(127.0.0.1:3306)/upgrade_source' || '' }}
           UPGRADE_RESTORE_DSN: ${{ matrix.driver == 'postgres' && 'postgres://unicore:unicore_ci_test@127.0.0.1:5432/upgrade_restore?sslmode=disable' || matrix.driver == 'mysql' && 'unicore:unicore_ci_test@tcp(127.0.0.1:3306)/upgrade_restore' || '' }}
@@ -125,10 +151,10 @@ jobs:
         if: always()
         with:
           name: upgrade-evidence-${{ matrix.driver }}
-          path: build/acceptance/developer-kit/
+          path: build/acceptance/developer-kit/upgrade-*.json
           if-no-files-found: error
   bundle:
-    needs: [candidate, upgrade]
+    needs: [baseline, candidate, upgrade]
     runs-on: ubuntu-22.04
     permissions:
       contents: read
@@ -139,6 +165,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with: { node-version: 22 }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: upgrade-evidence-*
+          path: build/evidence
+      - name: Verify all three upgrade reports against the resolved commits
+        env:
+          BASELINE_REVISION: ${{ needs.baseline.outputs.revision }}
+          BASELINE_VERSION: ${{ needs.baseline.outputs.version }}
+        run: node scripts/release-upgrade.mjs verify build/evidence
       - name: Verify native build source and result
         env:
           GH_TOKEN: ${{ github.token }}
@@ -146,7 +181,7 @@ jobs:
         run: |
           [[ "$CI_RUN_ID" =~ ^[0-9]+$ ]]
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CI_RUN_ID" > "$RUNNER_TEMP/release-ci.json"
-          node --input-type=module -e 'import {readFileSync} from "node:fs"; const run=JSON.parse(readFileSync(process.env.RUNNER_TEMP+"/release-ci.json")); if(run.head_sha!==process.env.GITHUB_SHA || run.head_branch!=="main" || run.event!=="push" || run.name!=="Quality and profile builds" || run.conclusion!=="success") throw Error("Native CI must pass on this exact main commit");'
+          node --input-type=module -e 'import {readFileSync} from "node:fs"; const run=JSON.parse(readFileSync(process.env.RUNNER_TEMP+"/release-ci.json")); if(run.head_sha!==process.env.GITHUB_SHA || run.head_branch!=="main" || run.event!=="push" || run.path!==".github/workflows/ci.yml" || run.head_repository?.full_name!==process.env.GITHUB_REPOSITORY || run.name!=="Quality and profile builds" || run.conclusion!=="success") throw Error("Native CI must pass on this exact main commit");'
       - name: Require successful dependency security on the same main commit
         env:
           GH_TOKEN: ${{ github.token }}

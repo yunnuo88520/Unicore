@@ -294,7 +294,7 @@ function projectWorkflows(root) {
       } else if (!frameworkOnly) lines.push(line);
     }
     if (frameworkOnly) throw Error('Unclosed framework-only CI block');
-    return lines.join('\n').replace('      - run: make test\n', '      - run: make docs && make test\n');
+    return lines.join('\n');
   });
   // The framework rehearsal uses Notes. A derived application must verify
   // its own business data before the release bundle can be assembled.

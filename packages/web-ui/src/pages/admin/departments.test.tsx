@@ -24,13 +24,15 @@ function metadata(permissions: string[]) {
 
 function mount(metadata: Bootstrap, web: Record<string, unknown>) {
   web = { departmentLeaderOptions: vi.fn().mockResolvedValue({ items: [{ id: 'qa-owner', username: 'qa.owner', display_name: '赵倩', status: 'active' }], total: 1, page: 1, page_size: 20 }), ...web };
+  const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QueryClientProvider client={cache}>
       <MessageProvider>
         <AdminDepartmentsPage {...({ client: { transport: 'http', web } as unknown as AppClient, metadata: grantUI(metadata) as Bootstrap, registry: {}, theme: 'light', setTheme: () => {}, refresh: () => {} } as unknown as PageProps)} />
       </MessageProvider>
     </QueryClientProvider>,
   );
+  return cache;
 }
 
 async function treePanel() {
@@ -289,4 +291,28 @@ it('leaves the leader read-only and never requests candidates without an operati
   await userEvent.click(within(dialog).getByRole('button', { name: '保存' }));
   await vi.waitFor(() => expect(updateDepartment).toHaveBeenCalled());
   expect(updateDepartment.mock.calls[0][1]).not.toHaveProperty('leader_user_id');
+});
+
+
+it('retains the loaded department tree when refresh fails and gives one floating retry', async () => {
+  const listDepartments = vi.fn().mockResolvedValue({ items: departments(), total: 4 });
+  const cache = mount(metadata(['departments:read', 'departments:write']), { listDepartments });
+  const tree = await treePanel();
+  listDepartments.mockRejectedValueOnce(new AppError('NETWORK_ERROR', 'Refresh failed'));
+  await cache.invalidateQueries({ queryKey: ['departments'] });
+  const alert = await screen.findByRole('alert');
+  expect(alert).toHaveTextContent('Refresh failed');
+  expect(alert.closest('[data-floating-error]')).not.toBeNull();
+  expect(within(tree).getByText('总部')).toBeVisible();
+  expect(screen.queryByText('还没有部门')).toBeNull();
+  const retry = within(alert.closest('[data-floating-error]') as HTMLElement).getByRole('button', { name: '重试' });
+  await userEvent.click(retry);
+  await screen.findByText('组织部门');
+  await vi.waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+});
+
+it('shows a load failure without claiming the department directory is empty', async () => {
+  mount(metadata(['departments:read']), { listDepartments: vi.fn().mockRejectedValue(new AppError('NETWORK_ERROR', 'Unavailable')) });
+  expect(await screen.findByRole('alert')).toHaveTextContent('Unavailable');
+  expect(screen.queryByText('还没有部门')).toBeNull();
 });

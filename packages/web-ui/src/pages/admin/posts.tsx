@@ -1,5 +1,6 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Independent post directory with searchable catalog metadata, inline status and membership separated from role authorization.
+import { FloatingError } from '@unicore/ui/message';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createColumnHelper, createPaginatedRowModel, rowPaginationFeature, tableFeatures, useTable, type PaginationState } from '@tanstack/react-table';
@@ -7,7 +8,7 @@ import { Briefcase, Pencil, Plus, Trash2, UsersRound } from 'lucide-react';
 import { AppError } from '@unicore/sdk';
 import type { Bootstrap, Post, PostSaveInput, WebClient } from '@unicore/sdk';
 import { AppControllerField, AppField, AppForm, AppFormBody, AppFormFooter, useAppForm } from '@unicore/form';
-import { Alert, Button, ConfirmDialog, FormDrawer, Input, Modal, SimpleSelect, Switch, Textarea, useMessage } from '@unicore/ui';
+import { Button, ConfirmDialog, FormDrawer, Input, Modal, SimpleSelect, Switch, Textarea, Tooltip, useMessage } from '@unicore/ui';
 import { currentLocale, t, useLocale } from '../../i18n';
 import { invalidateAfter, usePostsQuery } from '../../queries';
 import { usePermissions } from '../../permissions';
@@ -18,6 +19,7 @@ import type { PageProps } from '../../router';
 const features = tableFeatures({ rowPaginationFeature, paginatedRowModel: createPaginatedRowModel() });
 const helper = createColumnHelper<typeof features, Post>();
 const EMPTY_POSTS: Post[] = [];
+const savedMessage = 'post-saved';
 const timeText = (seconds: number) => new Date(seconds * 1000).toLocaleString(currentLocale(), { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
 type StatusFilter = 'all' | 'enabled' | 'disabled';
 
@@ -82,10 +84,18 @@ const columns = helper.columns([
     cell: info => {
       const post = info.row.original;
       const meta = info.table.options.meta as PostsTableMeta;
+      const blocked = post.member_count > 0;
       return <div className="flex items-center gap-1">
         {meta.canMembers && <Button variant="ghost" size="icon" aria-label={t('成员')} onClick={() => meta.onMembers(post)}><UsersRound size={14} /></Button>}
         {meta.canUpdate && <Button variant="ghost" size="icon" aria-label={t('编辑岗位 {{name}}', { name: post.name })} onClick={() => meta.onEdit(post)}><Pencil size={14} /></Button>}
-        {meta.canDelete && <Button variant="ghost" size="icon" aria-label={t('删除岗位 {{name}}', { name: post.name })} onClick={() => meta.onRemove(post)}><Trash2 size={14} /></Button>}
+        {meta.canDelete && <>
+          <Tooltip label={blocked ? t('岗位仍有成员引用，请先调整成员归属') : t('删除岗位')}>
+            <Button variant="ghost" size="icon" aria-label={t('删除岗位 {{name}}', { name: post.name })}
+              aria-disabled={blocked || undefined} aria-description={blocked ? t('岗位仍有成员引用，请先调整成员归属') : undefined}
+              className="aria-disabled:cursor-not-allowed aria-disabled:opacity-55" disabled={meta.pending}
+              onClick={() => meta.onRemove(post)}><Trash2 size={14} /></Button>
+          </Tooltip>
+        </>}
       </div>;
     },
   }),
@@ -108,6 +118,10 @@ function PostPanel({ web, metadata }: { web: WebClient; metadata: Bootstrap }) {
 
   const list = usePostsQuery(web);
   const [editor, setEditor] = useState<Post | 'new' | null>(null);
+  function openEditor(target: Post | 'new') {
+    message.destroy(savedMessage);
+    setEditor(target);
+  }
   const [removing, setRemoving] = useState<Post | null>(null);
   const [members, setMembers] = useState<Post | null>(null);
   const [search, setSearch] = useState('');
@@ -118,7 +132,10 @@ function PostPanel({ web, metadata }: { web: WebClient; metadata: Bootstrap }) {
     mutationFn: (post: Post) => web.deletePost(post.id),
     onSuccess: () => { setRemoving(null); message.success(t('岗位已删除')); void invalidateAfter(cache, 'posts'); },
     // The confirm dialog stays open so the guarded result is visible in context.
-    onError: error => message.error(t(error.message)),
+    onError: error => {
+      message.error(t(error.message));
+      if (error instanceof AppError && error.code === 'POST_IN_USE') void invalidateAfter(cache, 'posts');
+    },
   });
   const status = useMutation({
     mutationFn: ({ post, enabled }: { post: Post; enabled: boolean }) => web.updatePost(post.id, postSaveInput(post, enabled)),
@@ -150,8 +167,8 @@ function PostPanel({ web, metadata }: { web: WebClient; metadata: Bootstrap }) {
       canDelete,
       canMembers,
       pending: status.isPending,
-      onEdit: post => setEditor(post),
-      onRemove: post => setRemoving(post),
+      onEdit: openEditor,
+      onRemove: post => { if (post.member_count === 0) setRemoving(post); },
       onMembers: post => setMembers(post),
       onToggle: post => status.mutate({ post, enabled: !post.enabled }),
     } satisfies PostsTableMeta,
@@ -160,7 +177,7 @@ function PostPanel({ web, metadata }: { web: WebClient; metadata: Bootstrap }) {
   return <ListPageShell
     title={t('岗位管理')}
     description={t('岗位用于组织成员，不会隐式授予角色或权限。')}
-    actions={can('createPost') && <Button onClick={() => setEditor('new')}><Plus size={15} />{t('新建岗位')}</Button>}
+    actions={can('createPost') && <Button onClick={() => openEditor('new')}><Plus size={15} />{t('新建岗位')}</Button>}
     toolbar={{
       search: {
         label: t('搜索岗位名称 / 编码'),
@@ -178,6 +195,14 @@ function PostPanel({ web, metadata }: { web: WebClient; metadata: Bootstrap }) {
     }}
     table={{
       table,
+      columnClassNames: {
+        code: 'max-sm:px-2',
+        name: 'min-w-16 max-sm:px-2 sm:min-w-24',
+        member_count: 'whitespace-nowrap max-sm:min-w-20 max-sm:px-2',
+        enabled: 'whitespace-nowrap',
+        description: 'min-w-40',
+        actions: 'max-sm:px-2',
+      },
       pending: list.isPending,
       busy: list.isFetching,
       error: list.error,
@@ -196,7 +221,7 @@ function PostPanel({ web, metadata }: { web: WebClient; metadata: Bootstrap }) {
         if (!fresh) throw new Error(t('记录已不存在或不在可见范围内'));
         setEditor(fresh);
       }} web={web} post={editor === 'new' ? undefined : editor} onClose={() => setEditor(null)} onSaved={() => { setEditor(null); void invalidateAfter(cache, 'posts'); }} />}
-      {removing && <ConfirmDialog danger title={t('删除岗位')} description={t('确定删除岗位「{{name}}」？已关联用户的岗位不可删除。', { name: removing.name })} confirmLabel={t('确认删除')} cancelLabel={t('取消')} pending={remove.isPending} onConfirm={() => remove.mutate(removing)} onCancel={() => setRemoving(null)} />}
+      {removing && <ConfirmDialog danger title={t('删除岗位')} description={t('确定删除岗位「{{name}}」？此操作无法撤销。', { name: removing.name })} confirmLabel={t('确认删除')} cancelLabel={t('取消')} pending={remove.isPending} onConfirm={() => remove.mutate(removing)} onCancel={() => setRemoving(null)} />}
       {members && <PostMembers usersPath={canAccess('users', metadata) ? `${metadata.admin_path || '/admin'}/users` : undefined} web={web} post={members} onClose={() => setMembers(null)} />}
     </>}
   />;
@@ -209,26 +234,27 @@ function PostEditor({ web, post, onClose, onSaved, onReload }: { web: WebClient;
   const [confirmReload, setConfirmReload] = useState(false);
   const [reloadError, setReloadError] = useState<Error | null>(null);
   const [reloading, setReloading] = useState(false);
-  // The toast lives on the mutation's own onError so the global cache yields
-  // to it; guarded saves (409 POST_CONFLICT / POST_IN_USE and server-side
-  // guards alike) carry no field targets, so applyServerError surfaces them
-  // through the AppForm summary banner inside this dialog.
   const save = useMutation({
+    meta: { errorFeedback: 'local' },
     mutationFn: (input: PostSaveInput) => post ? web.updatePost(post.id, input) : web.createPost(input),
-    onSuccess: () => { message.success(t('岗位已保存')); onSaved(); },
-    onError: error => { if (error instanceof AppError && error.code === 'ENTITY_CONFLICT') setConflicted(true); if (error instanceof AppError && error.code !== 'SESSION_CHANGED') message.error(t(error.message)); },
+    onSuccess: () => { message.open({ id: savedMessage, type: 'success', content: t('岗位已保存') }); onSaved(); },
   });
   const form = useAppForm<PostSaveInput>({ schema: 'PostSaveInput', defaultValues: { ...(post ? { version: post.version } : {}), code: post?.code ?? '', name: post?.name ?? '', sort: post?.sort ?? 0, enabled: post?.enabled ?? true, description: post?.description ?? '' }, onSubmit: async values => {
+    if (conflicted || save.isPending) return;
     try {
       await save.mutateAsync({ ...values, code: values.code.trim().toLowerCase(), name: values.name.trim() });
     } catch (error) {
-      form.applyServerError(error);
+      if (error instanceof AppError && error.code === 'ENTITY_CONFLICT') setConflicted(true);
+      else if (error instanceof AppError && error.code === 'POST_CONFLICT') {
+        form.setError('code', { type: 'server', message: error.message }, { shouldFocus: true });
+      } else form.applyServerError(error);
     }
   } });
   return <FormDrawer title={t(post ? '编辑岗位' : '新建岗位')} pending={save.isPending} onClose={onClose}><AppForm form={form} layout="panel">
     <AppFormBody>
-    {conflicted && <Alert variant="danger" action={<Button variant="secondary" onClick={() => setConfirmReload(true)}>{t('重新读取')}</Button>}>{t('记录已被其他人修改，草稿仍保留。请重新读取最新内容后再确认，不能直接覆盖。')}</Alert>}
-    {reloadError && <Alert variant="danger">{t(reloadError.message)}</Alert>}
+    {conflicted && <FloatingError action={<Button type="button" variant="secondary" size="sm" onClick={() => setConfirmReload(true)}>{t('重新读取')}</Button>}>
+      {reloadError ? t(reloadError.message) : t('记录已被其他人修改，草稿仍保留。请重新读取最新内容后再确认，不能直接覆盖。')}
+    </FloatingError>}
     {confirmReload && <ConfirmDialog title={t('重新读取')} description={t('重新读取会丢弃当前草稿，是否继续？')} confirmLabel={t('重新读取')} cancelLabel={t('取消')} pending={reloading} onCancel={() => setConfirmReload(false)} onConfirm={async () => {
       setReloading(true); setReloadError(null);
       try { await onReload(); }

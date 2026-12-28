@@ -204,7 +204,7 @@ try{
     const rollManifest=JSON.parse(readFileSync(join(fixture.source,'distribution/manifest.json')));
     rollManifest.template_files.push('docs/product/upgrade-roll.md');
     writeFileSync(join(fixture.source,'distribution/manifest.json'),JSON.stringify(rollManifest,null,2)+'\n');
-    const integratedVersion='0.1.8';
+    const integratedVersion=creationVersion.replace(/\d+$/, patch => String(BigInt(patch)+1n));
     writeFileSync(join(fixture.source,'VERSION'),integratedVersion+'\n');
     run('pnpm',['version:sync'],fixture.source);
     git(fixture.source,'add','-A');git(fixture.source,'commit','-qm','framework template roll: whitelist evidence file and framework version');
@@ -301,9 +301,13 @@ try{
     // Desktop mode packages the untouched template export: adding the workorders
     // customization here would leave the committed migration metadata stale, because
     // this mode never runs make docs to regenerate it.
-    addWorkorders('Drill Team <drill@example.test>');
+    run('pnpm',['install','--frozen-lockfile']);
+    run('make',['docs']);
+    const drift=git(app,'status','--porcelain','--untracked-files=all');
+    if(drift) throw Error('Fresh application generation drift:\n'+drift);
+    addWorkorders(drillAuthor);
   }
-  run('pnpm',['install','--frozen-lockfile']);
+  if(mode!=='full') run('pnpm',['install','--frozen-lockfile']);
   if (mode === 'full') {
     const args = ['accesscard', '我的身份', 'My identity', '--apply'];
     if (windowsShell) {

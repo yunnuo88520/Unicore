@@ -1,7 +1,7 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Business reuse tests for FileUploadDialog: extensions, MIME wildcards, size limits, and upload path controls.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { AppError, type AppClient, type FileEntry, type UploadPolicy } from '@unicore/sdk';
@@ -140,7 +140,7 @@ describe('FileUploadDialog multi-file queue', () => {
     expect(screen.getByText('disk1.iso')).toBeInTheDocument();
     expect(screen.getByText('wrong.zip')).toBeInTheDocument();
     expect(screen.queryByText('ignored.iso')).not.toBeInTheDocument();
-    expect(screen.getByRole('alert')).toHaveTextContent('不支持的文件格式，请上传 .iso');
+    expect(within(screen.getByText('wrong.zip').closest('li')!).getByRole('alert')).toHaveTextContent('不支持的文件格式，请上传 .iso');
 
     await user.click(screen.getByRole('button', { name: '开始上传' }));
     await waitFor(() => expect(onUploaded).toHaveBeenCalledTimes(1));

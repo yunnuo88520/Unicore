@@ -69,7 +69,13 @@ it('retains a conflicting edit and does not retry against a newer revision', asy
   await userEvent.clear(within(dialog).getByRole('textbox', { name: '显示标签' }));
   await userEvent.type(within(dialog).getByRole('textbox', { name: '显示标签' }), 'My draft');
   await userEvent.click(within(dialog).getByRole('button', { name: '保存' }));
-  expect(await within(dialog).findByText('记录已被修改，请刷新后重试')).toBeVisible();
+  const notice = await within(dialog).findByRole('alert');
+  expect(notice).toHaveTextContent('字典项已发生变化，请刷新后重新编辑。');
+  expect(notice.closest('form')).toBeNull();
+  expect(screen.getAllByRole('alert')).toHaveLength(1);
+  expect(within(dialog).getByRole('button', { name: '保存' })).toBeDisabled();
+  await userEvent.click(within(notice.closest('[data-floating-error]') as HTMLElement).getByRole('button', { name: '刷新' }));
+  await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: '保留草稿' }));
   expect(within(dialog).getByRole('textbox', { name: '显示标签' })).toHaveValue('My draft');
   expect(replaceDictionaryItems).toHaveBeenCalledTimes(1);
   expect(replaceDictionaryItems.mock.calls[0][1].expected_revision).toBe('a'.repeat(64));

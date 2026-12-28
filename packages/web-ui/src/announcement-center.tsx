@@ -1,5 +1,6 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: User notification bell: anchored center popover over realtime inbox pushes, paginated announcements and acknowledged popup queue.
+import { FloatingError } from '@unicore/ui/message';
 import { createContext, useContext, useEffect, useImperativeHandle, useState, type RefObject } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
@@ -247,7 +248,7 @@ function AnnouncementDetail({ web, id, popup, onClose, onRead }: { web: WebClien
   const cache = useQueryClient();
   const query = useQuery({ queryKey: ['announcement', id], queryFn: () => web.announcement(id), staleTime: 0, gcTime: 0, retry: false, refetchInterval: 15000 });
   const [read, setRead] = useState(false);
-  const receipt = useMutation({ mutationFn: () => web.markAnnouncementRead(id), onSuccess: () => { setRead(true); onRead(); void cache.invalidateQueries({ queryKey: ['announcement', id] }); } });
+  const receipt = useMutation({ meta: { errorFeedback: 'local' }, mutationFn: () => web.markAnnouncementRead(id), onSuccess: () => { setRead(true); onRead(); void cache.invalidateQueries({ queryKey: ['announcement', id] }); } });
   // Opening a list detail records first read; popup acknowledgement waits for an explicit click.
   useEffect(() => { if (!popup && query.data && !query.data.read_at && !read && !receipt.isPending && !receipt.isError) receipt.mutate(); }, [popup, query.data, read, receipt.isPending, receipt.isError]);
   const pending = receipt.isPending;
@@ -260,7 +261,7 @@ function AnnouncementDetail({ web, id, popup, onClose, onRead }: { web: WebClien
         : query.data && <>
           <div className="mb-4 flex flex-wrap items-center gap-3 text-xs text-muted"><AnnouncementType type={query.data.type} /><time>{date(query.data.publish_at)}</time><Badge variant="subtle">{t(read || query.data.read_at ? '已读' : '未读')}</Badge></div>
           <div className="max-h-[50dvh] overflow-y-auto break-words"><RichContent html={query.data.content_html} /></div>
-          {receipt.isError && <p role="alert" className="mt-3 text-sm text-danger">{t('已读状态保存失败，请重试。')}</p>}
+          {receipt.isError && <FloatingError>{t('已读状态保存失败，请重试。')}</FloatingError>}
           <div className="mt-5 flex justify-end gap-2 border-t border-line pt-4">
             {!popup && <Button variant="secondary" disabled={pending} onClick={onClose}>{t('关闭')}</Button>}
             {(popup || receipt.isError) && <Button pending={pending} onClick={() => receipt.mutate(undefined, { onSuccess: () => { if (popup) onClose(); } })}><CheckCheck size={15} />{t('标为已读')}</Button>}

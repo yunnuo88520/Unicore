@@ -4,7 +4,7 @@
 // posts refuse new members, at 375px and in English as well.
 import type { Page, TestInfo } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
-import { openUserEditor, test, expect, toggleMultiOption, installPlatform, adminLogin, sdkClient, loginClient, memberPassword } from './fixtures';
+import { captureFormLayout, expectEditorLayout, expectEditorTitleClear, openUserEditor, test, expect, toggleMultiOption, installPlatform, adminLogin, sdkClient, loginClient, memberPassword } from './fixtures';
 
 const adminPassword = 'administrator-password-strong';
 
@@ -15,6 +15,19 @@ async function evidence(page: Page, info: TestInfo, feature: string, fullPage = 
   const directory = `build/acceptance/posts/${info.project.name}`;
   await mkdir(directory, { recursive: true });
   await page.screenshot({ path: `${directory}/${feature}.png`, fullPage, animations: 'disabled' });
+}
+
+async function expectInitialPostColumns(page: Page) {
+  await expect(page.getByRole('cell', { name: 'engineer', exact: true })).toBeVisible();
+  await page.evaluate(async () => { await document.fonts.ready; });
+  const header = page.locator('th[data-column="member_count"]');
+  const action = page.locator('th[data-column="actions"]');
+  await expect(header).toBeVisible();
+  await expect(action).toBeInViewport();
+  const count = (await header.boundingBox())!;
+  const pinned = (await action.boundingBox())!;
+  expect(count.x + count.width, 'The pinned actions must leave the member count header readable')
+    .toBeLessThanOrEqual(pinned.x + 1);
 }
 
 test.setTimeout(120_000);
@@ -31,21 +44,47 @@ test('posts manage the directory and guard membership boundaries', async ({ page
   const createPost = async (code: string, name: string) => {
     await page.getByRole('button', { name: '新建岗位', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: '新建岗位', exact: true });
-    await dialog.getByLabel('岗位编码', { exact: true }).fill(code);
-    await dialog.getByLabel('岗位名称', { exact: true }).fill(name);
-    await dialog.getByRole('button', { name: '保存', exact: true }).click();
-    return dialog;
+    const codeInput = dialog.getByLabel('岗位编码', { exact: true });
+    const nameInput = dialog.getByLabel('岗位名称', { exact: true });
+    const save = dialog.getByRole('button', { name: '保存', exact: true });
+    await expectEditorLayout(dialog, [codeInput, nameInput, dialog.getByLabel('说明', { exact: true })], save);
+    await codeInput.fill(code);
+    await nameInput.fill(name);
+    const unchanged = await captureFormLayout(codeInput, nameInput, save);
+    if (name === '另一个岗位') await evidence(page, info, '岗位校验前', false);
+    await save.click();
+    return { dialog, unchanged };
   };
   await createPost('engineer', '工程师');
   await expect(page.getByRole('cell', { name: 'engineer', exact: true })).toBeVisible();
   // Duplicate codes are a distinct conflict, not a generic failure.
-  const duplicate = await createPost('engineer', '另一个岗位');
-  // The conflict surfaces on the form (and as a toast); it must name the code clash.
+  const { dialog: duplicate, unchanged } = await createPost('engineer', '另一个岗位');
+  // The persistent error must be actionable without a second message over the title.
   await expect(duplicate.getByText('岗位编码已被使用，请改用其他编码', { exact: true })).toBeVisible();
+  await unchanged();
+  await expect(duplicate.getByLabel('岗位编码', { exact: true })).toHaveAccessibleDescription('岗位编码已被使用，请改用其他编码');
+  await expect(page.locator('[data-message-type="error"], [data-floating-error]')).toHaveCount(0);
+  await expect(page.getByText('岗位已保存', { exact: true })).toHaveCount(0);
+  await expect(duplicate.getByLabel('岗位名称', { exact: true })).toHaveValue('另一个岗位');
+  await evidence(page, info, '岗位编码冲突', false);
+  await expectEditorTitleClear(duplicate);
+  await duplicate.getByLabel('岗位编码', { exact: true }).fill('other');
+  await expect(duplicate.getByRole('alert')).toHaveCount(0);
+  await unchanged();
+  await evidence(page, info, '岗位校验修正', false);
   await duplicate.getByRole('button', { name: '取消', exact: true }).click();
   await expect(duplicate).toHaveCount(0);
   await createPost('designer', '设计师');
   await expect(page.getByRole('cell', { name: 'designer', exact: true })).toBeVisible();
+  await expectInitialPostColumns(page);
+  const shortName = page.getByRole('cell', { name: '工程师', exact: true });
+  await expect(shortName).toBeInViewport({ ratio: 1 });
+  expect(await shortName.evaluate(cell => {
+    const range = document.createRange();
+    range.selectNodeContents(cell.querySelector('strong')!);
+    return range.getClientRects().length;
+  }), 'A short post name should occupy a single line').toBe(1);
+  await expect(page.getByText('岗位已保存', { exact: true })).toBeHidden();
   await evidence(page, info, '岗位清单');
 
   // Disable 设计师: existing members keep the row, new ones are refused.
@@ -138,14 +177,14 @@ test('posts manage the directory and guard membership boundaries', async ({ page
   await membersDialog.getByRole('button', { name: '关闭岗位成员：工程师', exact: true }).click();
   await expect(membersDialog).toHaveCount(0);
 
-  // Referenced posts refuse deletion; unused ones delete cleanly.
-  await engineerRow.getByRole('button', { name: '删除岗位 工程师', exact: true }).click();
-  const deleteDialog = page.getByRole('alertdialog', { name: '删除岗位', exact: true });
-  await expect(deleteDialog.getByText(/已关联用户的岗位不可删除/)).toBeVisible();
-  await deleteDialog.getByRole('button', { name: '确认删除', exact: true }).click();
-  await expect(page.getByText('岗位仍有成员引用，请先调整成员归属', { exact: true })).toBeVisible();
-  await deleteDialog.getByRole('button', { name: '取消', exact: true }).click();
-  await expect(deleteDialog).toHaveCount(0);
+  // Known membership blocks the action before confirmation. Concurrent assignment
+  // after a list read is covered by feedback.spec.ts against the real service.
+  const blockedDelete = engineerRow.getByRole('button', { name: '删除岗位 工程师', exact: true });
+  await expect(blockedDelete).toHaveAttribute('aria-disabled', 'true');
+  await expect(blockedDelete).toHaveAccessibleDescription('岗位仍有成员引用，请先调整成员归属');
+  // Bypass Playwright's aria-disabled actionability check to verify the handler guard too.
+  await blockedDelete.click({ force: true });
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
   await expect(engineerRow).toBeVisible();
   await createPost('intern', '实习生');
   const internRow = page.getByRole('row').filter({ hasText: 'intern' });
@@ -186,6 +225,7 @@ test('new consoles read in English and keep data states inside a 375px viewport'
     await page.goto(`${instance.url}${path}`);
     await expect(page.getByRole('heading', { name: new RegExp(heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) }).first()).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${path} overflows`).toBe(true);
+    if (path === '/admin/posts') await expectInitialPostColumns(page);
     await evidence(page, info, `en-${path.replace(/\W+/g, '-')}`);
   }
   // The posts table keeps its rows readable with real data present.

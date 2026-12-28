@@ -1,5 +1,6 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Recursively enforce shared tokens and synchronized shell icons.
+import ts from 'typescript';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { resolve, relative, join, sep } from 'node:path';
@@ -18,6 +19,70 @@ export function designSources(root) {
   return sourceDirs.flatMap(dir => existsSync(join(root, dir)) ? walk(join(root, dir)) : []);
 }
 
+/** Reject definite feedback mistakes without guessing whether a query has cached data. */
+export function checkFeedbackSource(text, name) {
+  const file = ts.createSourceFile(name, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const mutations = new Set();
+  const leaf = node => ts.isPropertyAccessExpression(node) ? node.name.text : ts.isIdentifier(node) ? node.text : '';
+  function collect(node) {
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer &&
+      ts.isCallExpression(node.initializer) && leaf(node.initializer.expression) === 'useMutation') mutations.add(node.name.text);
+    ts.forEachChild(node, collect);
+  }
+  collect(file);
+  function has(node, predicate) {
+    if (predicate(node)) return true;
+    return !!ts.forEachChild(node, child => has(child, predicate));
+  }
+  function mutationError(node) {
+    return has(node, child => ts.isPropertyAccessExpression(child) && ts.isIdentifier(child.expression) &&
+      mutations.has(child.expression.text) && ['error', 'isError'].includes(child.name.text));
+  }
+  function inlineAlert(node) {
+    return has(node, child => {
+      if (!ts.isJsxOpeningElement(child) && !ts.isJsxSelfClosingElement(child)) return false;
+      if (leaf(child.tagName) === 'Alert') return true;
+      return child.attributes.properties.some(prop => ts.isJsxAttribute(prop) && prop.name.text === 'role' &&
+        prop.initializer && ts.isStringLiteral(prop.initializer) && prop.initializer.text === 'alert');
+    });
+  }
+  function fail(node, reason) {
+    const line = file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1;
+    throw new Error(`${name}:${line}: ${reason}`);
+  }
+  function visit(node) {
+    if ((ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken &&
+      mutationError(node.left) && inlineAlert(node.right)) ||
+      (ts.isConditionalExpression(node) && mutationError(node.condition) && inlineAlert(node.whenTrue))) {
+      fail(node, 'operation failures use a floating message, not an inserted alert');
+    }
+    if (ts.isBlock(node)) {
+      // Only reject sequential handlers in this block. Different if/else or
+      // catch branches can intentionally handle different kinds of failures.
+      function direct(statement, predicate) {
+        if (ts.isFunctionLike(statement) || ts.isIfStatement(statement) || ts.isTryStatement(statement) ||
+          ts.isSwitchStatement(statement) || ts.isConditionalExpression(statement) || ts.isBlock(statement)) return false;
+        if (predicate(statement)) return true;
+        return !!ts.forEachChild(statement, child => direct(child, predicate));
+      }
+      if (node.statements.some(statement => direct(statement, child => ts.isCallExpression(child) && leaf(child.expression) === 'applyServerError')) &&
+        node.statements.some(statement => direct(statement, child => ts.isCallExpression(child) && ts.isPropertyAccessExpression(child.expression) &&
+          child.expression.name.text === 'error' && /^(message|messages)$/.test(child.expression.expression.getText(file))))) {
+        fail(node, 'applyServerError already owns feedback; do not also call message.error');
+      }
+    }
+    if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken &&
+      has(node.right, child => ts.isJsxSelfClosingElement(child) && ['FieldFeedback', 'ValidationLine'].includes(leaf(child.tagName)))) {
+      // Structural visibility (wizard steps) may be conditional. Only reject a
+      // slot conditional on the very error which it is meant to reserve room for.
+      const condition = node.left.getText(file);
+      if (/\b(?:error|errors|invalid|\w+Error)\b/.test(condition)) fail(node, 'mount the validation slot before an error exists');
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(file);
+}
+
 export function checkDesignSources(root = defaultRoot) {
   const entries = designSources(root);
   const contents = new Map(entries.map(file => [file, readFileSync(file, 'utf8')]));
@@ -29,6 +94,7 @@ export function checkDesignSources(root = defaultRoot) {
     const name = relative(root, file).replaceAll(sep, '/');
     // Fixtures may deliberately contain undefined variables, raw colors and emoji.
     if (/(?:\.test\.|\.spec\.|__tests__\/)/.test(name)) continue;
+    if (name.startsWith('packages/web-ui/src/') && /\.tsx?$/.test(name)) checkFeedbackSource(text, name);
     for (const match of text.matchAll(/var\(\s*(--[\w-]+)/g)) {
       // Template-built presets resolve at runtime; Radix owns its positioning variables.
       if (match[1].endsWith('-') || match[1].startsWith('--radix-')) continue;

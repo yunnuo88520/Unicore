@@ -1,9 +1,10 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: MCP OAuth consent: describe the authorization request, bind one held role and return the one-time code to the client callback.
+import { FloatingError } from '@unicore/ui/message';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { Bot, ShieldAlert, ShieldCheck } from 'lucide-react';
-import { Alert, Badge, Button, Card, CardContent, CardHeader, CardTitle, SimpleSelect } from '@unicore/ui';
+import { Badge, Button, Card, CardContent, CardHeader, CardTitle, SimpleSelect } from '@unicore/ui';
 import { defineMessages, t, useLocale } from '../i18n';
 import { useRouteSearch, type PageProps } from '../router';
 import type { AppClient } from '@unicore/sdk';
@@ -43,7 +44,7 @@ export function AuthorizePage({ client }: PageProps) {
     retry: false,
     staleTime: 30_000,
   });
-  const consent = useMutation({
+  const consent = useMutation({ meta: { errorFeedback: 'local' },
     mutationFn: () => {
       if (!web) throw new Error(t('此运行形态不提供该能力'));
       const roles = describe.data?.roles ?? [];
@@ -99,7 +100,7 @@ export function AuthorizePage({ client }: PageProps) {
             {t('拒绝')}
           </Button>
         </div>
-        {consent.isError && <Alert variant="danger">{t('授权未能完成，请重试。')}</Alert>}
+        {consent.isError && <FloatingError>{t('授权未能完成，请重试。')}</FloatingError>}
       </CardContent>
     </Card>
   </ConsentShell>;

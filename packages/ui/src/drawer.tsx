@@ -5,6 +5,7 @@ import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { cva } from 'class-variance-authority';
 import { X } from 'lucide-react';
 import { t, useLocale } from './i18n';
+import { DialogFeedback, preventMessageEscape } from './message';
 import { cn } from './cn';
 import { Button } from './button';
 import { FOCUSABLE } from './dialog';
@@ -67,7 +68,8 @@ export const DrawerContent = forwardRef<HTMLDivElement, DrawerContentProps>(func
         if (opener.current && opener.current.isConnected) opener.current.focus({ preventScroll: true });
       }}
       onEscapeKeyDown={event => {
-        onEscapeKeyDown?.(event);
+        preventMessageEscape(event);
+        if (!event.defaultPrevented) onEscapeKeyDown?.(event);
         if (pending) event.preventDefault();
       }}
       {...props}>
@@ -80,7 +82,7 @@ export const DrawerContent = forwardRef<HTMLDivElement, DrawerContentProps>(func
           <Button variant="ghost" size="icon" className="-me-2 -mt-1 shrink-0" disabled={pending} aria-label={t(closeLabel ?? '关闭面板')}><X size={18} /></Button>
         </DialogPrimitive.Close>
       </div>
-      <div data-drawer-body className={cn('flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain px-5 py-5 sm:px-6', bodyClassName)}>{children}</div>
+      <div data-drawer-body className={cn('flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain px-5 py-5 sm:px-6', bodyClassName)}><DialogFeedback>{children}</DialogFeedback></div>
     </DialogPrimitive.Content>
   </DialogPrimitive.Portal>;
 });

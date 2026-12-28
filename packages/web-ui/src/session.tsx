@@ -48,7 +48,7 @@ function QueryScope({ client, initialBootstrap, children }: { client: AppClient;
         onMutate: () => message.destroy('mutation-error'),
         onError: (error, _variables, _context, mutation) => {
           if (error instanceof AppError && error.code === 'SESSION_CHANGED') return;
-          if (mutation?.options?.onError) return;
+          if (mutation?.options?.onError || mutation?.meta?.errorFeedback === 'local') return;
           message.open({ id: 'mutation-error', type: 'error', content: error.message });
         },
       }),

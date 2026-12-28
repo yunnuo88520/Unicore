@@ -2,7 +2,7 @@
 // Description: Management workspace admission is separate from user sessions and API grants.
 import { type Page } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
-import { test, expect, installPlatform, sdkClient, loginClient, captchaAnswer, memberPassword } from './fixtures';
+import { captureFormLayout, test, expect, installPlatform, sdkClient, loginClient, captchaAnswer, memberPassword } from './fixtures';
 
 async function submitLogin(page: Page, username: string, password: string) {
   await page.getByLabel('账号或邮箱').fill(username);
@@ -35,11 +35,17 @@ test('administrator login requires management access and preserves the user work
 
   await page.goto(`${instance.url}/admin`);
   await expect(page.getByRole('heading', { name: /管理员登录/ })).toBeVisible();
+  await expect(page.getByAltText('六位数字验证码，点击刷新')).toBeVisible();
+  const unchanged = await captureFormLayout(page.getByLabel('账号或邮箱'), page.getByLabel('图形验证码', { exact: true }),
+    page.getByRole('button', { name: '登录工作空间', exact: true }));
   const denied = await submitLogin(page, ordinary.username, memberPassword);
   expect(denied.status()).toBe(403);
   await expect(page.getByRole('heading', { name: /管理员登录/ })).toBeVisible();
   const rejection = page.getByRole('alert', { name: '表单校验', exact: true });
   await expect(rejection).toHaveText('此账号没有管理工作台访问权限，请从用户入口登录。');
+  await expect(page.locator('[data-floating-error], [data-message-type=error]')).toHaveCount(1);
+  await expect(page.locator('form [role=alert]')).toHaveCount(0);
+  await unchanged();
   await expect(page.getByRole('alert').filter({ hasText: '此账号没有管理工作台访问权限' })).toHaveCount(1);
   await expect(page.getByRole('link', { name: '前往用户登录' })).toHaveAttribute('href', '/login');
   await expect(page).toHaveURL(`${instance.url}/admin`);

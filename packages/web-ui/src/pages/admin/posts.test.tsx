@@ -76,6 +76,24 @@ it('echoes a post when editing and keeps the enabled switch explicit', async () 
   await vi.waitFor(() => expect(updatePost).toHaveBeenCalledWith('p2', expect.objectContaining({ code: 'reviewer', name: '评审员', enabled: true })));
 });
 
+it('keeps a stale draft and offers one recovery action without resubmitting', async () => {
+  const updatePost = vi.fn().mockRejectedValue(new AppError('ENTITY_CONFLICT', '版本冲突'));
+  mount(metadata(['posts:read', 'posts:write']), baseWeb({ updatePost }));
+  await userEvent.click(await screen.findByRole('button', { name: '编辑岗位 评审员' }));
+  const dialog = within(screen.getByRole('dialog', { name: '编辑岗位' }));
+  const name = dialog.getByLabelText('岗位名称');
+  await userEvent.type(name, '草稿');
+  const save = dialog.getByRole('button', { name: '保存' });
+  await userEvent.click(save);
+  expect(await dialog.findByRole('alert')).toHaveTextContent('草稿仍保留');
+  expect(dialog.getByRole('button', { name: '重新读取' })).toBeEnabled();
+  expect(save).toBeDisabled();
+  expect(name).toHaveValue('评审员草稿');
+  await userEvent.type(name, '{Enter}');
+  expect(updatePost).toHaveBeenCalledTimes(1);
+  expect(screen.getAllByRole('alert')).toHaveLength(1);
+});
+
 it('lists post members through the paginated users query filtered by post', async () => {
   const users = vi.fn().mockResolvedValue({ items: [{ id: 'u1', username: 'member', email: 'member@example.test', status: 'active', roles: ['user'], permissions: [], created_at: 1, last_login_at: 0, totp_enabled: false, post_ids: ['p1'] }], total: 1, page: 1, page_size: 20 });
   mount(metadata(['posts:read', 'users:read']), baseWeb({ users }));
@@ -87,7 +105,7 @@ it('lists post members through the paginated users query filtered by post', asyn
   expect(users).toHaveBeenCalledWith('', 1, { postId: 'p1' });
 });
 
-it('surfaces a duplicate code conflict inline and as a toast without closing the dialog', async () => {
+it('shows the duplicate code once and keeps the draft editable', async () => {
   const createPost = vi.fn().mockRejectedValue(new AppError('POST_CONFLICT', '岗位编码已被使用，请改用其他编码'));
   mount(metadata(['posts:read', 'posts:write']), baseWeb({ createPost }));
   await screen.findByRole('row', { name: /工程师/ });
@@ -96,14 +114,17 @@ it('surfaces a duplicate code conflict inline and as a toast without closing the
   await userEvent.type(within(dialog).getByLabelText('岗位编码'), 'engineer');
   await userEvent.type(within(dialog).getByLabelText('岗位名称'), '重复编码');
   await userEvent.click(within(dialog).getByRole('button', { name: '保存' }));
-  // The guarded reason renders twice: inline inside the dialog and as a toast.
   expect(await within(dialog).findByRole('alert')).toHaveTextContent('岗位编码已被使用，请改用其他编码');
-  expect(await screen.findAllByText('岗位编码已被使用，请改用其他编码').then(items => items.length)).toBeGreaterThan(1);
+  expect(screen.getAllByText('岗位编码已被使用，请改用其他编码')).toHaveLength(1);
+  expect(within(dialog).getByLabelText('岗位名称')).toHaveValue('重复编码');
   // The dialog stays open so the operator can correct the code.
   expect(within(dialog).getByLabelText('岗位编码')).toBeEnabled();
+  expect(within(dialog).getByLabelText('岗位编码')).toHaveFocus();
+  expect(within(dialog).getByLabelText('岗位编码')).toHaveAccessibleDescription('岗位编码已被使用，请改用其他编码');
+  expect(dialog.querySelector('[data-floating-error]')).toBeNull();
 });
 
-it('surfaces any guarded save error inline even when the code differs from the catalogue', async () => {
+it('floats an unrecognized save error once outside the form', async () => {
   // Regression guard: a server that mis-codes the conflict must still produce
   // visible feedback instead of a silently unchanged dialog.
   const createPost = vi.fn().mockRejectedValue(new AppError('ACCOUNT_EXISTS', '账号或邮箱已存在'));
@@ -115,17 +136,23 @@ it('surfaces any guarded save error inline even when the code differs from the c
   await userEvent.type(within(dialog).getByLabelText('岗位名称'), '重复编码');
   await userEvent.click(within(dialog).getByRole('button', { name: '保存' }));
   expect(await within(dialog).findByRole('alert')).toHaveTextContent('账号或邮箱已存在');
-  expect(await screen.findAllByText('账号或邮箱已存在').then(items => items.length)).toBeGreaterThan(1);
+  expect(screen.getAllByText('账号或邮箱已存在')).toHaveLength(1);
+  expect(screen.getByRole('alert').closest('[data-floating-error]')).not.toBeNull();
+  expect(screen.getByRole('alert').closest('form')).toBeNull();
 });
 
 it('reports the in-use guard when deletion is rejected', async () => {
   const deletePost = vi.fn().mockRejectedValue(new AppError('POST_IN_USE', '岗位仍有成员引用，请先调整成员归属'));
-  mount(metadata(['posts:read', 'posts:write']), baseWeb({ deletePost }));
+  // The cached list predates a concurrent membership assignment.
+  mount(metadata(['posts:read', 'posts:write']), baseWeb({ deletePost, listPosts: vi.fn().mockResolvedValue({ ...posts(), items: posts().items.map(post => ({ ...post, member_count: 0 })) }) }));
   await screen.findByRole('row', { name: /工程师/ });
   await userEvent.click(screen.getByRole('button', { name: '删除岗位 工程师' }));
   const confirm = screen.getByRole('alertdialog', { name: '删除岗位' });
   await userEvent.click(within(confirm).getByRole('button', { name: '确认删除' }));
   expect(await screen.findByText('岗位仍有成员引用，请先调整成员归属')).toBeVisible();
+  expect(within(confirm).getByText('确定删除岗位「工程师」？此操作无法撤销。')).toBeVisible();
+  expect(within(confirm).queryByText(/已关联用户的岗位不可删除/)).toBeNull();
+  expect(screen.getAllByText('岗位仍有成员引用，请先调整成员归属')).toHaveLength(1);
   // The confirm dialog remains open (the guarded row stays behind it, hidden
   // from the accessibility tree by the open dialog) and nothing was deleted.
   expect(screen.getByRole('row', { name: /工程师/, hidden: true })).toBeVisible();
@@ -135,11 +162,24 @@ it('confirms deletion and reports the guarded result', async () => {
   const deletePost = vi.fn().mockResolvedValue({});
   mount(metadata(['posts:read', 'posts:write']), baseWeb({ deletePost }));
   await screen.findByRole('row', { name: /工程师/ });
-  await userEvent.click(screen.getByRole('button', { name: '删除岗位 工程师' }));
+  await userEvent.click(screen.getByRole('button', { name: '删除岗位 评审员' }));
   const confirm = screen.getByRole('alertdialog', { name: '删除岗位' });
   await userEvent.click(within(confirm).getByRole('button', { name: '确认删除' }));
-  await vi.waitFor(() => expect(deletePost).toHaveBeenCalledWith('p1'));
+  await vi.waitFor(() => expect(deletePost).toHaveBeenCalledWith('p2'));
   expect(await screen.findByText('岗位已删除')).toBeVisible();
+});
+
+it('blocks a known referenced post before opening a confirmation or sending a request', async () => {
+  const deletePost = vi.fn();
+  mount(metadata(['posts:read', 'posts:write']), baseWeb({ deletePost }));
+  const remove = await screen.findByRole('button', { name: '删除岗位 工程师' });
+  expect(remove).toHaveAttribute('aria-disabled', 'true');
+  expect(remove).toHaveAccessibleDescription('岗位仍有成员引用，请先调整成员归属');
+  await userEvent.click(remove);
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+  expect(deletePost).not.toHaveBeenCalled();
+  await userEvent.keyboard('{Enter}');
+  expect(deletePost).not.toHaveBeenCalled();
 });
 
 it('keeps the directory readable without posts:write and hides membership without users:read', async () => {

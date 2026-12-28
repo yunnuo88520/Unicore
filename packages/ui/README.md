@@ -10,7 +10,7 @@ Unicore 共享 UI 层：基于 Radix UI、原生控件与 Tailwind v4 设计令�
 | 组件 barrel | `@unicore/ui` | Alert/Breadcrumb/Button/Card/Drawer/EmptyState/Kbd/PageHeader/Popover/RadioGroup/StatCard/Input/Checkbox/Switch/Select/Tabs/Dialog/Modal/ConfirmDialog/DropdownMenu/Table/Tooltip/Message/SelectionActionBar 等 |
 | `cn` | `@unicore/ui/cn` | clsx + tailwind-merge |
 | i18n 桩 | `@unicore/ui/i18n` | `t`/`useLocale`/`useI18n`/`defineMessages`/`setTranslator` |
-| 消息 | `@unicore/ui/message` | MessageProvider/useMessage（五态、语义色底、独立叠加、可选 `max`、自动消失） |
+| 消息 | `@unicore/ui/message` | MessageProvider/useMessage（五态、语义色底、同类文本去重、默认最多 3 条、可选 `max`、可暂停自动消失）。FloatingError 与 Message 共用队列，支持模态上下文与持续重试操作 |
 | 富文本 | `@unicore/ui/editor` | Tiptap 封装（较重，刻意不入 barrel 以保持代码分割） |
 | 独立控件 | `@unicore/ui/controls` | Accordion、Combobox、CommandPalette、ContextMenu、Carousel、TreeView、InputOTP、Pagination、FileUploadDropzone、Notification、NotificationViewport（可暂停倒计时、限高滚动），以及操作、输入、选择与反馈组件 |
 | 图表卡片 | `@unicore/ui/charts` | Area/Line/Combo、比较、条形、径向、雷达、矩阵、散点与 Sankey；数据与交互回调由宿主持有 |
@@ -70,7 +70,9 @@ import { Button, Switch, SimpleSelect, Modal, ConfirmDialog, useMessage } from '
 
 ```tsx
 const message = useMessage();
-message.success(t('已保存')); // success/info/warning/error/loading
+message.success(t('已保存')); // primary/success/info/warning/error
+message.open({ id: 'save', type: 'info', content: t('正在保存…'), duration: 0 });
+message.destroy('save');
 ```
 
 ## 构建与发布

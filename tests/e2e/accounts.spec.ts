@@ -161,7 +161,7 @@ test('email-code login rejects incorrect proof and preserves role boundaries', a
     const actualCode = mailCode();
     await page.getByLabel('邮箱验证码', { exact: true }).fill(actualCode === '000000' ? '000001' : '000000');
     await page.getByRole('button', { name: '验证并登录' }).click();
-    await expect(page.locator('main').getByRole('alert')).toBeVisible();
+    await expect(page.getByRole('alert')).toBeVisible();
     await capture(page, info, 'email-code-error');
     await page.getByLabel('邮箱验证码', { exact: true }).fill(actualCode);
     await page.getByRole('button', { name: '验证并登录' }).click();

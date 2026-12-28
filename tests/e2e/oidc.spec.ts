@@ -205,7 +205,7 @@ test('userinfo enrichment, relaxed verification and password bind-login', async 
     await bind.getByLabel('邮箱',{exact:true}).fill('binduser@example.test');
     await bind.getByLabel('密码',{exact:true}).fill('wrong-password-wrong');
     await bind.getByRole('button',{name:'绑定并登录',exact:true}).click();
-    await expect(bind.getByRole('alert')).toContainText('账号或密码不正确'); await capture(employee,info,'oidc-bind-password-error');
+    await expect(employee.getByRole('alert')).toContainText('账号或密码不正确'); await capture(employee,info,'oidc-bind-password-error');
     // A failed proof consumed the one-shot offer; a fresh enterprise round trip issues a new one.
     await enterpriseSignIn(employee,instance.url,'bind-subject','binduser@example.test');
     await bind.getByLabel('邮箱',{exact:true}).fill('binduser@example.test');

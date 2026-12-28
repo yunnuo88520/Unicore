@@ -323,7 +323,7 @@ function AuthFlow({ administrator = false, web, siteName, homeHref, onDone, noti
       <Link to="/login" replace onClick={beforeNavigation} className={cn(buttonVariants(), 'h-11 w-full')}>{t('返回登录')}<ArrowRight size={17} aria-hidden="true" /></Link>
     </div> : <>
       {closed ? <ClosedNotice icon={<ClosedIcon size={22} aria-hidden="true" />} message={closedMessage} /> :
-        <AppForm form={form} requiredMode="optional" className="flex flex-col gap-4 [&_[data-app-field]_input]:h-11 [&_button[aria-pressed]]:h-11" onBlur={blurValidate}>
+        <AppForm form={form} requiredMode="optional" feedbackSlot="error-only" className="flex flex-col gap-4 [&_[data-app-field]_input]:h-11 [&_button[aria-pressed]]:h-11" onBlur={blurValidate}>
           {/* Non-field auth errors render through the AppForm floating notice; field-carrying
               errors (duplicate account) surface inline next to their controls. */}
           <fieldset disabled={busy} className="contents">
@@ -476,7 +476,7 @@ function TokenFlow({ kind, web, siteName, homeHref, onDone }: { kind: 'verify' |
     <AuthHeading title={title} description={description} complete={done} />
     {done ? <div className="flex flex-col items-center gap-6">
       <Link to="/login" className={cn(buttonVariants(), 'h-11 w-full')} onClick={onDone}>{t('返回登录')}</Link>
-    </div> : <AppForm form={form} requiredMode="optional" className="flex flex-col gap-4 [&_[data-app-field]_input]:h-11 [&_button[aria-pressed]]:h-11">
+    </div> : <AppForm form={form} requiredMode="optional" feedbackSlot="error-only" className="flex flex-col gap-4 [&_[data-app-field]_input]:h-11 [&_button[aria-pressed]]:h-11">
       {!token && <Alert variant="danger">{t('链接缺少凭据，请从最新邮件重新打开。')}</Alert>}
       {policy.error && <FloatingError action={<Button type="button" variant="secondary" size="sm" pending={policy.isFetching} onClick={() => void policy.refetch()}>{t('重试')}</Button>}>{t(policy.error.message)}</FloatingError>}
       {kind === 'reset' && <>
@@ -497,7 +497,7 @@ function MFAFlow({web,siteName,homeHref,onDone}:{web:WebClient;siteName:string;h
  const cancel=useMutation({mutationFn:()=>web.cancelMFA(),onSuccess:onDone});
  return <AuthLayout siteName={siteName} homeHref={homeHref} scene="secure" caption={t('双重验证')}>
    <AuthHeading title={t('双重验证')} description={t('登录凭据已验证，请在 5 分钟内完成双重验证。')} />
-   <AppForm form={form} className="[&_[data-app-field]_input]:h-11">
+   <AppForm form={form} feedbackSlot="error-only" className="[&_[data-app-field]_input]:h-11">
      {recovery
        ? <AppField name="code" label={t('恢复码')} floating={false}><Input required minLength={20} maxLength={20} autoComplete="off" placeholder={t('请输入恢复码')} /></AppField>
        : <AppOTPField name="code" label={t('身份验证器验证码')} />}

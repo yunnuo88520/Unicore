@@ -66,7 +66,7 @@ test('management groups, modal creation, independent logins and avatar password 
   if(process.env.FEATURE_UPDATER!=='false')await expect(page.getByRole('heading',{name:'更新日志',exact:true})).toBeVisible();
   if(process.env.FEATURE_LICENSE==='true')await expect(page.getByText('待对接',{exact:true})).toBeVisible();
  }
- const memberContext=await browser.newContext({viewport:page.viewportSize()!,isMobile:info.project.name==='mobile',hasTouch:info.project.name==='mobile'});const member=await memberContext.newPage();await member.goto(`${instance.url}/login`);await login(member,'sharedname','administrator-password-strong');await expect(member.locator('main').getByRole('alert')).toContainText('账号或密码不正确');
+ const memberContext=await browser.newContext({viewport:page.viewportSize()!,isMobile:info.project.name==='mobile',hasTouch:info.project.name==='mobile'});const member=await memberContext.newPage();await member.goto(`${instance.url}/login`);await login(member,'sharedname','administrator-password-strong');await expect(member.getByRole('alert')).toContainText('账号或密码不正确');
  await login(member,'sharedname','member-password-strong');
  // Login completes asynchronously and navigates home; wait before opening notes.
  await expect(member.getByRole('heading',{name:'工作台概览'})).toBeVisible();

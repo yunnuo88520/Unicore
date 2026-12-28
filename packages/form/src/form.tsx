@@ -10,7 +10,7 @@ import { cn } from '@unicore/ui/cn';
 import { FloatingError, Input, Textarea, ValidationLine, ValidationText } from '@unicore/ui';
 
 type Constraint = { $ref?: string; type?: string; properties?: Record<string, Constraint>; required?: readonly string[]; minLength?: number; maxLength?: number; minimum?: number; maximum?: number; format?: string };
-type FieldDesign = { schema?: SchemaName; requiredMode: 'required' | 'optional' };
+type FieldDesign = { schema?: SchemaName; requiredMode: 'required' | 'optional'; feedbackSlot?: 'reserved' | 'error-only' };
 const FieldDesignContext = createContext<FieldDesign>({ requiredMode: 'required' });
 function fieldConstraint(schema: SchemaName | undefined, name: string) {
   let node: Constraint | undefined = schema ? (constraints as Record<string, Constraint>)[schema] : undefined;
@@ -128,13 +128,13 @@ export function useAppForm<T extends FieldValues>({ schema, defaultValues, onSub
   return Object.assign(form, { submit, applyServerError, serverError, focusScope: scope, fieldDesign }) as AppForm<T>;
 }
 
-export function AppForm<T extends FieldValues>({ form, className, children, requiredMode, layout = 'default', ...props }: { form: AppForm<T>; className?: string; children: ReactNode; requiredMode?: FieldDesign['requiredMode']; layout?: 'default' | 'panel' } & Omit<React.FormHTMLAttributes<HTMLFormElement>, 'onSubmit' | 'children'>) {
+export function AppForm<T extends FieldValues>({ form, className, children, requiredMode, feedbackSlot, layout = 'default', ...props }: { form: AppForm<T>; className?: string; children: ReactNode; requiredMode?: FieldDesign['requiredMode']; feedbackSlot?: NonNullable<FieldDesign['feedbackSlot']>; layout?: 'default' | 'panel' } & Omit<React.FormHTMLAttributes<HTMLFormElement>, 'onSubmit' | 'children'>) {
   useLocale();
   const rootMessage = form.formState.errors.root?.message as string | undefined;
   // Only unscoped rejections use the form-level notification.
   const nonField = form.serverError != null && Object.keys(form.serverError.fields ?? {}).length === 0;
   const serverMessage = rootMessage ?? (nonField ? form.serverError?.message ?? null : null);
-  return <FormProvider {...form}><FieldDesignContext.Provider value={{ ...form.fieldDesign, requiredMode: requiredMode ?? form.fieldDesign.requiredMode }}>
+  return <FormProvider {...form}><FieldDesignContext.Provider value={{ ...form.fieldDesign, requiredMode: requiredMode ?? form.fieldDesign.requiredMode, feedbackSlot: feedbackSlot ?? form.fieldDesign.feedbackSlot }}>
     <form {...props} ref={element => { form.focusScope.current = element; }} className={cn(layout === 'panel' ? 'flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden' : 'flex min-w-0 flex-col gap-4', className)} noValidate aria-busy={form.formState.isSubmitting} onSubmit={event => {
       event.preventDefault();
       // Nested editors render their own <form>s (link dialogs and similar);
@@ -206,7 +206,7 @@ export function AppField<T extends FieldValues>({ name, label, hint, rules, onFi
       'aria-invalid': !!message,
       'aria-describedby': [hint ? `${id}-hint` : '', message ? `${id}-error` : '', children.props['aria-describedby']].filter(Boolean).join(' ') || undefined,
     } as InputHTMLAttributes<HTMLInputElement>) : children}
-    <FieldFeedback id={`${id}-error`} message={message} />
+    {(design.feedbackSlot !== 'error-only' || message) && <FieldFeedback id={`${id}-error`} message={message} />}
     {hint && <p id={`${id}-hint`} className="text-xs leading-5 text-muted">{hint}</p>}
   </div>;
 }
@@ -256,10 +256,11 @@ function ControlledFieldShell({ name, id, label, hint, required, mode, invalid, 
   className?: string;
   children: ReactNode;
 }) {
+  const design = useContext(FieldDesignContext);
   return <div data-app-field="" data-field-name={name} data-invalid={invalid || undefined} className={cn('flex min-w-0 flex-col gap-1.5', className)}>
     {label && <label htmlFor={id} className={cn('text-sm font-medium text-ink', floating && 'sr-only')}><span id={`${id}-label`}>{label}</span><FieldMark required={required} mode={mode} /></label>}
     {children}
-    <FieldFeedback id={`${id}-error`} message={message} />
+    {(design.feedbackSlot !== 'error-only' || message) && <FieldFeedback id={`${id}-error`} message={message} />}
     {hint && <p id={`${id}-hint`} className="text-xs leading-5 text-muted">{hint}</p>}
   </div>;
 }

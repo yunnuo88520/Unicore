@@ -24,9 +24,16 @@ async function expectInitialPostColumns(page: Page) {
   const action = page.locator('th[data-column="actions"]');
   await expect(header).toBeVisible();
   await expect(action).toBeInViewport();
-  const count = (await header.boundingBox())!;
+  // The header text must stay clear of the pinned column; the cell box may
+  // share its trailing padding with the pin because CJK metrics differ
+  // between runner fonts by a few pixels.
+  const countRight = await header.evaluate(node => {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    return range.getBoundingClientRect().right;
+  });
   const pinned = (await action.boundingBox())!;
-  expect(count.x + count.width, 'The pinned actions must leave the member count header readable')
+  expect(countRight, 'The pinned actions must leave the member count header readable')
     .toBeLessThanOrEqual(pinned.x + 1);
 }
 

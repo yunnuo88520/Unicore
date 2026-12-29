@@ -3,7 +3,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
-import {existsSync,mkdirSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
+import {existsSync,mkdirSync,readFileSync,realpathSync,rmSync,symlinkSync,writeFileSync} from 'node:fs';
 import {dirname,join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {snapshotFramework} from '../tests/tooling/framework-source.mjs';
@@ -225,6 +225,56 @@ test('exported API registrations enforce the full security matrix for a newly de
    execFileSync('go',['test','-race','-tags','api_root_fixture','./internal/adapter/http','-run','^TestRegisteredAPIRootContractFixture$','-count=1','-v'],{cwd:source,stdio:'pipe',timeout:150000});
   }catch(error){throw new Error(`API root integration failed:\n${error.stdout??''}\n${error.stderr??''}`,{cause:error});}
  }finally{rmSync(directory,{recursive:true,force:true});}
+});
+
+test('clean application renders shared tables and grids with its shipped test setup', {skip:derived}, () => {
+ // Keep the fixture on the dependency store's volume. Windows TEMP may use
+ // another drive and an 8.3 alias, which gives Vite two roots for setup files.
+ const scratch=join(repository,'build'); mkdirSync(scratch,{recursive:true});
+ const {directory,source}=snapshotFramework(repository,scratch);
+ try {
+  const destination=join(directory,'application');
+  execFileSync(process.execPath,['scripts/create-project.mjs','--directory',destination,'--name','Table Desk','--slug','table-desk',
+   '--module','example.test/team/table','--bundle','test.example.table'],{cwd:source,env,stdio:'pipe'});
+  // Windows TEMP may use an 8.3 user-directory alias. Vite expands file URLs to
+  // the long path, so use that same canonical root for setup and module loading.
+  const app=realpathSync.native(destination);
+  // Exercise exported source and setup, using the already installed dependency set.
+  symlinkSync(join(repository,'node_modules'),join(app,'node_modules'),'junction');
+  for(const workspace of ['ui','theme']) {
+   symlinkSync(join(repository,'packages',workspace,'node_modules'),join(app,'packages',workspace,'node_modules'),'junction');
+  }
+  // make exports the framework demo flag; the clean application has no Notes edition.
+  const testEnv={...process.env}; delete testEnv.FEATURE_NOTES;
+  writeFileSync(join(app,'packages/ui/src/template-environment.test.tsx'), `// Author: yunnuo <ymz@ebox.vip>
+import {render,screen} from '@testing-library/react';
+import {expect,it} from 'vitest';
+import {Table,TableBody,TableCell,TableRow} from './table';
+import {DataGrid} from './data-grid/data-grid';
+
+it('renders a shared table without a test-local browser stub', () => {
+ render(<Table><TableBody><TableRow><TableCell>Exported table</TableCell></TableRow></TableBody></Table>);
+ expect(screen.getByRole('cell',{name:'Exported table'})).toBeVisible();
+});
+it('cleans up previous renders and mounts the shared grid', () => {
+ expect(screen.queryByRole('table')).toBeNull();
+ render(<DataGrid label="Exported grid" columns={[{id:'name',header:'Name',kind:'text',getValue:row=>row.name}]}
+   data={[{id:'one',name:'Exported row'}]} getRowId={row=>row.id} />);
+ expect(screen.getByRole('grid',{name:'Exported grid'})).toBeVisible();
+ expect(screen.getByText('Exported row')).toBeVisible();
+});
+`);
+  try {
+   execFileSync(process.execPath,[join(repository,'node_modules/vitest/vitest.mjs'),'run','--root',app,'packages/ui/src/template-environment.test.tsx'],{cwd:app,env:testEnv,encoding:'utf8',stdio:'pipe',timeout:60000});
+  } catch(error) {
+   throw new Error(`Exported application component tests failed:\n${error.stdout??''}\n${error.stderr??''}`,{cause:error});
+  }
+  // Reproduce the published empty setup: the same consumer tests must detect
+  // the missing API, rather than passing through a test-local observer stub.
+  writeFileSync(join(app,'tests/setup.ts'),'// Author: yunnuo <ymz@ebox.vip>\n');
+  assert.throws(() => execFileSync(process.execPath,[join(repository,'node_modules/vitest/vitest.mjs'),'run','--root',app,'packages/ui/src/template-environment.test.tsx'],{cwd:app,env:testEnv,encoding:'utf8',stdio:'pipe',timeout:60000}),
+   error => /ResizeObserver is not defined/.test(String(error.stderr)));
+ } finally { rmSync(directory,{recursive:true,force:true}); }
 });
 
 test('clean application ships task guidance, executable onboarding and independent smoke tests', {skip:derived}, () => {

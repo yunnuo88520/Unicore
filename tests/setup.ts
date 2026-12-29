@@ -5,9 +5,12 @@ import { afterEach } from 'vitest';
 
 afterEach(() => cleanup());
 Object.defineProperty(window, 'matchMedia', { writable: true, value: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) });
-// Radix popovers/selects measure content through ResizeObserver, which jsdom does not implement.
-class ResizeObserverStub { observe() {} unobserve() {} disconnect() {} }
-Object.defineProperty(window, 'ResizeObserver', { writable: true, value: ResizeObserverStub });
+// Shared tables, grids and Radix overlays measure content through this browser API.
+// jsdom has no layout engine; tests that assert resizing supply their own observer.
+class ResizeObserverStub implements ResizeObserver { observe() {} unobserve() {} disconnect() {} }
+if (typeof globalThis.ResizeObserver === 'undefined') {
+  Object.defineProperty(globalThis, 'ResizeObserver', { configurable: true, writable: true, value: ResizeObserverStub });
+}
 // Radix Select drives opening through pointer capture; jsdom implements neither it nor scrolling.
 Object.defineProperty(window.HTMLElement.prototype, 'scrollIntoView', { writable: true, value: () => {} });
 Object.defineProperty(window.Element.prototype, 'hasPointerCapture', { writable: true, value: () => false });

@@ -7,6 +7,7 @@ All notable changes to Unicore are documented here. 本文件只记录面向使�
 
 ### 中文
 
+- 应用模板保留共享组件的 jsdom 测试设置，仅在缺少 ResizeObserver 时提供兜底，新增真实导出应用的 Table/DataGrid 渲染回归。
 - 修复切换窗口后表单错误提示可能延迟的问题。Web 安装向导为慢速数据库初始化预留更长时间。
 - 新建派生应用会在初始提交中生成自身品牌、接口文档和版本历史。发布候选按最近正式版校验三种数据库的升级与恢复记录。
 
@@ -15,6 +16,7 @@ All notable changes to Unicore are documented here. 本文件只记录面向使�
 
 ### English
 
+- Application templates retain the jsdom setup for shared components, supply ResizeObserver only when missing, and verify Table/DataGrid rendering in a real exported application.
 - Form errors appear promptly after switching windows. The Web installer allows more time for database initialization on slower systems.
 - New applications include their own branding, API reference and version history in the initial commit. Release candidates check upgrade and recovery records for all three databases against the latest stable release.
 

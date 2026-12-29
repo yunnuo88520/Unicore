@@ -16,6 +16,7 @@ export {
   registerNavigationIcons,
   resolveNavigationIcon,
   type UiModule,
+  type InboxMeta,
   type UiRoute,
   type PageSkeletonVariant,
   type NavigationIconCategory,

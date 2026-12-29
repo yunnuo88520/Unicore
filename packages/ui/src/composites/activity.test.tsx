@@ -34,9 +34,22 @@ it('uses a segmented tablist and keeps unread, activation and actions caller-own
   await user.click(screen.getByText('Body copy')); expect(activate).toHaveBeenCalledTimes(2);
 });
 
+it.each([0, 1])('omits the filter bar for %s tabs while keeping notifications and actions usable', async count => {
+  const activate = vi.fn(); const markAll = vi.fn();
+  render(<NotificationCenter tabs={count ? [{ id: 'only', label: 'Only tab' }] : []} activeTabId="only"
+    onItemActivate={activate} onMarkAllRead={markAll} items={[{ id: 'notice', title: 'Notice', unread: true }]} />);
+  expect(screen.queryByRole('tablist')).toBeNull();
+  expect(screen.queryByRole('tab')).toBeNull();
+  expect(screen.getByText('1 unread')).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Notice' }));
+  expect(activate).toHaveBeenCalledWith('notice');
+  await userEvent.click(screen.getByRole('button', { name: 'Mark all read' }));
+  expect(markAll).toHaveBeenCalledOnce();
+});
+
 it('locks every tab, item and header boundary from caller state without fabricating activation', async () => {
   const user = userEvent.setup(); const callback = vi.fn();
-  render(<NotificationCenter title="Notifications" tabs={[{ id: 'off', label: 'Disabled tab', disabled: true }]} activeTabId="off" onTabChange={callback} onMarkAllRead={callback} onItemActivate={callback} onAction={callback} items={[{ id: 'n', title: 'Disabled notice', unread: true, disabled: true, actions: [{ id: 'open', label: 'Disabled action' }] }]} busy />);
+  render(<NotificationCenter title="Notifications" tabs={[{ id: 'off', label: 'Disabled tab', disabled: true }, { id: 'all', label: 'All' }]} activeTabId="off" onTabChange={callback} onMarkAllRead={callback} onItemActivate={callback} onAction={callback} items={[{ id: 'n', title: 'Disabled notice', unread: true, disabled: true, actions: [{ id: 'open', label: 'Disabled action' }] }]} busy />);
   expect(screen.getByRole('tab', { name: /Disabled tab/ })).toBeDisabled();
   expect(screen.getByRole('button', { name: 'Disabled action' })).toBeDisabled();
   expect(screen.getByRole('button', { name: 'Mark all read' })).toBeDisabled();

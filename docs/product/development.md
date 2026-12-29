@@ -192,7 +192,7 @@ const registry = new DashboardWidgetRegistry({ standaloneStatus: false }).regist
 | 运行期可改设置（后台表单） | 设置注册表与校验 | `module.Module.Settings`（`settings.GroupDefinition`） | Platform | 勿自建杂项配置表 |
 | 模块预设角色与数据范围 | 首次初始化写入、不覆盖运维修改 | `module.Module.Roles`（`module.RoleDefinition`，支持 `all`/`dept`/`dept_and_below`/`self`） | Platform | 勿用角色名硬编码业务逻辑或强覆盖线上角色 |
 | 后台定时任务 | 内置调度器、管理端启停/手动触发/执行日志 | `module.Module.Executors`（`module.Executor`） | Platform | 勿在业务代码裸起不可控 `time.Ticker` |
-| 站内信、邮件与外部通知 | 原子通知门面、模板与收件历史 | `module.Module.NotificationTypes` / `NotificationEvents` + `notify.Notifier`（含 `NotifyAdmin`）+ 前端 `UiModule.inboxLinks` | Platform / Standalone（按渠道能力） | 勿自建站内信表或业务层直连 SMTP |
+| 站内信、邮件与外部通知 | 原子通知门面、模板与收件历史 | `module.Module.NotificationTypes` / `NotificationEvents` + `notify.Notifier`（含 `NotifyAdmin`）+ 前端 `UiModule.inboxLinks` / `inboxMeta` | Platform / Standalone（按渠道能力） | 勿自建站内信表或业务层直连 SMTP |
 | 文件上传与对象存储 | 统一 `file_id`、分片上传、签名下载与引用清理 | `files.Service` / `filelocal` + `ReferenceChecker` | Platform / Standalone | 勿保存本地磁盘路径或临时签名 URL |
 | 枚举选项与下拉字典 | 后台可维护字典 + 用户端只读接口与表单组件 | `GET /api/v1/dictionaries/{code}` 与共享字典表单组件 | Platform（Standalone 不装配） | 勿在业务表重造通用枚举管理 |
 | 前端模块路由、图标与骨架屏 | 显式汇入路由、挂载懒加载器、5 类标准骨架屏、图标选择器扩展 | `registerUiModule` / `UiModule`（`routes` 声明 `skeleton`/`width`、`iconComponents`、`registerNavigationIcons`） | Web / Desktop | 勿在核心表复制模块元数据 |

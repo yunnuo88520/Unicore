@@ -37,6 +37,8 @@ Platform provides unified accounts, multiple roles, email verification, OIDC, an
 - **Platform administration:** role grants, menus, departments and posts, announcements, an inbox, email, and Webhook notifications.
 - **Operations:** Web tar packages and Docker, offline encrypted backups, signed updates, logs, and runtime monitoring.
 
+Modules can customize inbox status, icons, and display text; see [notification integration](docs/product/notifications.md#通知中心呈现扩展).
+
 The framework source includes an optional notes demo, disable it with `FEATURE_NOTES=false`; applications exported by `pnpm create:project` do not contain Notes. See [application template and feature flags](docs/product/features.md), [getting started](website/pages/en/getting-started.md), and [support](docs/support.md) for availability and limitations.
 
 ## Create your application

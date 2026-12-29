@@ -112,8 +112,10 @@ export function AnnouncementCenter({ inbox: notifications, web, administrator = 
   const items: NotificationItem[] = tab === 'announcements'
     ? (feed.data?.items ?? []).map(item => ({ id: item.id, title: item.title, description: contentSummary(item.content_html), timestamp: notificationTime(item.publish_at), unread: !item.read_at, icon: typeIcons[item.type], status: item.type === 'error' ? 'error' : item.type === 'success' ? 'success' : 'information' }))
     : (inbox.data?.items ?? []).map(item => {
-      const disc = inboxDisc[item.type];
-      return { id: item.id, title: item.title, description: expanded === item.id ? item.body : item.body.length > 120 ? `${item.body.slice(0, 120)}…` : item.body, timestamp: notificationTime(item.created_at), unread: !item.read_at, status: disc?.status ?? 'neutral', icon: disc?.icon, actions: inboxPresentation(item).actions };
+      const disc = Object.hasOwn(inboxDisc, item.type) ? inboxDisc[item.type] : undefined;
+      const presentation = inboxPresentation(item);
+      const body = presentation.description ?? item.body;
+      return { id: item.id, title: presentation.title ?? item.title, description: expanded === item.id ? body : body.length > 120 ? `${body.slice(0, 120)}…` : body, timestamp: notificationTime(item.created_at), unread: !item.read_at, status: presentation.status ?? disc?.status ?? 'neutral', icon: presentation.icon ?? disc?.icon, actions: presentation.actions };
     });
   const pending = tab === 'announcements' ? feed.isPending : inbox.isPending;
   const error = tab === 'announcements' ? feed.error : inbox.error;

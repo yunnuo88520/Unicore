@@ -54,6 +54,7 @@ it.each(['zh-CN', 'en'] as const)('shows persistent module notifications and ref
   const english = locale === 'en';
   await userEvent.click(await screen.findByRole('button', { name: english ? 'Notification centre' : '通知中心' }));
   const panel = screen.getByRole('dialog', { name: english ? 'Notification centre' : '通知中心' });
+  expect(within(panel).queryByRole('tablist')).toBeNull();
   expect(within(panel).queryByRole('tab', { name: english ? /Announcements/ : /公告/ })).toBeNull();
   await userEvent.click(within(panel).getByRole('button', { name: english ? 'Load more' : '加载更多' }));
   expect(await within(panel).findByText('Report 20')).toBeVisible();

@@ -3,7 +3,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
-import {existsSync,mkdirSync,readFileSync,rmSync,symlinkSync,writeFileSync} from 'node:fs';
+import {existsSync,mkdirSync,readFileSync,realpathSync,rmSync,symlinkSync,writeFileSync} from 'node:fs';
 import {dirname,join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {snapshotFramework} from '../tests/tooling/framework-source.mjs';
@@ -230,9 +230,12 @@ test('exported API registrations enforce the full security matrix for a newly de
 test('clean application renders shared tables and grids with its shipped test setup', {skip:derived}, () => {
  const {directory,source}=snapshotFramework(repository);
  try {
-  const app=join(directory,'application');
-  execFileSync(process.execPath,['scripts/create-project.mjs','--directory',app,'--name','Table Desk','--slug','table-desk',
+  const destination=join(directory,'application');
+  execFileSync(process.execPath,['scripts/create-project.mjs','--directory',destination,'--name','Table Desk','--slug','table-desk',
    '--module','example.test/team/table','--bundle','test.example.table'],{cwd:source,env,stdio:'pipe'});
+  // Windows TEMP may use an 8.3 user-directory alias. Vite expands file URLs to
+  // the long path, so use that same canonical root for setup and module loading.
+  const app=realpathSync(destination);
   // Exercise exported source and setup, using the already installed dependency set.
   symlinkSync(join(repository,'node_modules'),join(app,'node_modules'),'junction');
   symlinkSync(join(repository,'packages/ui/node_modules'),join(app,'packages/ui/node_modules'),'junction');

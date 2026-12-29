@@ -231,7 +231,8 @@ test('clean application renders shared tables and grids with its shipped test se
  const {directory,source}=snapshotFramework(repository);
  try {
   const app=join(directory,'application');
-  createProject({source,directory:app,name:'Table Desk',slug:'table-desk',module:'example.test/team/table',bundle:'test.example.table'});
+  execFileSync(process.execPath,['scripts/create-project.mjs','--directory',app,'--name','Table Desk','--slug','table-desk',
+   '--module','example.test/team/table','--bundle','test.example.table'],{cwd:source,env,stdio:'pipe'});
   // Exercise exported source and setup, using the already installed dependency set.
   symlinkSync(join(repository,'node_modules'),join(app,'node_modules'),'junction');
   symlinkSync(join(repository,'packages/ui/node_modules'),join(app,'packages/ui/node_modules'),'junction');

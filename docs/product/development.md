@@ -118,7 +118,7 @@ make test
 make build-web build-cli
 ```
 
-模板保留独立于 Notes 的 HTTP 契约、鉴权、响应信封及 SDK 并发请求测试。`make test` 也检查生成物、文档、依赖边界、双语和类型。接入业务后应为模块补充 Go、Vitest 与 E2E 用例，而不是批量回拷框架测试，避免重新引入示例依赖并在同步时制造冲突。页面变更还需检查权限状态、双语和窄屏；桌面变更在目标系统构建并验证原生窗口。数据库变更应使用隔离实例验证适用方言。运行时升级前按 [备份恢复](backup.md) 演练恢复。
+模板保留独立于 Notes 的 HTTP 契约、鉴权、响应信封及 SDK 并发请求测试。随附的 `tests/setup.ts` 提供 jest-dom 断言、组件清理以及 jsdom 缺失的 `ResizeObserver` 等浏览器 API 兜底，可直接渲染共享 Table、DataGrid 和浮层组件；兜底不模拟布局或触发尺寸回调，需要验证溢出和缩放时应在对应测试提供可触发的 observer，并用真实浏览器检查布局。`make test` 也检查生成物、文档、依赖边界、双语和类型。接入业务后应为模块补充 Go、Vitest 与 E2E 用例，而不是批量回拷框架测试，避免重新引入示例依赖并在同步时制造冲突。页面变更还需检查权限状态、双语和窄屏；桌面变更在目标系统构建并验证原生窗口。数据库变更应使用隔离实例验证适用方言。运行时升级前按 [备份恢复](backup.md) 演练恢复。
 
 新建业务源码可使用 `product.identity.json` 的团队作者配置，框架已有文件保留原作者与许可证。通过 `pnpm framework:check` 检查上游模板，使用 `pnpm framework:sync` 合并更新，流程见 [框架源码升级](framework-upgrade.md)。
 

@@ -21,7 +21,8 @@ export function designSources(root) {
 
 /** Reject definite feedback mistakes without guessing whether a query has cached data. */
 export function checkFeedbackSource(text, name) {
-  const file = ts.createSourceFile(name, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const kind = name.endsWith('.tsx') || name.endsWith('.jsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+  const file = ts.createSourceFile(name, text, ts.ScriptTarget.Latest, true, kind);
   const mutations = new Set();
   const leaf = node => ts.isPropertyAccessExpression(node) ? node.name.text : ts.isIdentifier(node) ? node.text : '';
   function collect(node) {
@@ -71,11 +72,14 @@ export function checkFeedbackSource(text, name) {
         fail(node, 'applyServerError already owns feedback; do not also call message.error');
       }
     }
-    if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken &&
-      has(node.right, child => ts.isJsxSelfClosingElement(child) && ['FieldFeedback', 'ValidationLine'].includes(leaf(child.tagName)))) {
+    const hasValidationSlot = target => has(target, child =>
+      (ts.isJsxSelfClosingElement(child) || ts.isJsxOpeningElement(child)) &&
+      ['FieldFeedback', 'ValidationLine'].includes(leaf(child.tagName)));
+    if ((ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken && hasValidationSlot(node.right)) ||
+      (ts.isConditionalExpression(node) && hasValidationSlot(node.whenTrue))) {
       // Structural visibility (wizard steps) may be conditional. Only reject a
       // slot conditional on the very error which it is meant to reserve room for.
-      const condition = node.left.getText(file);
+      const condition = (ts.isBinaryExpression(node) ? node.left : node.condition).getText(file);
       if (/\b(?:error|errors|invalid|\w+Error)\b/.test(condition)) fail(node, 'mount the validation slot before an error exists');
     }
     ts.forEachChild(node, visit);

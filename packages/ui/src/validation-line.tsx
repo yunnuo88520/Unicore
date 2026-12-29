@@ -16,10 +16,13 @@ export function ValidationText({ id, message, role = 'alert' }: Props) {
   const [overflow, setOverflow] = useState(false);
   useEffect(() => {
     const node = ref.current;
-    if (!node || !message) return;
+    if (!node || !message) { setOverflow(false); return; }
     const measure = () => setOverflow(node.scrollWidth > node.clientWidth + 1);
+    const engaged = () => {
+      try { return document.activeElement === node || node.matches(':hover'); } catch { return document.activeElement === node; }
+    };
     measure();
-    const observer = new ResizeObserver(measure);
+    const observer = new ResizeObserver(() => { if (!engaged()) measure(); });
     observer.observe(node.parentElement!);
     return () => observer.disconnect();
   }, [message]);

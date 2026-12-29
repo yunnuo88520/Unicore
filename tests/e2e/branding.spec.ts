@@ -33,8 +33,10 @@ async function closeToasts(page: Page) {
   // geometry assertions never resolve two identical toasts. Re-resolve the
   // locator every round and never wait for nth=0 to detach: after a close it
   // points at the next stacked toast, whose timer is paused while hovered.
-  while (await page.getByRole('button', { name: '关闭消息' }).count()) {
-    await page.getByRole('button', { name: '关闭消息' }).first().click();
+  const close = page.getByRole('button', { name: '关闭消息' });
+  while (await close.count()) {
+    try { await close.first().click({ timeout: 2000 }); }
+    catch (error) { if (!(await close.count())) break; throw error; }
   }
 }
 

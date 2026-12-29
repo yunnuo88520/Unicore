@@ -86,4 +86,10 @@ func TestCLIOutboundClientAndForbiddenAssemblies(t *testing.T) {
 			}
 		})
 	}
+	t.Run("unknown flag fails fast", func(t *testing.T) {
+		out, err := exec.Command(binary, "--deskop").CombinedOutput()
+		if err == nil || !strings.Contains(string(out), "usage:") {
+			t.Fatalf("expected usage error for unknown flag: %v %s", err, out)
+		}
+	})
 }

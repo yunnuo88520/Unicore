@@ -142,10 +142,13 @@ test('list, editor, validation, single submission, persistence and deletion', as
     await expect.poll(() => submissions).toBe(1);
     await expect(submit).toBeDisabled();
     await expect(drawer).toHaveAttribute('aria-busy', 'true');
-    await title.press('Enter');
+    if (await title.isEnabled()) await title.press('Enter');
     await page.keyboard.press('Escape');
     await expect(drawer).toBeVisible();
-  } finally { release(); }
+  } finally {
+    release();
+    await page.unroute(target);
+  }
   await expect(drawer).toBeHidden();
   await expect(page.getByText(subject, { exact: true })).toBeVisible();
   expect(submissions).toBe(1);

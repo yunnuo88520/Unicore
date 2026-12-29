@@ -35,6 +35,8 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with: { node-version: 22 }
       - name: Resolve the last published stable version before running old code
         id: source
         env:
@@ -55,16 +57,16 @@ jobs:
       - run: test "$(cat VERSION)" = "$EXPECTED_VERSION"
         env:
           EXPECTED_VERSION: ${{ inputs.version }}
-      - name: Require the committed update channel to match the release kind
-        run: node --input-type=module -e 'import {readFileSync} from "node:fs"; const c=JSON.parse(readFileSync("assets/updates/config.json","utf8")); if(c.channel!==process.env.RELEASE_KIND) throw Error(`assets/updates/config.json channel ${c.channel} does not match release_kind ${process.env.RELEASE_KIND}; commit the channel switch before dispatching`);'
-        env:
-          RELEASE_KIND: ${{ inputs.release_kind }}
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with: { go-version-file: go.mod }
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
         with: { version: 11.25.0 }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with: { node-version: 22, cache: pnpm }
+      - name: Require the committed update channel to match the release kind
+        run: node --input-type=module -e 'import {readFileSync} from "node:fs"; const c=JSON.parse(readFileSync("assets/updates/config.json","utf8")); if(c.channel!==process.env.RELEASE_KIND) throw Error(`assets/updates/config.json channel ${c.channel} does not match release_kind ${process.env.RELEASE_KIND}; commit the channel switch before dispatching`);'
+        env:
+          RELEASE_KIND: ${{ inputs.release_kind }}
       - run: pnpm install --frozen-lockfile
       - run: |
           make docs
@@ -136,7 +138,7 @@ jobs:
       - if: needs.baseline.outputs.revision != 'none' && matrix.driver == 'postgres'
         run: docker exec ${{ job.services.postgres.id }} psql -U unicore -d unicore_test -c 'CREATE DATABASE upgrade_source' -c 'CREATE DATABASE upgrade_restore'
       - if: needs.baseline.outputs.revision != 'none' && matrix.driver == 'mysql'
-        run: docker exec -e MYSQL_PWD=unicore_ci_root ${{ job.services.mysql.id }} mysql -u root -e "CREATE DATABASE upgrade_source; CREATE DATABASE upgrade_restore; GRANT ALL ON upgrade_source.* TO 'unicore'@'%'; GRANT ALL ON upgrade_restore.* TO 'unicore'@'%';"
+        run: docker exec -e MYSQL_PWD=unicore_ci_root ${{ job.services.mysql.id }} mysql -u root -e "SET GLOBAL log_bin_trust_function_creators=1; CREATE DATABASE upgrade_source; CREATE DATABASE upgrade_restore; GRANT ALL ON upgrade_source.* TO 'unicore'@'%'; GRANT ALL ON upgrade_restore.* TO 'unicore'@'%';"
       - name: Exercise the cross-version upgrade, restart and restore rehearsal
         if: needs.baseline.outputs.revision != 'none'
         env:

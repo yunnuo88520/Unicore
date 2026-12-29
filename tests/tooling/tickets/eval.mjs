@@ -1,7 +1,7 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Prepare an unassisted Platform task, then run external browser checks on a reviewed build.
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -60,12 +60,16 @@ function check(id, label, corrections) {
       report.passed.push(target);
     }
     const cli = createRequire(import.meta.url).resolve('@playwright/test/cli');
-    runBounded(process.execPath,[cli,'test','--config',join(here,'playwright.config.ts')], {
-      cwd:app, stdio:'inherit', env:{...process.env, CI:'true', TICKET_EVIDENCE:join(attempt,'browser')},
-    });
-    const { stats } = JSON.parse(readFileSync(join(attempt, 'browser', 'results.json'), 'utf8'));
-    report.browser = stats;
-    if (stats.expected !== 8 || stats.unexpected || stats.flaky || stats.skipped) {
+    const resultsPath = join(attempt, 'browser', 'results.json');
+    try {
+      runBounded(process.execPath,[cli,'test','--config',join(here,'playwright.config.ts')], {
+        cwd:app, stdio:'inherit', env:{...process.env, CI:'true', TICKET_EVIDENCE:join(attempt,'browser')},
+      });
+    } finally {
+      if (existsSync(resultsPath)) report.browser = JSON.parse(readFileSync(resultsPath, 'utf8')).stats;
+    }
+    const stats = report.browser;
+    if (!stats || stats.expected !== 8 || stats.unexpected || stats.flaky || stats.skipped) {
       throw Error('Expected all four scenarios to pass on both desktop and mobile without retries');
     }
     report.passed.push('browser');

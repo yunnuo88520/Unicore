@@ -5,7 +5,7 @@ import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 
 export function renderHistory(source) {
-  const matches=[...source.matchAll(/^## (\d+\.\d+\.\d+) — (\d{4}-\d{2}-\d{2})\s*$/gm)];
+  const matches=[...source.matchAll(/^## (\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?) — (\d{4}-\d{2}-\d{2})\s*$/gm)];
   // A stable release carries no prerelease suffix; offline clients treat this flag as the update trust boundary.
   const releases=matches.map((m,i)=>({version:m[1],published_at:m[2]+'T00:00:00Z',notes:source.slice(m.index+m[0].length,matches[i+1]?.index??source.length).trim(),prerelease:m[1].includes('-'),url:'',assets:[]}));
   return JSON.stringify({author:'yunnuo <ymz@ebox.vip>',releases},null,2)+'\n';

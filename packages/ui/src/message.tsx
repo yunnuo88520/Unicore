@@ -141,6 +141,9 @@ function useDeadline(item: Item, paused: boolean, dismiss: () => void) {
     return () => { window.removeEventListener('blur', blur); window.removeEventListener('focus', focus); document.removeEventListener('visibilitychange', focus); };
   }, []);
   useEffect(() => {
+    if (paused) { setHovered(false); setFocused(false); }
+  }, [paused]);
+  useEffect(() => {
     if (revision.current !== item.revision) { revision.current = item.revision; remaining.current = item.duration; }
     if (!item.duration || paused || hovered || focused || inactive) return;
     const started = Date.now();

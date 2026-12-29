@@ -92,8 +92,11 @@ test('feedback checks reject duplicate handlers, inserted operation errors and c
     `const save = useMutation({onError: error => { form.applyServerError(error); message.error(error.message); }});`,
     `try {} catch (error) { form.applyServerError(error); messages.error(error.message); }`,
     `const view = error && <FieldFeedback message={error} />;`,
+    `const view = error ? <FieldFeedback message={error} /> : null;`,
+    `const view = error && <ValidationLine>{error}</ValidationLine>;`,
   ];
   for (const source of invalid) assert.throws(() => checkFeedbackSource(source, file), /feedback|operation failures|validation slot/);
+  assert.doesNotThrow(() => checkFeedbackSource('export const id = <T>(x: T) => x;', 'packages/web-ui/src/util.ts'));
   const valid = [
     `const save = useMutation({}); const view = save.error && <FloatingError>{save.error.message}</FloatingError>;`,
     `const query = useQuery({}); const view = query.isError && <Alert action={<button>Retry</button>}>Failed</Alert>;`,

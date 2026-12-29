@@ -559,7 +559,9 @@ func mountWeb(api chi.Router, config Config) {
 		}
 		if user.ID != "" {
 			identity := manager.Identity(true)
-			session, token, err := identity.Issue(ctx, user, 24)
+			issueCtx, issueCancel := context.WithTimeout(r.Context(), 3*time.Second)
+			defer issueCancel()
+			session, token, err := identity.Issue(issueCtx, user, 24)
 			if err != nil {
 				failure(w, 500, "INSTALL_COMMITTED", "安装已完成，请前往登录页面")
 				return

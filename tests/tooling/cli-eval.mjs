@@ -2,7 +2,7 @@
 // Description: Prepare a clean application and independently test a reviewed CLI submission.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,7 +12,7 @@ import { createProject } from '../../scripts/create-project.mjs';
 import { updateTemplateBranch } from '../../scripts/framework-template.mjs';
 import { snapshotFramework, verificationGitEnv } from './framework-source.mjs';
 
-const script = fileURLToPath(import.meta.url);
+const script = realpathSync(fileURLToPath(import.meta.url));
 const root = resolve(dirname(script), '../..');
 const grader = createHash('sha256').update(readFileSync(script)).digest('hex');
 const prompt = [
@@ -134,7 +134,8 @@ function check(id, label, corrections) {
     rmSync(temp, { recursive: true, force: true });
   }
   report.behaviorPassed = report.checks.every(check => check.ok);
-  const number = 1 + readdirSync(output).filter(file => /^attempt-\d+\.json$/.test(file)).length;
+  const existing = readdirSync(output).map(file => file.match(/^attempt-(\d+)\.json$/)?.[1]).filter(Boolean).map(Number);
+  const number = 1 + Math.max(0, ...existing);
   const file = join(output, 'attempt-' + number + '.json');
   save(file, report);
   console.table(report.checks);
@@ -142,7 +143,7 @@ function check(id, label, corrections) {
   if (!report.behaviorPassed) process.exitCode = 1;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === script) {
+if (process.argv[1] && realpathSync(resolve(process.argv[1])) === script) {
   const [mode, ...args] = process.argv.slice(2);
   if (mode === 'prepare' && !args.length) prepare();
   else if (mode === 'check' && args.length === 3) check(...args);

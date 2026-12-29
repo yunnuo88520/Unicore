@@ -41,6 +41,10 @@ func forbiddenUsecase(app string) []string {
 }
 
 func main() {
+	if len(os.Args) > 2 || (len(os.Args) == 2 && os.Args[1] != "--desktop") {
+		fmt.Fprintf(os.Stderr, "usage: %s [--desktop]\n", os.Args[0])
+		os.Exit(2)
+	}
 	app := modulePath()
 	forbiddenLocal := []string{"github.com/minio/minio-go/v7", "github.com/aliyun/aliyun-oss-go-sdk/oss", "github.com/tencentyun/cos-go-sdk-v5", app + "/internal/platform", "github.com/coreos/go-oidc", "golang.org/x/oauth2", app + "/internal/adapter/oidc", "net/smtp", app + "/internal/mailer", app + "/internal/adapter/mail", app + "/internal/install", app + "/internal/adapter/storage/platformsql", app + "/internal/adapter/storage/webdb", "github.com/jackc/pgx", "github.com/go-sql-driver/mysql"}
 	type boundary struct {

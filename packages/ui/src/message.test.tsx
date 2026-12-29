@@ -299,3 +299,23 @@ it('updates the queue capacity when the provider configuration changes', () => {
   expect(screen.queryByText('First')).toBeNull();
   expect(screen.getAllByRole('status')).toHaveLength(2);
 });
+
+it('resumes auto-dismiss when a hovered or focused toast is hidden by a modal and restored', () => {
+  let api: MessageAPI;
+  function Parent({ open = false }) {
+    api = useMessage();
+    return open ? <div role="dialog"><DialogFeedback><input /></DialogFeedback></div> : null;
+  }
+  const view = render(<MessageProvider><Parent /></MessageProvider>);
+  act(() => api.success('Saved'));
+  const notice = screen.getByRole('status').closest('[data-message-type]')!;
+  fireEvent.pointerEnter(notice, { pointerType: 'mouse' });
+  act(() => screen.getByRole('button', { name: '关闭消息' }).focus());
+  // Opening a modal unmounts the hidden root notice without firing pointerLeave/blur.
+  view.rerender(<MessageProvider><Parent open /></MessageProvider>);
+  expect(screen.queryByText('Saved')).toBeNull();
+  view.rerender(<MessageProvider><Parent open={false} /></MessageProvider>);
+  expect(screen.getByText('Saved')).toBeVisible();
+  act(() => vi.advanceTimersByTime(3000));
+  expect(screen.queryByText('Saved')).toBeNull();
+});

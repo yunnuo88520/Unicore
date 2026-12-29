@@ -1,7 +1,7 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Plan and optionally install a read-only Platform module in a clean application.
 import { execFileSync } from 'node:child_process';
-import { existsSync, lstatSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readFileSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { regularFile } from './distribution.mjs';
 
@@ -15,7 +15,7 @@ if (!/^[a-z]{2,30}$/.test(slug ?? '') || !/^[\p{Script=Han}A-Za-z0-9 ]{1,40}$/u.
     !/\p{Script=Han}/u.test(title) || !/^[A-Za-z][A-Za-z0-9 -]{0,59}$/.test(english ?? '') ||
     title !== title.trim() || english !== english.trim() ||
     flags.length > 1 || flags.some(flag => flag !== '--apply')) throw Error(usage);
-if (!existsSync('project.provenance.json') || readJSON('template.flavor.json').flavor !== 'clean') {
+if (!existsSync('project.provenance.json') || !existsSync('template.flavor.json') || readJSON('template.flavor.json').flavor !== 'clean') {
   throw Error('Run in the root of a clean derived application.');
 }
 const identity = readJSON('product.identity.json');
@@ -60,7 +60,7 @@ function insert(text, anchor, extra) {
 }
 const routes = read(ui + '/routes.ts');
 const router = read(ui + '/router.tsx');
-if (['api','admin','workspaces','assets','static','settings','constructor','prototype','notes','con','prn','aux','nul'].includes(slug) ||
+if (['api','admin','workspaces','assets','static','settings','mcp','constructor','prototype','notes','con','prn','aux','nul'].includes(slug) ||
     new RegExp(`(?:^|\\s)['"]?${slug}['"]?\\s*:`, 'm').test(routes) ||
     router.includes(`'/${slug}'`) || router.includes(`"/${slug}"`) ||
     existsSync('internal/modules/' + slug) || existsSync(ui + '/modules/' + slug)) throw Error('Reserved or used name: ' + slug);
@@ -312,10 +312,14 @@ test('${slug} shows the signed-in account after navigation and reload', async ({
 for (const [file, {before}] of changes) console.log(before === null ? 'create' : 'update', file);
 if (flags.includes('--apply')) {
   const written = [];
+  const createdDirs = [];
   try {
     for (const [file, {before, after}] of changes) {
       if (before !== null && read(file) !== before) throw Error('File changed: ' + file);
+      const missing = [];
+      for (let dir = dirname(file); dir !== '.' && !existsSync(dir); dir = dirname(dir)) missing.push(dir);
       mkdirSync(dirname(file), {recursive: true});
+      createdDirs.push(...missing.reverse());
       writeFileSync(file, after, {flag: before === null ? 'wx' : 'w'});
       written.push(file);
     }
@@ -326,6 +330,9 @@ if (flags.includes('--apply')) {
         if (before === null) unlinkSync(file);
         else writeFileSync(file, before);
       }
+    }
+    for (const dir of createdDirs.reverse()) {
+      try { rmdirSync(dir); } catch {}
     }
     throw error;
   }

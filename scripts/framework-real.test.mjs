@@ -241,7 +241,9 @@ test('clean application renders shared tables and grids with its shipped test se
   const app=realpathSync.native(destination);
   // Exercise exported source and setup, using the already installed dependency set.
   symlinkSync(join(repository,'node_modules'),join(app,'node_modules'),'junction');
-  symlinkSync(join(repository,'packages/ui/node_modules'),join(app,'packages/ui/node_modules'),'junction');
+  for(const workspace of ['ui','theme']) {
+   symlinkSync(join(repository,'packages',workspace,'node_modules'),join(app,'packages',workspace,'node_modules'),'junction');
+  }
   // make exports the framework demo flag; the clean application has no Notes edition.
   const testEnv={...process.env}; delete testEnv.FEATURE_NOTES;
   writeFileSync(join(app,'packages/ui/src/template-environment.test.tsx'), `// Author: yunnuo <ymz@ebox.vip>

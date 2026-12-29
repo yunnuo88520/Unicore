@@ -36,12 +36,12 @@ export function NotificationCenter({ title, tabs, activeTabId, onTabChange, item
         </div>
         <Button variant="ghost" size="sm" className={smallButton} disabled={locked || !hasUnread || !onMarkAllRead} onClick={() => { if (!locked) onMarkAllRead?.(); }}>{t('Mark all read')}</Button>
       </div>
-      <div role="tablist" aria-label={t('Notification filters')} className="flex w-full gap-0.5 rounded-lg bg-background p-1 dark:bg-surface-inset">
+      {tabs.length > 1 && <div role="tablist" aria-label={t('Notification filters')} className="flex w-full gap-0.5 rounded-lg bg-background p-1 dark:bg-surface-inset">
         {tabs.map(tab => <button key={tab.id} role="tab" type="button" aria-selected={tab.id === activeTabId} disabled={locked || tab.disabled || !onTabChange} className={cn('flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-sm px-2.5 py-1 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-55', body, tab.id === activeTabId ? 'bg-surface font-medium text-ink shadow-tint' : 'text-muted hover:text-ink')} onClick={() => { if (!locked && !tab.disabled && tab.id !== activeTabId) onTabChange?.(tab.id); }}>
           <span className="truncate">{tab.label}</span>
           {validCount(tab.count) && <span className="inline-flex min-w-5 items-center justify-center rounded-xs bg-surface-inset px-1 py-px text-sm font-medium leading-4 text-muted dark:bg-surface">{Math.floor(tab.count)}</span>}
         </button>)}
-      </div>
+      </div>}
     </div>
     <div className="mx-1.5 mb-1.5 max-h-[516px] min-h-0 overflow-y-auto overscroll-contain rounded-2xl bg-background p-2 dark:bg-surface-alt">
       {items.length ? <ul className="flex flex-col gap-2">{items.map(item => {

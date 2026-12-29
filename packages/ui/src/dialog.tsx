@@ -77,7 +77,7 @@ export function Modal({ title, onClose, pending = false, children, className, co
       <div className={cn('-mx-1 min-h-0 min-w-0 overflow-x-hidden overflow-y-auto overscroll-contain px-1', className)} data-autofocus-scope>
         {children}
       </div>
-      <DialogPrimitive.Close asChild><Button variant="ghost" size="icon" className="absolute end-4 top-4" aria-label={t('关闭{{v0}}', { v0: title })} disabled={pending}><X size={17} /></Button></DialogPrimitive.Close>
+      <DialogPrimitive.Close asChild><Button variant="ghost" size="icon" className="absolute end-4 top-4" aria-label={t('关闭{{v0}}', { v0: t(title) })} disabled={pending}><X size={17} /></Button></DialogPrimitive.Close>
     </DialogContent>
   </Dialog>;
 }

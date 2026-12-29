@@ -1,19 +1,20 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Own query caches and component state for exactly one browser session generation.
-import { t, useLocale } from './i18n';
+import { defineMessages, t, useLocale } from './i18n';
 import { useEffect, useState, type ReactNode } from 'react';
 import { MutationCache, QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AppError, type AppClient, type Bootstrap, type SessionEvent } from '@unicore/sdk';
 import { useMessage } from './message';
 
 const sessionKey = 'unicore.session.changed';
+const notices = defineMessages({ expired: '会话已失效，请重新登录。', passwordChanged: '密码已更新，所有设备的旧会话已退出，请重新登录。' });
 export function SessionBoundary({ client, initialBootstrap, children }: { client: AppClient; initialBootstrap?: Bootstrap; children: (notice: string) => ReactNode }) {
   useLocale();
   const [generation, setGeneration] = useState(0);
   const [notice, setNotice] = useState('');
   useEffect(() => {
     function changed(event: SessionEvent) {
-      setNotice(event === 'expired' ? t('会话已失效，请重新登录。') : event === 'password-changed' ? t('密码已更新，所有设备的旧会话已退出，请重新登录。') : '');
+      setNotice(event === 'expired' ? notices.expired : event === 'password-changed' ? notices.passwordChanged : '');
       setGeneration(value => value + 1);
       if (event !== 'external') {
         // This is only an invalidation signal. No identity, CSRF or credential is persisted.
@@ -49,7 +50,7 @@ function QueryScope({ client, initialBootstrap, children }: { client: AppClient;
         onError: (error, _variables, _context, mutation) => {
           if (error instanceof AppError && error.code === 'SESSION_CHANGED') return;
           if (mutation?.options?.onError || mutation?.meta?.errorFeedback === 'local') return;
-          message.open({ id: 'mutation-error', type: 'error', content: error.message });
+          message.open({ id: 'mutation-error', type: 'error', content: t(error.message) });
         },
       }),
       defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false }, mutations: { retry: false } },

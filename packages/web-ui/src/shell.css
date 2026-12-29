@@ -62,7 +62,7 @@ body { overflow-x: clip; }
 :root[data-content=centered] .main-shell { --workspace-max: var(--content-max); }
 .main-content, .workspace-heading { max-inline-size: var(--workspace-max, 100%); }
 /* Match the centered settings canvas inside the same horizontal gutters. */
-.topbar:has(+ .main-content [data-slot=page-container][data-width=wide]) .workspace-heading {
+.topbar:has(+ main .main-content [data-slot=page-container][data-width=wide]) .workspace-heading {
   max-inline-size: min(var(--workspace-max, 100%), calc(96rem + 6 * var(--spacing)));
 }
 :root[data-sidebar=inset] .app-shell > .sidebar { background: var(--workspace-background); border-color: transparent; box-shadow: none; }

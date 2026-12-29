@@ -16,7 +16,8 @@ it('keeps local preferences in the top bar and removes demo navigation', async (
   // sibling tests below already pin explicit timeouts for the same reasons.
   const heading = await screen.findByRole('heading', { name: '工作台概览', level: 1 }, { timeout: 5000 });
   const mainContent = document.getElementById('main-content');
-  expect(mainContent).toContainElement(heading);
+  expect(mainContent).not.toContainElement(heading);
+  expect(screen.getByRole('banner')).toContainElement(heading);
   expect(mainContent).not.toHaveClass('pb-8');
   const brandHeader = document.querySelector('[data-brand-header="icon-title"]');
   expect(brandHeader).not.toBeNull();

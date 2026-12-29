@@ -571,13 +571,8 @@ export function applyCleanTemplate(root) {
 
   // Frontend: module registration, routes and generic overview wiring.
   replace(root, 'packages/web-ui/src/routes.ts', [
-    ["import { notes } from './modules/notes';\n", ''],
-    ['  ...(__FEATURE_NOTES__ ? notes.routes : {} as typeof notes.routes),\n', ''],
     ["  if ((page === 'notes' || page === 'note-management') && (!__FEATURE_NOTES__ || !metadata?.capabilities.features?.notes)) return false;\n", ''],
     ['NotebookPen, ', ''],
-  ]);
-  replace(root, 'packages/web-ui/src/router.tsx', [
-    ["    ...(__FEATURE_NOTES__ ? [\n      pageRoute('/notes', () => import('./modules/notes/notes').then(module => ({ default: module.NotesPage })), { search: { search: '', create: '' } }),\n      pageRoute('/note-management', () => import('./modules/notes/management'), { adminEligible: true }),\n    ] : []),\n", ''],
   ]);
   replace(root, 'packages/web-ui/src/modules/index.ts', [["import './notes';\n", '']]);
   replace(root, 'packages/web-ui/src/admin-app.tsx', [

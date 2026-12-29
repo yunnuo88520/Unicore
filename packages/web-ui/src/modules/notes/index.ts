@@ -15,6 +15,10 @@ const notes: UiModule<typeof routes> = {
   routes,
   order: ['notes', 'note-management'],
   icons: { notes: 'NotebookPen', 'note-management': 'NotebookPen' },
+  mounts: [mount => {
+    mount('/notes', () => import('./notes').then(module => ({ default: module.NotesPage })), { search: { search: '', create: '' } });
+    mount('/note-management', () => import('./management'), { adminEligible: true });
+  }],
 };
 
 if (__FEATURE_NOTES__) registerUiModule(notes);

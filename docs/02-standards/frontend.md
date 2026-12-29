@@ -5,7 +5,7 @@ Web 与 Wails 共享 packages/web-ui。shell 只创建 AppClient transport；页
 
 ## 会话与查询
 
-SessionBoundary 为每一代会话拥有独立 QueryClient 和组件状态；登录、退出、401、换账号或跨标签页失效会卸载旧状态并取消/清空旧查询。HttpTransport 使用 epoch 拒绝跨会话返回的旧请求，不允许旧账号结果进入新账号缓存。只有已认证请求的 401/AUTH_REQUIRED 触发失效；INVALID_CREDENTIALS 表示登录或本地密码确认失败，保留当前会话和表单错误。标签页只广播随机失效标记，不把用户信息、CSRF 或令牌存入 localStorage；恢复可见时 bootstrap 复核会话。服务端仍是身份和权限的最终来源。
+SessionBoundary 为每一代会话拥有独立 QueryClient、路由与组件状态；登录、退出、401、换账号或跨标签页失效会卸载旧状态、取消/清空旧查询，并释放路由订阅与 history 监听。导航目录展开状态仅保留在当前组件生命周期。HttpTransport 使用 epoch 拒绝跨会话返回的旧请求，并清空 GET 去重表；去重键包含 epoch、路径与规范化请求头，不允许旧账号结果进入新账号缓存或不同请求头互相复用。只有已认证请求的 401/AUTH_REQUIRED 触发失效；INVALID_CREDENTIALS 表示登录或本地密码确认失败，保留当前会话和表单错误。标签页只广播随机失效标记，不把用户信息、CSRF 或令牌存入 localStorage；恢复可见时 bootstrap 复核会话。服务端仍是身份和权限的最终来源。
 
 useSession 从 bootstrap 推导 loading/error/unavailable/authenticated/anonymous；壳层门禁与渲染守卫使用 routes.ts 的 canAccess，拒绝不适用 profile 或不足权限。管理菜单与直达页要求管理员域会话，页面与按钮按会话权限逐点判定；`roles:write` 等保留集操作另按 superAdmin 语义禁用（[ADR-0034](../adr/ADR-0034-administrator-restricted-roles.md)），不能只凭管理员身份放行。所有图形入口通过右上角主题抽屉调整本地外观，不提供外观设置页或菜单；普通用户、单机与桌面不启动全局 settings/branding 管理查询。主题偏好保存在本地，不调用服务器。后端 RBAC/CSRF 不依赖前端隐藏。TanStack Query 管理服务端数据；React Hook Form 管理表单状态，主题偏好由统一主题模块持久化。当前无跨组件复杂本地业务状态，不强制引入额外 store。
 

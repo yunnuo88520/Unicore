@@ -168,16 +168,16 @@ function DatabaseCard({ snapshot, history, compact, paused }: { snapshot: Monito
       {compact
         ? <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
             <StatTile label={t('探活延迟')} value={`${db.latency_ms} ms`} />
-            <StatTile label={t('打开连接')} value={(db.open_connections ?? 0).toLocaleString()} />
-            <StatTile label={t('使用中')} value={(db.in_use_connections ?? 0).toLocaleString()} />
+            <StatTile label={t('打开连接')} value={(db.open_connections ?? 0).toLocaleString(currentLocale())} />
+            <StatTile label={t('使用中')} value={(db.in_use_connections ?? 0).toLocaleString(currentLocale())} />
           </div>
         : <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
             <StatTile label={t('探活延迟')} value={`${db.latency_ms} ms`} />
-            <StatTile label={t('打开连接')} value={(db.open_connections ?? 0).toLocaleString()} hint={db.max_open_connections ? `${t('上限')} ${db.max_open_connections}` : t('无上限')} />
-            <StatTile label={t('使用中')} value={(db.in_use_connections ?? 0).toLocaleString()} />
-            <StatTile label={t('空闲')} value={(db.idle_connections ?? 0).toLocaleString()} />
-            <StatTile label={t('累计等待')} value={(db.wait_total ?? 0).toLocaleString()} />
-            <StatTile label={t('等待耗时')} value={db.wait_duration_ms ? `${db.wait_duration_ms.toLocaleString()} ms` : '0 ms'} />
+            <StatTile label={t('打开连接')} value={(db.open_connections ?? 0).toLocaleString(currentLocale())} hint={db.max_open_connections ? `${t('上限')} ${db.max_open_connections}` : t('无上限')} />
+            <StatTile label={t('使用中')} value={(db.in_use_connections ?? 0).toLocaleString(currentLocale())} />
+            <StatTile label={t('空闲')} value={(db.idle_connections ?? 0).toLocaleString(currentLocale())} />
+            <StatTile label={t('累计等待')} value={(db.wait_total ?? 0).toLocaleString(currentLocale())} />
+            <StatTile label={t('等待耗时')} value={db.wait_duration_ms ? `${db.wait_duration_ms.toLocaleString(currentLocale())} ms` : '0 ms'} />
           </div>}
       {!compact && history
         ? <div className="mt-3"><TrendArea points={history} series={[latencySeries]} height={110} unit=" ms" ariaLabel={t('探活延迟趋势')} summary={t('探活延迟趋势')}
@@ -219,7 +219,7 @@ function StorageCard({ client, snapshot, compact }: { client: AppClient; snapsho
       <CardContent>
         <div className="grid grid-cols-2 gap-4">
           <StatTile label={t('当前位置')} value={storage.active_location ?? '—'} />
-          <StatTile label={t('位置数量')} value={(storage.locations ?? 0).toLocaleString()} />
+          <StatTile label={t('位置数量')} value={(storage.locations ?? 0).toLocaleString(currentLocale())} />
         </div>
       </CardContent>
     </MonitorPanel>;
@@ -233,7 +233,7 @@ function StorageCard({ client, snapshot, compact }: { client: AppClient; snapsho
       {probeError && <FloatingError>{t(probeError)}</FloatingError>}
       <div className="grid grid-cols-2 gap-4">
         <StatTile label={t('当前位置')} value={storage.active_location ?? '—'} />
-        <StatTile label={t('位置数量')} value={(storage.locations ?? 0).toLocaleString()} />
+        <StatTile label={t('位置数量')} value={(storage.locations ?? 0).toLocaleString(currentLocale())} />
       </div>
       {storage.probe?.length
         ? <ul className="flex flex-col divide-y divide-line rounded-lg border border-line">
@@ -263,12 +263,12 @@ function HttpCard({ snapshot }: { snapshot: MonitorSnapshot }) {
   return <MonitorPanel>
     <CardHeader className="flex-row flex-wrap items-center justify-between gap-3">
       <CardTitle><Radar size={16} className="text-muted" aria-hidden="true" />{t('HTTP 服务')}</CardTitle>
-      <Badge>{t('活动请求 {{count}}', { count: (http.active_requests ?? 0).toLocaleString() })}</Badge>
+      <Badge>{t('活动请求 {{count}}', { count: (http.active_requests ?? 0).toLocaleString(currentLocale()) })}</Badge>
     </CardHeader>
     <CardContent>
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-5">
-        <StatTile label={t('累计请求')} value={(http.requests_total ?? 0).toLocaleString()} />
-        <StatTile label={t('5xx 错误')} value={(http.errors_total ?? 0).toLocaleString()} />
+        <StatTile label={t('累计请求')} value={(http.requests_total ?? 0).toLocaleString(currentLocale())} />
+        <StatTile label={t('5xx 错误')} value={(http.errors_total ?? 0).toLocaleString(currentLocale())} />
         <StatTile label={t('错误率')} value={errorRate} />
         <StatTile label={t('平均耗时')} value={`${http.avg_duration_ms ?? 0} ms`} />
         <StatTile label={t('P95 耗时')} value={`${http.p95_duration_ms ?? 0} ms`} />
@@ -290,9 +290,9 @@ function TasksCard({ snapshot }: { snapshot: MonitorSnapshot }) {
     </CardHeader>
     <CardContent className="flex flex-col gap-3">
       <div className="grid grid-cols-3 gap-4">
-        <StatTile label={t('注册任务')} value={(tasks.total ?? 0).toLocaleString()} />
-        <StatTile label={t('已启用')} value={(tasks.enabled ?? 0).toLocaleString()} />
-        <StatTile label={t('最近失败')} value={(tasks.failing ?? 0).toLocaleString()} />
+        <StatTile label={t('注册任务')} value={(tasks.total ?? 0).toLocaleString(currentLocale())} />
+        <StatTile label={t('已启用')} value={(tasks.enabled ?? 0).toLocaleString(currentLocale())} />
+        <StatTile label={t('最近失败')} value={(tasks.failing ?? 0).toLocaleString(currentLocale())} />
       </div>
       {tasks.recent && tasks.recent.length
         ? <ul className="flex flex-col divide-y divide-line rounded-lg border border-line">
@@ -350,7 +350,7 @@ function OverviewSection({ client, snapshot, history }: { client: AppClient; sna
       {host?.available && dataDisk && <TrendTile label={t('磁盘使用率')} value={host?.available && dataDisk ? formatPercent(dataDisk.used_percent) : '—'}
         hint={host?.available && dataDisk ? `${t('数据目录')} · ${formatBytes(dataDisk.free_bytes)} ${t('可用')}` : undefined}
         points={history} series={{ key: 'disk', label: t('磁盘使用率'), color: 'var(--color-success)' }} ariaLabel={t('磁盘使用率')} />}
-      <TrendTile label="Goroutines" value={snapshot.runtime.goroutines.toLocaleString()}
+      <TrendTile label="Goroutines" value={snapshot.runtime.goroutines.toLocaleString(currentLocale())}
         hint={`${t('堆内存')} ${formatBytes(snapshot.runtime.heap_alloc_bytes)}`}
         points={history} series={{ key: 'goroutines', label: 'Goroutines', color: 'var(--color-warning)' }} ariaLabel="Goroutines" />
     </div>
@@ -412,7 +412,7 @@ function HostCard({ snapshot }: { snapshot: MonitorSnapshot }) {
         <StatTile label={t('操作系统')} value={host.os ?? '—'} hint={host.platform ? `${host.platform} ${host.platform_version ?? ''}`.trim() : undefined} />
         <StatTile label={t('内核')} value={host.kernel_version ?? '—'} hint={host.kernel_arch} />
         <StatTile label={t('CPU 型号')} value={host.cpu_model || '—'} />
-        <StatTile label={t('逻辑核心')} value={(host.cpu_cores_logical ?? 0).toLocaleString()} hint={host.cpu_cores_physical ? `${t('物理核心')} ${host.cpu_cores_physical}` : undefined} />
+        <StatTile label={t('逻辑核心')} value={(host.cpu_cores_logical ?? 0).toLocaleString(currentLocale())} hint={host.cpu_cores_physical ? `${t('物理核心')} ${host.cpu_cores_physical}` : undefined} />
         <StatTile label={t('主机已运行')} value={host.host_uptime_seconds ? formatUptime(host.host_uptime_seconds) : '—'} />
         <StatTile label={t('系统负载')} value={host.load_1 != null ? host.load_1.toFixed(2) : '—'}
           hint={host.load_5 != null && host.load_15 != null ? `5m ${host.load_5.toFixed(2)} · 15m ${host.load_15.toFixed(2)}` : undefined} />
@@ -556,11 +556,11 @@ function RuntimeCard({ snapshot, history, paused }: { snapshot: MonitorSnapshot;
     </CardHeader>
     <CardContent className="flex flex-col gap-3">
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-5">
-        <StatTile label="Goroutines" value={runtime.goroutines.toLocaleString()} />
+        <StatTile label="Goroutines" value={runtime.goroutines.toLocaleString(currentLocale())} />
         <StatTile label={t('堆内存')} value={formatBytes(runtime.heap_alloc_bytes)} hint={`${t('系统内存')} ${formatBytes(runtime.heap_sys_bytes)}`} />
-        <StatTile label={t('GC 轮次')} value={runtime.gc_cycles.toLocaleString()} hint={runtime.pause_total_ms ? `${t('累计暂停')} ${runtime.pause_total_ms} ms` : undefined} />
+        <StatTile label={t('GC 轮次')} value={runtime.gc_cycles.toLocaleString(currentLocale())} hint={runtime.pause_total_ms ? `${t('累计暂停')} ${runtime.pause_total_ms} ms` : undefined} />
         {runtime.rss_bytes ? <StatTile label={t('进程内存')} value={formatBytes(runtime.rss_bytes)} /> : null}
-        {runtime.cpu_time_ms ? <StatTile label={t('进程 CPU')} value={`${runtime.cpu_time_ms.toLocaleString()} ms`} /> : null}
+        {runtime.cpu_time_ms ? <StatTile label={t('进程 CPU')} value={`${runtime.cpu_time_ms.toLocaleString(currentLocale())} ms`} /> : null}
       </div>
       <TrendArea points={history} series={[{ key: 'goroutines', label: 'Goroutines', color: 'var(--color-warning)' }]} height={130} ariaLabel="Goroutines" summary="Goroutines"
         pendingHint={paused ? t('自动刷新已暂停，恢复后继续累积趋势。') : undefined} />

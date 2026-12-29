@@ -4080,5 +4080,8 @@
   "商业": "Business",
   "图标分类": "Icon categories",
   "显示全部 {{count}} 个图标": "Show all {{count}} icons",
-  "未指定时跟随路由默认图标": "Follows the route default icon when unset"
+  "未指定时跟随路由默认图标": "Follows the route default icon when unset",
+  "面包屑导航": "Breadcrumb navigation",
+  "会话已变化，请重新获取数据": "Your session changed. Please reload the data.",
+  "会话已变化，请重新登录": "Your session changed. Please sign in again."
 }

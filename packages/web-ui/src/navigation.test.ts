@@ -72,7 +72,7 @@ it('seeds one shared default tree with ordered sections, registry-mirrored surfa
   for (const id of ids) expect(id).not.toMatch(/^(user|administrator):/);
   // Page nodes cover exactly the default page order.
   const pages = config.nodes.filter(node => node.type === 'page');
-  expect(pages.map(node => node.route_id!).slice().sort()).toEqual([...defaultPageOrder].sort());
+  expect(pages.map(node => node.route_id!).slice().sort()).toEqual(defaultPageOrder().sort());
   const platformEdition = pages.find(node => node.route_id === 'edition')!;
   const platformAccessTokens = pages.find(node => node.route_id === 'access-tokens')!;
   expect(platformEdition.sort).toBeLessThan(platformAccessTokens.sort);

@@ -23,7 +23,7 @@ export {
   type NavigationIconEntry,
   type NavigationIconSpec,
 } from './module-registry';
-import { MessageProvider, PageHeader } from '@unicore/ui';
+import { MessageProvider, PageHeader, TooltipProvider } from '@unicore/ui';
 import { BootReady, hasActiveBootSplash } from './boot-splash';
 import { SiteFooter } from './site-footer';
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -98,11 +98,11 @@ export function Workspace({ client, registry, administratorPage, adminLoaders, h
     for (const widget of registry?.entries() ?? []) widgets.register(widget);
     return widgets;
   }, [client, registry]);
-  return <MessageProvider>
+  return <TooltipProvider><MessageProvider>
     <SessionBoundary client={client} initialBootstrap={initialBootstrap}>
       {notice => <BrandedApp client={client} registry={dashboard} notice={t(notice)} administratorPage={administratorPage} adminLoaders={adminLoaders} history={history} basepath={basepath} consoles={consoles} />}
     </SessionBoundary>
-  </MessageProvider>;
+  </MessageProvider></TooltipProvider>;
 }
 
 function BrandedApp({ client, registry, notice, administratorPage, adminLoaders, history, basepath, consoles }: Omit<WorkspaceProps, 'registry' | 'initialBootstrap'> & { registry: DashboardWidgetRegistry; notice: string }) {
@@ -110,11 +110,19 @@ function BrandedApp({ client, registry, notice, administratorPage, adminLoaders,
   const { metadata } = useSession(client);
   const accent = metadata.data?.branding?.accent;
   useEffect(() => { setCustomAccent(accent ?? ''); }, [accent]);
-  const [router] = useState(() => createWorkspaceRouter({ history: history ?? createBrowserHistory, basepath, shell: WorkspaceShell, consoles: !!consoles?.length, adminLoaders }));
+  const [router, setRouter] = useState<ReturnType<typeof createWorkspaceRouter> | null>(null);
+  const hasConsoles = !!consoles?.length;
+  const routerInputs = useRef({ history, adminLoaders });
+  routerInputs.current = { history, adminLoaders };
+  useEffect(() => {
+    const next = createWorkspaceRouter({ history: routerInputs.current.history ?? createBrowserHistory, basepath, shell: WorkspaceShell, consoles: hasConsoles, adminLoaders: routerInputs.current.adminLoaders });
+    setRouter(next);
+    return next.dispose;
+  }, [basepath, hasConsoles]);
   return <ShellOptionsProvider value={{ client, registry, administratorPage, consoles }}>
     <NoticeProvider value={notice}>
       <BrandProvider branding={metadata.data?.branding} name={metadata.data?.site_name}>
-        <RouterProvider router={router} />
+        {router && <RouterProvider router={router} />}
       </BrandProvider>
     </NoticeProvider>
   </ShellOptionsProvider>;

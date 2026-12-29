@@ -21,6 +21,7 @@ export interface UiRoute {
   permission?: string;
   icon?: LucideIcon;
   group?: string;
+  defaultMenu?: boolean;
   /** The page needs the database capability; local profiles keep it usable. */
   database?: boolean;
   /** The page is available to signed-in local profiles without a platform grant. */
@@ -47,7 +48,8 @@ export function pageSurfaces(id: string, route?: Partial<UiRoute>): ('user' | 'a
   return route?.surfaces?.length ? [...route.surfaces] : ['user'];
 }
 
-export type MountFn = (path: string, loader: () => Promise<{ default: PageComponent }>) => void;
+export type MountOptions = { adminEligible?: boolean; search?: Record<string, unknown>; skeleton?: PageSkeletonVariant };
+export type MountFn = (path: string, loader: () => Promise<{ default: PageComponent }>, options?: MountOptions) => void;
 
 /** Optional display overrides for a persisted inbox entry; no data or action changes. */
 export interface InboxMeta {

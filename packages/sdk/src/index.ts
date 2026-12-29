@@ -381,7 +381,7 @@ export class HttpTransport implements AppClient, WebClient, FileClient, StorageC
   private listeners = new Set<(event: SessionEvent) => void>();
   private inflightGets = new Map<string, Promise<unknown>>();
   subscribeSession(listener: (event: SessionEvent) => void) { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; }
-  private sessionChanged(event: SessionEvent) { this.epoch++; for (const listener of this.listeners) listener(event); }
+  private sessionChanged(event: SessionEvent) { this.epoch++; this.inflightGets.clear(); for (const listener of this.listeners) listener(event); }
   resetSession() { this.csrf = ''; this.identity = ''; this.authenticated = false; this.bootstrapped = false; this.sessionChanged('external'); }
   constructor(private readonly baseURL = '', private readonly fetcher: typeof fetch = globalThis.fetch.bind(globalThis), realm: 'user'|'administrator' = 'user', private readonly bearerToken?:string) { this.administrator = realm === 'administrator'; }
   businessFiles(scope:'notes'|'avatar'):FileClient {
@@ -460,9 +460,10 @@ export class HttpTransport implements AppClient, WebClient, FileClient, StorageC
     // query (invalidation, unmount), the request must survive for the
     // siblings that joined it. Personal cancellation layers on via
     // ownAbort; the shared deadline comes from the first caller's options.
-    const pending = this.inflightGets.get(path);
-    const shared = (pending ?? execute(undefined).finally(() => { this.inflightGets.delete(path); })) as Promise<OperationData[K]>;
-    if (!pending) this.inflightGets.set(path, shared);
+    const key = JSON.stringify([this.epoch, path, Array.from(new Headers(options?.headers).entries()).sort(([a], [b]) => a.localeCompare(b))]);
+    const pending = this.inflightGets.get(key);
+    const shared = (pending ?? execute(undefined).finally(() => { this.inflightGets.delete(key); })) as Promise<OperationData[K]>;
+    if (!pending) this.inflightGets.set(key, shared);
     return this.ownAbort(shared, options?.signal);
   }
 

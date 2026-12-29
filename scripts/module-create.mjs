@@ -230,16 +230,11 @@ export const routes = defineMessages({
 });
 const contribution: UiModule<typeof routes> = {
   slug: '${slug}', routes, order: ['${slug}'], icons: { ${slug}: 'Package' },
+  mounts: [mount => mount('/${slug}', () => import('./page'))],
 };
 registerUiModule(contribution);
 `);
 edit(ui + '/modules/index.ts', text => text.trimEnd() + `\nimport './${slug}';\n`);
-edit(ui + '/routes.ts', text => {
-  const imports = insert(text, "import {defineMessages} from './i18n';\n", `import { routes as ${slug}Routes } from './modules/${slug}';\n`);
-  return insert(imports, 'export const routes = defineMessages({\n', `  ...${slug}Routes,\n`);
-});
-edit(ui + '/router.tsx', text => insert(text, '  const tree = rootRoute.addChildren([\n',
-  `    pageRoute('/${slug}', () => import('./modules/${slug}/page')),\n`));
 plan(directory + '/page.tsx', header + `// Description: Display the session-bound response in the shared workspace.
 import { useQuery } from '@tanstack/react-query';
 import { Button, PageContainer } from '@unicore/ui';
@@ -278,6 +273,7 @@ it('mounts ${slug} in the user workspace and excludes standalone', async () => {
   for (const profile of ['web-standalone', 'desktop']) {
     expect(canAccess('${slug}', { profile } as Parameters<typeof canAccess>[1])).toBe(false);
   }
+  router.dispose();
 });
 `);
 

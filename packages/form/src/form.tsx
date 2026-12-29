@@ -1,7 +1,7 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: React Hook Form layer bound to contract schemas: pending, server field errors, first-error focus.
 import { t, useLocale } from '@unicore/ui/i18n';
-import { cloneElement, createContext, isValidElement, useContext, useEffect, useId, useMemo, useRef, useState, type ReactElement, type ReactNode, type InputHTMLAttributes } from 'react';
+import { cloneElement, createContext, isValidElement, useContext, useEffect, useId, useMemo, useRef, useState, type ReactElement, type ReactNode, type InputHTMLAttributes, type RefAttributes } from 'react';
 import { useForm, FormProvider, useFormContext, Controller, type DefaultValues, type FieldValues, type RegisterOptions, type Resolver, type UseFormReturn, type Path } from 'react-hook-form';
 import { flushSync } from 'react-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -181,6 +181,15 @@ export function AppField<T extends FieldValues>({ name, label, hint, rules, onFi
   const id = useId();
   const message = getFieldState(name, formState).error?.message;
   const registration = register(name, rules);
+  const childRef = (children.props as RefAttributes<HTMLInputElement>).ref;
+  const registrationRef = registration.ref;
+  const ref = useMemo(() => (element: HTMLInputElement | null) => {
+    registrationRef(element);
+    if (typeof childRef === 'function') {
+      const cleanup = childRef(element);
+      if (typeof cleanup === 'function') return () => { cleanup(); registrationRef(null); };
+    } else if (childRef) childRef.current = element;
+  }, [childRef, registrationRef]);
   const design = useContext(FieldDesignContext);
   const constraint = fieldConstraint(design.schema, name);
   const required = requiredProp ?? (!!rules?.required || children.props.required || constraint.required);
@@ -202,7 +211,7 @@ export function AppField<T extends FieldValues>({ name, label, hint, rules, onFi
         else registration.onBlur(event);
         children.props.onBlur?.(event);
       },
-      ref: registration.ref,
+      ref,
       'aria-invalid': !!message,
       'aria-describedby': [hint ? `${id}-hint` : '', message ? `${id}-error` : '', children.props['aria-describedby']].filter(Boolean).join(' ') || undefined,
     } as InputHTMLAttributes<HTMLInputElement>) : children}

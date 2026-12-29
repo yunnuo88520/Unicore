@@ -105,6 +105,8 @@
 
 共享工作区的页面骨架沿用目标页容器宽度，页面淡入不改变浮动批量操作条的视口定位；导航图标注册接受 Lucide 与普通 React SVG 组件。Platform 两工作台与 Standalone Web/GUI 复用这些呈现能力，沿用各自业务授权，无新增持久化或 API，CLI 不适用。
 
+共享路由与导航消费当前 UI 模块注册表，在路由树创建时执行模块挂载；Session 代际结束时释放 history 与订阅，目录展开状态随组件重置。共享表单组合调用方 ref，Tooltip 共用应用 Provider；移动导航提供焦点限制与关闭回焦。提示、关闭按钮及监控数字格式跟随应用语言。适用形态与现有业务授权保持一致，无新增持久化、API 或菜单能力。
+
 | 功能单元 | Platform | Standalone | CLI | 持久化 | 证据 |
 | --- | --- | --- | --- | --- | --- |
 | 共享原语、独立控件、图表、日历、组合件、浮动选择条与可编辑网格 | 已实现 UI 层（用户/管理员域按既有业务授权接入） | 已实现 UI 层（Web/GUI 共享；不增加平台身份与治理能力） | 不适用（无 UI） | 无新增业务持久化；组件本地状态与现有设备偏好分离 | `packages/ui/src/controls/`、`packages/ui/src/charts/`、`packages/ui/src/calendar/`、`packages/ui/src/composites/`、`packages/ui/src/selection-action-bar.tsx`、`packages/ui/src/data-grid/`、`packages/web-ui/src/components/data-table/`、[UI 参考](../product/ui-components.md) |

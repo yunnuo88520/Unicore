@@ -1,12 +1,32 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Contract validation stops transport calls, announces fields and focuses the first invalid control.
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { useEffect, useState } from 'react';
+import { createRef, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
 import { AppError } from '@unicore/sdk';
 import { AppForm, AppField, AppControllerField, useAppForm } from './form';
+
+it.each(['callback', 'object'])('preserves the child %s ref alongside registration and clears it on unmount', async kind => {
+  const object = createRef<HTMLInputElement>();
+  const callback = vi.fn((element: HTMLInputElement | null) => { object.current = element; });
+  function RefForm() {
+    const form = useAppForm({ defaultValues: { name: '' }, onSubmit: () => {} });
+    return <AppForm form={form}>
+      <AppField name="name" label="Name"><input ref={kind === 'callback' ? callback : object} /></AppField>
+      <button type="button" onClick={() => form.setFocus('name')}>Focus field</button>
+    </AppForm>;
+  }
+  const view = render(<RefForm />);
+  const input = screen.getByRole('textbox', { name: 'Name' });
+  expect(object.current).toBe(input);
+  await userEvent.click(screen.getByRole('button', { name: 'Focus field' }));
+  expect(input).toHaveFocus();
+  view.unmount();
+  expect(object.current).toBeNull();
+  if (kind === 'callback') expect(callback).toHaveBeenLastCalledWith(null);
+});
 
 function Harness({ onSubmit, serverError }: { onSubmit: (values: { recipient: string }) => void; serverError?: AppError | null }) {
   const form = useAppForm({ schema: 'MailTestInput', defaultValues: { recipient: '' }, onSubmit });

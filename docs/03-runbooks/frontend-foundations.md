@@ -1,7 +1,7 @@
 <!-- Author: yunnuo <ymz@ebox.vip> -->
 # 前端基础封装与新增功能
 
-共享层按包拆分：组件原语 `@unicore/ui`（packages/ui）、表单层 `@unicore/form`（packages/form）、令牌与偏好 `@unicore/theme`（packages/theme），业务 Workspace 仍在 packages/web-ui，Web 用户/管理员和 Wails 只负责装配 transport、允许的页面与全局样式。新增业务先组合下面的公共入口，不复制布局、请求、主题、翻译或表单实现。WorkspaceLayout 在 main 内提供 PageTitleTarget，PageHeader 将唯一 h1 渲染在全局工具左侧，不显示默认面包屑、标题装饰图标或描述行。标准列表的主操作与搜索筛选合并到同一工具栏，窄屏自动换行，分节 h2/h3 和工作区外的 PageHeader 原位显示。页面已有 PageHeader 时由页面拥有，否则 Workspace 根据路由 label 提供共享标题，归属在 routes.ts 显式登记，不以 DOM 查询或滚动状态决定语义层级。
+共享层按包拆分：组件原语 `@unicore/ui`（packages/ui）、表单层 `@unicore/form`（packages/form）、令牌与偏好 `@unicore/theme`（packages/theme），业务 Workspace 仍在 packages/web-ui，Web 用户/管理员和 Wails 只负责装配 transport、允许的页面与全局样式。新增业务先组合下面的公共入口，不复制布局、请求、主题、翻译或表单实现。WorkspaceLayout 为 main 正文提供 PageTitleTarget，PageHeader 将唯一 h1 渲染在 main 外顶栏的全局工具左侧，不显示默认面包屑、标题装饰图标或描述行；跳至主要内容直接聚焦 main。标准列表的主操作与搜索筛选合并到同一工具栏，窄屏自动换行，分节 h2/h3 和工作区外的 PageHeader 原位显示。页面已有 PageHeader 时由页面拥有，否则 Workspace 根据路由 label 提供共享标题，归属在 routes.ts 显式登记，不以 DOM 查询或滚动状态决定语义层级。
 
 | 职责 | 入口 | 新功能约定 |
 | --- | --- | --- |
@@ -19,6 +19,10 @@
 | 富文本 | `@unicore/ui/editor` / RichTextEditor | Tiptap 受限标签、选择范围、变量插入、源码净化、纯文本粘贴；服务端再次校验，场景页复用组件 |
 | 图表与列设置 | widgets/activity.tsx / column-visibility.ts | Recharts 读取真实管理员统计；useColumnVisibility 按表 key 保存设备偏好，列隐藏不影响授权或导出 |
 | 视觉基础 | `@unicore/theme/styles.css` / tokens.json | Tailwind v4 经 `@theme inline` 映射生成令牌；颜色/尺度使用语义令牌类，不写页面专属主题常量 |
+
+模块通过 `registerUiModule` 贡献路由事实、`mounts`、默认顺序与图标；在创建 Workspace 路由树之前注册，构建时执行挂载函数，模块无需修改核心 router.tsx。路由事实和导航默认值在使用时读取当前注册表。挂载函数的第三个参数可声明搜索参数、管理端 loader 选择与骨架。独立使用 `createWorkspaceRouter` 的宿主须在卸载时调用返回路由的 `dispose()`；Workspace 已自动管理此生命周期。
+
+移动导航打开后以模态对话框呈现，焦点进入抽屉并限制在其内，正文及顶栏设置 inert；Escape、遮罩或关闭按钮关闭后回焦触发控件。内部 nav 单独提供主导航 landmark，外层 aside 不重复命名。共享 `TooltipProvider` 放在 Workspace 层，同组 Tooltip 共用悬停跳过延时；独立 Tooltip 仍自带兜底 Provider。AppField 会组合子组件与注册器的 ref，调用方可用 callback 或 object ref 取得同一 DOM 控件。
 
 ## 新页面的最小双语写法
 

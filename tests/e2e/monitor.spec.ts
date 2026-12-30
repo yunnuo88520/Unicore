@@ -37,7 +37,7 @@ test('platform: super admin sees monitor pages and the dashboard shows a read-on
   const response = await (await renderedSnapshot).response();
   expect(response?.ok()).toBe(true);
   const currentSnapshot = (await response!.json()).data;
-  await expect(page.locator('#main-content').getByRole('heading', { name: '运行概览' })).toBeVisible();
+  await expect(page.locator('.main-shell').getByRole('heading', { level: 1, name: '运行概览' })).toBeVisible();
   await expect(page.getByText('连接正常')).toBeVisible();
   await expect(page.getByRole('button', { name: '刷新', exact: true })).toBeVisible();
   // The overview is a summary: usage tiles with sparklines plus compact
@@ -49,12 +49,12 @@ test('platform: super admin sees monitor pages and the dashboard shows a read-on
     await expect(page.getByRole('heading', { name: '最近异常', exact: true })).toHaveCount(0);
   }
   await page.goto(`${instance.url}/admin/monitor-services`);
-  await expect(page.locator('#main-content').getByRole('heading', { name: '服务健康' })).toBeVisible();
+  await expect(page.locator('.main-shell').getByRole('heading', { level: 1, name: '服务健康' })).toBeVisible();
   await expect(page.getByText('HTTP 服务')).toBeVisible();
   // The storage probe is an explicit action, never part of the read-only snapshot.
   await expect(page.getByRole('button', { name: '立即探活' }).first()).toBeVisible();
   await page.goto(`${instance.url}/admin/monitor-resources`);
-  await expect(page.locator('#main-content').getByRole('heading', { name: '资源监控' })).toBeVisible();
+  await expect(page.locator('.main-shell').getByRole('heading', { level: 1, name: '资源监控' })).toBeVisible();
   // Host hardware cards answer with real sampled values, not placeholders.
   await expect(page.getByText('主机信息').first()).toBeVisible();
   await expect(page.getByRole('img', { name: /CPU 使用率/ }).first()).toBeVisible();
@@ -76,7 +76,7 @@ test('platform: super admin sees monitor pages and the dashboard shows a read-on
   // The events page renders the in-process ring buffer (fresh install: empty
   // state with the capacity disclosure).
   await page.goto(`${instance.url}/admin/monitor-events`);
-  await expect(page.locator('#main-content').getByRole('heading', { name: '运行事件', exact: true })).toBeVisible();
+  await expect(page.locator('.main-shell').getByRole('heading', { level: 1, name: '运行事件', exact: true })).toBeVisible();
   // A fresh instance always carries its startup lifecycle event.
   await expect(page.getByText('实例已启动')).toBeVisible();
   await expect(page.getByText('关于运行事件')).toBeVisible();

@@ -21,7 +21,7 @@ for (const locale of ['zh-CN', 'en'] as const) {
     ];
     for (const [path, title, content] of pages) {
       await page.goto(`${instance.url}/admin/${path}`);
-      await expect(page.locator('#main-content').getByRole('heading', { name: title, exact: true })).toBeVisible();
+      await expect(page.locator('.main-shell').getByRole('heading', { level: 1, name: title, exact: true })).toBeVisible();
       await expect(page.getByText(content, { exact: true }).first()).toBeVisible();
       const controls = page.locator('[data-slot="monitor-toolbar"]');
       const monitor = page.locator('[data-slot="monitor-page"]');

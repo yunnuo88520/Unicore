@@ -13,7 +13,10 @@ for (const profile of ['web-platform', 'web-standalone'] as const) {
     async function preview(name: string) {
       await page.mouse.move(0, 0);
       await expect(page.locator('.nav-progress')).toBeHidden();
-      await expect(page.locator('main h1')).toHaveCount(1);
+      const heading = page.locator('.main-shell').getByRole('heading', { level: 1 });
+      await expect(heading).toHaveCount(1);
+      await expect(heading).toHaveText('工作台概览');
+      await expect(heading).toBeVisible();
       for (const theme of ['light', 'dark']) {
         if (await page.locator('html').getAttribute('data-theme') !== theme) await page.getByRole('button', { name: '切换主题' }).click();
         await expect(page.locator('html')).toHaveAttribute('data-theme', theme);

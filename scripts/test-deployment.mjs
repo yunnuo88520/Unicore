@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import { chromium, expect } from '@playwright/test';
-import { loadIdentity, ciSecretPrefix } from './product-identity.mjs';
+import { loadIdentity, enabledProfiles, ciSecretPrefix } from './product-identity.mjs';
 import { migrationTarget } from './migration-target.mjs';
 
 const identity = loadIdentity(), prefix = ciSecretPrefix(identity.product.slug);
@@ -101,11 +101,14 @@ async function exercise(mode,profile) {
 
     await page.getByRole('button',{name:'下一步'}).click();
     // Archives embed their own profile default; source-built images (docker/compose)
-    // follow the source default, which is the platform profile since 18f6dd1.
-    const initialProfile=mode.startsWith('tar')?profile:'web-platform';
+    // prefer the platform profile when enabled, otherwise the first Web profile.
+    const webProfiles=enabledProfiles(identity).filter(p=>p.startsWith('web-'));
+    const initialProfile=mode.startsWith('tar')?profile:webProfiles.includes('web-platform')?'web-platform':webProfiles[0];
     expect((await json('/api/v1/install/status')).profile).toBe(initialProfile);
-    await expect(page.getByRole('radio',{name:initialProfile==='web-platform'?/多用户平台/:/单机模式/})).toBeChecked();
-    await page.getByRole('radio',{name:profile==='web-platform'?/多用户平台/:/单机模式/}).check();
+    if (webProfiles.length > 1) {
+      await expect(page.getByRole('radio',{name:initialProfile==='web-platform'?/多用户平台/:/单机模式/})).toBeChecked();
+      await page.getByRole('radio',{name:profile==='web-platform'?/多用户平台/:/单机模式/}).check();
+    } else await expect(page.getByRole('radiogroup',{name:'运行形态'})).toHaveCount(0);
     await page.getByRole('button',{name:'下一步'}).click();
     await page.getByRole('radiogroup', { name: '数据库类型' }).getByRole('radio', { name: 'SQLite' }).check();
     await page.getByRole('button',{name:'测试连接'}).click();await expect(page.getByText('连接测试成功')).toBeVisible();
@@ -273,7 +276,11 @@ async function exercise(mode,profile) {
 }
 try {
   expect(docker(['image','inspect','--format','{{index .Config.Labels "org.opencontainers.image.version"}}',image])).toBe(version);
-  for(const [mode,profile] of [['tar-platform','web-platform'],['tar-standalone','web-standalone'],['docker','web-platform'],['compose','web-platform']]) await exercise(mode,profile);
+  const webProfiles=enabledProfiles(identity).filter(p=>p.startsWith('web-'));
+  if(!webProfiles.length) throw Error('A Web profile must be enabled for deployment verification');
+  for(const profile of webProfiles) await exercise(profile==='web-platform'?'tar-platform':'tar-standalone',profile);
+  const imageProfile=webProfiles.includes('web-platform')?'web-platform':webProfiles[0];
+  for(const mode of ['docker','compose']) await exercise(mode,imageProfile);
   writeFileSync(join(evidence,'results.json'),JSON.stringify({date:new Date().toISOString(),arch,image,results},null,2)+'\n');
 } finally {
   await browser.close();

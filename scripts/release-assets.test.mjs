@@ -4,14 +4,14 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {existsSync,mkdtempSync,writeFileSync,readFileSync,readdirSync,mkdirSync,rmSync} from 'node:fs';
-import {join,resolve} from 'node:path';
+import {cpSync,existsSync,mkdtempSync,writeFileSync,readFileSync,readdirSync,mkdirSync,rmSync} from 'node:fs';
+import {dirname,join,resolve} from 'node:path';
 import {tmpdir} from 'node:os';
 import {pathToFileURL} from 'node:url';
 import {assembleRelease} from './release-assets.mjs';
 import {releaseFiles,checkReleaseLayout} from './release-layout.mjs';
 import {distributionPlan} from './distribution.mjs';
-import {loadIdentity} from './product-identity.mjs';
+import {loadIdentity,releaseMatrix,applyIdentity} from './product-identity.mjs';
 import {convertDmg,desktopDownloads} from './desktop-downloads.mjs';
 
 test('DMG conversion succeeds while the original image retains a native exclusive lock', {skip: process.platform !== 'darwin'}, () => {
@@ -158,4 +158,48 @@ test('every user archive rejects unrelated documentation, duplicate launchers an
    assert.throws(()=>checkReleaseLayout(directory,options),/unexpected files/);
   }finally{rmSync(directory,{recursive:true,force:true});}
  }
+});
+
+
+for (const profiles of [undefined, ['web-platform'], ['desktop'], ['web-platform', 'cli']]) {
+  test(`assemble only declared release profiles: ${profiles ?? 'all'}`, () => {
+    const dir = mkdtempSync(join(tmpdir(), 'unicore-selected-release-'));
+    const identity = {...loadIdentity(), ...(profiles ? {profiles} : {})};
+    const {targets, desktopOS, archiveCount} = releaseMatrix(identity);
+    const version = '1.2.3', commit = 'a'.repeat(40), bytes = Buffer.from('matrix fixture');
+    const sha256 = createHash('sha256').update(bytes).digest('hex');
+    const artifacts = [...targets, ...desktopOS.map(os => `desktop/${os}/amd64`)].map(target => {
+      const [profile, os, arch] = target.split('/');
+      const artifact = `sample-${profile}-${os}-${arch}.tar.gz`;
+      const downloads = profile === 'desktop' && os !== 'linux' ? [{artifact: artifact.replace('.tar.gz', os === 'darwin' ? '.dmg' : '.exe'), format: os === 'darwin' ? 'dmg' : 'portable-exe', sha256}] : [];
+      return {profile, os, arch, artifact, downloads, sha256, version, commit, signature: null};
+    });
+    try {
+      for (const item of artifacts) for (const file of [item, ...item.downloads]) writeFileSync(join(dir, file.artifact), bytes);
+      // Desktop-only starts with the empty Web/CLI manifest produced by release.mjs.
+      const tarItems = artifacts.filter(item => item.profile !== 'desktop');
+      writeFileSync(join(dir, 'manifest.json'), JSON.stringify({version, artifacts: tarItems}));
+      for (const item of artifacts.filter(item => item.profile === 'desktop')) writeFileSync(join(dir, item.artifact + '.manifest.json'), JSON.stringify(item));
+      assert.equal(assembleRelease(dir, {version, commit, identity}).length, archiveCount);
+      assert.throws(() => assembleRelease(dir, {version, commit, identity: {...identity, profiles: ['cli']}}), /Incomplete/);
+    } finally { rmSync(dir, {recursive: true, force: true}); }
+  });
+}
+
+
+test('desktop-only release command emits its empty tar manifest without invoking Web or CLI builds', () => {
+  const root = mkdtempSync(join(tmpdir(), 'unicore-desktop-only-release-'));
+  try {
+    for (const {source,target} of distributionPlan(process.cwd(), 'project-template')) {
+      mkdirSync(dirname(join(root, target)), {recursive:true});
+      cpSync(source, join(root, target));
+    }
+    const identity = {...loadIdentity(), profiles:['desktop']};
+    writeFileSync(join(root, 'product.identity.json'), JSON.stringify(identity));
+    applyIdentity(root, identity, false);
+    const env = {...process.env}; delete env.RELEASE_PROFILES;
+    execFileSync(process.execPath, ['scripts/release.mjs'], {cwd:root, env, stdio:'pipe'});
+    assert.deepEqual(JSON.parse(readFileSync(join(root, 'build/releases/manifest.json'))).artifacts, []);
+    assert.deepEqual(readdirSync(join(root, 'build/releases')).sort(), ['checksums.txt','manifest.json']);
+  } finally { rmSync(root, {recursive:true,force:true}); }
 });

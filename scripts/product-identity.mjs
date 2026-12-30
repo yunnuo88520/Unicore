@@ -1,10 +1,11 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: product.identity.json is the single product identity source; validate it strictly and synchronize only declared projections.
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, resolve } from 'node:path';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
+export const ALL_PROFILES = Object.freeze(['web-platform', 'web-standalone', 'desktop', 'cli']);
 
 const PATTERNS = {
   text: /^[\p{L}\p{N}][\p{L}\p{N} ._<@>-]{1,79}$/u,
@@ -22,6 +23,7 @@ const PATTERNS = {
 const SCHEMA = {
   author: 'text',
   schemaVersion: 'literal',
+  profiles: 'profiles?',
   product: { name: 'name', slug: 'slug', vendor: 'slug?', description: 'message' },
   go: { module: 'module' },
   cli: { command: 'slug', opsCommand: 'slug', description: 'message' },
@@ -42,6 +44,10 @@ function collectErrors(schema, value, trail) {
     if (!(key in value)) { if (typeof type === 'string' && !type.endsWith('?')) errors.push(`${trail}${key} is required`); continue; }
     if (typeof type === 'object') { errors.push(...collectErrors(type, value[key], `${trail}${key}.`)); continue; }
     const child = value[key], base = type.replace('?', '');
+    if (base === 'profiles') {
+      if (!Array.isArray(child) || child.length === 0 || child.some(p => !ALL_PROFILES.includes(p)) || new Set(child).size !== child.length) errors.push(`${trail}${key} must be a nonempty, unique array of ${ALL_PROFILES.join(', ')}`);
+      continue;
+    }
     if (base === 'literal') { if (child !== 1) errors.push(`${trail}${key} must be 1`); continue; }
     if (typeof child !== 'string' || !PATTERNS[base].test(child)) errors.push(`${trail}${key} is invalid: ${JSON.stringify(child)}`);
     else if ((base === 'module' || base === 'directory') && child.split('/').includes('..')) errors.push(`${trail}${key} must not traverse paths`);
@@ -58,6 +64,63 @@ export function validateIdentity(raw, origin = 'product.identity.json') {
 export function loadIdentity(base = root) {
   const dir = base.endsWith('/') ? base : `${base}/`;
   return validateIdentity(JSON.parse(readFileSync(`${dir}product.identity.json`, 'utf8')));
+}
+
+// Preserve declaration order for the Web default; absence keeps older projects compatible.
+export function enabledProfiles(identity) {
+  validateIdentity(identity);
+  return [...(identity.profiles ?? ALL_PROFILES)];
+}
+
+export function profilePlan(identity) {
+  const profiles = enabledProfiles(identity);
+  const web = profiles.filter(p => p.startsWith('web-'));
+  return {
+    has_web: web.length > 0,
+    has_platform: profiles.includes('web-platform'),
+    has_standalone: profiles.includes('web-standalone'),
+    has_desktop: profiles.includes('desktop'),
+    has_cli: profiles.includes('cli'),
+    release_profiles: profiles.filter(p => p !== 'desktop').join(','),
+    web_profiles: web.join(','),
+  };
+}
+
+// Explicit tar selections remain a build override; final assembly still checks the identity.
+export function releaseProfiles(identity, override) {
+  const value = override ?? profilePlan(identity).release_profiles;
+  const profiles = value === '' ? [] : value.split(',');
+  if (profiles.some(p => !['web-platform', 'web-standalone', 'cli'].includes(p)) || new Set(profiles).size !== profiles.length) throw Error(`Unsupported/duplicate release profiles: ${value}`);
+  return profiles;
+}
+
+// A complete release has two Linux archives per Web profile, six CLI archives,
+// and one desktop archive per OS at the native runner's architecture.
+export function releaseMatrix(identity) {
+  const profiles = enabledProfiles(identity);
+  const targets = profiles.flatMap(profile => profile === 'desktop' ? [] :
+    (profile === 'cli' ? ['linux', 'darwin', 'windows'] : ['linux']).flatMap(os =>
+      ['amd64', 'arm64'].map(arch => `${profile}/${os}/${arch}`)));
+  const desktopOS = profiles.includes('desktop') ? ['linux', 'darwin', 'windows'] : [];
+  return { targets, desktopOS, archiveCount: targets.length + desktopOS.length };
+}
+
+export function releaseMatrixErrors(artifacts, identity) {
+  const {targets, desktopOS, archiveCount} = releaseMatrix(identity);
+  const required = new Set(targets), seen = new Set(), nativeOS = new Set(), errors = [];
+  if (artifacts.length !== archiveCount) errors.push(`release manifest lists ${artifacts.length} artifacts, expected ${archiveCount}`);
+  for (const item of artifacts) {
+    const target = `${item?.profile}/${item?.os}/${item?.arch}`;
+    if (seen.has(target)) errors.push(`duplicate release target ${target}`);
+    seen.add(target);
+    if (item?.profile === 'desktop') {
+      if (!desktopOS.includes(item.os) || !['amd64', 'arm64'].includes(item.arch) || nativeOS.has(item.os)) errors.push(`unexpected desktop target ${target}`);
+      nativeOS.add(item.os);
+    } else if (!required.delete(target)) errors.push(`unexpected release target ${target}`);
+  }
+  for (const target of required) errors.push(`missing web/cli target ${target}`);
+  for (const os of desktopOS) if (!nativeOS.has(os)) errors.push(`missing desktop artifact for ${os}`);
+  return errors;
 }
 
 // Product-scope CI/CD secrets and compose inputs derive their prefix from the slug (my-product -> MY_PRODUCT).
@@ -119,7 +182,7 @@ export function identityGenGo(identity) {
   ];
   const pad = Math.max(...rows.map(([name]) => name.length));
   const body = rows.map(([name, value]) => `\t${name.padEnd(pad)} = "${goQuote(value)}"`).join('\n');
-  return `// Code generated by scripts/product-identity.mjs; DO NOT EDIT.\n// Author: yunnuo <ymz@ebox.vip>\n\npackage buildinfo\n\nconst (\n${body}\n)\n`;
+  return `// Code generated by scripts/product-identity.mjs; DO NOT EDIT.\n// Author: yunnuo <ymz@ebox.vip>\n\npackage buildinfo\n\nconst (\n${body}\n)\n\n// ApplicationProfiles is the declared assembly allowlist, in product preference order.\nvar ApplicationProfiles = []string{${enabledProfiles(identity).map(p => `"${p}"`).join(', ')}}\n`;
 }
 
 export function productGenTs(identity) {
@@ -345,6 +408,12 @@ export { applyTokens };
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   try {
+    if (process.argv.includes('--plan')) {
+      const output = Object.entries(profilePlan(loadIdentity(root))).map(([key, value]) => `${key}=${value}`).join('\n') + '\n';
+      if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, output);
+      else process.stdout.write(output);
+      process.exit(0);
+    }
     const check = process.argv.includes('--check');
     applyIdentity(root, loadIdentity(root), check);
     console.log(`${check ? 'PASS' : 'Synchronized'} product identity projections`);

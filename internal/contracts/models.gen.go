@@ -114,6 +114,7 @@ type InstallStatus struct {
 	Profile         Profile            `json:"profile"`
 	DatabaseOptions []string           `json:"database_options"`
 	Checks          []EnvironmentCheck `json:"checks"`
+	EnabledProfiles []Profile          `json:"enabled_profiles,omitempty"`
 }
 
 type InstallInput struct {

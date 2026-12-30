@@ -11,3 +11,6 @@ const (
 	OpsCommandName     = "unicore-ops"
 	BundleID           = "vip.ebox.unicore"
 )
+
+// ApplicationProfiles is the declared assembly allowlist, in product preference order.
+var ApplicationProfiles = []string{"web-platform", "web-standalone", "desktop", "cli"}

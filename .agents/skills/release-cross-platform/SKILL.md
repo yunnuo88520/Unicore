@@ -18,9 +18,9 @@ metadata:
 ## steps
 
 1. 阅读 [发版手册](../../../docs/03-runbooks/release.md)、[部署手册](../../../docs/03-runbooks/deployment.md) 和 [支持范围](../../../docs/support.md)。VERSION 是唯一人工应用版本；用 make version NEW_VERSION=x.y.z 准备中英文 Changelog 与生成投影；按发版手册双语规范同步 README.md/README.en.md，运行 pnpm check:release-notes，pnpm check:version 检查，禁止多处手改。执行 make docs、make test、UI 构建与 E2E。
-2. make release 生成完整 Web/CLI 矩阵；make package RELEASE_TARGETS=linux/amd64 RELEASE_PROFILES=web-platform 可只出目标包。输出 build/releases 每次重建，先保存需保留的旧产物。核对 checksum、包内版本、manifest 和 Changelog。
+2. make release 按 product.identity.json.profiles 生成启用的 Web/CLI 矩阵（省略配置为全量）；make package RELEASE_TARGETS=linux/amd64 RELEASE_PROFILES=web-platform 可只出目标包。输出 build/releases 每次重建，先保存需保留的旧产物。核对 checksum、包内版本、manifest 和 Changelog。
 3. GUI 各 OS 原生 runner 构建，记录实测 OS/Arch。
-4. make docker-build / make compose-up 自动注入统一版本/metadata/flags；有本机架构两个 Web 包和同版本镜像后 make test-deploy 跑真实 Tar+Nginx、Docker/Compose 安装、验证码登录、重启及替换容器的持久化，保存 PC/375px 证据。只删除该脚本自己创建的随机测试资源，不复用真实数据。
+4. make docker-build / make compose-up 自动注入统一版本/metadata/flags；有本机架构已启用 Web 包和同版本镜像后 make test-deploy 跑真实 Tar+Nginx、Docker/Compose 安装、验证码登录、重启及替换容器的持久化，保存 PC/375px 证据。只删除该脚本自己创建的随机测试资源，不复用真实数据。
 5. GUI 各 OS 的原生运行与跨版本迁移/恢复另按任务验证；同版本重建不等于升级回滚。正式发布需 Ed25519 发布者签名及供应链校验；默认直接分发，无需付费 OS 证书、公证或官方商店验收。核对独立 Ed25519 update-manifest.json/.sig 与 platform_signature；签名/离线历史和 helper 已接入，具体边界见 ADR-0018。Docker 更新仅外部替换镜像，不覆盖自身 binary。
 
 ## output

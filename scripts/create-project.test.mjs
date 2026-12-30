@@ -280,3 +280,25 @@ test('baseline validation exports the given source, never the caller directory',
   }finally{process.chdir(previousCwd);}
   rmSync(root,{recursive:true,force:true});
 });
+
+
+test('creator persists selected profiles without deleting the unused source tree', () => {
+  const root = mkdtempSync(join(tmpdir(), 'unicore-creator-profiles-'));
+  const source = join(root, 'source'); mkdirSync(source); materializeFixtureSource(source);
+  const options = {source, name: 'My Product', slug: 'my-product', module: 'example.test/team/product', bundle: 'test.example.product'};
+  try {
+    for (const [index, profiles] of ['web-platform', 'desktop', 'web-platform,cli'].entries()) {
+      const directory = join(root, `app-${index}`);
+      createProject({...options, directory, profiles});
+      assert.deepEqual(JSON.parse(readFileSync(join(directory, 'product.identity.json'))).profiles, profiles.split(','));
+      assert.ok(existsSync(join(directory, 'cmd/desktop/wails.json')));
+      assert.ok(existsSync(join(directory, 'apps/web/index.html')));
+      assert.match(readFileSync(join(directory, 'internal/buildinfo/identity.gen.go'), 'utf8'), /ApplicationProfiles/);
+    }
+    for (const profiles of ['', 'invalid', 'cli,cli', 'web-platform,']) {
+      const directory = join(root, 'bad');
+      assert.throws(() => createProject({...options, directory, profiles}), /profiles/);
+      assert.equal(existsSync(directory), false);
+    }
+  } finally { rmSync(root, {recursive: true, force: true}); }
+});

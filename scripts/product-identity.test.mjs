@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {existsSync,mkdtempSync,mkdirSync,writeFileSync,readFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join,dirname} from 'node:path';
-import {normalizeRepository,repositoryImage,projectWorkspaceLinks,applyRepositoryLinks,applyIdentity,ciSecretPrefix,cookiePrefix,identityGenGo,loadIdentity,setHTMLString,setJSONStringField,validateIdentity} from './product-identity.mjs';
+import {enabledProfiles,profilePlan,releaseMatrix,releaseProfiles,normalizeRepository,repositoryImage,projectWorkspaceLinks,applyRepositoryLinks,applyIdentity,ciSecretPrefix,cookiePrefix,identityGenGo,loadIdentity,setHTMLString,setJSONStringField,validateIdentity} from './product-identity.mjs';
 
 const identity=validateIdentity({author:'yunnuo <ymz@ebox.vip>',schemaVersion:1,product:{name:'My Product',slug:'my-product',description:'基于 Unicore 构建'},go:{module:'example.test/team/product'},cli:{command:'my-product',opsCommand:'my-product-ops',description:'My Product CLI'},desktop:{bundleId:'test.example.product',outputName:'my-product-desktop'},deployment:{serviceName:'my-product',serviceUser:'my-product',installDirectory:'/opt/my-product',dataDirectory:'/var/lib/my-product',image:'my-product',volume:'my-product_data'},release:{artifactPrefix:'my-product'}});
 
@@ -169,4 +169,51 @@ test('image projection works without a repository and preserves upstream attribu
     assert.equal(readFileSync(path, 'utf8'), 'Repository https://github.com/yunnuo88520/Unicore\nImage registry.example.test/team/app:v1\n');
     assert.equal(readFileSync(shell, 'utf8'), "documentation: '', quickStart: ''");
   } finally { rmSync(root, {recursive: true, force: true}); }
+});
+
+
+test('profiles are optional, validated and copied in declaration order', () => {
+  assert.deepEqual(enabledProfiles(identity), ['web-platform', 'web-standalone', 'desktop', 'cli']);
+  for (const profiles of [null, [], 'cli', ['web'], ['cli', 'cli'], [null], [1]]) {
+    assert.throws(() => validateIdentity({...identity, profiles}), /profiles/);
+  }
+  const selected = {...identity, profiles: ['web-standalone', 'web-platform']};
+  const copy = enabledProfiles(selected); copy.reverse();
+  assert.deepEqual(selected.profiles, ['web-standalone', 'web-platform']);
+  assert.match(identityGenGo({...identity, profiles: ['desktop']}), /ApplicationProfiles = \[\]string\{"desktop"\}/);
+  const root = project();
+  try {
+    applyIdentity(root, selected, false);
+    assert.doesNotThrow(() => applyIdentity(root, selected, true));
+    assert.throws(() => applyIdentity(root, {...identity, profiles: ['cli']}, true), /identity.gen.go is stale/);
+  } finally { rmSync(root, {recursive: true, force: true}); }
+});
+
+for (const [profiles, count, web, desktop, cli] of [
+  [undefined, 13, 'web-platform,web-standalone', true, true],
+  [['web-platform'], 2, 'web-platform', false, false],
+  [['web-standalone'], 2, 'web-standalone', false, false],
+  [['desktop'], 3, '', true, false],
+  [['web-platform', 'cli'], 8, 'web-platform', false, true],
+]) {
+  test(`profile plan and release matrix: ${profiles ?? 'legacy defaults'}`, () => {
+    const selected = {...identity, ...(profiles ? {profiles} : {})};
+    const plan = profilePlan(selected), matrix = releaseMatrix(selected);
+    assert.equal(plan.has_web, !!web);
+    assert.equal(plan.has_platform, enabledProfiles(selected).includes('web-platform'));
+    assert.equal(plan.has_standalone, enabledProfiles(selected).includes('web-standalone'));
+    assert.equal(plan.has_desktop, desktop);
+    assert.equal(plan.has_cli, cli);
+    assert.equal(plan.web_profiles, web);
+    assert.equal(plan.release_profiles, enabledProfiles(selected).filter(p => p !== 'desktop').join(','));
+    assert.deepEqual(releaseProfiles(selected), enabledProfiles(selected).filter(p => p !== 'desktop'));
+    assert.deepEqual(releaseProfiles(selected, 'cli'), ['cli']);
+    assert.equal(matrix.archiveCount, count);
+    assert.equal(matrix.desktopOS.length, desktop ? 3 : 0);
+    assert.equal(matrix.targets.filter(t => t.startsWith('cli/')).length, cli ? 6 : 0);
+  });
+}
+
+test('explicit release selections reject malformed or repeated profiles', () => {
+  for (const override of ['desktop', 'bad', 'cli,cli', 'cli,', ',web-platform']) assert.throws(() => releaseProfiles(identity, override), /profiles/);
 });

@@ -41,8 +41,8 @@ function makeSource(){
  return {source: root, fixtureRoot};
 }
 
-function derive(source){
- const options={source,directory:join(dirname(source),'app'),name:'My Product',slug:'my-product',module:'example.test/team/product',bundle:'test.example.product'};
+function derive(source, profiles){
+ const options={source,profiles,directory:join(dirname(source),'app'),name:'My Product',slug:'my-product',module:'example.test/team/product',bundle:'test.example.product'};
  createProject(options);
  const derived=options.directory;
  sh(derived,'remote','set-url','framework',source); // offline fixture: the framework remote points at the local source repo
@@ -80,7 +80,7 @@ test('derivation bases the baseline on the template commit and sync merges upstr
  const {source,fixtureRoot}=makeSource();
  try{
   const t1=updateTemplateBranch(source);
-  const derived=derive(source);
+  const derived=derive(source, ['web-platform', 'cli']);
   assert.equal(sh(derived,'rev-parse','HEAD^'),t1.commit);
   const provenance=JSON.parse(readFileSync(join(derived,'project.provenance.json')));
   assert.equal(provenance.template_revision,t1.commit);
@@ -90,6 +90,9 @@ test('derivation bases the baseline on the template commit and sync merges upstr
   sh(derived,'add','-A');sh(derived,'commit','-qm','product work');
   upstreamStep(source,'0.2.0',()=>{
    writeFileSync(join(source,'VERSION'),'0.2.0\n');
+   const upstreamIdentity=JSON.parse(readFileSync(join(source,'product.identity.json'),'utf8'));
+   upstreamIdentity.profiles=['web-platform','web-standalone','desktop','cli'];
+   writeFileSync(join(source,'product.identity.json'),JSON.stringify(upstreamIdentity,null,2)+'\n');
    writeFileSync(join(source,'deploy/tar/unicore.service'),SERVICE+'\n# upstream improvement\n');
    writeFileSync(join(source,'docs/product/guide.md'),GUIDE+'Upstream adds a section.\n');
    writeFileSync(join(source,'internal/adapter/cli/command.go'),'// framework touch github.com/yunnuo/unicore/internal/buildinfo\npackage cli\n');
@@ -110,6 +113,8 @@ test('derivation bases the baseline on the template commit and sync merges upstr
   assert.match(readFileSync(join(derived,'assets/theme/tokens.json'),'utf8'),/#1177ee/);
   assert.ok(existsSync(join(derived,'internal/business/business.go')));
   assert.equal(JSON.parse(readFileSync(join(derived,'product.identity.json'))).product.slug,'my-product');
+  assert.deepEqual(loadIdentity(derived).profiles, ['web-platform', 'cli']);
+  assert.ok(existsSync(join(derived,'cmd/desktop/wails.json')));
   assert.equal(sh(derived,'status','--porcelain'),'');
   assert.equal(sh(derived,'rev-list','--parents','-n','1','HEAD').split(' ').length,3);
   assert.doesNotThrow(()=>applyIdentity(derived,loadIdentity(derived),true));
@@ -124,6 +129,7 @@ test('derivation bases the baseline on the template commit and sync merges upstr
   sh(derived,'add','-A');sh(derived,'commit','-qm','more product work');
   syncTemplate(derived);
   assert.equal(readFileSync(join(derived,'VERSION'),'utf8').trim(),'0.1.0');
+  assert.deepEqual(loadIdentity(derived).profiles, ['web-platform', 'cli']);
   const service2=readFileSync(join(derived,'deploy/tar/my-product.service'),'utf8');
   assert.match(service2,/second upstream improvement/);assert.match(service2,/User=my-product/);
   assert.match(readFileSync(join(derived,'docs/product/guide.md'),'utf8'),/another section/);

@@ -78,7 +78,7 @@ export function InstallPage({ client, metadata, refresh }: PageProps) {
   }} />;
 }
 
-function InstallWizard({ web, initialProfile, onDone }: { web: WebClient; initialProfile: Bootstrap['profile']; onDone: (result: InstallResult) => void }) {
+export function InstallWizard({ web, initialProfile, onDone }: { web: WebClient; initialProfile: Bootstrap['profile']; onDone: (result: InstallResult) => void }) {
   useLocale();
   const status = useQuery({ queryKey: ['install-status'], queryFn: () => web.installStatus() });
   const [step, setStep] = useState(0);
@@ -132,6 +132,13 @@ function InstallWizard({ web, initialProfile, onDone }: { web: WebClient; initia
     },
   });
   const input = form.watch();
+  // Only an absent field means an older server. An explicit empty list stays closed.
+  const profiles = (status.data?.enabled_profiles ?? ['web-platform', 'web-standalone'])
+    .filter((p): p is 'web-platform' | 'web-standalone' => p === 'web-platform' || p === 'web-standalone');
+  const selected = profiles.includes(input.profile as 'web-platform' | 'web-standalone') ? input.profile : profiles[0];
+  useEffect(() => {
+    if (selected && selected !== input.profile) form.setValue('profile', selected);
+  }, [selected, input.profile, form]);
   const stepList = stepListFor(input.profile);
   const current = stepList[step];
   const previousStep = useRef(step);
@@ -164,6 +171,7 @@ function InstallWizard({ web, initialProfile, onDone }: { web: WebClient; initia
     touchDatabase();
   }
   async function validateStep(target: number): Promise<boolean> {
+    if (!profiles.length) return false;
     const key = stepListFor(form.getValues('profile'))[target];
     if (key === 'credentials') {
       const ok = token.length >= TOKEN_MIN && token.length <= TOKEN_MAX;
@@ -249,8 +257,8 @@ function InstallWizard({ web, initialProfile, onDone }: { web: WebClient; initia
           </>}
           {current === 'profile' && <>
             <p className="-mt-3 text-base text-muted">{t('安装完成后固定运行形态，更改模式需要独立部署与数据迁移。')}</p>
-            <RadioGroup label={t('运行形态')} name="profile" value={input.profile} onValueChange={profile => { form.setValue('profile', profile as Profile); form.setValue('site_name', productName); }} className="grid grid-cols-1 gap-3">
-              {(['web-platform', 'web-standalone'] as const).map(profile => <RadioGroupItem key={profile} value={profile}
+            {profiles.length === 1 ? <p role="status" className="text-base text-ink">{t('此应用已固定运行形态：{{profile}}', { profile: profiles[0] === 'web-platform' ? t('多用户平台') : t('单机模式') })}</p> : <RadioGroup label={t('运行形态')} name="profile" value={input.profile} onValueChange={profile => { form.setValue('profile', profile as Profile); form.setValue('site_name', productName); }} className="grid grid-cols-1 gap-3">
+              {profiles.map(profile => <RadioGroupItem key={profile} value={profile}
                 itemLabel={profile === 'web-platform' ? t('多用户平台') : t('单机模式')} className="gap-4 p-5 text-start">
                 {profile === 'web-platform' ? <Users size={22} aria-hidden="true" /> : <UserRound size={22} aria-hidden="true" />}
                 <span className="flex min-w-0 flex-col gap-1">
@@ -258,7 +266,7 @@ function InstallWizard({ web, initialProfile, onDone }: { web: WebClient; initia
                   <small className="text-base text-muted">{profile === 'web-platform' ? t('独立账号、角色权限与管理后台') : t('个人工作空间，无用户和登录流程')}</small>
                 </span>
               </RadioGroupItem>)}
-            </RadioGroup>
+            </RadioGroup>}
           </>}
           {current === 'database' && <>
             <DatabaseFields database={input.database} onEdit={touchDatabase} onUpdate={updateDatabase} />
@@ -309,7 +317,7 @@ function InstallWizard({ web, initialProfile, onDone }: { web: WebClient; initia
             </Button> : last ? <Button key="install-finish" type="submit" className="h-11" pending={complete.isPending}>
               {t('完成安装')}<ArrowRight size={15} aria-hidden="true" />
             </Button> : <Button key="install-next" type="button" className="h-11"
-              disabled={complete.isPending || (current === 'credentials' && (status.isError || status.isPending)) || (current === 'database' && !canContinue)}
+              disabled={!profiles.length || complete.isPending || (current === 'credentials' && (status.isError || status.isPending)) || (current === 'database' && !canContinue)}
               onClick={() => void advance()}>
               {t('下一步')}<ArrowRight size={15} aria-hidden="true" />
             </Button>}

@@ -18,13 +18,13 @@ permissions:
   contents: read
   packages: write
 jobs:
-  image:
+  plan:
     runs-on: ubuntu-22.04
     outputs:
       image: ${{ steps.tag.outputs.image }}
       version: ${{ steps.tag.outputs.version }}
       minor: ${{ steps.tag.outputs.minor }}
-      digest: ${{ steps.build.outputs.digest }}
+      has_web: ${{ steps.profiles.outputs.has_web }}
     steps:
       - name: Resolve release tag
         id: tag
@@ -40,12 +40,30 @@ jobs:
         with:
           ref: refs/tags/v${{ steps.tag.outputs.version }}
           persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with: { node-version: 22 }
+      - id: profiles
+        run: node scripts/product-identity.mjs --plan
+  image:
+    needs: plan
+    if: needs.plan.outputs.has_web == 'true'
+    runs-on: ubuntu-22.04
+    outputs:
+      image: ${{ needs.plan.outputs.image }}
+      version: ${{ needs.plan.outputs.version }}
+      minor: ${{ needs.plan.outputs.minor }}
+      digest: ${{ steps.build.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: refs/tags/v${{ needs.plan.outputs.version }}
+          persist-credentials: false
       # Stamp the OCI revision label with the exact release commit so the image's source
       # identity is verifiable from the registry (release-completeness checks it).
       - name: Resolve the image source commit
         id: commit
         env:
-          EXPECTED: ${{ steps.tag.outputs.version }}
+          EXPECTED: ${{ needs.plan.outputs.version }}
         run: |
           test "$(cat VERSION)" = "$EXPECTED"
           echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
@@ -63,9 +81,9 @@ jobs:
           file: deploy/docker/Dockerfile
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: ${{ steps.tag.outputs.image }}:${{ steps.tag.outputs.version }}
+          tags: ${{ needs.plan.outputs.image }}:${{ needs.plan.outputs.version }}
           build-args: |
-            VERSION=${{ steps.tag.outputs.version }}
+            VERSION=${{ needs.plan.outputs.version }}
             COMMIT=${{ steps.commit.outputs.commit }}
           cache-from: type=gha
           cache-to: type=gha,mode=max

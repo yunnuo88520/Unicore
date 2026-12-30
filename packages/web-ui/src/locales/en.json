@@ -4083,5 +4083,6 @@
   "未指定时跟随路由默认图标": "Follows the route default icon when unset",
   "面包屑导航": "Breadcrumb navigation",
   "会话已变化，请重新获取数据": "Your session changed. Please reload the data.",
-  "会话已变化，请重新登录": "Your session changed. Please sign in again."
+  "会话已变化，请重新登录": "Your session changed. Please sign in again.",
+  "此应用已固定运行形态：{{profile}}": "This application uses a fixed profile: {{profile}}"
 }

@@ -7,7 +7,7 @@ FEATURE_LICENSE ?= false
 FEATURE_UPDATER ?= true
 FEATURE_NOTES ?= true
 RELEASE_TARGETS ?= linux/amd64,linux/arm64,darwin/amd64,darwin/arm64,windows/amd64,windows/arm64
-RELEASE_PROFILES ?= web-platform,web-standalone,cli
+RELEASE_PROFILES ?= $(shell node --input-type=module -e 'import {loadIdentity,profilePlan} from "./scripts/product-identity.mjs"; console.log(profilePlan(loadIdentity()).release_profiles)')
 export FEATURE_LICENSE FEATURE_UPDATER FEATURE_NOTES
 export RELEASE_TARGETS RELEASE_PROFILES
 # Use the same validated defaults and omission tags as Vite and release tooling.

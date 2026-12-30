@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/yunnuo/unicore/internal/buildinfo"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -312,5 +313,54 @@ func TestForeignDatabaseIsRejectedBeforeMigration(t *testing.T) {
 	exists, err := store.HasInstallationTable(ctx)
 	if err != nil || exists {
 		t.Fatal("foreign database was changed")
+	}
+}
+
+func TestCompleteRejectsUndeclaredProfile(t *testing.T) {
+	original := buildinfo.ApplicationProfiles
+	t.Cleanup(func() { buildinfo.ApplicationProfiles = original })
+	for _, enabled := range []string{"web-platform", "web-standalone"} {
+		t.Run(enabled, func(t *testing.T) {
+			buildinfo.ApplicationProfiles = []string{enabled}
+			options := Options{DataDir: t.TempDir(), Profile: enabled}
+			m, err := Open(t.Context(), options)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer m.Close()
+			if got := m.Status().EnabledProfiles; len(got) != 1 || string(got[0]) != enabled {
+				t.Fatal(got)
+			}
+			raw, err := os.ReadFile(m.TokenPath())
+			if err != nil {
+				t.Fatal(err)
+			}
+			input := standaloneInput()
+			if enabled == "web-standalone" {
+				input.Profile = "web-platform"
+			}
+			if _, _, err := m.Complete(t.Context(), strings.TrimSpace(string(raw)), input); !errors.Is(err, ErrInput) {
+				t.Fatalf("disabled profile accepted: %v", err)
+			}
+			if m.Installed() || m.config.State != "UNINITIALIZED" || string(m.config.Profile) != enabled {
+				t.Fatal("rejected request changed installation")
+			}
+			input.Profile = contracts.Profile(enabled)
+			input.AdminUsername, input.AdminEmail, input.AdminPassword = "admin", "admin@example.test", "test-password-strong"
+			if _, _, err := m.Complete(t.Context(), strings.TrimSpace(string(raw)), input); err != nil {
+				t.Fatal(err)
+			}
+			if !m.Installed() {
+				t.Fatal("enabled profile did not install")
+			}
+			_ = m.Close()
+			buildinfo.ApplicationProfiles = []string{"desktop"}
+			if reopened, err := Open(t.Context(), options); err == nil {
+				_ = reopened.Close()
+				t.Fatal("persisted disabled Web profile reopened")
+			} else if !strings.Contains(err.Error(), "not enabled") {
+				t.Fatal(err)
+			}
+		})
 	}
 }

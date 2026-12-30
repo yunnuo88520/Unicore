@@ -2,6 +2,7 @@
 // Description: Regression tests for the release completeness checker: the published asset matrix comes from
 // the release manifest under the assemble rules, checksums.txt must cover every archive without covering itself,
 // and each archive must satisfy both digest sources. Injected fetchers make the scenarios deterministic.
+import {loadIdentity} from './product-identity.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -175,3 +176,17 @@ test('a missing platform manifest is a hard registry finding, and per-architectu
   blobs['sha256:' + 'd'.repeat(64)].config.Labels['org.opencontainers.image.revision'] = 'dev';
   assert.ok(imageIdentityErrors(amd64.config.config.Labels, IDENTITY).some(error => error.includes('does not match the release commit')));
 });
+
+
+for (const profiles of [undefined, ['web-platform'], ['desktop'], ['web-platform', 'cli']]) {
+  test(`published matrix follows declared profiles: ${profiles ?? 'all'}`, () => {
+    const productIdentity = {...loadIdentity(), ...(profiles ? {profiles} : {})};
+    const doc = manifest();
+    if (profiles) doc.artifacts = doc.artifacts.filter(item => profiles.includes(item.profile));
+    assert.deepEqual(expectedFromManifest(doc, {...IDENTITY, productIdentity}).errors, []);
+    assert.ok(expectedFromManifest({...doc, artifacts: doc.artifacts.slice(1)}, {...IDENTITY, productIdentity}).errors.length);
+    const unexpected = tar('other', 'linux', 'amd64');
+    assert.ok(expectedFromManifest({...doc, artifacts: [...doc.artifacts, unexpected]}, {...IDENTITY, productIdentity}).errors.some(e => e.includes('unexpected release target')));
+    assert.ok(expectedFromManifest({...doc, artifacts: [...doc.artifacts, doc.artifacts[0]]}, {...IDENTITY, productIdentity}).errors.some(e => e.includes('duplicate release target')));
+  });
+}

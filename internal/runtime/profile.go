@@ -4,6 +4,7 @@ package runtime
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/yunnuo/unicore/assets/theme"
 	"github.com/yunnuo/unicore/internal/buildinfo"
@@ -22,9 +23,51 @@ const (
 // DefaultWebProfile is injected per release artifact and remains overridable only at deployment.
 var DefaultWebProfile = "web-platform"
 
+func init() {
+	DefaultWebProfile = defaultWebProfile(DefaultWebProfile)
+}
+
+func defaultWebProfile(preferred string) string {
+	for _, profile := range EnabledWebProfiles() {
+		if string(profile) == preferred {
+			return preferred
+		}
+	}
+	if profiles := EnabledWebProfiles(); len(profiles) > 0 {
+		return string(profiles[0])
+	}
+	return ""
+}
+
+// EnabledProfiles returns a copy so callers cannot change the product allowlist.
+func EnabledProfiles() []contracts.Profile {
+	profiles := make([]contracts.Profile, 0, len(buildinfo.ApplicationProfiles))
+	for _, profile := range buildinfo.ApplicationProfiles {
+		profiles = append(profiles, contracts.Profile(profile))
+	}
+	return profiles
+}
+
+func EnabledWebProfiles() []contracts.Profile {
+	profiles := []contracts.Profile{}
+	for _, profile := range EnabledProfiles() {
+		if profile == WebPlatform || profile == WebStandalone {
+			profiles = append(profiles, profile)
+		}
+	}
+	return profiles
+}
+
+func ProfileEnabled(profile contracts.Profile) bool {
+	return slices.Contains(EnabledProfiles(), profile)
+}
+
 func ParseWebProfile(value string) (contracts.Profile, error) {
 	if value != string(WebPlatform) && value != string(WebStandalone) {
 		return "", fmt.Errorf("invalid web profile %q: use web-platform or web-standalone", value)
+	}
+	if !ProfileEnabled(contracts.Profile(value)) {
+		return "", fmt.Errorf("web profile %q is not enabled in product.identity.json", value)
 	}
 	return contracts.Profile(value), nil
 }

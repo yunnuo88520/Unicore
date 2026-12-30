@@ -11,6 +11,22 @@ concurrency:
   group: ci-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
+  plan:
+    runs-on: ubuntu-22.04
+    outputs:
+      has_web: ${{ steps.profiles.outputs.has_web }}
+      has_platform: ${{ steps.profiles.outputs.has_platform }}
+      has_standalone: ${{ steps.profiles.outputs.has_standalone }}
+      has_desktop: ${{ steps.profiles.outputs.has_desktop }}
+      has_cli: ${{ steps.profiles.outputs.has_cli }}
+      release_profiles: ${{ steps.profiles.outputs.release_profiles }}
+      web_profiles: ${{ steps.profiles.outputs.web_profiles }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with: { node-version: 22 }
+      - id: profiles
+        run: node scripts/product-identity.mjs --plan
   generated:
     runs-on: ubuntu-22.04
     timeout-minutes: 60
@@ -97,6 +113,9 @@ jobs:
       - uses: ./.github/actions/setup-ci
       - run: make test-web
   packages:
+    needs: plan
+    env:
+      RELEASE_PROFILES: ${{ needs.plan.outputs.release_profiles }}
     runs-on: ubuntu-22.04
     timeout-minutes: 60
     # BEGIN framework-only
@@ -107,11 +126,15 @@ jobs:
         with:
           fetch-depth: 0
       - uses: ./.github/actions/setup-ci
-      - run: make build-web build-cli build-ops
-      - run: pnpm --filter @unicore/desktop build
+      - if: needs.plan.outputs.has_web == 'true'
+        run: make build-web build-ops
+      - if: needs.plan.outputs.has_cli == 'true'
+        run: make build-cli
+      - if: needs.plan.outputs.has_desktop == 'true'
+        run: pnpm --filter @unicore/desktop build
       # BEGIN framework-only
       - name: Rehearse cross-version upgrades and backup recovery
-        if: github.event_name == 'push' || github.event_name == 'pull_request'
+        if: needs.plan.outputs.has_web == 'true' && (github.event_name == 'push' || github.event_name == 'pull_request')
         env:
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           UNICORE_MAINTENANCE_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
@@ -161,6 +184,7 @@ jobs:
       # END framework-only
       - run: make release
       - name: Exercise packaged Linux Web entry points
+        if: needs.plan.outputs.has_web == 'true'
         run: node scripts/check-release-entrypoints.mjs web
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with: { name: web-cli-preview, path: build/releases/ }
@@ -248,6 +272,9 @@ jobs:
     if: always()
     runs-on: ubuntu-22.04
     needs:
+      - plan
+      - native-desktop
+      - docker-build
       - generated
       - backend
       - frontend
@@ -260,9 +287,16 @@ jobs:
     steps:
       - name: Require every expected job to succeed
         env:
-          RESULTS: ${{ toJSON(needs.*.result) }}
-        run: jq -e 'length > 0 and all(. == "success")' <<< "$RESULTS"
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          jq -e '.plan.result == "success" and (. as $jobs | to_entries | all(
+            .value.result == "success" or
+            (.key == "native-desktop" and $jobs.plan.outputs.has_desktop == "false" and .value.result == "skipped") or
+            (.key == "docker-build" and $jobs.plan.outputs.has_web == "false" and .value.result == "skipped")
+          ))' <<< "$RESULTS"
   native-desktop:
+    needs: plan
+    if: needs.plan.outputs.has_desktop == 'true'
     # Keep the protected check name stable while moving off the retired macOS 14 image.
     name: native-desktop (${{ matrix.check_name || matrix.os }})
     strategy:
@@ -390,12 +424,16 @@ jobs:
         run: node scripts/verify-derived-project.mjs upgrade
       # END framework-only
   docker-build:
+    needs: plan
+    if: needs.plan.outputs.has_web == 'true'
+    env:
+      RELEASE_PROFILES: ${{ needs.plan.outputs.web_profiles }}
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: ./.github/actions/setup-ci
       - run: make docker-build
-      - run: make package RELEASE_TARGETS=linux/amd64 RELEASE_PROFILES=web-platform,web-standalone
+      - run: make package RELEASE_TARGETS=linux/amd64
       - run: pnpm exec playwright install --with-deps chromium
       - run: docker pull nginx:latest
       - run: make test-deploy

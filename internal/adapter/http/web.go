@@ -518,6 +518,7 @@ func mountWeb(api chi.Router, config Config) {
 	mountXlsx(api, config)
 	mountOIDC(api, config)
 	limiter := platform.NewLimiter()
+	// Status includes the declared Web allowlist; Complete enforces it independently.
 	api.Get("/install/status", func(w http.ResponseWriter, r *http.Request) { success(w, manager.Status()) })
 	api.Post("/install/verify-db", func(w http.ResponseWriter, r *http.Request) {
 		if !limiter.Allow("install:"+ip(r), 15, time.Minute) {

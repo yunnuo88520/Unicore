@@ -47,6 +47,7 @@ func TestCLIOutboundClientAndForbiddenAssemblies(t *testing.T) {
 				}
 			}
 			write("go.mod", "module "+app+"\n\ngo 1.26.12\n")
+			write("product.identity.json", "{}")
 			for _, p := range []string{"internal/domain", "internal/usecase", "internal/bootstrap/local", "internal/bootstrap/filelocal", "internal/adapter/desktop", "internal/adapter/http", "internal/platform"} {
 				write(p+"/fixture.go", "package fixture\n")
 			}
@@ -86,10 +87,56 @@ func TestCLIOutboundClientAndForbiddenAssemblies(t *testing.T) {
 			}
 		})
 	}
+	t.Run("disabled entries may be absent while domain boundaries remain enforced", func(t *testing.T) {
+		dir := t.TempDir()
+		write := func(path, text string) {
+			t.Helper()
+			full := filepath.Join(dir, path)
+			if err := os.MkdirAll(filepath.Dir(full), 0700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(full, []byte(text), 0600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		write("go.mod", "module example.test/selected\n\ngo 1.26.12\n")
+		write("product.identity.json", `{"profiles":["web-platform"]}`)
+		write("internal/domain/fixture.go", "package domain\n")
+		write("internal/usecase/fixture.go", "package usecase\n")
+		write("internal/bootstrap/filelocal/fixture.go", "package filelocal\n")
+		run := func(args ...string) ([]byte, error) {
+			command := exec.Command(binary, args...)
+			command.Dir = dir
+			return command.CombinedOutput()
+		}
+		if out, err := run(); err != nil {
+			t.Fatalf("disabled entry required: %v %s", err, out)
+		}
+		if out, err := run("--desktop"); err != nil {
+			t.Fatalf("disabled desktop required: %v %s", err, out)
+		}
+		write("internal/domain/fixture.go", "package domain\nimport _ \"net/http\"\n")
+		if out, err := run(); err == nil || !strings.Contains(string(out), "depends on forbidden package net/http") {
+			t.Fatalf("shared boundary skipped: %v %s", err, out)
+		}
+	})
 	t.Run("unknown flag fails fast", func(t *testing.T) {
 		out, err := exec.Command(binary, "--deskop").CombinedOutput()
 		if err == nil || !strings.Contains(string(out), "usage:") {
 			t.Fatalf("expected usage error for unknown flag: %v %s", err, out)
 		}
 	})
+}
+
+func TestDeclaredProfileValidation(t *testing.T) {
+	for _, input := range []string{`{"profiles":[]}`, `{"profiles":null}`, `{"profiles":["cli","cli"]}`, `{"profiles":["web"]}`, `{"profiles":"cli"}`} {
+		if _, err := readProfiles([]byte(input)); err == nil {
+			t.Fatalf("accepted %s", input)
+		}
+	}
+	for _, input := range []string{`{}`, `{"profiles":["web-platform"]}`, `{"profiles":["desktop"]}`} {
+		if _, err := readProfiles([]byte(input)); err != nil {
+			t.Fatal(err)
+		}
+	}
 }

@@ -1,5 +1,6 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Prevent untranslated release preparation and wrong-source public download instructions.
+import {loadIdentity,releaseMatrix} from './product-identity.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {bilingualNotes, versionNotes, renderRelease} from './release-notes.mjs';
@@ -35,3 +36,23 @@ test('notes use actual bundle targets and native downloads, with exact provenanc
   assert.throws(() => renderRelease({...options, ciRun:'wrong'}));
   assert.throws(() => renderRelease({...options, repository:'https://example.test'}));
 });
+
+
+for (const profiles of [undefined, ['web-platform'], ['desktop'], ['web-platform', 'cli']]) {
+  test(`release download table follows profiles: ${profiles ?? 'all'}`, () => {
+    const identity = {...loadIdentity(), ...(profiles ? {profiles} : {})};
+    const matrix = releaseMatrix(identity);
+    const artifacts = [...matrix.targets, ...matrix.desktopOS.map(os => `desktop/${os}/amd64`)].map(target => {
+      const [profile,os,arch] = target.split('/');
+      return {profile,os,arch,artifact:`sample-${profile}-${os}-${arch}.tar.gz`};
+    });
+    const options = {version:'1.2.3', brand:'Sample App', repository:'team/product', ciRun:'123', candidateRun:'456', securityRun:'789', notes, identity, manifest:{version:'1.2.3', source_commit:'a'.repeat(40), artifacts}};
+    const rendered = renderRelease(options);
+    for (const profile of ['web-platform','web-standalone','desktop','cli']) {
+      assert.equal(rendered.includes(`| ${profile} |`), artifacts.some(item => item.profile === profile));
+    }
+    assert.equal(rendered.includes('For Web,'), artifacts.some(item => item.profile.startsWith('web-')));
+    assert.equal(rendered.includes('For CLI,'), artifacts.some(item => item.profile === 'cli'));
+    assert.throws(() => renderRelease({...options, identity:{...identity,profiles:['cli']}}), /disabled/);
+  });
+}

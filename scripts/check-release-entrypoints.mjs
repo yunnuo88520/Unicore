@@ -7,7 +7,7 @@ import {mkdtempSync,mkdirSync,readFileSync,readlinkSync,rmSync,statSync,writeFil
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {checkReleaseLayout} from './release-layout.mjs';
-import {loadIdentity} from './product-identity.mjs';
+import {loadIdentity,enabledProfiles} from './product-identity.mjs';
 
 const root=process.cwd(), os=process.platform==='win32'?'windows':process.platform;
 const arch={x64:'amd64',arm64:'arm64'}[process.arch];
@@ -26,7 +26,7 @@ async function web(){
   assert.equal(os,'linux','Run Web archive checks on native Linux');
   const directory=resolve(process.argv[3]??'build/releases');
   const artifacts=json(join(directory,'manifest.json')).artifacts.filter(item=>item.os===os&&item.arch===arch&&['web-platform','web-standalone'].includes(item.profile));
-  assert.deepEqual(artifacts.map(item=>item.profile).sort(),['web-platform','web-standalone']);
+  assert.deepEqual(artifacts.map(item=>item.profile).sort(),enabledProfiles(identity).filter(p=>p.startsWith('web-')).sort());
   for(const item of artifacts){
     verify(directory,item);
     const destination=join(temporary,item.profile);mkdirSync(destination);

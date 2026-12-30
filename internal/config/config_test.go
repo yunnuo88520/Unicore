@@ -3,6 +3,7 @@
 package config
 
 import (
+	"github.com/yunnuo/unicore/internal/buildinfo"
 	"testing"
 	"time"
 )
@@ -78,6 +79,24 @@ func TestLoggingOptions(t *testing.T) {
 			return ""
 		}); err == nil {
 			t.Fatalf("accepted invalid %s=%s", key, bad)
+		}
+	}
+}
+
+func TestDisabledWebProfiles(t *testing.T) {
+	original := buildinfo.ApplicationProfiles
+	t.Cleanup(func() { buildinfo.ApplicationProfiles = original })
+	for _, enabled := range []string{"web-platform", "web-standalone", "desktop"} {
+		buildinfo.ApplicationProfiles = []string{enabled}
+		for _, selected := range []string{"web-platform", "web-standalone"} {
+			_, err := LoadWeb([]string{"--profile", selected}, func(string) string { return "" })
+			if (err == nil) != (selected == enabled) {
+				t.Fatalf("enabled=%s selected=%s err=%v", enabled, selected, err)
+			}
+		}
+		_, err := LoadWeb(nil, func(string) string { return "" })
+		if (err == nil) != (enabled != "desktop") {
+			t.Fatalf("default enabled=%s err=%v", enabled, err)
 		}
 	}
 }

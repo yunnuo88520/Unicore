@@ -231,6 +231,7 @@ function finishSync(dir, state) {
   const provenance = JSON.parse(state.provenanceContent);
   provenance.framework_integration = integration;
   provenance.template_flavor = state.upstreamFlavor;
+  // Product-owned profiles travel with the original identity, never the upstream allowlist.
   writeFileSync(join(stage, 'product.identity.json'), state.identityContent);
   writeFileSync(join(stage, 'project.provenance.json'), JSON.stringify(provenance, null, 2) + '\n');
   writeFileSync(join(stage, 'template.flavor.json'), `${JSON.stringify({ flavor: state.upstreamFlavor }, null, 2)}\n`);
@@ -334,7 +335,7 @@ export function syncTemplate(dir = process.cwd(), { acceptTemplateFlavor = false
       // application dependencies, scripts, business API paths — and same-named
       // version fields in business objects — leave the whole file conflicted for
       // manual resolution. Every other conflict stays manual too.
-      const ours = new Set(['VERSION', 'CHANGELOG.md', 'README.md', 'README.en.md', 'assets/updates/config.json', 'assets/theme/tokens.json', 'template.flavor.json']);
+      const ours = new Set(['VERSION', 'CHANGELOG.md', 'README.md', 'README.en.md', 'product.identity.json', 'assets/updates/config.json', 'assets/theme/tokens.json', 'template.flavor.json']);
       const conflicted = conflicts.split('\n').filter(Boolean);
       const resolved = [];
       for (const path of conflicted) {

@@ -40,10 +40,47 @@ func forbiddenUsecase(app string) []string {
 	return []string{"github.com/minio/minio-go/v7", "github.com/aliyun/aliyun-oss-go-sdk/oss", "github.com/tencentyun/cos-go-sdk-v5", "net/http", "database/sql", "github.com/wailsapp/", app + "/internal/adapter", app + "/internal/platform", "github.com/coreos/go-oidc", "golang.org/x/oauth2", app + "/internal/adapter/oidc", "net/smtp", app + "/internal/mailer"}
 }
 
+// Declared profiles gate entry checks; the shared domain/usecase rules always run.
+func readProfiles(data []byte) (map[string]bool, error) {
+	var identity struct {
+		Profiles json.RawMessage `json:"profiles"`
+	}
+	if err := json.Unmarshal(data, &identity); err != nil {
+		return nil, err
+	}
+	profiles := []string{"web-platform", "web-standalone", "desktop", "cli"}
+	if identity.Profiles != nil {
+		if err := json.Unmarshal(identity.Profiles, &profiles); err != nil {
+			return nil, err
+		}
+		if len(profiles) == 0 {
+			return nil, fmt.Errorf("profiles must be nonempty")
+		}
+	}
+	enabled := map[string]bool{}
+	for _, profile := range profiles {
+		if enabled[profile] || (profile != "web-platform" && profile != "web-standalone" && profile != "desktop" && profile != "cli") {
+			return nil, fmt.Errorf("invalid/duplicate profile %q", profile)
+		}
+		enabled[profile] = true
+	}
+	return enabled, nil
+}
+
 func main() {
 	if len(os.Args) > 2 || (len(os.Args) == 2 && os.Args[1] != "--desktop") {
 		fmt.Fprintf(os.Stderr, "usage: %s [--desktop]\n", os.Args[0])
 		os.Exit(2)
+	}
+	data, err := os.ReadFile("product.identity.json")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	enabled, err := readProfiles(data)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
 	}
 	app := modulePath()
 	forbiddenLocal := []string{"github.com/minio/minio-go/v7", "github.com/aliyun/aliyun-oss-go-sdk/oss", "github.com/tencentyun/cos-go-sdk-v5", app + "/internal/platform", "github.com/coreos/go-oidc", "golang.org/x/oauth2", app + "/internal/adapter/oidc", "net/smtp", app + "/internal/mailer", app + "/internal/adapter/mail", app + "/internal/install", app + "/internal/adapter/storage/platformsql", app + "/internal/adapter/storage/webdb", "github.com/jackc/pgx", "github.com/go-sql-driver/mysql"}
@@ -83,12 +120,24 @@ func main() {
 	}
 	// Native runners have the OS headers needed to inspect the real Wails root.
 	if len(os.Args) == 2 && os.Args[1] == "--desktop" {
+		if !enabled["desktop"] {
+			return
+		}
 		for _, tags := range []string{"desktop,production,updater", "desktop,production", "desktop,production,updater,no_notes"} {
 			checkDependencies("./cmd/desktop", forbiddenLocal, "-tags", tags)
 		}
 		return
 	}
 	for _, check := range checks {
+		if check.target == "./cmd/cli" && !enabled["cli"] {
+			continue
+		}
+		if (check.target == "./internal/bootstrap/local" || check.target == "./internal/adapter/desktop") && !enabled["desktop"] {
+			continue
+		}
+		if check.target == "./internal/bootstrap/filelocal" && !enabled["desktop"] && !enabled["web-platform"] && !enabled["web-standalone"] {
+			continue
+		}
 		checkDependencies(check.target, check.forbidden)
 	}
 }

@@ -46,6 +46,28 @@ make package-desktop
 
 Windows 原生 CI 在构建后执行 scripts/test-windows-startup.ps1：使用随机临时数据目录，验证真实 Wails 窗口/页面、SQLite 初始化、再次启动以及失败弹窗；截图/可访问性文本为 windows-startup-evidence artifact。windows-exe artifact 另提供可直接验证的 exe，desktop-windows-latest 同时提供直接运行的版本化 exe、OTA tar 包、metadata 与目标专属校验和。macOS desktop artifact 同时提供 DMG（app + Applications 链接，可拖拽安装；scripts/dmg/background.svg 经 qlmanage/sips 渲染背景，Finder AppleScript 布置图标与窗口，自动化缺失时自动回退朴素布局并告警）、OTA tar 与 metadata；hdiutil 创建后校验镜像完整性。DMG 内 app 沿用原生系统签名状态，不因生成镜像而变成已公证。分支候选用于维护者验收，不能代替正式 Release。
 
+### 按产品声明裁剪矩阵
+
+`product.identity.json.profiles` 与创建器 `--profiles` 控制 CI plan、默认 tar 打包、原生 artifact 下载和候选完整性校验；省略时为全部四个。`make release` 默认只构建已启用的非桌面 profile，仍可用 `RELEASE_PROFILES` 显式选择打包子集。只有 web-platform 时需要两个 Linux tar；只有 desktop 时不构建 Web/CLI tar，而以空 manifest 合并三系统原生包；web-platform,cli 为两个 Web 加六个 CLI tar。框架全量仍为 13 个 tar、DMG 和 EXE。候选禁止缺少已声明目标、混入未声明目标或重复桌面 OS。
+
+未启用 desktop 时完全跳过三个原生 runner；无 Web 时跳过 Docker、独立镜像发布构建与 Web 升级演练，bundle 仅接受这类声明导致的合法跳过，其他失败仍阻断。Web 升级演练优先使用已启用的 web-platform，否则使用首个 Web profile；单机演练验证本地业务与备份恢复，不创建平台账号。Docker 部署验收只解包已启用的 Web 包，镜像与 Compose 使用可用 Web 默认值；完整性检查在无 Web 时跳过镜像核对。源码与历史数据保留，详见 [ADR-0067](../adr/ADR-0067-declared-application-profiles.md)。
+
+### 模板分支发布令牌与补推
+
+`template.yml` 的 publish checkout 使用 `${{ secrets.FRAMEWORK_TEMPLATE_TOKEN || github.token }}`。未配置 secret 时沿用默认 `github.token`。当已通过质量与安全检查的 main 含 `.github/workflows/*` 变更时，GitHub 的默认 Actions 令牌不能据此创建或更新工作流文件，模板推送可能被拒绝。此时配置仓库 Secret `FRAMEWORK_TEMPLATE_TOKEN`，使用限定目标仓库、具有 `contents: write` + `workflows: write` 的令牌；细粒度 PAT 对应 Contents 与 Workflows 的 Read and write，经典 PAT 需对应仓库访问 scope 与 `workflow` scope。令牌仅用于 checkout 持久凭据及模板推送，验证 Actions 结果仍使用默认令牌。按团队密钥策略轮换，勿写入源码或日志。
+
+若自动发布已失败，在本地使用同等工作流写权限的 Git 凭据补推。先确认下列 main 提交的 Quality and profile builds、Dependency security 均成功；命令只推进模板，不强推或重写历史：
+
+```sh
+git fetch origin main framework-template
+git switch main
+git merge --ff-only origin/main
+node scripts/framework-template.mjs
+git push origin refs/heads/framework-template:refs/heads/framework-template
+```
+
+随后运行模板核对工作流，检查模板头提交 `Source: <sha>` 与 main 导出树一致。手动补推仍需维护者发布授权，不因生成草稿而视作已经发布。
+
 ### 桌面窗口关闭行为验证
 
 桌面点关闭即隐藏到后台运行（[ADR-0048](../adr/ADR-0048-desktop-close-background-tray.md)）：macOS 点 Dock 图标或菜单栏托盘「打开」恢复、Cmd+Q / 托盘「退出」真正退出；Windows/Linux 托盘图标恢复，「退出」菜单真正退出。Windows 启动夹具只覆盖窗口启动，不覆盖关闭后台与托盘行为，须在目标系统人工补验：点关闭后进程仍存在、托盘恢复窗口、托盘退出结束进程且日志无 stop_failed。Linux 托盘依赖桌面环境提供 StatusNotifier/AppIndicator 支持（KDE、Ubuntu 默认可用；GNOME 需扩展或 snixembed 之类代理），无支持时托盘不可见属环境限制，须在发行说明如实记录。
@@ -71,7 +93,7 @@ node scripts/test-native-update-windows.mjs --auto
 
 ### 发行包与镜像
 
-每次 package/release 重建 `build/releases/`（先保存需要保留的旧产物），其中为 tar.gz、checksums.txt 和 manifest.json；各包只含单一应用入口、README.md 安装说明、LICENSE、VERSION 和 manifest.json；Web 另含 deploy/ 下两个 systemd/Nginx 模板。前端已嵌入二进制，不重复附带 web/、docs/、bin/ 或完整 CHANGELOG。scripts/release-layout.mjs 在打包时检查精确白名单。manifest 的 profile 是默认首装选择，安装向导仍允许选择两种 Web 形态；安装后固定。编译扩展统一传 `FEATURE_LICENSE=true FEATURE_UPDATER=true`，授权默认关闭并保持占位，更新默认开启并使用签名清单。
+每次 package/release 重建 `build/releases/`（先保存需要保留的旧产物），其中为 tar.gz、checksums.txt 和 manifest.json；各包只含单一应用入口、README.md 安装说明、LICENSE、VERSION 和 manifest.json；Web 另含 deploy/ 下两个 systemd/Nginx 模板。前端已嵌入二进制，不重复附带 web/、docs/、bin/ 或完整 CHANGELOG。scripts/release-layout.mjs 在打包时检查精确白名单。manifest 的 profile 是默认首装选择，安装向导允许选择 product.identity.json 声明的 Web 形态，单形态锁定；安装后固定。编译扩展统一传 `FEATURE_LICENSE=true FEATURE_UPDATER=true`，授权默认关闭并保持占位，更新默认开启并使用签名清单。
 
 镜像不能下载官方源时，可显式替换同版本基础镜像来源，例如：
 
@@ -139,7 +161,7 @@ Linux amd64 daemon 将上例改为 linux/amd64。验收只创建随机命名容�
 
 源码采用 MIT，各 tar 包包含 LICENSE；Web 的备份/恢复共用 unicore 入口，manifest 从 Catalog 生成 schema_generation、schema_fingerprint 与 namespace_versions。归档及默认镜像名读取根 package.name，VERSION 仍唯一版本源。派生项目构建前按 [上游约定](framework-upgrade.md) 保留 provenance 与作者。
 
-提交 VERSION/CHANGELOG 并合入 main，等待 Quality and profile builds 与 Dependency security 全部成功，再手动运行 Prepare release candidate workflow，输入完全匹配的 version、该 main 质量 workflow 的 ci_run_id，以及最近正式版的标签或完整提交 SHA（upgrade_from_ref）。工作流分页读取已发布的稳定版本，按数字版本号选择最高版本，核对标签、VERSION 和祖先关系。来源必须低于候选，查询失败直接阻断。框架忽略 0.1.x 实验版本，禁止填 none。只有尚未发布稳定版的派生应用可填 none，并记录三份首发证据。调度前提交的更新渠道必须与 release_kind 一致：候选构建第一步即校验 assets/updates/config.json 的 channel，不一致直接失败——渠道切换须先提交配置再调度，避免产生只改说明而渠道不符的候选。候选构建全 Web/CLI tar，合并同一提交的三系统原生桌面归档，校验 13 个 tar 包以及 macOS DMG、Windows 便携 EXE 的版本、来源提交、目标矩阵和 SHA-256；后两者记录在对应桌面 artifact 的 downloads 字段，统一进入 checksums.txt 与来源证明，OTA 清单仍只选择 tar；同时核对该 main 提交的 Dependency security 成功后，要求 GitHub Secret UNICORE_UPDATE_SIGNING_KEY 匹配已提交公钥，签发两份 OTA 清单，再生成 GitHub 构建来源证明，输出 release-bundle artifact。旧运行、PR 构建、不同提交、缺包或校验和不符均拒绝；不创建 tag/Release 或推送镜像。
+提交 VERSION/CHANGELOG 并合入 main，等待 Quality and profile builds 与 Dependency security 全部成功，再手动运行 Prepare release candidate workflow，输入完全匹配的 version、该 main 质量 workflow 的 ci_run_id，以及最近正式版的标签或完整提交 SHA（upgrade_from_ref）。工作流分页读取已发布的稳定版本，按数字版本号选择最高版本，核对标签、VERSION 和祖先关系。来源必须低于候选，查询失败直接阻断。框架忽略 0.1.x 实验版本，禁止填 none。只有尚未发布稳定版的派生应用可填 none，并记录三份首发证据。调度前提交的更新渠道必须与 release_kind 一致：候选构建第一步即校验 assets/updates/config.json 的 channel，不一致直接失败——渠道切换须先提交配置再调度，避免产生只改说明而渠道不符的候选。候选按 profiles 构建 Web/CLI tar，启用 desktop 时合并同一提交的三系统原生桌面归档；全量声明校验 13 个 tar 包以及 macOS DMG、Windows 便携 EXE 的版本、来源提交、目标矩阵和 SHA-256；后两者记录在对应桌面 artifact 的 downloads 字段，统一进入 checksums.txt 与来源证明，OTA 清单仍只选择 tar；同时核对该 main 提交的 Dependency security 成功后，要求 GitHub Secret UNICORE_UPDATE_SIGNING_KEY 匹配已提交公钥，签发两份 OTA 清单，再生成 GitHub 构建来源证明，输出 release-bundle artifact。旧运行、PR 构建、不同提交、缺包或校验和不符均拒绝；不创建 tag/Release 或推送镜像。
 
 ### 跨版本升级门禁
 
@@ -147,7 +169,7 @@ Linux amd64 daemon 将上例改为 linux/amd64。验收只创建随机命名容�
 
 脚本按旧源码树判定旧版能力：旧版存在的业务能力（如笔记、文件上传）升级与恢复后必须仍为 200，不再静默接受 404；`UPGRADE_FROM_REF` 解析到当前提交或与当前源码树同内容时直接拒绝，日常回归允许同版本号的不同源码树，候选另行要求版本递增；备份世代不在冻结 Catalog（schema 1）内时明确报错，不兼容旧预览基线只能用匹配旧版恢复并按发行说明迁移数据。CI 在 main 推送时自动从最新发布 tag 执行同一演练（SQLite），使升级回归在候选前暴露。SQL 结果不泛化：每个方言的证据只覆盖该方言，外部数据库的原生 dump/restore 工具由对应容器或本机工具提供。
 
-用户已授权公开发布时，下载该 artifact，验证 checksums/manifest 和 `gh attestation verify <文件> --repo <owner/repo>`，在完全相同的 main 提交创建 `v<VERSION>` tag，将 13 个 tar.gz、macOS DMG、Windows EXE、manifest.json、checksums.txt、update-manifest.json、update-manifest.sig 上传 GitHub Release（preview 勾选 prerelease，stable 不勾选）。发布说明列出实际 OS/Arch、安装入口、备份/恢复、未签名及未测范围；核对 Release 页面和下载后的 checksum 后才能宣告完成。首次预览沿用正常递增版本流程，不重写已归档 Changelog。必须验证独立 Ed25519 OTA 清单，而非依据保留字段 signature:null 判断签名。macOS/Windows 凭据配置、密钥轮换与缺凭据行为见 [更新手册](updates.md)；GHCR 镜像由 image workflow 在 Release 发布后单独构建，需核对其成功与对应 tag；SBOM 另行对接。
+用户已授权公开发布时，下载该 artifact，验证 checksums/manifest 和 `gh attestation verify <文件> --repo <owner/repo>`，在完全相同的 main 提交创建 `v<VERSION>` tag，将声明矩阵对应的 tar.gz、启用 desktop 时的 macOS DMG/Windows EXE、manifest.json、checksums.txt、update-manifest.json、update-manifest.sig 上传 GitHub Release（preview 勾选 prerelease，stable 不勾选）。发布说明列出实际 OS/Arch、安装入口、备份/恢复、未签名及未测范围；核对 Release 页面和下载后的 checksum 后才能宣告完成。首次预览沿用正常递增版本流程，不重写已归档 Changelog。必须验证独立 Ed25519 OTA 清单，而非依据保留字段 signature:null 判断签名。macOS/Windows 凭据配置、密钥轮换与缺凭据行为见 [更新手册](updates.md)；GHCR 镜像由 image workflow 在 Release 发布后单独构建，需核对其成功与对应 tag；SBOM 另行对接。
 
 ### 镜像浮动标签策略
 

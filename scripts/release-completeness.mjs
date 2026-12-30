@@ -9,30 +9,23 @@ import {mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
+import {loadIdentity, profilePlan, releaseMatrixErrors, validateIdentity} from './product-identity.mjs';
 
 const REQUIRED_NON_ARCHIVE_ASSETS = ['manifest.json', 'checksums.txt', 'update-manifest.json', 'update-manifest.sig'];
-const WEB_TARGETS = ['web-platform', 'web-standalone'].flatMap(profile => ['amd64', 'arm64'].map(arch => `${profile}/linux/${arch}`));
-const CLI_TARGETS = ['linux', 'darwin', 'windows'].flatMap(os => ['amd64', 'arm64'].map(arch => `cli/${os}/${arch}`));
-const DESKTOP_OS = ['linux', 'darwin', 'windows'];
-
 // Structural identity and matrix rules shared with release-assets.mjs assembleRelease:
-// 13 archives (web ×4, cli ×6, desktop one per OS at the producing runner's arch), desktop
+// Enabled archives (full identity: web ×4, cli ×6, desktop one per OS at the runner arch), desktop
 // downloads are the dmg/portable-exe of the same entry, and every archive carries its digest.
-export function expectedFromManifest(manifest, {version, commit, channel}) {
+export function expectedFromManifest(manifest, {version, commit, channel, productIdentity = loadIdentity()}) {
   const errors = [];
   if (manifest.version !== version || manifest.source_commit !== commit) errors.push(`manifest identity mismatch: version ${manifest.version}, source_commit ${String(manifest.source_commit).slice(0, 12)} (expected ${version}, ${String(commit).slice(0, 12)})`);
   if (manifest.channel !== channel) errors.push(`manifest channel ${manifest.channel} does not match the requested ${channel}`);
   const artifacts = Array.isArray(manifest.artifacts) ? manifest.artifacts : [];
-  if (artifacts.length !== 13) errors.push(`release manifest lists ${artifacts.length} artifacts, expected 13`);
-  const required = new Set([...WEB_TARGETS, ...CLI_TARGETS]);
-  const seenOS = new Set();
+  errors.push(...releaseMatrixErrors(artifacts, productIdentity));
   const archives = [], downloads = [], names = new Set();
   for (const item of artifacts) {
     if (!item || typeof item.artifact !== 'string' || !item.artifact.endsWith('.tar.gz') || names.has(item.artifact)) { errors.push(`invalid or duplicate artifact entry: ${item?.artifact}`); continue; }
     names.add(item.artifact);
-    const target = `${item.profile}/${item.os}/${item.arch}`;
     if (item.profile === 'desktop') {
-      seenOS.add(item.os);
       const format = item.os === 'darwin' ? 'dmg' : item.os === 'windows' ? 'portable-exe' : null;
       const extra = Array.isArray(item.downloads) ? item.downloads : [];
       if (extra.length !== (format ? 1 : 0)) errors.push(`desktop ${item.os} must carry exactly ${format ? 1 : 0} download(s): ${item.artifact}`);
@@ -41,11 +34,9 @@ export function expectedFromManifest(manifest, {version, commit, channel}) {
         if (format === null || download.format !== format || download.artifact !== item.artifact.replace(/\.tar\.gz$/, extension)) errors.push(`invalid desktop download for ${item.artifact}: ${download.artifact}`);
         else downloads.push({name: download.artifact, sha256: download.sha256});
       }
-    } else required.delete(target);
+    }
     archives.push({name: item.artifact, sha256: item.sha256});
   }
-  for (const missing of required) errors.push(`missing web/cli target ${missing}`);
-  for (const os of DESKTOP_OS) if (!seenOS.has(os)) errors.push(`missing desktop artifact for ${os}`);
   return {errors, archives, downloads};
 }
 
@@ -144,7 +135,7 @@ export async function verifyPublished({fetchImpl, release, manifest, checksumsTe
   const assets = new Map((release.assets ?? []).map(asset => [asset.name, asset]));
   const {errors, archives, downloads} = expectedFromManifest(manifest, identity);
   record('release manifest structure', errors.length === 0 ? 'verified' : 'failed',
-    errors.length ? errors.join('; ') : `13 artifacts (${archives.length} archives, ${downloads.length} desktop downloads) match the assemble rules`);
+    errors.length ? errors.join('; ') : `${archives.length} artifacts (${archives.length} archives, ${downloads.length} desktop downloads) match the assemble rules`);
   const necessary = [...REQUIRED_NON_ARCHIVE_ASSETS, ...archives.map(archive => archive.name), ...downloads.map(download => download.name)];
   const missingAssets = necessary.filter(name => !assets.has(name));
   record('necessary assets attached', missingAssets.length === 0 ? 'verified' : 'failed',
@@ -213,6 +204,7 @@ async function main() {
     // 1. Source identity: tag, VERSION and the tagged commit must agree.
     const taggedCommit = execFileSync('git', ['rev-list', '-n', '1', tag], {encoding: 'utf8'}).trim();
     const taggedVersion = execFileSync('git', ['show', `${tag}:VERSION`], {encoding: 'utf8'}).trim();
+    const productIdentity = validateIdentity(JSON.parse(execFileSync('git', ['show', `${tag}:product.identity.json`], {encoding: 'utf8'})));
     record('source identity', taggedVersion === version && `v${version}` === tag ? 'verified' : 'failed',
       `tag ${tag} -> commit ${taggedCommit.slice(0, 12)}, tagged VERSION ${taggedVersion}, working VERSION ${version}`);
 
@@ -227,7 +219,7 @@ async function main() {
 
     // 3-5. Manifest-driven asset matrix, attachment completeness and digests.
     try {
-      await verifyRelease({fetchImpl, release, identity: {version, commit: taggedCommit, channel: kind}, temporary, record});
+      await verifyRelease({fetchImpl, release, identity: {version, commit: taggedCommit, channel: kind, productIdentity}, temporary, record});
     } catch (error) {
       record('release manifest structure', 'failed', error.message);
       record('necessary assets attached', 'failed', 'manifest.json or checksums.txt is not attached/readable');
@@ -251,39 +243,41 @@ async function main() {
     // 7. Image digests and source identity on GHCR: the exact version tag always; the
     // floating major.minor tag only for stable, and its top-level index digest must equal
     // the version tag's. Every expected platform's identity labels are checked.
-    const registryRepository = repository.toLowerCase();
-    // The registry client must drive its own headers (Accept, exchanged bearer token);
-    // the GitHub-asset fetch wrapper would override them and break the challenge flow.
-    const client = createRegistryClient({fetchImpl: (...options) => fetch(...options), githubToken: token, repository: registryRepository});
-    const imageFinding = async (item, verify) => {
-      try { record(item, 'verified', await verify()); }
-      catch (error) {
-        if (error.status === 404) record(item, 'failed', error.message);
-        else if (error.missingArchitecture) record(item, 'failed', error.message);
-        else record(item, 'unverified', `registry rejected the query (${error.status ?? error.message}); a private image needs "gh auth refresh -s read:packages"`);
+    if (profilePlan(productIdentity).has_web) {
+      const registryRepository = repository.toLowerCase();
+      // The registry client must drive its own headers (Accept, exchanged bearer token);
+      // the GitHub-asset fetch wrapper would override them and break the challenge flow.
+      const client = createRegistryClient({fetchImpl: (...options) => fetch(...options), githubToken: token, repository: registryRepository});
+      const imageFinding = async (item, verify) => {
+        try { record(item, 'verified', await verify()); }
+        catch (error) {
+          if (error.status === 404) record(item, 'failed', error.message);
+          else if (error.missingArchitecture) record(item, 'failed', error.message);
+          else record(item, 'unverified', `registry rejected the query (${error.status ?? error.message}); a private image needs "gh auth refresh -s read:packages"`);
+        }
+      };
+      let versionDigest = null;
+      await imageFinding(`image ghcr.io/${registryRepository}:${version}`, async () => {
+        versionDigest = await client.manifestDigest(version);
+        return `top-level registry digest ${versionDigest.slice(0, 32)}…`;
+      });
+      for (const arch of ['amd64', 'arm64']) {
+        await imageFinding(`image identity linux/${arch}`, async () => {
+          if (!versionDigest) throw Object.assign(Error('version tag digest unavailable'), {status: 404});
+          const {config} = await client.imageConfig(version, 'linux', arch);
+          const errors = imageIdentityErrors(config?.config?.Labels ?? {}, {version, commit: taggedCommit});
+          if (errors.length) throw Error(errors.join('; '));
+          return `labels version=${version} revision=${taggedCommit.slice(0, 12)} match the release commit`;
+        });
       }
-    };
-    let versionDigest = null;
-    await imageFinding(`image ghcr.io/${registryRepository}:${version}`, async () => {
-      versionDigest = await client.manifestDigest(version);
-      return `top-level registry digest ${versionDigest.slice(0, 32)}…`;
-    });
-    for (const arch of ['amd64', 'arm64']) {
-      await imageFinding(`image identity linux/${arch}`, async () => {
-        if (!versionDigest) throw Object.assign(Error('version tag digest unavailable'), {status: 404});
-        const {config} = await client.imageConfig(version, 'linux', arch);
-        const errors = imageIdentityErrors(config?.config?.Labels ?? {}, {version, commit: taggedCommit});
-        if (errors.length) throw Error(errors.join('; '));
-        return `labels version=${version} revision=${taggedCommit.slice(0, 12)} match the release commit`;
-      });
-    }
-    if (kind === 'stable') {
-      const floating = version.split('.').slice(0, 2).join('.');
-      await imageFinding('image floating tag digest', async () => {
-        const floatingDigest = await client.manifestDigest(floating);
-        if (!versionDigest || floatingDigest !== versionDigest) throw Error(`floating ${floating} top-level digest ${floatingDigest.slice(0, 32)}… must equal the version tag digest ${(versionDigest ?? '(unavailable)').slice(0, 32)}…`);
-        return `floating ${floating} equals the version tag digest ${versionDigest.slice(0, 32)}…`;
-      });
+      if (kind === 'stable') {
+        const floating = version.split('.').slice(0, 2).join('.');
+        await imageFinding('image floating tag digest', async () => {
+          const floatingDigest = await client.manifestDigest(floating);
+          if (!versionDigest || floatingDigest !== versionDigest) throw Error(`floating ${floating} top-level digest ${floatingDigest.slice(0, 32)}… must equal the version tag digest ${(versionDigest ?? '(unavailable)').slice(0, 32)}…`);
+          return `floating ${floating} equals the version tag digest ${versionDigest.slice(0, 32)}…`;
+        });
+      }
     }
 
     // 8. Optional local candidate bundle cross-check (reuse its own checksums and manifest).

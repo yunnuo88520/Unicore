@@ -1,7 +1,7 @@
 <!-- Author: yunnuo <ymz@ebox.vip> -->
 # 产品身份规范
 
-`product.identity.json` 是产品身份唯一可信来源:`product.name/slug/vendor/description`、`go.module`、`cli.command/opsCommand/description`、`desktop.bundleId/outputName`、`deployment` 的服务名/用户/目录/镜像/卷、`release.artifactPrefix`。职责边界:版本归 [VERSION](../../VERSION) 与 [发版手册](../03-runbooks/release.md),主题色板与字体归 `assets/theme/tokens.json`,图形矢量归 `assets/brand/identity.json`,运行时站点名与实例图片归 [ADR-0009](../adr/ADR-0009-runtime-branding.md) 实例品牌。
+`product.identity.json` 是产品身份唯一可信来源:`product.name/slug/vendor/description`、`go.module`、`cli.command/opsCommand/description`、`desktop.bundleId/outputName`、`deployment` 的服务名/用户/目录/镜像/卷、`release.artifactPrefix`、可选 `profiles`。职责边界:版本归 [VERSION](../../VERSION) 与 [发版手册](../03-runbooks/release.md),主题色板与字体归 `assets/theme/tokens.json`,图形矢量归 `assets/brand/identity.json`,运行时站点名与实例图片归 [ADR-0009](../adr/ADR-0009-runtime-branding.md) 实例品牌。
 
 ## 校验规则
 
@@ -9,7 +9,7 @@
 
 - 未知键一律拒绝;`website`、`domain`、`serverName` 等部署端点不是身份字段。域名、DNS、Nginx `server_name`、TLS 证书与监听地址属运行时部署配置(`APP_LISTEN`、反向代理),部署者自理。
 - `slug`/命令/服务名/产物名须为小写 slug;`go.module`、安装与数据目录拒绝 `..` 穿越;`bundleId` 须为反向域名;`description` 字段不接受控制字符。
-- 严格 schema(`schemaVersion` 固定 1),字段名拼错直接失败,不做静默默认。
+- 严格 schema(`schemaVersion` 固定 1),字段名拼错直接失败。唯一形态兼容缺省：省略 `profiles` 时启用全部四个；显式数组须非空、无重复且只含 web-platform/web-standalone/desktop/cli。声明顺序用于 Web 默认回退；生成 Go allowlist，CI 与发行矩阵复用同一校验器，见 [ADR-0067](../adr/ADR-0067-declared-application-profiles.md)。
 
 | 命令 | 行为 |
 | --- | --- |

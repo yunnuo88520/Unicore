@@ -64,6 +64,7 @@
 
 | 功能单元 | Platform | Standalone | CLI | 持久化 | 证据 |
 | --- | --- | --- | --- | --- | --- |
+| 声明式装配形态（载体/发行工具） | 已实现：声明 Web allowlist，服务端启动与安装校验 | 已实现：声明 Web/GUI 载体，业务等效；单 Web 固定选择 | 已实现：声明独立 CLI 是否交付，不增加持久化 | product.identity.json；无数据库变更 | `scripts/product-identity.mjs`、`internal/runtime/profile.go`、[ADR-0067](../adr/ADR-0067-declared-application-profiles.md) |
 | 安装向导 | 已实现（含管理员种子、profile 固化、可选证书与主机名校验，完成安装单独设置初始化时限） | 已实现：web 向导无账号步骤¹；desktop 自动初始化² | 不装配 | installation.json + unicore_install_state | `internal/install/manager.go`、`internal/bootstrap/local/local.go`、[安装规范](feature-installation.md) |
 | 基础设置 | 已实现：实例设置，仅管理端；模块描述符注册业务分组并自动呈现 | 不提供实例设置，外观仅设备偏好 | 不装配 | unicore_system_settings | `internal/settings/service.go`、[设置需求](feature-settings.md) |
 | 维护模式 | 已实现（应用内 + 离线开关） | 不装配（设置组不可见） | 不适用（运维命令面向平台实例） | maintenance.* | `internal/settings/service.go`、`internal/webmanage/instance.go` |

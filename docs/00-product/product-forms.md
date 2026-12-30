@@ -15,6 +15,8 @@ Unicore 的产品形态只有三种。`framework.manifest.json` 中的四个 pro
 | Standalone（单机版） | 单用户本地产品：本地数据、本地配置、完整单机业务 | `web-standalone`、`desktop` | Web（本机/局域网 HTTP）与 GUI（Wails 桌面壳） | `cmd/server`、`cmd/desktop` | web-standalone 发行包 / 桌面安装包 |
 | CLI（命令行形态） | 命令行调用共享 Core：无界面、无自身持久化 | `cli` | 终端 | `cmd/cli` | cli 发行包 |
 
+`product.identity.json.profiles` 声明交付的装配 profile，缺省全量；不物理删除源码或历史数据，也不改变三种产品形态与 Standalone 两载体等效规则。创建、运行与发行边界见 [ADR-0067](../adr/ADR-0067-declared-application-profiles.md)。
+
 关键结论（源码事实）：
 
 - Platform 与 Standalone(Web) 共用同一 `cmd/server` 源码，源码构建默认 Platform，发行时以 ldflags 注入各发行包默认 profile（`scripts/release.mjs`），安装后 profile 持久化于 `installation.json` 且不可变（`internal/install/manager.go`）。
@@ -29,7 +31,7 @@ Unicore 的产品形态只有三种。`framework.manifest.json` 中的四个 pro
 | 产品形态 | 面向使用者的产品种类，只有 Platform / Standalone / CLI 三种（第 1 节） |
 | 运行载体 | 同一形态的具体交付方式：Standalone 的载体是 Web（HTTP 服务）与 GUI（Wails 桌面壳） |
 | 装配 profile | `framework.manifest.json` 的四个装配档位（web-platform / web-standalone / desktop / cli），决定组件装配与存储；profile 是装配概念，不等于产品形态 |
-| 发行包 | release 产物（web-platform / web-standalone / cli 归档、桌面安装包）；Web 包以 ldflags 注入默认 profile，部署期可覆盖属有意设计（[D15 已裁决](pending-decisions.md)） |
+| 发行包 | release 产物（web-platform / web-standalone / cli 归档、桌面安装包）；Web 包以 ldflags 注入默认 profile，部署期可在 product.identity.json 已启用的 Web profile 间覆盖（[D15 已裁决](pending-decisions.md)、[ADR-0067](../adr/ADR-0067-declared-application-profiles.md)） |
 | 实例 | 一次安装形成的数据目录 + 数据库 + 配置整体；安装后 profile 固化（`installation.json`） |
 | 实例运维面 | Web 发行包内 `unicore` 子命令与 `unicore-ops` 工具的总称；操作实例但不属于任何产品形态 |
 | 工作台 | Platform 内置 `user`（工作区）和 `administrator`（管理后台），另允许应用在用户 Web 入口注册 `/workspaces/<id>` 业务控制台。控制台不新增 API realm 或身份域；共用统一账号、会话和权限，角色 realm 仍仅作分类。 |

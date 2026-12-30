@@ -2,7 +2,7 @@
 // Description: Exercise the real distributed source tree, including mapped files, product branding and repeatable upstream merges.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {execFileSync} from 'node:child_process';
+import {execFileSync,spawnSync} from 'node:child_process';
 import {existsSync,mkdirSync,readFileSync,realpathSync,rmSync,symlinkSync,writeFileSync} from 'node:fs';
 import {dirname,join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -21,18 +21,40 @@ const env={...process.env,GIT_AUTHOR_NAME:'Template regression',GIT_AUTHOR_EMAIL
 const git=(root,...args)=>execFileSync('git',['-C',root,...args],{env,encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();
 
 function checkQualityGate(ci,framework) {
- const expected=['generated','backend','frontend','packages'];
+ const expected=['plan','native-desktop','docker-build','generated','backend','frontend','packages'];
  if(framework) expected.push('browser','editions','derived');
  const quality=ci.match(/^  quality:\n([\s\S]*?)(?=^  [\w-]+:)/m)?.[1]??'';
  assert.match(quality,/if: always\(\)/);
- assert.match(quality,/toJSON\(needs\.\*\.result\)/);
- assert.match(quality,/all\(\. == "success"\)/);
+ assert.match(quality,/toJSON\(needs\)/);
+ assert.match(quality,/\.plan.result == "success"/);
+ assert.match(quality,/has_desktop == "false"/);
+ assert.match(quality,/has_web == "false"/);
  assert.deepEqual([...quality.matchAll(/^      - ([\w-]+)$/gm)].map(([,name])=>name),expected);
  for(const job of expected) assert.match(ci,new RegExp('^  '+job+':','m'));
 }
 
 test('the required quality check aggregates all independent framework suites', {skip:derived},()=>{
  checkQualityGate(readFileSync(join(repository,'.github/workflows/ci.yml'),'utf8'),true);
+});
+
+test('quality accepts only declared optional skips and rejects every failed or cancelled job', {skip: derived || spawnSync('jq', ['--version']).status !== 0}, () => {
+ const ci=readFileSync(join(repository,'.github/workflows/ci.yml'),'utf8');
+ const quality=ci.match(/^  quality:\n([\s\S]*?)(?=^  [\w-]+:)/m)[1];
+ const query=quality.match(/jq -e '([\s\S]*?)' <<</)[1];
+ const jobs=['plan','native-desktop','docker-build','generated','backend','frontend','packages','browser','editions','derived'];
+ const pass=needs=>spawnSync('jq',['-e',query],{input:JSON.stringify(needs)}).status===0;
+ const full=()=>Object.fromEntries(jobs.map(job=>[job,{result:'success',...(job==='plan'?{outputs:{has_desktop:'true',has_web:'true'}}:{})}]));
+ assert.ok(pass(full()));
+ for(const job of jobs) for(const result of ['failure','cancelled','skipped']) {
+  const needs=full(); needs[job].result=result; assert.equal(pass(needs),false,`${job} ${result}`);
+ }
+ for(const [desktop,web] of [[false,true],[true,false],[false,false]]) {
+  const needs=full(); needs.plan.outputs={has_desktop:String(desktop),has_web:String(web)};
+  if(!desktop) needs['native-desktop'].result='skipped';
+  if(!web) needs['docker-build'].result='skipped';
+  assert.ok(pass(needs));
+  needs.backend.result='skipped'; assert.equal(pass(needs),false);
+ }
 });
 
 function checkApplicationWorkflows(app) {

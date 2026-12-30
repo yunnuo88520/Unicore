@@ -28,6 +28,9 @@ jobs:
   baseline:
     runs-on: ubuntu-22.04
     outputs:
+      has_web: ${{ steps.profiles.outputs.has_web }}
+      has_desktop: ${{ steps.profiles.outputs.has_desktop }}
+      release_profiles: ${{ steps.profiles.outputs.release_profiles }}
       revision: ${{ steps.source.outputs.revision }}
       version: ${{ steps.source.outputs.version }}
     steps:
@@ -37,6 +40,8 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with: { node-version: 22 }
+      - id: profiles
+        run: node scripts/product-identity.mjs --plan
       - name: Resolve the last published stable version before running old code
         id: source
         env:
@@ -48,6 +53,8 @@ jobs:
           node scripts/release-upgrade.mjs resolve "$RUNNER_TEMP/releases.json"
   candidate:
     needs: baseline
+    env:
+      RELEASE_PROFILES: ${{ needs.baseline.outputs.release_profiles }}
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -75,7 +82,8 @@ jobs:
           test -z "$changes"
           make test
       - run: make release
-      - run: cd build/releases && sha256sum --check checksums.txt
+      - if: needs.baseline.outputs.release_profiles != ''
+        run: cd build/releases && sha256sum --check checksums.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with: { name: release-candidate, path: build/releases/, if-no-files-found: error }
   # Cross-version gate: a real old-release instance (dedicated database, settings, accounts,
@@ -85,6 +93,7 @@ jobs:
   # records a baseline entry instead of a rehearsal and still succeeds.
   upgrade:
     needs: baseline
+    if: needs.baseline.outputs.has_web == 'true'
     runs-on: ubuntu-22.04
     strategy:
       fail-fast: false
@@ -156,6 +165,9 @@ jobs:
           path: build/acceptance/developer-kit/upgrade-*.json
           if-no-files-found: error
   bundle:
+    if: >-
+      always() && needs.baseline.result == 'success' && needs.candidate.result == 'success' &&
+      (needs.upgrade.result == 'success' || (needs.baseline.outputs.has_web == 'false' && needs.upgrade.result == 'skipped'))
     needs: [baseline, candidate, upgrade]
     runs-on: ubuntu-22.04
     permissions:
@@ -168,10 +180,12 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with: { node-version: 22 }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        if: needs.baseline.outputs.has_web == 'true'
         with:
           pattern: upgrade-evidence-*
           path: build/evidence
       - name: Verify all three upgrade reports against the resolved commits
+        if: needs.baseline.outputs.has_web == 'true'
         env:
           BASELINE_REVISION: ${{ needs.baseline.outputs.revision }}
           BASELINE_VERSION: ${{ needs.baseline.outputs.version }}
@@ -193,6 +207,7 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with: { name: release-candidate, path: build/candidate }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        if: needs.baseline.outputs.has_desktop == 'true'
         with:
           pattern: desktop-*
           merge-multiple: true

@@ -68,3 +68,11 @@ test('admin security validation and generated paths apply to every explicit root
   assert.throws(()=>contractArtifacts(spec),/Admin operation needs permissions/);
  }
 });
+
+
+test('read-only response metadata stays in OpenAPI and out of runtime constraints', () => {
+  const spec = load();
+  assert.equal(spec.components.schemas.InstallStatus.properties.enabled_profiles.readOnly, true);
+  const constraints = contractArtifacts(spec).find(([path]) => path.endsWith('constraints.gen.ts'))[1];
+  assert.ok(!constraints.includes('readOnly'));
+});

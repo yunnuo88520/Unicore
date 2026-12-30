@@ -13,7 +13,10 @@ for (const profile of ['web-platform', 'web-standalone'] as const) {
     async function preview(name: string) {
       await page.mouse.move(0, 0);
       await expect(page.locator('.nav-progress')).toBeHidden();
-      await expect(page.locator('main h1')).toHaveCount(1);
+      const heading = page.locator('.main-shell').getByRole('heading', { level: 1 });
+      await expect(heading).toHaveCount(1);
+      await expect(heading).toHaveText('工作台概览');
+      await expect(heading).toBeVisible();
       for (const theme of ['light', 'dark']) {
         if (await page.locator('html').getAttribute('data-theme') !== theme) await page.getByRole('button', { name: '切换主题' }).click();
         await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
@@ -46,7 +49,8 @@ for (const profile of ['web-platform', 'web-standalone'] as const) {
       const search = page.getByRole('searchbox', { name: '搜索操作或操作人' });
       await search.fill('announcements.created');
       await search.press('Enter');
-      await expect(page.getByRole('table')).toContainText('announcements.created');
+      const audit = page.getByRole('region', { name: '操作明细', exact: true }).getByRole('table');
+      await expect(audit).toContainText('announcements.created');
       await page.context().clearCookies();
       await workspaceLogin(page, instance.url, 'member');
       await expect(page.getByRole('heading', { name: '最新公告' })).toBeVisible();

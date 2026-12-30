@@ -64,7 +64,7 @@ make dev-cli ARGS='execute --text "Hello Unicore"'
 
 - [创建自己的应用](development.md)：设置产品名称、代码仓库与桌面标识。
 - [裁剪 demo 与可选能力](features.md)：构建只包含所需功能的产品。
-- [开发第一个功能](first-feature.md)：通过笔记标签示例练习开发流程。
+- [开发第一个功能](first-feature.md)：在独立应用中创建受权限保护的身份卡。
 - [部署到服务器](deployment.md)：配置数据库、持久化目录和 HTTPS。
 - [从源码构建](build.md)：生成 Web、桌面和 CLI 发行包。
 

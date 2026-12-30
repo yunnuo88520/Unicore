@@ -95,13 +95,16 @@ test('departments manage the tree, profile, child table and disabled access', as
   }));
   expect(controls).toHaveLength(6);
   expect(controls.filter(control => control.hintX !== undefined)).toHaveLength(3);
+  const reservedGap = controls.find(control => control.hintX !== undefined)!.hintGap;
   for (const control of controls) {
     expect(control.x).toBeCloseTo(controls[0].x, 0);
     expect(control.width).toBeCloseTo(controls[0].width, 0);
     expect(control.gap).toBe(controls[0].gap);
     if (control.hintX !== undefined) {
       expect(control.hintX).toBeCloseTo(control.x, 0);
-      expect(control.hintGap).toBe(control.gap);
+      // Hints sit below the reserved feedback line; every hinted control
+      // reserves the identical slot so the first error moves nothing.
+      expect(control.hintGap).toBe(reservedGap);
     }
   }
   await evidence(page, info, '部门表单', false);

@@ -1,16 +1,15 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Derive all brand artwork and favicon sizes from one vector identity.
 import { readFileSync, writeFileSync } from 'node:fs';
+import { brandVectors } from './brand-vectors.mjs';
 import { Resvg } from '@resvg/resvg-js';
 const theme = JSON.parse(readFileSync('assets/theme/resolved.gen.json', 'utf8'));
 function publish(path,value){const expected=Buffer.from(value);if(process.argv.includes('--check')){if(!readFileSync(path).equals(expected))throw new Error(`${path} is stale; run pnpm design:generate`);}else writeFileSync(path,expected);}
 const identity = JSON.parse(readFileSync('assets/brand/identity.json', 'utf8'));
-const mark = (background) => `<!-- Author: yunnuo <ymz@ebox.vip> -->\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="${identity.viewBox}"><rect width="64" height="64" rx="17" fill="${background}"/><path d="${identity.uPath}" fill="white"/><path d="${identity.corePath}" fill="white"/></svg>\n`;
+const {mark,wordmark} = brandVectors(theme,identity);
 publish('assets/brand/mark.svg', mark(theme.brand.accent));
 publish('assets/brand/mark-dark.svg', mark(theme.dark['brand-accent']));
-const escapedName=theme.brand.name.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
-const wordmarkWidth=96+theme.brand.name.length*27;
-publish('assets/brand/wordmark.svg', `<!-- Author: yunnuo <ymz@ebox.vip> -->\n<svg xmlns="http://www.w3.org/2000/svg" width="${wordmarkWidth}" height="80" viewBox="0 0 ${wordmarkWidth} 80"><style>text{fill:${theme.light.text}}@media(prefers-color-scheme:dark){text{fill:${theme.dark.text}}}</style><g transform="translate(0 8)">${mark(theme.brand.accent).match(/<rect[\s\S]*<\/svg>/)[0].replace('</svg>','')}</g><text x="82" y="54" font-size="43" font-weight="650" font-family="Arial,sans-serif" letter-spacing="-1.5">${escapedName}<tspan fill="${theme.brand.accent}">.</tspan></text></svg>\n`);
+publish('assets/brand/wordmark.svg', wordmark);
 for (const size of [16,32,48,64,128,180,192,256,512,1024]) {
  const renderer = new Resvg(mark(theme.brand.accent), {fitTo:{mode:'width',value:size}});
  publish(`assets/brand/icon-${size}.png`, renderer.render().asPng());

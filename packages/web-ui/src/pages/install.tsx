@@ -1,5 +1,6 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: First-run installation wizard on the shared form layer: environment, profile, database and administrator.
+import { FloatingError } from '@unicore/ui/message';
 import { t, useLocale, defineMessages } from '../i18n';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useRouter } from '@tanstack/react-router';
@@ -10,7 +11,7 @@ import type { PageProps } from '../router';
 import { BrandLockup } from '../brand';
 import { LanguageControl } from '../client-controls';
 import { productName, productSlug } from '../product.gen';
-import { AppField, AppForm, useAppForm } from '@unicore/form';
+import { FieldFeedback, AppField, AppForm, useAppForm } from '@unicore/form';
 import { AppCheckboxField, AppControllerField } from '@unicore/form/fields';
 import { Alert, Button, ControlLabelProvider, FormGrid, Input, RadioGroup, RadioGroupItem, SimpleSelect } from '@unicore/ui';
 import { InstallationSteps } from '../components/installation-steps';
@@ -86,8 +87,8 @@ function InstallWizard({ web, initialProfile, onDone }: { web: WebClient; initia
   const tokenID = useId();
   const stepHeading = useRef<HTMLHeadingElement>(null);
   const [result, setResult] = useState<InstallResult>();
-  const complete = useMutation({ mutationFn: (input: InstallInput) => web.completeInstall(token, input) });
-  const verify = useMutation({ mutationFn: (value: { token: string; database: DatabaseInput }) => web.verifyDatabase(value.token, value.database) });
+  const complete = useMutation({ meta: { errorFeedback: 'local' }, mutationFn: (input: InstallInput) => web.completeInstall(token, input) });
+  const verify = useMutation({ meta: { errorFeedback: 'local' }, mutationFn: (value: { token: string; database: DatabaseInput }) => web.verifyDatabase(value.token, value.database) });
   // The form layer binds onSubmit once; mirrors keep the handler in sync with wizard control state.
   const mirrors = useRef({ step: 0, token: '' });
   const validateRef = useRef<(target: number) => Promise<boolean>>(async () => true);
@@ -241,7 +242,7 @@ function InstallWizard({ web, initialProfile, onDone }: { web: WebClient; initia
             {status.data?.status === 'INSTALL_FAILED' && <p className="text-sm text-muted">{t('上次安装未完成。修正配置后可持原凭据重试；已完成的实例不会再次安装。')}</p>}
             <div className="flex flex-col gap-2">
               <Input label={t('一次性安装凭据')} id={tokenID} name="bootstrap_token" type="password" strength={false} required autoComplete="off" minLength={TOKEN_MIN} maxLength={TOKEN_MAX} aria-describedby={[`${tokenID}-hint`, tokenError && `${tokenID}-error`].filter(Boolean).join(' ')} aria-invalid={tokenError ? true : undefined} value={token} onChange={event => { setToken(event.target.value); setTokenError(''); verify.reset(); }} />
-              {tokenError && <p id={`${tokenID}-error`} role="alert" className="text-xs text-danger">{tokenError}</p>}
+              <FieldFeedback id={`${tokenID}-error`} message={tokenError} />
               <p id={`${tokenID}-hint`} className="text-xs leading-5 text-muted">{t('填写 {{min}} 至 {{max}} 个字符', { min: TOKEN_MIN, max: TOKEN_MAX })}</p>
             </div>
             <details className="text-sm text-muted"><summary className="w-fit cursor-pointer font-medium text-accent">{t('安装凭据在哪里？')}</summary><p className="mt-3 leading-relaxed text-muted">{t('用于确认你拥有服务器，防止他人抢先创建管理员。服务器首次启动已自动生成，请从私有数据目录的 bootstrap.token 文件读取；它与加密密钥不同，也不会存入浏览器。凭据失效时，删除数据目录中的 bootstrap.token 并重启服务即可重新生成。')}</p></details>
@@ -261,7 +262,7 @@ function InstallWizard({ web, initialProfile, onDone }: { web: WebClient; initia
           </>}
           {current === 'database' && <>
             <DatabaseFields database={input.database} onEdit={touchDatabase} onUpdate={updateDatabase} />
-            {verify.isError && <Alert variant="danger">{t(verify.error.message)}</Alert>}
+            {verify.isError && <FloatingError>{t(verify.error.message)}</FloatingError>}
             {check && <>
               <div className="flex flex-wrap items-center gap-3">
                 <p role="status" className="flex items-center gap-2 text-base font-medium text-success">

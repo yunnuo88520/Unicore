@@ -157,7 +157,7 @@ function ManagedNoteDialog({ web, opened, edit, onClose, onSaved }: {
   const message = useMessage();
   const detail = useQuery({ queryKey: ['managed-note-detail', note.owner_id, note.id],
     queryFn: () => web.previewManagedNote(note.owner_id, note.id), gcTime: 0, refetchOnWindowFocus: false });
-  const save = useMutation({
+  const save = useMutation({ meta: { errorFeedback: 'local' },
     mutationFn: (values: ManagedNoteEditInput) => web.editManagedNote(note.owner_id, note.id, values),
     onSuccess: () => { message.success(t('笔记已保存')); onSaved(); },
   });

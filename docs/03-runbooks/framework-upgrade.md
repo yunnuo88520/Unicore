@@ -25,7 +25,9 @@ make build-web build-cli build-ops
 
 ## 维护者发布模板
 
-`main` 的完整质量与构建工作流通过后，模板发布工作流从同一提交生成、推送线性延续的 `framework-template`。它核对该提交仍为当前 main；过期的 CI 不发布旧模板。模板导出现在先应用 `scripts/template-clean.mjs` 的 clean 业务投影，再生成 README、AI 上下文与模板提交；模板提交记录 `Template-Flavor: clean`。模板不带框架回归测试套件，因为共享夹具依赖 Notes 示例；main 的 `make test` 继续承担框架回归，派生的 `make test` 检查生成、文档、类型与构建，应用自行补充业务测试。质量检查包含 `pnpm verify:derived`：从真实分发清单创建改名应用并执行其 make docs、make test 与 Web/CLI/运维构建；涉及模板更新时还要运行 `pnpm verify:derived upgrade`，校验业务数据与冲突处理。模板分支不包含维护者治理资料，也不携带 main 历史。失败时检查真实导出和派生回归，不能强推新孤儿历史。基线选型、flavor 兼容与数据边界见 [ADR-0055](../adr/ADR-0055-clean-application-template-baseline.md)。
+`main` 的完整质量与构建工作流通过后，模板发布工作流从同一提交生成、推送线性延续的 `framework-template`。它核对该提交仍为当前 main；过期的 CI 不发布旧模板。模板导出现在先应用 `scripts/template-clean.mjs` 的 clean 业务投影，再生成 README、AI 上下文与模板提交；模板提交记录 `Template-Flavor: clean`。完整回归留在 main。派生的 `make test` 除了生成、文档、类型与编译检查，还执行路由与访问策略、HTTP 响应信封和 SDK 请求合并测试。模板保留浏览器夹具，具体业务由应用补用例。见 [ADR-0066](../adr/ADR-0066-derived-application-checks.md)。
+
+`pnpm verify:derived` 从真实分发清单创建改名应用，加入工单迁移与首个功能示例，运行 make docs、make test 与 Web、CLI、运维构建。装好 Playwright Chromium 后运行 `VERIFY_DERIVED_BROWSER=1 pnpm verify:derived`，额外检查真实用户工作台和单机 Web 的访问边界。涉及模板更新时还要运行 `pnpm verify:derived upgrade`，校验业务数据与冲突处理。模板分支不包含维护者治理资料，也不携带 main 历史。失败时检查真实导出和派生回归，不能强推新孤儿历史。基线选型、flavor 兼容与数据边界见 [ADR-0055](../adr/ADR-0055-clean-application-template-baseline.md)。
 
 手工补发仅在已审阅的干净提交中执行：
 

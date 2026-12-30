@@ -167,6 +167,8 @@ func (b *brandStore) Put(ctx context.Context, key string, r io.Reader, n int64, 
 	return obj, nil
 }
 func (b *brandStore) Delete(ctx context.Context, key string) error {
+	b.s.referenceMu.Lock()
+	defer b.s.referenceMu.Unlock()
 	b.s.mu.Lock()
 	defer b.s.mu.Unlock()
 	f, e := b.s.Repo.Get(ctx, key)

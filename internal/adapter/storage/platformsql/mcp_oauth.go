@@ -166,14 +166,22 @@ func (r *Repository) GrantViewsForClient(ctx context.Context, clientID string) (
 }
 
 func (r *Repository) RevokeGrant(ctx context.Context, grant mcpoauth.Grant, actor string) error {
+	tx, err := r.Store.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
 	now := time.Now().Unix()
-	if _, err := r.exec(ctx, r.Store.DB, "UPDATE unicore_mcp_oauth_grants SET status='revoked',revoked_at=? WHERE id=? AND status='active'", now, grant.ID); err != nil {
+	if _, err := r.exec(ctx, tx, "UPDATE unicore_mcp_oauth_grants SET status='revoked',revoked_at=? WHERE id=? AND status='active'", now, grant.ID); err != nil {
 		return err
 	}
-	if err := r.RevokeGrantTokens(ctx, grant.ID, now); err != nil {
+	if _, err := r.exec(ctx, tx, "UPDATE unicore_mcp_oauth_tokens SET revoked_at=? WHERE grant_id=? AND revoked_at=0", now, grant.ID); err != nil {
 		return err
 	}
-	return r.audit(audit.Target(ctx, "mcp-oauth-grant/"+grant.ID, "client="+grant.ClientID), r.Store.DB, actor, "mcp.oauth_grant.revoked")
+	if err := r.audit(audit.Target(ctx, "mcp-oauth-grant/"+grant.ID, "client="+grant.ClientID), tx, actor, "mcp.oauth_grant.revoked"); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func (r *Repository) TouchGrant(ctx context.Context, id string, now int64) error {
@@ -458,6 +466,13 @@ func (r *Repository) PasswordAnchor(ctx context.Context, userID string) (string,
 // tokens after expiry, refresh rows once the family deadline passed, and the
 // family state rows follow their members.
 func (r *Repository) SweepExpired(ctx context.Context, now int64) error {
+	// Access-only families never acquire a refresh deadline. Once every
+	// member is past the retention grace, retain its last expiry as the safe
+	// family deadline before pruning the token rows. Empty issuance
+	// placeholders and families with any recent member are left untouched.
+	if _, err := r.exec(ctx, r.Store.DB, "UPDATE unicore_mcp_oauth_families SET deadline=(SELECT MAX(expires_at) FROM unicore_mcp_oauth_tokens WHERE family_id=unicore_mcp_oauth_families.family_id) WHERE deadline=0 AND EXISTS(SELECT 1 FROM unicore_mcp_oauth_tokens WHERE family_id=unicore_mcp_oauth_families.family_id) AND NOT EXISTS(SELECT 1 FROM unicore_mcp_oauth_tokens WHERE family_id=unicore_mcp_oauth_families.family_id AND expires_at>=?)", now-86400); err != nil {
+		return err
+	}
 	if _, err := r.exec(ctx, r.Store.DB, "DELETE FROM unicore_mcp_oauth_codes WHERE expires_at<?", now-3600); err != nil {
 		return err
 	}
@@ -470,6 +485,8 @@ func (r *Repository) SweepExpired(ctx context.Context, now int64) error {
 	if _, err := r.exec(ctx, r.Store.DB, "DELETE FROM unicore_mcp_oauth_families WHERE deadline>0 AND deadline<?", now-86400); err != nil {
 		return err
 	}
-	_, err := r.exec(ctx, r.Store.DB, "DELETE FROM unicore_mcp_oauth_families WHERE NOT EXISTS(SELECT 1 FROM unicore_mcp_oauth_tokens WHERE unicore_mcp_oauth_tokens.family_id=unicore_mcp_oauth_families.family_id)")
+	// Zero-deadline active rows may be first-issuance placeholders. Keep them;
+	// only an aged revocation marker is safe to remove without a deadline.
+	_, err := r.exec(ctx, r.Store.DB, "DELETE FROM unicore_mcp_oauth_families WHERE deadline=0 AND revoked_at>0 AND revoked_at<? AND NOT EXISTS(SELECT 1 FROM unicore_mcp_oauth_tokens WHERE unicore_mcp_oauth_tokens.family_id=unicore_mcp_oauth_families.family_id)", now-86400)
 	return err
 }

@@ -12,12 +12,34 @@ import { DashboardWidgetRegistry } from '../registry';
 import { OverviewPage } from './overview';
 import { AppStatusCard, NetworkCard, ResourceOverviewCard, StandaloneStatus } from '@unicore/web-ui/widgets/standalone';
 import { RuntimeOverview } from '../components/overview/standalone-status';
+import { setLocale } from '../i18n';
 
 const snapshotFor = (profile: string): MonitorSnapshot => ({
   profile, version: '0.1.3', commit: 'test', build_time: '', go_version: 'go1.25', started_at: 1, uptime_seconds: 30, status: 'healthy',
   http_service: { applicable: profile === 'web-standalone', requests_total: 3 },
   database: { status: 'healthy', latency_ms: 1 }, storage: { applicable: false }, tasks: { applicable: false },
   runtime: { goroutines: 4, heap_alloc_bytes: 1024, heap_sys_bytes: 2048, gc_cycles: 1, cpu_time_ms: 750, pause_total_ms: 0 }, host: { available: false },
+});
+
+it.each(['en', 'zh-CN'] as const)('formats runtime counters with the application locale %s', async locale => {
+  const snapshot = snapshotFor('web-platform');
+  snapshot.runtime.goroutines = 123456;
+  snapshot.runtime.gc_cycles = 345678;
+  const formats = vi.spyOn(Number.prototype, 'toLocaleString');
+  const client = { monitorSnapshot: vi.fn().mockResolvedValue(snapshot) } as unknown as AppClient;
+  const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  setLocale(locale);
+  const view = render(<MessageProvider><QueryClientProvider client={cache}><AdminMonitorResourcesPage {...{ client } as PageProps} /></QueryClientProvider></MessageProvider>);
+  try {
+    await screen.findByText((123456).toLocaleString(locale));
+    const counters = formats.mock.calls.filter((_args, index) => [123456, 345678].includes(Number(formats.mock.contexts[index])));
+    expect(counters.length).toBeGreaterThanOrEqual(2);
+    for (const [usedLocale] of counters) expect(usedLocale).toBe(locale);
+  } finally {
+    view.unmount();
+    cache.clear();
+    act(() => setLocale('zh-CN'));
+  }
 });
 
 it.each(['administrator', 'user'])('allows a runtime snapshot only in the super-admin realm (%s)', async realm => {

@@ -81,9 +81,13 @@ for (const locale of ['zh-CN', 'en'] as const) {
     await expect(editor.getByRole('alert')).toBeVisible();
     await expect(editor.getByRole('textbox', { name: en ? 'Label' : '显示标签', exact: true })).toHaveValue('My pending draft');
     expect((await owner.web!.dictionary(dictionary.id)).items.find(item => item.value === 'pending')?.remark).toBe('Concurrent edit');
-    await editor.getByRole('button', { name: en ? 'Cancel' : '取消', exact: true }).click();
-    await region.getByRole('alert').getByRole('button', { name: en ? 'Refresh' : '刷新', exact: true }).click();
-    await expect(region.getByRole('alert')).toHaveCount(0);
+    await expect(page.locator('[data-floating-error], [data-message-type=error]')).toHaveCount(1);
+    await expect(editor.locator('form [role=alert]')).toHaveCount(0);
+    await expect(editor.getByRole('button', { name: en ? 'Save' : '保存', exact: true })).toBeDisabled();
+    await editor.locator('[data-floating-error]').getByRole('button', { name: en ? 'Refresh' : '刷新', exact: true }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: en ? 'Confirm refresh' : '确认刷新', exact: true }).click();
+    await expect(editor).toHaveCount(0);
+    await expect(page.locator('[data-floating-error]')).toHaveCount(0);
     const latest = await owner.web!.dictionary(dictionary.id);
     await owner.web!.replaceDictionaryItems(dictionary.id, { expected_revision: latest.revision, items: [...latest.items, ...Array.from({ length: 23 }, (_, index) => ({ id: '', label: `Choice ${index}`, value: `choice_${index}`, remark: `Description ${index}`, sort: index + 3, status: 'active' as const }))] });
     await page.getByRole('button', { name: en ? 'Refresh dictionaries' : '刷新字典', exact: true }).click();

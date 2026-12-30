@@ -1,5 +1,6 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: System updates: shared offline-first update panel plus the administrator edition panel.
+import { FloatingError } from '@unicore/ui/message';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, CheckCircle2, ChevronDown, Download, ExternalLink, Info, KeyRound, Package, RefreshCw, ShieldCheck, TriangleAlert } from 'lucide-react';
@@ -93,7 +94,7 @@ function UpdatePanel({ client, metadata }: { client: AppClient; metadata: Bootst
               <span className="text-sm text-muted">{t('当前版本')}</span>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <strong className="text-2xl font-semibold leading-tight tabular-nums">v{data?.current_version ?? metadata.version}</strong>
-                {data && !query.isError && <VersionStatus data={data} checking={check.isPending} />}
+                {data && <VersionStatus data={data} checking={check.isPending} />}
               </div>
             </div>
           </div>
@@ -107,7 +108,8 @@ function UpdatePanel({ client, metadata }: { client: AppClient; metadata: Bootst
           </div>
         </div>
         {data && <UpdateDetails data={data} />}
-        {query.isError && <div role="alert" className="flex flex-wrap items-center gap-2 border-t border-line px-4 py-3 text-base text-danger sm:px-6">
+        {query.isError && data && <FloatingError action={<Button variant="secondary" size="sm" pending={query.isFetching} onClick={() => void query.refetch()}>{t('重试')}</Button>}>{t(query.error.message)}</FloatingError>}
+        {query.isError && !data && <div role="alert" className="flex flex-wrap items-center gap-2 border-t border-line px-4 py-3 text-base text-danger sm:px-6">
           {running ? t('服务正在重启，正在尝试重新连接。') : t('暂时无法读取本机更新信息。')}
           <Button variant="link" size="sm" onClick={() => void query.refetch()}>{t('重试')}</Button>
         </div>}

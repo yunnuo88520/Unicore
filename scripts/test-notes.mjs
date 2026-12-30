@@ -11,6 +11,13 @@ const directory=mkdtempSync(join(tmpdir(),'unicore-notes-'));
 function run(command,args,env,capture=false){return execFileSync(command,args,{env,encoding:'utf8',stdio:capture?['ignore','pipe','inherit']:'inherit',maxBuffer:16*1024*1024});}
 const targets=['./internal/modules/notes','./internal/modules/notes/desktop','./migrations/runner','./internal/adapter/http'];
 try{
+ if(process.env.GITHUB_ACTIONS === 'true'){
+  for(const driver of ['POSTGRES','MYSQL']){
+   const prefix='UNICORE_NOTES_TEST_'+driver;
+   const cycle=process.env[prefix+'_DSN'], fresh=process.env[prefix+'_FRESH_DSN'];
+   assert(cycle && fresh && cycle!==fresh, driver+' requires distinct Notes cycle and fresh databases');
+  }
+ }
  // Each isolated database survives three differently compiled processes.
  // PostgreSQL/MySQL use explicit UNICORE_NOTES_TEST_<DRIVER>_DSN and
  // _FRESH_DSN values; the fresh-disabled stage must use a different empty DB.
@@ -33,7 +40,19 @@ try{
    const manifest=JSON.parse(readFileSync(`apps/${app}/static/.vite/manifest.json`,'utf8'));
    assert.equal(Object.keys(manifest).some(key=>key.endsWith('/modules/notes/notes.tsx')),enabled,`${app}: notes page chunk exclusion`);
    assert.equal(Object.keys(manifest).some(key=>key.endsWith('/modules/notes/overview.tsx')),enabled,`${app}: notes overview chunk exclusion`);
-   assert(Object.keys(manifest).some(key=>key.endsWith('/pages/appearance.tsx')),`${app}: settings foundation retained`);
+   // Instance settings belong to Platform; desktop retains the shared device controls.
+   assert.equal(Object.keys(manifest).some(key=>key.endsWith('/pages/appearance.tsx')),app==='web',`${app}: platform settings boundary`);
+   const visited=new Set();
+   function staticSource(key){
+    if(visited.has(key)) return '';
+    visited.add(key);
+    const chunk=manifest[key];
+    assert(chunk,`${app}: missing imported chunk ${key}`);
+    return readFileSync(`apps/${app}/static/${chunk.file}`,'utf8')+(chunk.imports??[]).map(staticSource).join('\n');
+   }
+   assert(manifest['index.html']?.isEntry,`${app}: application entry retained`);
+   const shell=staticSource('index.html');
+   for(const label of ['关闭主题设置','重置外观']) assert(shell.includes(label),`${app}: device appearance controls retained (${label})`);
   }
   run('go',['build','-tags',tags,'-o',join(directory,'server'),'./cmd/server'],env);
   run('pnpm',['exec','vitest','run','packages/web-ui/src/notes-edition.test.ts'],env);

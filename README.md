@@ -32,10 +32,12 @@ Platform 支持统一账号、多角色、邮箱验证、OIDC 和服务端权限
 ## 框架提供什么
 
 - **业务开发**：分层 Go 代码、模块注册、数据库迁移，以及包含附件、并发编辑和权限校验的可选笔记 demo。
-- **共享界面**：响应式工作区、表单、表格、图表、中英文界面与设备级外观设置。
+- **共享界面**：响应式工作区、表单、表格、图表、中英文界面与设备级外观设置。应用模板自带共享组件的 jsdom 测试基线。
 - **契约与集成**：OpenAPI 契约、生成的 Go/TypeScript DTO 与 SDK、Cookie/JWT/个人访问令牌认证；具名 JSON operation 可按需声明最高 4 MiB 请求体，通用默认保持 64 KiB。
 - **平台管理**：角色授权、菜单、部门与岗位、公告、站内信、邮件和 Webhook 通知。
 - **部署运维**：Web tar 包与 Docker、离线加密备份、签名更新、日志及运行监控。
+
+通知中心可按模块自定义状态、图标与显示文案，见[通知接入](docs/product/notifications.md#通知中心呈现扩展)。
 
 框架源码包含可选的笔记 demo，可用 `FEATURE_NOTES=false` 在构建时关闭；`pnpm create:project` 导出的应用模板不含 Notes，详见 [应用模板与功能开关](docs/product/features.md)。各形态的能力和限制见 [快速开始](docs/product/index.md) 与 [支持范围](docs/support.md)。
 
@@ -54,7 +56,7 @@ make install
 make dev
 ```
 
-创建器替换产品名称、Go module、命令和桌面标识，初始化独立 Git 仓库并保留框架来源。它不会创建远程仓库或推送代码。接下来阅读 [开发指南](docs/product/development.md)；框架源码中的 [第一个功能教程](docs/product/first-feature.md) 可供练习，但不会随应用模板导出。
+创建器替换产品名称、Go module、命令和桌面标识，初始化独立 Git 仓库并保留框架来源。它不会创建远程仓库或推送代码。接下来阅读 [开发指南](docs/product/development.md)；进入新应用后按[第一个功能](docs/product/first-feature.md)创建受权限保护的双语页。使用 AI 开发时，打开新应用根目录，从其中的 `AGENTS.md` 和 `docs/application/README.md` 开始。
 
 ## 框架源码 demo 与模板裁剪
 

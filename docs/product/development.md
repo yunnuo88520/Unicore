@@ -22,8 +22,9 @@ make dev
 | 内容 | 结果 |
 | --- | --- |
 | 产品身份 | 替换名称、Go module、CLI/运维命令、桌面标识、服务与发行名称 |
-| 应用作者 | `--author "Team <email>"` 写入 `product.identity.json` 与 `project.provenance.json`；应用自有代码（业务 Go/SQL/md）用该作者头即可通过作者检查，无需框架作者头；缺省保留框架作者 |
-| Git 仓库 | 初始化本地 `main`，可选的 `--repository` 配置为 `origin` |
+| 应用作者 | `--author "Team <email>"` 写入 `product.identity.json` 与 `project.provenance.json`；应用自有代码可使用团队或其他贡献者的合法 `Author: Name <email>` 头；框架已有文件保留原作者；缺省保留框架作者 |
+| Git 仓库 | 初始化本地 `main`，`--repository` 接受无凭据、查询与片段的 HTTPS Git 地址，支持 GitHub、GitLab、Gitea 与自建服务，配置为 `origin` |
+| 镜像仓库 | `--image registry.example.com/team/app` 独立于 Git 托管地址，用于派生部署文档；GitHub 缺省沿用 GHCR，其他托管未配置时显示通用占位地址；已有发布工作流仍需按托管服务调整 |
 | 框架来源 | 只读 `framework` 远端与 `project.provenance.json` 保存上游来源 |
 | 应用更新 | 清空上游 OTA 仓库和公钥，由你配置自己的更新渠道 |
 
@@ -92,7 +93,7 @@ Web 在线接口参考可通过 `APP_API_DOCS=true` 开启独立 `/api-docs` 和
 
 ## 应用发版与框架版本
 
-应用拥有独立的产品版本：根目录 `VERSION` 是唯一手工来源，`package.json`、OpenAPI、桌面信息与 Go buildinfo 都由 `pnpm version:sync` 从它生成。创建时默认 `0.1.0`，可用 `--version` 指定；`pnpm framework:sync` 只更新框架代码，不会提高或覆盖应用版本。发版流程：在 `## Unreleased` 写好中英文条目，执行 `pnpm release --release X.Y.Z`（`version.mjs --release` 校验递增并归档条目），再走自己的发布渠道。`project.provenance.json` 同时记录创建时的框架来源与当前已成功集成的框架版本、源码提交和模板提交。
+应用拥有独立的产品版本：根目录 `VERSION` 是唯一手工来源，`package.json`、OpenAPI、桌面信息与 Go buildinfo 都由 `pnpm version:sync` 从它生成。创建时默认 `0.1.0`，可用 `--version` 指定；`pnpm framework:sync` 只更新框架代码，不会提高或覆盖应用版本。发版流程：在 `## Unreleased` 写好中英文条目，执行 `pnpm version:sync --release X.Y.Z`（`version.mjs --release` 校验递增并归档条目），再走自己的发布渠道。`project.provenance.json` 同时记录创建时的框架来源与当前已成功集成的框架版本、源码提交和模板提交。
 
 ## 数据库迁移与文件
 
@@ -118,9 +119,9 @@ make test
 make build-web build-cli
 ```
 
-模板导出时不携带框架回归测试套件，因为共享夹具依赖 Notes 示例；初始 `make test` 仍执行生成、文档、类型和构建检查。接入业务后应为模块补充 Go、Vitest 与 E2E 用例，而不是批量回拷框架测试，避免重新引入示例依赖并在同步时制造冲突。页面变更还需检查权限状态、双语和窄屏；桌面变更在目标系统构建并验证原生窗口。数据库变更应使用隔离实例验证适用方言。运行时升级前按 [备份恢复](backup.md) 演练恢复。
+模板保留独立于 Notes 的 HTTP 契约、鉴权、响应信封及 SDK 并发请求测试。随附的 `tests/setup.ts` 提供 jest-dom 断言、组件清理以及 jsdom 缺失的 `ResizeObserver` 等浏览器 API 兜底，可直接渲染共享 Table、DataGrid 和浮层组件；兜底不模拟布局或触发尺寸回调，需要验证溢出和缩放时应在对应测试提供可触发的 observer，并用真实浏览器检查布局。`make test` 也检查生成物、文档、依赖边界、双语和类型。接入业务后应为模块补充 Go、Vitest 与 E2E 用例，而不是批量回拷框架测试，避免重新引入示例依赖并在同步时制造冲突。页面变更还需检查权限状态、双语和窄屏；桌面变更在目标系统构建并验证原生窗口。数据库变更应使用隔离实例验证适用方言。运行时升级前按 [备份恢复](backup.md) 演练恢复。
 
-新建业务源码可使用 `product.identity.json` 的团队作者配置，框架已有文件保留原作者与许可证。通过 `pnpm framework:check` 检查上游模板，使用 `pnpm framework:sync` 合并更新，流程见 [框架源码升级](framework-upgrade.md)。
+新建业务源码可使用 `product.identity.json` 的团队作者或合法贡献者署名，框架已有文件保留原作者与许可证。通过 `pnpm framework:check` 检查上游模板，使用 `pnpm framework:sync` 合并更新，流程见 [框架源码升级](framework-upgrade.md)。
 
 开发途中若遇到可复现的框架通用问题，按 [上游反馈流程](framework-upgrade.md#应用反馈与框架通用问题) 查找或提交 Issue。即使已经在应用内临时修复，也要保留对应的上游记录，方便模板更新后核对。
 
@@ -187,58 +188,23 @@ const registry = new DashboardWidgetRegistry({ standaloneStatus: false }).regist
 
 | 业务需求 | 框架内置能力 | 扩展点 / 入口 | 适用形态 | 禁止重复造轮子 |
 | --- | --- | --- | --- | --- |
-| 业务模块注册与元数据 | 统一模块清单与装配 | `internal/modules/<slug>` + `module.Module` + `internal/module/manifest.json` | 全部（按适配器装配） | 勿在核心文件硬编码分散注册 |
+| 业务模块注册与元数据 | 统一模块清单与装配 | `internal/modules/<slug>` + `module.Module` + `internal/module/manifest.json` | Platform / Standalone（按适配器装配） | 勿在核心文件硬编码分散注册 |
 | 模块启动配置（`config.yaml`） | 分组 v1 schema、自动发现、相对路径按配置文件目录解析 | `module.Module.ConfigSection` + `config.DecodeModule` | Web / Desktop | 勿绕过校验私读自定义配置文件或散落环境变量 |
-| 运行期可改设置（后台表单） | 设置注册表与校验 | `module.Module.Settings`（`settings.GroupDefinition`） | Platform / Standalone | 勿自建杂项配置表 |
+| 运行期可改设置（后台表单） | 设置注册表与校验 | `module.Module.Settings`（`settings.GroupDefinition`） | Platform | 勿自建杂项配置表 |
 | 模块预设角色与数据范围 | 首次初始化写入、不覆盖运维修改 | `module.Module.Roles`（`module.RoleDefinition`，支持 `all`/`dept`/`dept_and_below`/`self`） | Platform | 勿用角色名硬编码业务逻辑或强覆盖线上角色 |
 | 后台定时任务 | 内置调度器、管理端启停/手动触发/执行日志 | `module.Module.Executors`（`module.Executor`） | Platform | 勿在业务代码裸起不可控 `time.Ticker` |
-| 站内信、邮件与外部通知 | 原子通知门面、模板与收件历史 | `module.Module.NotificationTypes` / `NotificationEvents` + `notify.Notifier`（含 `NotifyAdmin`）+ 前端 `UiModule.inboxLinks` | Platform / Standalone（按渠道能力） | 勿自建站内信表或业务层直连 SMTP |
+| 站内信、邮件与外部通知 | 原子通知门面、模板与收件历史 | `module.Module.NotificationTypes` / `NotificationEvents` + `notify.Notifier`（含 `NotifyAdmin`）+ 前端 `UiModule.inboxLinks` / `inboxMeta` | Platform / Standalone（按渠道能力） | 勿自建站内信表或业务层直连 SMTP |
 | 文件上传与对象存储 | 统一 `file_id`、分片上传、签名下载与引用清理 | `files.Service` / `filelocal` + `ReferenceChecker` | Platform / Standalone | 勿保存本地磁盘路径或临时签名 URL |
 | 枚举选项与下拉字典 | 后台可维护字典 + 用户端只读接口与表单组件 | `GET /api/v1/dictionaries/{code}` 与共享字典表单组件 | Platform（Standalone 不装配） | 勿在业务表重造通用枚举管理 |
-| 前端模块路由、图标与骨架屏 | 自动注册路由、5 类标准骨架屏、图标选择器扩展 | `registerUiModule` / `UiModule`（`routes` 声明 `skeleton`/`width`、`iconComponents`、`registerNavigationIcons`） | Web / Desktop | 勿手改框架核心路由/图标表 |
+| 前端模块路由、图标与骨架屏 | 显式汇入路由、挂载懒加载器、5 类标准骨架屏、图标选择器扩展 | `registerUiModule` / `UiModule`（`routes` 声明 `skeleton`/`width`、`iconComponents`、`registerNavigationIcons`） | Web / Desktop | 勿在核心表复制模块元数据 |
 | 列表、表单、概览与独立工作台 | 共享壳层、表格分页遮罩、概览卡片、多工作台 | `WorkspaceLayout`、`ListPageShell`、`FormPageShell`、`DataTable` 套件、`AppForm`、`DashboardWidgetRegistry`、`defineConsoles` | Web / Desktop | 勿手写表格分页、自定义侧栏偏移或重复包框 |
 | 对外 AI / MCP 业务工具 | 内置 MCP Server、PAT/OAuth 授权与调用审计 | 向 MCP 工具注册表注册代码声明的业务工具 | Platform | 勿另起无鉴权 AI 接口 |
 | 数据库迁移与离线备份 | 分方言迁移目录 + 主程序内置停服备份恢复 | `migrations/modules/<slug>` + `migrations/catalog.json`；`backup\|verify\|restore` | Web / Desktop | 勿自动 `DROP`/修改已发布 SQL 字节 |
 
-### 最小接线配方（复制参考）
+### 最小可运行示例
 
-后端业务模块在 `internal/modules/<slug>/module.go` 中按需声明启用的扩展点（未用到的字段留空即可）：
+在 clean 派生应用中按[第一个功能](first-feature.md)运行 `pnpm module:create accesscard 我的身份 "My identity"` 预览文件，追加 `--apply` 写入。示例提供实际可编译的 Go 模块、受权限保护的接口、SDK、双语页面和测试。创建新业务前先确认形态、主体和资源范围；示例没有业务数据表和写操作。
 
-```go
-var Module = module.Module{
-	Slug:        "orders",
-	Title:       "订单",
-	Enabled:     true,
-	Migrations:  "module.orders",
-	Permissions: []contracts.PermissionDefinition{{Code: "orders:read", Group: "orders", Label: "查看订单"}},
-	Navigation:  []contracts.NavigationPage{{ID: "orders", RouteID: "orders", Permission: "orders:read", Surfaces: []string{"user"}}},
-	Roles:       []module.RoleDefinition{{ID: "orders_operator", Name: "订单专员", Realm: "user", DataScope: "dept_and_below", Permissions: []string{"orders:read"}}},
-	Executors:   []module.Executor{{Key: "orders.reconcile", Description: "定时对账", Fn: reconcileOrders}},
-	ConfigSection: &config.SectionSpec{
-		Namespace:   "orders",
-		Description: "订单模块启动参数",
-		Example:     map[string]any{"sync_interval": "5m"},
-		Comments:    map[string]string{"sync_interval": "同步间隔"},
-	},
-	NotificationTypes: []notify.Definition{{Type: "orders.alert", TitleZh: "订单提醒", TitleEn: "Order alert"}},
-}
-```
+后端在组合根打开实例前调用 `module.Register`。权限的 `ID`、`Name` 和页面的 `ID`、`Permission`、`Surfaces` 应与契约和前端一致。仅在明确需要普通用户首次安装即获得权限时设 `Assignable: true`。已有实例启动不自动扩大普通角色权限。
 
-前端业务模块在 `packages/web-ui/src/modules/<slug>/index.ts` 中一次性声明路由、骨架屏原型、自定义图标与站内信跳转：
-
-```ts
-import { Package } from 'lucide-react';
-import { registerUiModule, defineMessages } from '@unicore/web-ui';
-
-const routes = defineMessages({
-  orders: { label: '订单管理', title: '订单管理', description: '查看与处理业务订单。', permission: 'orders:read', icon: Package, skeleton: 'list' as const },
-});
-
-registerUiModule({
-  slug: 'orders',
-  routes,
-  icons: { orders: 'Package' },
-  iconComponents: { Package: { component: Package, category: 'business', keywords: ['订单', 'order'] } },
-  inboxLinks: { 'orders.alert': entry => (entry.target_id ? `/orders?id=${entry.target_id}` : '/orders') },
-});
-```
+独立模块可用 `registerMessages(locale, dict)` 注册词典，见[双语接线](frontend-foundations.md#新页面的最小双语写法)。前端包内从 `../../i18n` 引入 `defineMessages`，从 `../../module-registry` 引入 `registerUiModule`。复用内置图标；自定义图标对象使用 `icon`、`category` 和字符串 `keywords`。站内信只在发送方明确约定时将 `source_id` 用作业务键，目标接口仍需复核权限。登记元数据、路由汇入和页面挂载分别按[页面装配](frontend-foundations.md)完成。

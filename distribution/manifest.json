@@ -115,7 +115,7 @@
         "public-site"
       ],
       "slug": "First-Feature",
-      "title": "第一个功能：笔记标签",
+      "title": "第一个功能：受权限保护的页面",
       "site_group": "develop",
       "site_order": 2
     },
@@ -482,9 +482,11 @@
     ".github/ISSUE_TEMPLATE/config.yml",
     ".github/ISSUE_TEMPLATE/feature_request.yml",
     ".github/PULL_REQUEST_TEMPLATE.md",
+    ".github/actions/setup-ci/action.yml",
     ".github/actions/ubuntu-mirrors/action.yml",
     ".github/dependabot.yml",
     ".github/workflows/ci.yml",
+    ".github/workflows/quick.yml",
     ".github/workflows/release.yml",
     ".github/workflows/security.yml",
     ".gitignore",
@@ -620,6 +622,51 @@
       "source": "distribution/template/framework.manifest.json",
       "target": "framework.manifest.json"
     },
+    "distribution/template/application.md",
+    {
+      "source": "distribution/template/application.md",
+      "target": "docs/application/README.md"
+    },
+    "distribution/template/skills/add-api-operation/SKILL.md",
+    {
+      "source": "distribution/template/skills/add-api-operation/SKILL.md",
+      "target": ".agents/skills/add-api-operation/SKILL.md"
+    },
+    "distribution/template/skills/add-business-module/SKILL.md",
+    {
+      "source": "distribution/template/skills/add-business-module/SKILL.md",
+      "target": ".agents/skills/add-business-module/SKILL.md"
+    },
+    "distribution/template/skills/add-business-page/SKILL.md",
+    {
+      "source": "distribution/template/skills/add-business-page/SKILL.md",
+      "target": ".agents/skills/add-business-page/SKILL.md"
+    },
+    "distribution/template/skills/add-cli-command/SKILL.md",
+    {
+      "source": "distribution/template/skills/add-cli-command/SKILL.md",
+      "target": ".agents/skills/add-cli-command/SKILL.md"
+    },
+    "distribution/template/skills/db-migration/SKILL.md",
+    {
+      "source": "distribution/template/skills/db-migration/SKILL.md",
+      "target": ".agents/skills/db-migration/SKILL.md"
+    },
+    "distribution/template/skills/design-feature/SKILL.md",
+    {
+      "source": "distribution/template/skills/design-feature/SKILL.md",
+      "target": ".agents/skills/design-feature/SKILL.md"
+    },
+    "distribution/template/skills/integrate-framework/SKILL.md",
+    {
+      "source": "distribution/template/skills/integrate-framework/SKILL.md",
+      "target": ".agents/skills/integrate-framework/SKILL.md"
+    },
+    "distribution/template/skills/verify-feature/SKILL.md",
+    {
+      "source": "distribution/template/skills/verify-feature/SKILL.md",
+      "target": ".agents/skills/verify-feature/SKILL.md"
+    },
     "distribution/template/skills/develop-application/SKILL.md",
     {
       "source": "distribution/template/skills/develop-application/SKILL.md",
@@ -630,7 +677,7 @@
       "source": "distribution/template/task-template.md",
       "target": "docs/developer/task-template.md"
     },
-    "examples/notes-tag/apply.mjs",
+    "scripts/module-create.mjs",
     "go.mod",
     "go.sum",
     "internal/adapter/blobcloud/copy.go",
@@ -1260,6 +1307,7 @@
     "packages/ui/src/tabs.test.tsx",
     "packages/ui/src/tabs.tsx",
     "packages/ui/src/tooltip.tsx",
+    "packages/ui/src/validation-line.tsx",
     "packages/ui/tsup.config.ts",
     "packages/web-ui/fixtures/upload-harness.tsx",
     "packages/web-ui/package.json",
@@ -1337,6 +1385,7 @@
     "packages/web-ui/src/navigation-icons.tsx",
     "packages/web-ui/src/navigation-view.tsx",
     "packages/web-ui/src/navigation.test.ts",
+    "packages/web-ui/src/navigation-icons.test.tsx",
     "packages/web-ui/src/navigation.ts",
     "packages/web-ui/src/notes-edition.test.ts",
     "packages/web-ui/src/notification-center.test.tsx",
@@ -1490,6 +1539,7 @@
     "scripts/framework-sync.test.mjs",
     "scripts/framework-template.mjs",
     "scripts/template-clean.mjs",
+    "scripts/brand-vectors.mjs",
     "scripts/generate-brand.mjs",
     "scripts/generate-contracts.mjs",
     "scripts/generate-migrations.mjs",
@@ -1508,6 +1558,7 @@
     "scripts/release-layout.mjs",
     "scripts/release-notes.mjs",
     "scripts/release-notes.test.mjs",
+    "scripts/release-upgrade.mjs",
     "scripts/release.mjs",
     "scripts/sync-brand.mjs",
     "scripts/test-deployment.mjs",
@@ -1567,6 +1618,7 @@
     "tests/e2e/personal-center.spec.ts",
     "tests/e2e/platform.spec.ts",
     "tests/e2e/posts.spec.ts",
+    "tests/e2e/feedback.spec.ts",
     "tests/e2e/preferences.spec.ts",
     "tests/e2e/public-forms.spec.ts",
     "tests/e2e/rbac-authorization.spec.ts",
@@ -1621,7 +1673,13 @@
     "internal/adapter/storage/platformsql/user_access.go",
     "internal/adapter/http/identity_governance_test.go",
     "tests/e2e/identity-governance.spec.ts",
-    "packages/web-ui/src/components/bulk-action-dialog.tsx"
+    "packages/web-ui/src/components/bulk-action-dialog.tsx",
+    "packages/web-ui/src/navigation-icon-library.tsx",
+    "packages/web-ui/src/i18n.loading.test.tsx",
+    "packages/ui/src/calendar/messages.test.tsx",
+    "scripts/check-authors.test.mjs",
+    "scripts/doctor.test.mjs",
+    "packages/ui/src/i18n.test.tsx"
   ],
   "ownership": {
     "product-owned": [

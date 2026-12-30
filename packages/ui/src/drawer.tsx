@@ -5,6 +5,7 @@ import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { cva } from 'class-variance-authority';
 import { X } from 'lucide-react';
 import { t, useLocale } from './i18n';
+import { DialogFeedback, preventMessageEscape } from './message';
 import { cn } from './cn';
 import { Button } from './button';
 import { FOCUSABLE } from './dialog';
@@ -67,20 +68,21 @@ export const DrawerContent = forwardRef<HTMLDivElement, DrawerContentProps>(func
         if (opener.current && opener.current.isConnected) opener.current.focus({ preventScroll: true });
       }}
       onEscapeKeyDown={event => {
-        onEscapeKeyDown?.(event);
+        preventMessageEscape(event);
+        if (!event.defaultPrevented) onEscapeKeyDown?.(event);
         if (pending) event.preventDefault();
       }}
       {...props}>
       <div className="flex shrink-0 items-start justify-between gap-4 border-b border-line px-5 py-4 sm:px-6">
         <div className="min-w-0 flex-1">
-          <DialogPrimitive.Title className="break-words text-lg font-medium leading-7 text-ink">{title}</DialogPrimitive.Title>
+          <DialogPrimitive.Title className="break-words text-lg font-medium leading-7 text-ink">{t(title)}</DialogPrimitive.Title>
           {description && <DialogPrimitive.Description className="mt-1 text-sm leading-6 text-muted">{description}</DialogPrimitive.Description>}
         </div>
         <DialogPrimitive.Close asChild>
-          <Button variant="ghost" size="icon" className="-me-2 -mt-1 shrink-0" disabled={pending} aria-label={t(closeLabel ?? '关闭面板')}><X size={18} /></Button>
+          <Button variant="ghost" size="icon" className="-me-2 -mt-1 shrink-0" disabled={pending} aria-label={closeLabel ?? t('关闭面板')}><X size={18} /></Button>
         </DialogPrimitive.Close>
       </div>
-      <div data-drawer-body className={cn('flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain px-5 py-5 sm:px-6', bodyClassName)}>{children}</div>
+      <div data-drawer-body className={cn('flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain px-5 py-5 sm:px-6', bodyClassName)}><DialogFeedback>{children}</DialogFeedback></div>
     </DialogPrimitive.Content>
   </DialogPrimitive.Portal>;
 });
@@ -96,7 +98,7 @@ export function FormDrawer({ title, description, onClose, pending = false, size 
 }) {
   useLocale();
   return <Drawer open onOpenChange={open => { if (!open && !pending) onClose(); }}>
-    <DrawerContent title={title} description={description} size={size} pending={pending} focusBody closeLabel={t('关闭{{v0}}', { v0: title })}
+    <DrawerContent title={title} description={description} size={size} pending={pending} focusBody closeLabel={t('关闭{{v0}}', { v0: t(title) })}
       bodyClassName="overflow-hidden p-0 sm:px-0" onInteractOutside={event => event.preventDefault()}>
       <ControlLabelProvider layout="stacked">{children}</ControlLabelProvider>
     </DrawerContent>

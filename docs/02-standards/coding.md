@@ -3,7 +3,7 @@
 
 手写 Go/TS/TSX/MJS/CSS/Shell/YAML/SQL/HTML/SVG 文件均带合法注释 `Author: yunnuo <ymz@ebox.vip>`；Markdown 在顶部作者元数据。Go build constraint 放在作者头之前，Shell shebang 放在第一行。禁止手改 `*.gen.*`。
 
-严格 JSON 无注释：package.json 通过 author 字段记录，OpenAPI 通过 info.contact，wails.json 通过 author；tsconfig.json 为本规则声明的配置例外。go.sum/pnpm-lock.yaml 为机器生成例外。VERSION 为纯文本版本源，`.gitkeep`、构建输出和三方文件例外。`scripts/check-authors.mjs` 检查所有受支持的手写源码格式。
+严格 JSON 无注释：package.json 通过 author 字段记录，OpenAPI 通过 info.contact，wails.json 通过 author；tsconfig.json 为本规则声明的配置例外。go.sum/pnpm-lock.yaml 为机器生成例外。VERSION 为纯文本版本源，`.gitkeep`、构建输出和三方文件例外。`scripts/check-authors.mjs` 检查所有受支持的手写源码格式。框架仓库继续使用上述固定作者；具有 `project.provenance.json` 的派生项目允许其他贡献者使用合法 `Author: Name <email>`，已有框架版权与作者头保留。
 
 Go 使用 gofmt、go vet、go test -race；核心输入边界与协议错误须有实际行为测试。前端 strict TypeScript；可恢复失败、空态、加载、成功均需提供。功能 UI 依 AppClient，禁止在页面直接 fetch 或访问 Wails global。响应式测试覆盖 375px，尊重 reduced motion。
 

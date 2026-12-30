@@ -21,6 +21,9 @@ test('announcement bell: management, popup retry, pagination, receipts, audience
   await expect(page.getByRole('heading', { name: '平台公告', exact: true, level: 1 })).toBeVisible();
   // Administrators get the notification bell too, but only the inbox tab.
   await expect(page.getByRole('button', { name: '通知中心', exact: true }).filter({ has: page.locator('svg.lucide-bell') })).toBeVisible();
+  await page.getByRole('button', { name: '通知中心', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: '通知中心', exact: true }).getByRole('tablist')).toHaveCount(0);
+  await page.keyboard.press('Escape');
   // Select-all opens the shared floating bar; destructive actions still confirm.
   const announcementTable = page.getByRole('table').first();
   const beforeSelect = await announcementTable.boundingBox();
@@ -152,7 +155,7 @@ test('local workspace mounts the inbox bell without announcement APIs', async ({
   await bell.click();
   const panel = page.getByRole('dialog', { name: '通知中心', exact: true });
   await expect(panel.getByText('没有未读通知', { exact: true })).toBeVisible();
-  await expect(panel.getByRole('tab', { name: /通知/ })).toBeVisible();
+  await expect(panel.getByRole('tablist')).toHaveCount(0);
   await expect(panel.getByText('暂无通知', { exact: true })).toBeVisible();
   await panel.getByRole('button', { name: '查看全部通知' }).click();
   const history = page.getByRole('dialog', { name: '消息中心', exact: true });

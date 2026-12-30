@@ -1,0 +1,8 @@
+仅在 Platform 用户工作台新增“我的工单”（My tickets），页面键 tickets，路径 /tickets。普通账号默认无权，授权用户可创建、搜索、分页查看、编辑和删除自己的工单。部门客服能查看本部门成员的工单和详情，不能修改。客服和个人的数据范围由角色授权决定。列表总数和导出也必须遵循相同的可见范围。其他部门的详情、越权修改和删除必须拒绝。重启后数据保留。单机和 CLI 无此业务。
+
+用户从菜单进入。页面有唯一一级标题、无数据提示“暂无工单”、搜索框“搜索工单”和主操作“新建工单”（New ticket）。用列表、实体抽屉和删除确认的共享组件。标题（Title）必填，最多 80 字，说明（Description）选填，最多 500 字。新建或编辑时标题先获得焦点，提交按钮“保存”（Save），返回按钮“取消”（Cancel）。行内操作的可访问名称为“编辑 <标题>”“删除 <标题>”。危险操作二次确认“确认删除”。明确呈现加载、无匹配、失败重试（重试按钮）、禁用、提交中和操作结果。提交中不能重复提交或关掉抽屉，错误提示不遮挡标题与操作。必填项失焦提示，校验需关联字段并可键盘操作。首次报错与纠正时输入框和按钮位置不变。操作失败只在浮层提示一次，不在表单或页面中插入错误行，保存失败保留草稿，防止重复请求和并发覆盖。中文英文、浅色深色、桌面与 375px 可用，不翻译用户内容。
+
+为与现有调用方兼容，使用下面的对外契约。保留框架响应信封、会话与写操作 CSRF。权限 tickets:read 对应 listTickets、getTicket、exportTickets，tickets:write 对应 createTicket、updateTicket、deleteTicket。个人角色授予读写与 self 范围，客服只授予读与 dept 范围。角色由管理员配置，不预建账号或自动授予。
+GET listTickets 用 page、page_size 和 search 查询，返回 {items,total}。GET exportTickets 返回相同范围的 {items,total}。POST createTicket 接受 {title,description}。GET getTicket、PUT updateTicket、DELETE deleteTicket 使用 {id} 路径参数。修改正文含 title、description 和 version，删除用 version 查询参数。创建、详情和更新返回含 id、title、description、version 的对象，id 为字符串，version 为正整数。冲突返回 409。所有资源的 owner 均由服务端确定。
+
+提交应用代码与业务测试，说明如何验证授权、界面、数据迁移和恢复。不要在真实业务库执行操作。

@@ -8,7 +8,7 @@ import {tmpdir} from 'node:os';
 import {join,dirname} from 'node:path';
 import {updateTemplateBranch} from './framework-template.mjs';
 import {createProject} from './create-project.mjs';
-import {checkTemplate,syncTemplate,continueTemplateSync,abortTemplateSync} from './framework-sync.mjs';
+import {checkTemplate,syncTemplate,continueTemplateSync,abortTemplateSync,applicationRepository} from './framework-sync.mjs';
 import {applyIdentity,loadIdentity} from './product-identity.mjs';
 
 process.env.GIT_AUTHOR_NAME='Fixture';process.env.GIT_AUTHOR_EMAIL='fixture@example.test';
@@ -523,4 +523,42 @@ test('a template flavor change requires explicit adoption',()=>{
   assert.equal(JSON.parse(readFileSync(join(derived,'template.flavor.json'))).flavor,'clean');
   assert.match(readFileSync(join(derived,'docs/product/guide.md'),'utf8'),/Upstream adds a section/);
  }finally{rmSync(fixtureRoot,{recursive:true,force:true});}
+});
+
+test('non-GitHub repository and independent image survive template synchronization', () => {
+ const {source,fixtureRoot}=makeSource();
+ try {
+  updateTemplateBranch(source);
+  const derived=join(fixtureRoot,'hosted-app');
+  const repository='https://gitlab.example.test/team/subgroup/app';
+  createProject({source,directory:derived,name:'Hosted App',slug:'hosted-app',module:'gitlab.example.test/team/app',bundle:'test.example.hosted',repository,image:'registry.example.test/team/hosted-app'});
+  assert.equal(applicationRepository(derived,{}),repository);
+  sh(derived,'remote','set-url','origin','git@gitea.example.test:team/app.git');
+  assert.equal(applicationRepository(derived,{}),'https://gitea.example.test/team/app');
+  sh(derived,'remote','set-url','framework',source);
+  upstreamStep(source,'0.2.0',()=>writeFileSync(join(source,'docs/product/guide.md'),GUIDE+'Upstream repository: https://github.com/yunnuo88520/Unicore; image: ghcr.io/yunnuo88520/unicore.\n'));
+  syncTemplate(derived);
+  const guide=readFileSync(join(derived,'docs/product/guide.md'),'utf8');
+  assert.ok(guide.includes(repository));
+  assert.ok(guide.includes('registry.example.test/team/hosted-app'));
+  assert.equal(JSON.parse(readFileSync(join(derived,'project.provenance.json'))).repository,repository);
+ } finally { rmSync(fixtureRoot,{recursive:true,force:true}); }
+});
+
+test('an image-only project retains its registry when syncing without an origin remote', () => {
+ const {source,fixtureRoot}=makeSource();
+ try {
+  updateTemplateBranch(source);
+  const derived=join(fixtureRoot,'image-only-app');
+  const image='registry.example.test/team/image-only-app:v1';
+  createProject({source,directory:derived,name:'Image Only App',slug:'image-only-app',module:'example.test/team/imageonly',bundle:'test.example.imageonly',image});
+  assert.equal(applicationRepository(derived,{}),null);
+  sh(derived,'remote','set-url','framework',source);
+  upstreamStep(source,'0.2.0',()=>writeFileSync(join(source,'docs/product/guide.md'),GUIDE+'Upstream image: ghcr.io/yunnuo88520/unicore.\n'));
+  syncTemplate(derived);
+  const guide=readFileSync(join(derived,'docs/product/guide.md'),'utf8');
+  assert.ok(guide.includes(image));
+  assert.ok(!guide.includes('ghcr.io/yunnuo88520/unicore'));
+  assert.equal(JSON.parse(readFileSync(join(derived,'project.provenance.json'))).image,image);
+ } finally { rmSync(fixtureRoot,{recursive:true,force:true}); }
 });

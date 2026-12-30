@@ -60,8 +60,10 @@ test('site footer stays centered, in flow and within the viewport across locales
       });
       expect(shortLayout.documentWidth, `${locale}/${theme}: short page horizontal overflow`).toBeLessThanOrEqual(shortLayout.viewportWidth);
       expect(shortLayout.copyrightCenter, `${locale}/${theme}: copyright is not centered`).toBeCloseTo(shortLayout.viewportWidth / 2, 0);
-      expect(shortLayout.viewportHeight - shortLayout.copyrightBottom, `${locale}/${theme}: copyright text should sit 8–20px above viewport bottom`).toBeGreaterThanOrEqual(8);
-      expect(shortLayout.viewportHeight - shortLayout.copyrightBottom, `${locale}/${theme}: copyright text should sit 8–20px above viewport bottom`).toBeLessThanOrEqual(20);
+      // Every login field reserves its feedback line from first render, so the
+      // short card is taller than before; the copyright keeps 6–20px clear.
+      expect(shortLayout.viewportHeight - shortLayout.copyrightBottom, `${locale}/${theme}: copyright text should sit 6–20px above viewport bottom`).toBeGreaterThanOrEqual(6);
+      expect(shortLayout.viewportHeight - shortLayout.copyrightBottom, `${locale}/${theme}: copyright text should sit 6–20px above viewport bottom`).toBeLessThanOrEqual(20);
       await page.screenshot({ path: `${directory}/short-copyright-${locale}-${theme}.png`, fullPage: true, animations: 'disabled' });
 
       await admin.patchSettings({ changes: [
@@ -78,8 +80,8 @@ test('site footer stays centered, in flow and within the viewport across locales
         range.selectNodeContents(lastLine);
         return { viewportHeight: innerHeight, textBottom: range.getBoundingClientRect().bottom };
       });
-      expect(registrationBottom.viewportHeight - registrationBottom.textBottom, `${locale}/${theme}: last registration text should sit 8–20px above viewport bottom`).toBeGreaterThanOrEqual(8);
-      expect(registrationBottom.viewportHeight - registrationBottom.textBottom, `${locale}/${theme}: last registration text should sit 8–20px above viewport bottom`).toBeLessThanOrEqual(20);
+      expect(registrationBottom.viewportHeight - registrationBottom.textBottom, `${locale}/${theme}: last registration text should sit 6–20px above viewport bottom`).toBeGreaterThanOrEqual(6);
+      expect(registrationBottom.viewportHeight - registrationBottom.textBottom, `${locale}/${theme}: last registration text should sit 6–20px above viewport bottom`).toBeLessThanOrEqual(20);
       await page.screenshot({ path: `${directory}/short-registration-${locale}-${theme}.png`, fullPage: true, animations: 'disabled' });
 
       await admin.patchSettings({ changes: [{ key: 'site.footer_html', value: `<p>${longUnbrokenFooter}</p>` }] });

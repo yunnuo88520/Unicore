@@ -140,7 +140,7 @@ function NoteEditor({ client, metadata, note, onClose, onSaved }: {
   const [fileSearch, setFileSearch] = useState('');
   const [uploading, setUploading] = useState<FileEntry | boolean>(false);
   const canUpload = !!fileClient && canAction(metadata, 'notesCreateMultipartUpload');
-  const save = useMutation({
+  const save = useMutation({ meta: { errorFeedback: 'local' },
     mutationFn: (values: NoteValues) => note ? client.notes!.updateNote(note.id, { ...values, version: values.version ?? note.version }) : client.notes!.createNote(values),
     onSuccess: () => { message.success(note ? t('笔记已保存') : t('笔记已创建')); onSaved(); },
   });

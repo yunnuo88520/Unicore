@@ -1,5 +1,6 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Separate role profile and authorization drawers with versioned saves and independent grants.
+import { FloatingError } from '@unicore/ui/message';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ChevronDown, ChevronRight, Circle, FileText, FolderTree, Link2, ListChecks, Lock, Search, ShieldCheck } from 'lucide-react';
@@ -14,7 +15,7 @@ import { buildDepartmentTree, departmentEffectiveEnabled, flattenDepartmentTree,
 import { operationPermissionsAllow } from '../../permissions';
 import { Alert, Badge, Button, Checkbox, ConfirmDialog, FormDrawer, Input, SimpleSelect, Switch, TabsPrimitive, Textarea, useMessage } from '@unicore/ui';
 import { cn } from '@unicore/ui/cn';
-import { AppFormBody, AppFormFooter } from '@unicore/form';
+import { FieldFeedback, AppFormBody, AppFormFooter } from '@unicore/form';
 
 // Data scopes apply to the resource permissions held by each role.
 const dataScopeLabels = defineMessages({ self: '仅本人', dept: '本部门', dept_and_below: '本部门及以下', custom: '自定义', all: '全部' });
@@ -254,16 +255,18 @@ export function RoleEditor({ web, realm, role, source, permissions, mode = 'prof
     onSuccess: () => { message.success(t(authorizing ? '角色权限已更新' : role ? '角色已更新' : '角色已创建')); onSaved(); },
     onError: error => {
       if (role && error instanceof AppError && ['ENTITY_CONFLICT', 'VERSION_CONFLICT'].includes(error.code)) setConflicted(true);
-      message.error(t(error.message));
     },
   });
   // Refresh is explicit and discards the draft only after confirmation. Never
   // replace its version and replay a rejected update automatically.
   const reload = useMutation({
-    mutationFn: () => web.roles(),
-    onSuccess: data => {
-      const fresh = data.items.find(item => item.id === role?.id);
-      if (!fresh) { message.error(t('角色已不存在，请关闭后重新选择')); return; }
+    mutationFn: async () => {
+      const fresh = (await web.roles()).items.find(item => item.id === role?.id);
+      if (!fresh) throw new Error(t('角色已不存在，请关闭后重新选择'));
+      return fresh;
+    },
+    onError: () => setConfirmRefresh(false),
+    onSuccess: fresh => {
       setVersion(fresh.version);
       setStoredName(fresh.name);
       setName(roleDisplayLabel(fresh));
@@ -506,14 +509,9 @@ export function RoleEditor({ web, realm, role, source, permissions, mode = 'prof
   };
   return <FormDrawer title={authorizing && role ? t('分配权限：{{name}}', { name: roleDisplayLabel({ ...role, name: storedName }) }) : t(role ? '编辑角色' : '新建角色')} onClose={onClose} pending={pending} size={authorizing ? 'lg' : 'md'}>
     <form className="flex min-h-0 flex-1 flex-col overflow-hidden" onSubmit={event => { event.preventDefault(); submit(); }}>
-      {(save.error || conflicted || reload.error) && <div className="flex shrink-0 flex-col gap-2 px-5 pt-4 sm:px-6">
-        {/* Guarded saves (403 PERMISSION_DENIED, version conflicts) render inside
-          * the dialog: the modal marks outside toasts aria-hidden, so an inline
-          * alert is the only reliably reachable feedback while editing. */}
-        {save.error && <Alert variant="danger">{t(save.error.message)}</Alert>}
-        {conflicted && <Alert action={<Button variant="secondary" onClick={() => setConfirmRefresh(true)}>{t('刷新角色并重新确认')}</Button>}>{t('角色已被修改，草稿已保留。请刷新最新角色并重新确认后保存。')}</Alert>}
-        {reload.error && <Alert variant="danger">{t(reload.error.message)}</Alert>}
-      </div>}
+      {conflicted ? <FloatingError action={<Button type="button" variant="secondary" size="sm" onClick={() => setConfirmRefresh(true)}>{t('刷新角色并重新确认')}</Button>}>
+        {reload.error ? t(reload.error.message) : t('角色已被修改，草稿已保留。请刷新最新角色并重新确认后保存。')}
+      </FloatingError> : save.error && <FloatingError>{t(save.error.message)}</FloatingError>}
       {confirmRefresh && <ConfirmDialog title={t('刷新角色并重新确认')} description={t('刷新会丢弃当前草稿并载入最新角色，不会自动提交。')} confirmLabel={t('确认刷新')} cancelLabel={t('保留草稿')} pending={reload.isPending} onConfirm={() => reload.mutate()} onCancel={() => setConfirmRefresh(false)} />}
       {confirmDisable && role && <ConfirmDialog danger title={t('停用角色')}
         description={t('停用角色「{{name}}」后，该角色不再提供权限，{{count}} 位成员的登录会话将失效；角色配置与成员关系会保留。', { name: roleDisplayLabel(role), count: role.user_count })}
@@ -527,16 +525,16 @@ export function RoleEditor({ web, realm, role, source, permissions, mode = 'prof
               aside={role?.builtin ? <Badge variant="primary">{t('内置角色')}</Badge> : undefined} />
             <div className="grid min-w-0 gap-3 sm:grid-cols-2">
               <div className="flex min-w-0 flex-col gap-1">
-                <Input label={t('角色名称')} id="role-editor-name" required maxLength={80} autoComplete="off" value={name} aria-invalid={!!nameError}
+                <Input label={t('角色名称')} id="role-editor-name" aria-describedby={nameError ? 'role-name-error' : undefined} required maxLength={80} autoComplete="off" value={name} aria-invalid={!!nameError}
                   disabled={pending} placeholder={t('例如 运营')}
                   onChange={event => { setName(event.target.value); setNameEdited(true); setNameError(''); }} />
-                {nameError && <p role="alert" className="text-xs text-danger">{nameError}</p>}
+                <FieldFeedback id="role-name-error" message={nameError} />
               </div>
               <div className="flex min-w-0 flex-col gap-1">
-                <Input label={t('角色编码')} id="role-editor-code" maxLength={64} autoComplete="off" value={code} aria-invalid={!!codeError}
+                <Input label={t('角色编码')} id="role-editor-code" aria-describedby={codeError ? 'role-code-error' : undefined} maxLength={64} autoComplete="off" value={code} aria-invalid={!!codeError}
                   disabled={pending || !!role?.builtin} placeholder={role ? t('留空保留现有编码') : t('留空自动生成')}
                   onChange={event => { setCode(event.target.value.toUpperCase()); setCodeError(''); }} />
-                {codeError && <p role="alert" className="text-xs text-danger">{codeError}</p>}
+                <FieldFeedback id="role-code-error" message={codeError} />
               </div>
             </div>
             <Textarea label={t('角色说明')} id="role-editor-description" rows={3} maxLength={500} value={description}
@@ -544,9 +542,9 @@ export function RoleEditor({ web, realm, role, source, permissions, mode = 'prof
               onChange={event => setDescription(event.target.value)} />
             <div className="grid min-w-0 items-start gap-3 sm:grid-cols-[minmax(0,8rem)_minmax(0,1fr)]">
               <div className="flex min-w-0 flex-col gap-1">
-                <Input label={t('排序')} id="role-editor-sort" type="number" min={0} max={2147483647} step={1} value={sort}
+                <Input label={t('排序')} id="role-editor-sort" aria-invalid={!!sortError} aria-describedby={sortError ? 'role-sort-error' : undefined} type="number" min={0} max={2147483647} step={1} value={sort}
                   disabled={pending} onChange={event => { setSort(Math.max(0, Number(event.target.value) || 0)); setSortError(''); }} />
-                {sortError && <p role="alert" className="text-xs text-danger">{sortError}</p>}
+                <FieldFeedback id="role-sort-error" message={sortError} />
               </div>
               <div className="flex min-w-0 flex-col gap-1">
                 <span className="text-sm font-medium text-ink">{t('状态')}</span>

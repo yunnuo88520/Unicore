@@ -78,7 +78,7 @@ gh secret set UNICORE_UPDATE_SIGNING_KEY --repo owner/repository < /secure/offli
 
 ## 可选：派生项目的 Apple 与 Windows 凭据
 
-本项目不将付费 OS 证书、Apple 公证或官方商店上架列为发行前提；OS unsigned 不表示应用层 OTA 未签名，也不限制 stable 渠道。以下流程仅供自行选择系统签名的派生维护者使用。按需设置 GitHub repository variable UNICORE_PLATFORM_SIGNING=required 后，main 原生 CI 在打包前执行 scripts/platform-sign.mjs，签名失败或缺凭据会阻断。PR 不接触签名 Secret。默认不需要配置这些凭据。
+本项目不将付费 OS 证书、Apple 公证或官方商店上架列为发行前提；OS unsigned 不表示应用层 OTA 未签名，也不限制 stable 渠道。以下流程仅供自行选择系统签名的派生维护者使用。按需设置 GitHub repository variable UNICORE_PLATFORM_SIGNING=required 后，只有受保护 main 的 push 在 macOS 和 Windows 原生 CI 打包前执行 scripts/platform-sign.mjs。两套凭据按操作系统分开注入，签名失败或缺凭据会阻断。Linux、PR、手动运行和其他分支不注入平台签名凭据。默认不需要配置这些凭据。
 
 | 平台 | GitHub Secrets |
 | --- | --- |

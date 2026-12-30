@@ -6,12 +6,13 @@ import { Button, Input, Popover, PopoverContent, PopoverTrigger } from '@unicore
 import { cn } from '@unicore/ui/cn';
 import { defineMessages, useI18n } from './i18n';
 import {
-  navigationIconEntries,
   resolveNavigationIcon,
   subscribeNavigationIcons,
   type NavigationIconCategory,
   type NavigationIconEntry,
 } from './navigation-icons';
+
+import { navigationIconEntries } from './navigation-icon-library';
 
 const INITIAL_VISIBLE_LIMIT = 140;
 

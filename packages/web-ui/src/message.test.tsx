@@ -13,12 +13,12 @@ function Examples() {
 }
 it('supports five semantic styles, dismisses after three seconds and resets a replaced timer', () => {
   vi.useFakeTimers();
-  render(<MessageProvider><Examples /></MessageProvider>);
+  render(<MessageProvider max={5}><Examples /></MessageProvider>);
   for (const type of types) {
     fireEvent.click(screen.getByRole('button', { name: type }));
     expect(screen.getByText(`${type} 提示`).parentElement).toHaveAttribute('data-message-type', type);
   }
-  // Each type stacks independently; the default has no hard cap.
+  // An explicit capacity permits all five semantic messages on this surface.
   expect(document.querySelectorAll('.message')).toHaveLength(types.length);
   act(() => vi.advanceTimersByTime(2999));
   expect(screen.getByText('error 提示')).toBeVisible();

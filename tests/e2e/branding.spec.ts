@@ -30,12 +30,13 @@ async function openBrandNavigation(page: Page) {
 
 async function closeToasts(page: Page) {
   // Stacked messages keep earlier toasts visible; dismiss them all so brand
-  // geometry assertions never resolve two identical toasts. Resolve the
-  // locator fresh each round: closing a toast unmounts stale handles.
-  while (await page.getByRole('button', { name: '关闭消息' }).count()) {
-    const close = page.getByRole('button', { name: '关闭消息' }).first();
-    await close.click();
-    await close.waitFor({ state: 'detached' }).catch(() => {});
+  // geometry assertions never resolve two identical toasts. Re-resolve the
+  // locator every round and never wait for nth=0 to detach: after a close it
+  // points at the next stacked toast, whose timer is paused while hovered.
+  const close = page.getByRole('button', { name: '关闭消息' });
+  while (await close.count()) {
+    try { await close.first().click({ timeout: 2000 }); }
+    catch (error) { if (!(await close.count())) break; throw error; }
   }
 }
 

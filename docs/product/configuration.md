@@ -277,6 +277,8 @@ https://app.example.com/api/v1/auth/oidc/callback
 https://app.example.com/api/v1/admin/auth/oidc/callback
 ```
 
+Issuer 与手动端点应使用公开 HTTPS 地址。服务端在实际连接前检查 DNS 解析后的目标 IP，拒绝私网、链路本地、云元数据、共享地址空间、未指定及组播地址；发现、换取令牌、JWKS 和 userinfo 请求均受此限制，也不使用环境代理或跟随 HTTP 重定向。本地开发可显式把 Issuer 配为回环 IP（如 `http://127.0.0.1:端口` 或 `http://[::1]:端口`），仅同一字面 IP 的端点可使用回环例外；把公网域名解析到回环不会获得豁免。
+
 启用前分别验证普通用户、管理员、本地密码回退与回调失败。保持至少一个可用本地管理员；不要用未验证的企业登录替代所有恢复入口。
 
 | 文件策略 key | 默认 | 说明 |

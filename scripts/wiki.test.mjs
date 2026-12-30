@@ -42,7 +42,11 @@ test('Wiki configuration renders all pages and validates target identity', () =>
   assert.match(pages.get('Form-Interaction.md'), /InputOTP/);
   assert.match(pages.get('UI-Components.md'), /wiki\/Form-Interaction/);
   assert.ok(pages.has('First-Feature.md'));
-  assert.match(pages.get('First-Feature.md'), /module.notes/);
+  const tutorial = pages.get('First-Feature.md');
+  assert.match(tutorial, /pnpm module:create accesscard 我的身份 "My identity" --apply/);
+  assert.match(tutorial, /TestAccesscardViewerAccess/);
+  assert.match(tutorial, /playwright test tests\/e2e\/accesscard\.spec\.ts/);
+  assert.doesNotMatch(tutorial, /module\.notes|notes-tag/);
   assert.ok(pages.has('Framework-Upgrades.md'));
   assert.match(pages.get('API-Authentication.md'), /ClientTokenSession/);
   assert.match(pages.get('_Sidebar.md'), /wiki\/API-Authentication/);

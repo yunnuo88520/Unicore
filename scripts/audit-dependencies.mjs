@@ -19,7 +19,10 @@ export function validateExceptions(document, today = new Date()) {
     if (!SEVERITIES.has(entry.severity)) throw Error(`exception ${entry.advisory}: severity must be high or critical`);
     if (typeof entry.mitigation !== 'string' || entry.mitigation.trim().length < 4) throw Error(`exception ${entry.advisory}: mitigation must explain why the risk is accepted`);
     if (typeof entry.expires_on !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(entry.expires_on)) throw Error(`exception ${entry.advisory}: expires_on must be YYYY-MM-DD`);
-    if (new Date(`${entry.expires_on}T23:59:59Z`) < today) throw Error(`exception ${entry.advisory} expired on ${entry.expires_on}; re-triage or remove it`);
+    const expiry = new Date(`${entry.expires_on}T23:59:59.999Z`);
+    if (!Number.isFinite(expiry.getTime()) || !expiry.toISOString().startsWith(entry.expires_on)) throw Error('invalid calendar date for expires_on');
+    if (expiry < today) throw Error(`exception ${entry.advisory} expired on ${entry.expires_on}; re-triage or remove it`);
+    if (expiry - today <= 14 * 86400000) console.warn('Dependency exception expires soon:', entry.advisory, entry.expires_on);
     if (seen.has(entry.advisory)) throw Error(`duplicate exception ${entry.advisory}`);
     seen.add(entry.advisory);
   }
@@ -42,7 +45,7 @@ export function auditReport(raw) {
 
 export function advisoriesFromAudit(raw) {
   // Every severity blocks: the ledger records the accepted risk per advisory,
-  // and low/moderate entries deserve the same reviewed-expiry treatment.
+  // only high/critical entries are eligible for exceptions.
   const bucket = auditReport(raw);
   return (Array.isArray(bucket) ? bucket : Object.values(bucket))
     .map(item => ({
@@ -77,7 +80,7 @@ function main() {
   }
   const uncovered = reconcile(advisoriesFromAudit(run.output.trim()), exceptions);
   if (uncovered.length) {
-    throw Error(`uncovered advisories (low and above); upgrade or add a reviewed, expiring exception:\n${uncovered.join('\n')}`);
+    throw Error(`uncovered advisories (low and above); upgrade dependencies (only high/critical support reviewed, expiring exceptions):\n${uncovered.join('\n')}`);
   }
   console.log('PASS dependency audit within the reviewed exceptions ledger');
 }

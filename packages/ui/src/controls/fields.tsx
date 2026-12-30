@@ -3,6 +3,7 @@
 import { forwardRef, useEffect, useId, useRef, useState, type InputHTMLAttributes } from 'react';
 import { Search, Minus, Plus } from 'lucide-react';
 import { Input } from '../input';
+import { ValidationLine } from '../validation-line';
 import { cn } from '../cn';
 import { useControlI18n } from './messages';
 import { IconButton, CloseButton } from './actions';
@@ -77,7 +78,7 @@ export const ColorPicker = forwardRef<HTMLInputElement, ColorPickerProps>(functi
         onChange={event => { if (disabled || readOnly) return; const next = event.target.value; setDraft(next); if (!composing.current && valid(next)) choose(next); }}
         onKeyDown={event => { if (event.key === 'Escape' && !composing.current) { event.preventDefault(); setDraft(null); } }} />
     </div>
-    {invalid && <p id={`${base}-error`} role="status" className="text-sm text-danger">{t('Enter a six-digit hex color in #RRGGBB format.')}</p>}
+    <ValidationLine role="status" id={`${base}-error`} message={invalid ? t('Enter a six-digit hex color in #RRGGBB format.') : undefined} />
     {palette.length > 0 && <div role="group" aria-label={t('Color palette for {{label}}', { label: t(label) })} className="flex flex-wrap gap-2">{[...new Set(palette.filter(valid).map(color => color.toLowerCase()))].map(color => <button key={color} type="button" aria-label={t('Choose color {{color}}', { color })} aria-pressed={color === value.toLowerCase()} disabled={disabled || readOnly} onClick={() => choose(color)} className="inline-flex size-8 items-center justify-center rounded-md border border-line bg-surface outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-55 aria-pressed:ring-2 aria-pressed:ring-focus"><span className="size-5 rounded-sm border border-line" style={{ backgroundColor: color }} /></button>)}</div>}
   </div>;
 });

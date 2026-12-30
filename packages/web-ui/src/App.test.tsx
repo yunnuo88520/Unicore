@@ -1,8 +1,9 @@
 /** Author: yunnuo <ymz@ebox.vip> */
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { Workspace } from './App';
+import { registerMessages, setLocale } from './i18n';
 import { AppError, type AppClient, type Bootstrap } from '@unicore/sdk';
 
 const metadata: Bootstrap = { profile: 'web-standalone', version: '0.1.0', commit: 'dev', build_time: 'unknown', stage: 'M1', deployment_kind: 'development', installed: true, site_name: 'Unicore', admin_path: '/admin', capabilities: { execute: true, api_docs: false, authentication: false, database: false, installation: false, settings: false, license: false, updater: false, features: { notes: true } } };
@@ -16,7 +17,8 @@ it('keeps local preferences in the top bar and removes demo navigation', async (
   // sibling tests below already pin explicit timeouts for the same reasons.
   const heading = await screen.findByRole('heading', { name: '工作台概览', level: 1 }, { timeout: 5000 });
   const mainContent = document.getElementById('main-content');
-  expect(mainContent).toContainElement(heading);
+  expect(mainContent).not.toContainElement(heading);
+  expect(screen.getByRole('banner')).toContainElement(heading);
   expect(mainContent).not.toHaveClass('pb-8');
   const brandHeader = document.querySelector('[data-brand-header="icon-title"]');
   expect(brandHeader).not.toBeNull();
@@ -209,4 +211,17 @@ it('preserves the mounted workspace page when a background bootstrap revalidatio
   expect(heading).toBeVisible();
   expect(overview).toBeVisible();
   expect(screen.queryByRole('heading', { name: '暂时无法连接服务' })).toBeNull();
+});
+
+it('refreshes the browser title when module wording changes without changing locale', async () => {
+  render(<Workspace client={client()} />);
+  await waitFor(() => expect(document.title).toBe('Unicore · 工作空间'));
+  act(() => setLocale('en'));
+  await waitFor(() => expect(document.title).toBe('Unicore · Workspace'));
+  try {
+    act(() => registerMessages('en', { '{{v0}} · 工作空间': '{{v0}} · Module workspace' }));
+    await waitFor(() => expect(document.title).toBe('Unicore · Module workspace'));
+  } finally {
+    act(() => { registerMessages('en', { '{{v0}} · 工作空间': '{{v0}} · Workspace' }); setLocale('zh-CN'); });
+  }
 });

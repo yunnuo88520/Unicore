@@ -1,6 +1,6 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Local bilingual defaults until host catalogs integrate the independent controls.
-import { defineMessages, useI18n } from '../i18n';
+import { defineMessages, translateMessage, useI18n } from '../i18n';
 
 export const controlMessagesZh = defineMessages({
   'Close': '关闭', 'Dismiss announcement': '关闭公告', 'Dismiss notification': '关闭通知', 'Dismiss notification: {{title}}': '关闭通知：{{title}}', 'Loading': '加载中', 'Notifications': '通知',
@@ -21,9 +21,9 @@ export const controlMessagesZh = defineMessages({
 });
 
 export function useControlI18n() {
-  const { locale, t, setLocale } = useI18n();
+  const { locale, setLocale } = useI18n();
   return { locale, setLocale, t: (key: string, parameters?: Record<string, unknown>) => {
-    const source = locale.startsWith('zh') && Object.prototype.hasOwnProperty.call(controlMessagesZh, key) ? controlMessagesZh[key as keyof typeof controlMessagesZh] : key;
-    return t(source, parameters);
+    const source = Object.prototype.hasOwnProperty.call(controlMessagesZh, key) ? controlMessagesZh[key as keyof typeof controlMessagesZh] : key;
+    return translateMessage(source, key, parameters, locale);
   } };
 }

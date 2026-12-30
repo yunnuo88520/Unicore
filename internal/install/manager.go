@@ -209,7 +209,11 @@ func Open(ctx context.Context, options Options) (manager *Manager, err error) {
 }
 
 func (m *Manager) save() error {
-	data, err := json.MarshalIndent(m.config, "", "  ")
+	return m.saveRecord(m.config)
+}
+
+func (m *Manager) saveRecord(config record) error {
+	data, err := json.MarshalIndent(config, "", "  ")
 	if err != nil {
 		return err
 	}
@@ -268,6 +272,18 @@ func (m *Manager) attach(store *sqlstore.Store) error {
 		m.adminOIDC = &platform.OIDC{Identity: m.administrator, Store: admins, Settings: m.settingService, Secrets: m.secret, Provider: oidcadapter.Provider{}, BaseURL: m.config.BaseURL, CallbackPath: "/api/v1/admin/auth/oidc/callback"}
 	}
 	return nil
+}
+func (m *Manager) detach() {
+	m.store = nil
+	m.settingService = nil
+	m.files = nil
+	m.identity = nil
+	m.administrator = nil
+	m.mail = nil
+	m.accounts = nil
+	m.adminAccounts = nil
+	m.oidc = nil
+	m.adminOIDC = nil
 }
 func (m *Manager) recover(ctx context.Context) error {
 	if !m.config.OwnsSchema {
@@ -595,6 +611,7 @@ func (m *Manager) Complete(ctx context.Context, token string, input contracts.In
 	success := false
 	defer func() {
 		if !success {
+			m.detach()
 			_ = store.Close()
 			m.config.State = "INSTALL_FAILED"
 			_ = m.save()
@@ -676,9 +693,6 @@ func (m *Manager) Complete(ctx context.Context, token string, input contracts.In
 	if err = tx.Commit(); err != nil {
 		return result, user, completeFailed(err)
 	}
-	success = true
-	m.config.State = "INSTALLED"
-	m.config.TokenHash = ""
 	if err = m.attach(store); err != nil {
 		return result, user, completeFailed(err)
 	}
@@ -699,6 +713,7 @@ func (m *Manager) Complete(ctx context.Context, token string, input contracts.In
 	if err = m.finalize(); err != nil {
 		return result, user, errors.New("installation committed; free disk space and restart to finalize configuration")
 	}
+	success = true
 	_ = os.Remove(m.TokenPath())
 	result = contracts.InstallResult{Profile: input.Profile, SiteUrl: m.config.BaseURL + "/", SettingsUrl: m.config.BaseURL + "/settings"}
 	if input.Profile == runtime.WebPlatform {

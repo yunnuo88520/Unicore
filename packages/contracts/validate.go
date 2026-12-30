@@ -140,15 +140,19 @@ func validate(schema Schema, value any, path string, fields map[string]string, d
 				fail("请输入有效时间")
 			}
 		}
-	case "integer":
+	case "integer", "number":
+		message := "应为数字"
+		if schema.Type == "integer" {
+			message = "应为整数"
+		}
 		number, ok := value.(json.Number)
 		if !ok {
-			fail("应为整数")
+			fail(message)
 			return
 		}
 		numeric, err := number.Float64()
-		if err != nil || math.Trunc(numeric) != numeric || math.Abs(numeric) > 9007199254740991 {
-			fail("应为整数")
+		if err != nil || math.IsInf(numeric, 0) || math.IsNaN(numeric) || schema.Type == "integer" && (math.Trunc(numeric) != numeric || math.Abs(numeric) > 9007199254740991) {
+			fail(message)
 			return
 		}
 		if schema.Minimum != nil && numeric < *schema.Minimum {

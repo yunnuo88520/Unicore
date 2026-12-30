@@ -14,6 +14,42 @@ const responsive = (body: unknown) => vi.fn((_url: string | URL | RequestInfo, i
 }));
 
 describe('GET in-flight dedup', () => {
+  it('isolates bootstrap across session epochs even when the old response settles first', async () => {
+    const responses: ((response: Response) => void)[] = [];
+    const fetcher = vi.fn((_url: string | URL | RequestInfo, init?: RequestInit) => new Promise<Response>((resolve, reject) => {
+      responses.push(resolve);
+      init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
+    }));
+    const http = new HttpTransport('', fetcher);
+    const old = http.bootstrap();
+    const rejected = expect(old).rejects.toMatchObject({ code: 'SESSION_CHANGED' });
+    http.resetSession();
+    const fresh = http.bootstrap();
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(fetcher.mock.calls.map(([url]) => url)).toEqual(['/api/v1/bootstrap', '/api/v1/bootstrap']);
+    responses[0](ok({ profile: 'web-platform', current_user: { id: 'old' } }));
+    await rejected;
+    // The old request's finally must not delete the new epoch's in-flight slot.
+    const sibling = http.bootstrap();
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    const data = { profile: 'web-platform', current_user: { id: 'new' } };
+    responses[1](ok(data));
+    await expect(fresh).resolves.toEqual(data);
+    await expect(sibling).resolves.toEqual(data);
+  });
+
+  it('shares equivalent headers but isolates different header values', async () => {
+    const fetcher = responsive(roles);
+    const http = new HttpTransport('', fetcher);
+    await Promise.all([
+      http.call('listRoles', undefined, { headers: { 'X-Scope': 'one', Accept: 'application/json' } }),
+      http.call('listRoles', undefined, { headers: { accept: 'application/json', 'x-scope': 'one' } }),
+      http.call('listRoles', undefined, { headers: { 'X-Scope': 'two', Accept: 'application/json' } }),
+      http.roles(),
+    ]);
+    expect(fetcher).toHaveBeenCalledTimes(3);
+  });
+
   it('shares identical concurrent GETs into one request', async () => {
     const fetcher = vi.fn().mockImplementation(() => Promise.resolve(ok(roles)));
     const http = new HttpTransport('', fetcher);

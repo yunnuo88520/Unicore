@@ -171,7 +171,7 @@ for (const locale of ['zh-CN', 'en'] as const) {
     await expect(page).toHaveURL(/page_size=(?:10|%2210%22)/);
     await footer.getByRole('button', { name: en ? 'Page 3' : '第 3 页', exact: true }).click();
     await expect(table.locator('tbody tr')).toHaveCount(4);
-    await expect(footer.getByRole('button', { name: en ? 'Next page' : '下一页', exact: true })).toBeDisabled();
+    await expect(footer.getByRole('button', { name: en ? 'Next' : '下一页', exact: true })).toBeDisabled();
     await chooseOption(page, en ? 'Rows per page' : '每页条数', en ? '100 / page' : '100 条/页', footer);
     await expect(table.locator('tbody tr')).toHaveCount(24);
     await expect(footer.getByRole('button', { name: en ? 'Page 1' : '第 1 页', exact: true })).toHaveAttribute('aria-current', 'page');
@@ -198,8 +198,8 @@ for (const locale of ['zh-CN', 'en'] as const) {
     await search.fill('pager-00');
     await expect(table.locator('tbody tr')).toHaveCount(1);
     await expect(footer).toContainText(en ? '1 items' : '共 1 条');
-    await expect(footer.getByRole('button', { name: en ? 'Previous page' : '上一页' })).toBeDisabled();
-    await expect(footer.getByRole('button', { name: en ? 'Next page' : '下一页' })).toBeDisabled();
+    await expect(footer.getByRole('button', { name: en ? 'Previous' : '上一页', exact: true })).toBeDisabled();
+    await expect(footer.getByRole('button', { name: en ? 'Next' : '下一页', exact: true })).toBeDisabled();
     if (info.project.name === 'chromium') for (const width of [1280, 1920]) {
       await page.setViewportSize({ width, height: 900 });
       const email = (await firstRow.locator('[data-column="email"]').boundingBox())!;

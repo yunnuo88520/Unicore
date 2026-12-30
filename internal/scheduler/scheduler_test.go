@@ -259,8 +259,14 @@ func TestCustomTaskLifecycle(t *testing.T) {
 	if err = s.DeleteTask(ctx, "builtin.one", admin); !errors.Is(err, ErrBuiltinImmutable) {
 		t.Fatal("builtin delete accepted", err)
 	}
+	if err = s.SetTaskEnabled(ctx, "demo.one", false, admin); err != nil {
+		t.Fatal(err)
+	}
 	if entry, err = s.UpdateTask(ctx, "demo.one", contracts.TaskEditInput{Description: "调整", Schedule: "0 3 * * *", Executor: "echo.demo"}, admin); err != nil || entry.Schedule != "0 0 3 * * *" || entry.Description != "调整" {
 		t.Fatal("edit", entry, err)
+	}
+	if entry.Enabled || s.enabled(ctx, "demo.one") {
+		t.Fatal("editing re-enabled a disabled task", entry)
 	}
 	if err = s.TriggerTask(ctx, "demo.one", admin); err != nil {
 		t.Fatal(err)

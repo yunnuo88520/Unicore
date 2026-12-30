@@ -290,6 +290,16 @@ func TestMigrationRetryFailed(t *testing.T) {
 	if job.Status != files.MigrationCompleted || job.SucceededCount != 0 || job.FailedCount != 2 {
 		t.Fatal("failed run", job)
 	}
+	for range 3 {
+		if err = s.RetryFailedMigration(ctx, admin, job.ID); err != nil {
+			t.Fatal(err)
+		}
+		retried := runMigrationSteps(t, s, 5)
+		count, countErr := s.Repo.(files.MigrationJobRepository).CountMigrationFailures(ctx, job.ID)
+		if countErr != nil || count != 2 || retried.FailedCount != count || retried.SucceededCount != 0 {
+			t.Fatal("repeated failures inflated progress", retried, count, countErr)
+		}
+	}
 	failing = false
 	if err = s.RetryFailedMigration(ctx, admin, job.ID); err != nil {
 		t.Fatal("retry", err)

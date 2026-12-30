@@ -1,5 +1,6 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Searchable dictionary directory and paginated item management with revision-checked edits, status and sorting.
+import { FloatingError } from '@unicore/ui/message';
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createColumnHelper, createPaginatedRowModel, rowPaginationFeature, tableFeatures, useTable, type PaginationState } from '@tanstack/react-table';
@@ -89,13 +90,14 @@ function DictionaryPanel({ web, metadata }: { web: WebClient; metadata: Bootstra
       confirmLabel={t('确认删除')} cancelLabel={t('取消')} pending={remove.isPending} onConfirm={() => remove.mutate(removing)} onCancel={() => setRemoving(null)} />}
   </>}>
     <div className="grid min-w-0 grid-cols-1 items-start gap-6 lg:grid-cols-[clamp(18rem,27%,23rem)_minmax(0,1fr)]">
+      {list.isError && list.data && <FloatingError action={<Button variant="secondary" size="sm" pending={list.isFetching} onClick={() => void list.refetch()}>{t('重试')}</Button>}>{t(list.error.message)}</FloatingError>}
       <aside aria-label={t('字典目录')} className="flex min-w-0 flex-col gap-3 overflow-hidden rounded-lg border border-line bg-surface p-4">
         <div className="flex items-center justify-between gap-3"><h2 className="text-sm font-semibold">{t('字典类型')}</h2>
           {can('createDictionary') && <Button size="sm" onClick={() => setCreating(true)}><Plus size={14} />{t('新增类型')}</Button>}
         </div>
         <SearchField label={t('搜索字典名称或编码')} value={search} onValueChange={setSearch} maxLength={128} />
         {list.isPending ? <div role="status" aria-label={t('正在加载字典类型…')} className="flex flex-col gap-2 p-1">{Array.from({ length: 5 }, (_, index) => <Skeleton key={index} className="h-12 w-full" />)}</div>
-          : list.isError ? <Alert variant="danger" action={<Button variant="secondary" size="sm" onClick={() => void list.refetch()}>{t('重试')}</Button>}>{t(list.error.message)}</Alert>
+          : list.isError && !list.data ? <Alert variant="danger" action={<Button variant="secondary" size="sm" onClick={() => void list.refetch()}>{t('重试')}</Button>}>{t(list.error.message)}</Alert>
           : <nav aria-label={t('字典类型')} className="flex max-h-48 flex-col gap-1 overflow-y-auto lg:max-h-[calc(100dvh-15rem)]">
             {visibleTypes.map(type => <button key={type.id} type="button" aria-pressed={active?.id === type.id} onClick={() => setSelected(type.id)}
               className={cn('flex min-w-0 items-center gap-3 rounded-md px-3 py-2.5 text-start outline-none focus-visible:ring-2 focus-visible:ring-focus', active?.id === type.id ? 'bg-surface-alt text-ink' : 'text-muted hover:bg-surface-hover hover:text-ink')}>
@@ -113,7 +115,8 @@ function DictionaryPanel({ web, metadata }: { web: WebClient; metadata: Bootstra
         {active && <div className="flex min-w-0 items-start justify-between gap-3">
           <div className="flex min-w-0 flex-col gap-1"><h2 className="truncate text-base font-semibold" title={active.name}>{active.name}</h2><p className="break-all text-sm text-muted">{active.code}</p>{active.description && <p className="break-words text-sm text-muted">{active.description}</p>}</div>
         </div>}
-        {active ? detail.isPending ? <DictionaryItemsSkeleton /> : detail.isError ? <Alert variant="danger" action={<Button variant="secondary" onClick={() => void detail.refetch()}>{t('重试')}</Button>}>{t(detail.error.message)}</Alert>
+        {detail.isError && detail.data && <FloatingError action={<Button variant="secondary" size="sm" pending={detail.isFetching} onClick={() => void detail.refetch()}>{t('重试')}</Button>}>{t(detail.error.message)}</FloatingError>}
+        {active ? detail.isPending ? <DictionaryItemsSkeleton /> : detail.isError && !detail.data ? <Alert variant="danger" action={<Button variant="secondary" onClick={() => void detail.refetch()}>{t('重试')}</Button>}>{t(detail.error.message)}</Alert>
           : detail.data && <DictionaryItems key={active.id} web={web} detail={detail.data} writable={can('replaceDictionaryItems')} refreshing={detail.isFetching} onRefresh={() => void detail.refetch()} />
           : list.isPending ? <DictionaryItemsSkeleton /> : <div className="flex min-h-64 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-line p-6 text-center"><BookMarked size={24} className="text-subtle" /><strong className="text-sm">{t('尚未选择字典类型')}</strong><span className="text-sm text-muted">{t('从左侧选择一个类型，或新建字典类型后维护其条目。')}</span></div>}
       </section>
@@ -145,7 +148,10 @@ function DictionaryItems({ web, detail, writable, refreshing, onRefresh }: { web
       cache.setQueryData(['dictionary', detail.id], result);
       void cache.invalidateQueries({ queryKey: ['dictionaries'] });
       selection.clear(); setConflict(false); setConfirmation(null); message.success(t('字典项已保存'));
-    }, onError: error => { if (error instanceof AppError && error.code === 'ENTITY_CONFLICT') setConflict(true); },
+    }, onError: error => {
+      if (error instanceof AppError && error.code === 'ENTITY_CONFLICT') { setConfirmation(null); setConflict(true); }
+      else if (!editor) message.error(t(error.message));
+    },
   });
   const busy = save.isPending || refreshing;
   const submit = (change: ItemChange) => save.mutate(change);
@@ -184,7 +190,7 @@ function DictionaryItems({ web, detail, writable, refreshing, onRefresh }: { web
       onToggle: item => submit({ base: detail, items: detail.items.map(row => row.id === item.id ? { ...row, status: row.status === 'active' ? 'disabled' : 'active' } : row) }) } satisfies ItemMeta,
   });
   return <>
-    {conflict && <Alert variant="warning" role="alert" action={<Button variant="secondary" size="sm" disabled={busy} onClick={() => { selection.clear(); setConfirmation(null); setConflict(false); onRefresh(); }}>{t('刷新')}</Button>}>{t('字典项已发生变化，请刷新后重新编辑。')}</Alert>}
+    {conflict && !editor && !confirmation && <FloatingError action={<Button variant="secondary" size="sm" disabled={busy} onClick={() => { selection.clear(); setConfirmation(null); setConflict(false); onRefresh(); }}>{t('刷新')}</Button>}>{t('字典项已发生变化，请刷新后重新编辑。')}</FloatingError>}
     <DataTableToolbar search={{ label: t('搜索字典项'), placeholder: t('搜索标签、值或备注'), value: search, onChange: value => { setSearch(value); resetPage(); } }}
       filters={<SimpleSelect aria-label={t('筛选状态')} value={status} onChange={value => { setStatus(value); resetPage(); }} options={[{ value: '', label: t('全部状态') }, { value: 'active', label: t('已启用') }, { value: 'disabled', label: t('已禁用') }]} />}
       actions={writable && <Button size="sm" disabled={busy || detail.items.length >= 512} onClick={() => setEditor({ base: detail, item: null })}><Plus size={14} />{t('新增字典项')}</Button>} />
@@ -198,32 +204,43 @@ function DictionaryItems({ web, detail, writable, refreshing, onRefresh }: { web
         { id: 'delete', label: t('删除'), variant: 'danger', onSelect: () => bulk('delete'), disabled: busy },
       ] } : undefined} />
     <DataTablePagination table={table} total={items.length} disabled={busy} onPageSizeChange={pageSize => { setPagination({ pageIndex: 0, pageSize }); selection.clear(); }} />
-    {editor && <DictionaryItemDialog editor={editor} onClose={() => setEditor(null)} onSave={async items => { await save.mutateAsync({ base: editor.base, items }); setEditor(null); }} />}
+    {editor && <DictionaryItemDialog editor={editor} conflict={conflict} onClose={() => {
+      setEditor(null);
+      if (conflict) { setConflict(false); selection.clear(); onRefresh(); }
+    }} onSave={async items => { await save.mutateAsync({ base: editor.base, items }); setEditor(null); }} />}
     {confirmation && <ConfirmDialog title={confirmation.title} description={confirmation.description} danger={confirmation.danger} confirmLabel={t('确认')} cancelLabel={t('取消')} pending={save.isPending}
       onConfirm={() => submit(confirmation)} onCancel={() => setConfirmation(null)} />}
   </>;
 }
 
-function DictionaryItemDialog({ editor, onClose, onSave }: { editor: ItemEditor; onClose: () => void; onSave: (items: DictionaryItemEntry[]) => Promise<void> }) {
+function DictionaryItemDialog({ editor, conflict, onClose, onSave }: { editor: ItemEditor; conflict: boolean; onClose: () => void; onSave: (items: DictionaryItemEntry[]) => Promise<void> }) {
   useLocale();
+  const [confirmReload, setConfirmReload] = useState(false);
   const form = useAppForm<DictionaryItemEntry>({ schema: 'DictionaryItemEntry', defaultValues: editor.item ?? { id: '', label: '', value: '', remark: '', sort: Math.min(2147483647, Math.max(0, ...editor.base.items.map(item => item.sort)) + 1), status: 'active' },
     onSubmit: async values => {
+      if (conflict) return;
       const item = { ...values, label: values.label.trim(), value: values.value.trim() };
       if (!item.label) { form.setError('label', { message: t('请输入标签') }); return; }
       if (!item.value) { form.setError('value', { message: t('请输入字典值') }); return; }
       if (editor.base.items.some(row => row.id !== editor.item?.id && row.value === item.value)) { form.setError('value', { message: t('同一字典内的值不能重复') }); return; }
       const items = editor.item ? editor.base.items.map(row => row.id === editor.item!.id ? item : row) : [...editor.base.items, item];
-      try { await onSave(items); } catch (error) { form.applyServerError(error); }
+      try { await onSave(items); } catch (error) {
+        if (!(error instanceof AppError && error.code === 'ENTITY_CONFLICT')) form.applyServerError(error);
+      }
     },
   });
   return <FormDrawer title={editor.item ? t('编辑字典项') : t('新增字典项')} pending={form.formState.isSubmitting} onClose={onClose}>
+    {conflict && <FloatingError action={<Button type="button" variant="secondary" size="sm" onClick={() => setConfirmReload(true)}>{t('刷新')}</Button>}>
+      {t('字典项已发生变化，请刷新后重新编辑。')}
+    </FloatingError>}
+    {confirmReload && <ConfirmDialog title={t('刷新')} description={t('重新读取会丢弃当前草稿，是否继续？')} confirmLabel={t('确认刷新')} cancelLabel={t('保留草稿')} onConfirm={onClose} onCancel={() => setConfirmReload(false)} />}
     <AppForm form={form} layout="panel"><AppFormBody>
       <AppField name="label" label={t('显示标签')}><Input required maxLength={80} autoComplete="off" /></AppField>
       <AppField name="value" label={t('值')}><Input required maxLength={128} autoComplete="off" /></AppField>
       <AppField name="remark" label={t('备注')}><Textarea maxLength={200} rows={3} /></AppField>
       <AppField name="sort" label={t('排序')} rules={{ valueAsNumber: true }}><Input type="number" min={0} max={2147483647} required /></AppField>
       <AppControllerField name="status" label={t('启用')}>{({ value, onChange, ...field }) => <Switch {...field} showStateText={false} checked={value === 'active'} onChange={checked => onChange(checked ? 'active' : 'disabled')} />}</AppControllerField>
-    </AppFormBody><AppFormFooter><Button variant="secondary" disabled={form.formState.isSubmitting} onClick={onClose}>{t('取消')}</Button><Button type="submit" pending={form.formState.isSubmitting}>{t('保存')}</Button></AppFormFooter></AppForm>
+    </AppFormBody><AppFormFooter><Button variant="secondary" disabled={form.formState.isSubmitting} onClick={onClose}>{t('取消')}</Button><Button type="submit" disabled={conflict} pending={form.formState.isSubmitting}>{t('保存')}</Button></AppFormFooter></AppForm>
   </FormDrawer>;
 }
 

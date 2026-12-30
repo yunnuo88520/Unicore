@@ -3,7 +3,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
-import {existsSync,mkdirSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
+import {existsSync,mkdirSync,readFileSync,realpathSync,rmSync,symlinkSync,writeFileSync} from 'node:fs';
 import {dirname,join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {snapshotFramework} from '../tests/tooling/framework-source.mjs';
@@ -20,20 +20,44 @@ const derived=existsSync(join(repository,'project.provenance.json'));
 const env={...process.env,GIT_AUTHOR_NAME:'Template regression',GIT_AUTHOR_EMAIL:'template@example.test',GIT_COMMITTER_NAME:'Template regression',GIT_COMMITTER_EMAIL:'template@example.test'};
 const git=(root,...args)=>execFileSync('git',['-C',root,...args],{env,encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();
 
+function checkQualityGate(ci,framework) {
+ const expected=['generated','backend','frontend','packages'];
+ if(framework) expected.push('browser','editions','derived');
+ const quality=ci.match(/^  quality:\n([\s\S]*?)(?=^  [\w-]+:)/m)?.[1]??'';
+ assert.match(quality,/if: always\(\)/);
+ assert.match(quality,/toJSON\(needs\.\*\.result\)/);
+ assert.match(quality,/all\(\. == "success"\)/);
+ assert.deepEqual([...quality.matchAll(/^      - ([\w-]+)$/gm)].map(([,name])=>name),expected);
+ for(const job of expected) assert.match(ci,new RegExp('^  '+job+':','m'));
+}
+
+test('the required quality check aggregates all independent framework suites', {skip:derived},()=>{
+ checkQualityGate(readFileSync(join(repository,'.github/workflows/ci.yml'),'utf8'),true);
+});
+
 function checkApplicationWorkflows(app) {
  const read=path=>readFileSync(join(app,path),'utf8');
  const scripts=JSON.parse(read('package.json')).scripts;
  const makefile=read('Makefile');
  const workflow=name=>read('.github/workflows/'+name+'.yml');
  const ci=workflow('ci'), release=workflow('release');
+ checkQualityGate(ci,false);
  assert.doesNotMatch(ci,/framework-only|verify-derived-project|test:notes|test:tooling|test-upgrade|test-e2e|test-features|release-assets\.test/);
  for(const command of ['make docs','make test','make build-web','make build-desktop','make release','make test-deploy']) assert.ok(ci.includes(command),command);
- assert.match(release,/if: inputs\.upgrade_from_ref != 'none'[\s\S]*hook=scripts\/application-upgrade\.mjs[\s\S]*exit 1[\s\S]*node "\$hook"/);
- assert.match(release,/needs: \[candidate, upgrade\]/);
+ assert.match(release,/if: needs\.baseline\.outputs\.revision != 'none'[\s\S]*hook=scripts\/application-upgrade\.mjs[\s\S]*exit 1[\s\S]*node "\$hook"/);
+ assert.match(release,/needs: \[baseline, candidate, upgrade\]/);
+ assert.match(release,/release-upgrade\.mjs verify[\s\S]*update-sign\.mjs/);
+ assert.match(ci,/make docs[\s\S]*git status --porcelain[\s\S]*make test-gen/);
+ assert.doesNotMatch(ci,/^  (browser|editions|derived):|^      - (browser|editions|derived)$/m);
  assert.match(release,/if-no-files-found: error/);
- for(const source of [ci,release,workflow('security')]){
+ const desktop=JSON.parse(read('apps/desktop/package.json'));
+ for(const source of [ci,release,workflow('security'),workflow('quick'),read('.github/actions/setup-ci/action.yml')]){
   const yaml=source.replace(/^[ \t]*#.*$/gm,'');
-  for(const [,name] of yaml.matchAll(/\bpnpm (?!exec\b|install\b)([\w:-]+)/g)) assert.ok(Object.hasOwn(scripts,name),name);
+  for(const [,workspace,name] of yaml.matchAll(/\bpnpm --filter (\S+) (\S+)/g)){
+   assert.equal(workspace,desktop.name);
+   assert.ok(Object.hasOwn(desktop.scripts,name),name);
+  }
+  for(const [,name] of yaml.matchAll(/\bpnpm (?!exec\b|install\b|--filter\b)([\w:-]+)/g)) assert.ok(Object.hasOwn(scripts,name),name);
   for(const [,targets] of yaml.matchAll(/\bmake ((?:[a-z][a-z-]*\b[ ]*)+)/g)){
    for(const target of targets.trim().split(/ +/)) assert.match(makefile,new RegExp('^'+target+':','m'));
   }
@@ -120,6 +144,9 @@ test('real exported product renames, retains business/theme and merges two frame
   const sql=readFileSync(join(app,'migrations/platform/sqlite/0001_initial.sql'));
   assert.deepEqual(sql,readFileSync(join(repository,'migrations/platform/sqlite/0001_initial.sql')));
   mkdirSync(join(app,'internal/business'),{recursive:true});
+  const rules = join(app, 'docs/application/README.md');
+  const customRules = readFileSync(rules,'utf8') + '\nTickets belong to their submitting account.\n';
+  writeFileSync(rules,customRules);
   const ownership=loadIdentity(app);ownership.author='Application Team <team@example.test>';
   writeFileSync(join(app,'product.identity.json'),JSON.stringify(ownership,null,2)+'\n');
   const business='// Author: Application Team <team@example.test>\npackage business\nimport "example.test/team/harbor-desk/internal/domain"\ntype Ticket struct { domain.BaseEntity; Subject string }\n';
@@ -157,6 +184,7 @@ test('real exported product renames, retains business/theme and merges two frame
    assert.equal(identity.product.name,'Harbor.Desk');assert.equal(identity.go.module,'example.test/team/harbor-desk');
    assert.equal(JSON.parse(readFileSync(join(app,'assets/theme/tokens.json'))).brand.accent,'#1177ee');
    assert.equal(readFileSync(join(app,'internal/business/ticket.go'),'utf8'),business);
+   assert.equal(readFileSync(rules,'utf8'), customRules);
    assert.match(readFileSync(join(app,'internal/adapter/cli/command.go'),'utf8'),new RegExp(`patch ${number}: example.test/team/harbor-desk/internal/domain`));
    assert.deepEqual(readFileSync(join(app,'migrations/platform/sqlite/0001_initial.sql')),sql);
    assert.ok(existsSync(join(app,'deploy/tar/harbor-desk.service')));
@@ -197,4 +225,139 @@ test('exported API registrations enforce the full security matrix for a newly de
    execFileSync('go',['test','-race','-tags','api_root_fixture','./internal/adapter/http','-run','^TestRegisteredAPIRootContractFixture$','-count=1','-v'],{cwd:source,stdio:'pipe',timeout:150000});
   }catch(error){throw new Error(`API root integration failed:\n${error.stdout??''}\n${error.stderr??''}`,{cause:error});}
  }finally{rmSync(directory,{recursive:true,force:true});}
+});
+
+test('clean application renders shared tables and grids with its shipped test setup', {skip:derived}, () => {
+ // Keep the fixture on the dependency store's volume. Windows TEMP may use
+ // another drive and an 8.3 alias, which gives Vite two roots for setup files.
+ const scratch=join(repository,'build'); mkdirSync(scratch,{recursive:true});
+ const {directory,source}=snapshotFramework(repository,scratch);
+ try {
+  const destination=join(directory,'application');
+  execFileSync(process.execPath,['scripts/create-project.mjs','--directory',destination,'--name','Table Desk','--slug','table-desk',
+   '--module','example.test/team/table','--bundle','test.example.table'],{cwd:source,env,stdio:'pipe'});
+  // Windows TEMP may use an 8.3 user-directory alias. Vite expands file URLs to
+  // the long path, so use that same canonical root for setup and module loading.
+  const app=realpathSync.native(destination);
+  // Exercise exported source and setup, using the already installed dependency set.
+  symlinkSync(join(repository,'node_modules'),join(app,'node_modules'),'junction');
+  for(const workspace of ['ui','theme']) {
+   symlinkSync(join(repository,'packages',workspace,'node_modules'),join(app,'packages',workspace,'node_modules'),'junction');
+  }
+  // make exports the framework demo flag; the clean application has no Notes edition.
+  const testEnv={...process.env}; delete testEnv.FEATURE_NOTES;
+  writeFileSync(join(app,'packages/ui/src/template-environment.test.tsx'), `// Author: yunnuo <ymz@ebox.vip>
+import {render,screen} from '@testing-library/react';
+import {expect,it} from 'vitest';
+import {Table,TableBody,TableCell,TableRow} from './table';
+import {DataGrid} from './data-grid/data-grid';
+
+it('renders a shared table without a test-local browser stub', () => {
+ render(<Table><TableBody><TableRow><TableCell>Exported table</TableCell></TableRow></TableBody></Table>);
+ expect(screen.getByRole('cell',{name:'Exported table'})).toBeVisible();
+});
+it('cleans up previous renders and mounts the shared grid', () => {
+ expect(screen.queryByRole('table')).toBeNull();
+ render(<DataGrid label="Exported grid" columns={[{id:'name',header:'Name',kind:'text',getValue:row=>row.name}]}
+   data={[{id:'one',name:'Exported row'}]} getRowId={row=>row.id} />);
+ expect(screen.getByRole('grid',{name:'Exported grid'})).toBeVisible();
+ expect(screen.getByText('Exported row')).toBeVisible();
+});
+`);
+  try {
+   execFileSync(process.execPath,[join(repository,'node_modules/vitest/vitest.mjs'),'run','--root',app,'packages/ui/src/template-environment.test.tsx'],{cwd:app,env:testEnv,encoding:'utf8',stdio:'pipe',timeout:60000});
+  } catch(error) {
+   throw new Error(`Exported application component tests failed:\n${error.stdout??''}\n${error.stderr??''}`,{cause:error});
+  }
+  // Reproduce the published empty setup: the same consumer tests must detect
+  // the missing API, rather than passing through a test-local observer stub.
+  writeFileSync(join(app,'tests/setup.ts'),'// Author: yunnuo <ymz@ebox.vip>\n');
+  assert.throws(() => execFileSync(process.execPath,[join(repository,'node_modules/vitest/vitest.mjs'),'run','--root',app,'packages/ui/src/template-environment.test.tsx'],{cwd:app,env:testEnv,encoding:'utf8',stdio:'pipe',timeout:60000}),
+   error => /ResizeObserver is not defined/.test(String(error.stderr)));
+ } finally { rmSync(directory,{recursive:true,force:true}); }
+});
+
+test('clean application ships task guidance, executable onboarding and independent smoke tests', {skip:derived}, () => {
+ const {directory,source}=snapshotFramework(repository);
+ try {
+  const app=join(directory,'application');
+  const createArgs=['scripts/create-project.mjs','--directory',app,'--name','Pilot Desk','--slug','pilot-desk',
+   '--module','example.test/team/pilot','--bundle','test.example.pilot','--author','Pilot Team <pilot@example.test>'];
+  execFileSync(process.execPath,createArgs,{env,cwd:source,stdio:'pipe'});
+  const read=file=>readFileSync(join(app,file),'utf8');
+  const run=(...args)=>execFileSync(process.execPath,args,{env,cwd:app,encoding:'utf8',stdio:'pipe'});
+  const script='scripts/module-create.mjs';
+  const sample=['accesscard','我的身份','My identity'];
+  const skillIndex=read('.agents/skills/develop-application/SKILL.md');
+  assert.ok(!existsSync(join(app,'tests/tooling/cli-eval.mjs')));
+  const manifest=JSON.parse(read('framework.manifest.json'));
+  const scripts=JSON.parse(read('package.json')).scripts;
+  const makefile=read('Makefile');
+  assert.equal(read('docs/README.md'),read('distribution/template/docs-index.md'));
+  assert.doesNotMatch(read('docs/product/storage.md'),/businessFiles\('avatar'\)/);
+  for(const name of manifest.skills) {
+   const skill=read('.agents/skills/'+name+'/SKILL.md');
+   for(const [,command] of skill.matchAll(/\bpnpm ([a-z][a-z0-9:-]*)/g)) {
+    if(!['exec','install'].includes(command)) assert.ok(Object.hasOwn(scripts,command),name+' cites unknown pnpm command '+command);
+   }
+   for(const [,target] of skill.matchAll(/\bmake ([a-z][a-z0-9-]*)/g)) {
+    assert.match(makefile,new RegExp('^'+target+':','m'),name+' cites unknown make target '+target);
+   }
+  }
+  for(const task of ['design-feature','add-business-module','add-api-operation','add-business-page','db-migration',
+    'integrate-framework','add-cli-command','verify-feature','framework-upstream']) {
+   assert.ok(manifest.skills.includes(task),task);
+   assert.ok(skillIndex.includes('../'+task+'/SKILL.md'),task);
+  }
+  for(const file of ['internal/adapter/http/envelope_test.go','internal/adapter/http/policy_test.go',
+    'packages/sdk/src/dedup.test.ts','tests/e2e/fixtures.ts']) assert.ok(existsSync(join(app,file)),file);
+  assert.doesNotMatch(read('vitest.config.ts'),/passWithNoTests:\s*true/);
+  assert.doesNotMatch(read('internal/adapter/http/policy_test.go'),/edition\.Notes/);
+  assert.doesNotMatch(read('docs/product/first-feature.md'),/notes-tag|module\.notes/);
+  assert.ok(read('docs/product/first-feature.md').includes('pnpm module:create accesscard 我的身份 "My identity" --apply'));
+  assert.equal(scripts['module:create'],'node '+script);
+  for (const file of ['README.md','README.en.md','docs/product/development.md']) {
+   assert.ok(read(file).includes('pnpm version:sync --release'),file);
+   assert.ok(!read(file).includes('pnpm release --release'),file);
+  }
+  assert.match(run('scripts/check-docs.mjs'),/PASS documentation/);
+  assert.match(run(script,...sample),/Preview only/);
+  assert.throws(()=>run(script,'second','当前登录账号','Account','--apply'),/Reserved title/);
+  assert.throws(()=>run(script,'second',' 我的身份','Account','--apply'),/module:create/);
+  for(const slug of ['../bad','users','login','settings','admin','api','workspaces','con']) {
+   assert.throws(()=>run(script,slug,...sample.slice(1),'--apply'),/Reserved or used|module:create/);
+  }
+  assert.equal(git(app,'status','--porcelain'),'');
+  const router='packages/web-ui/src/router.tsx';
+  const original=read(router);
+  const routes='packages/web-ui/src/routes.ts';
+  const originalRoutes=read(routes);
+  const sdk='packages/sdk/src/index.ts';
+  const originalSDK=read(sdk);
+  writeFileSync(join(app,sdk),originalSDK.replace('export interface WebClient extends InboxClient {','export interface ChangedWebClient extends InboxClient {'));
+  assert.throws(()=>run(script,...sample,'--apply'),/changed integration point/);
+  writeFileSync(join(app,sdk),originalSDK);
+  assert.equal(git(app,'status','--porcelain'),'');
+  run(script,...sample,'--apply');
+  assert.match(read('internal/modules/accesscard/module.go'),/Author: Pilot Team/);
+  assert.match(read('internal/modules/accesscard/module.go'),/Assignable: false/);
+  assert.match(read('cmd/server/main.go'),/module\.Register\(accesscardmodule\.Module\)/);
+  assert.equal(read(router),original);
+  assert.equal(read(routes),originalRoutes);
+  assert.ok(read('packages/web-ui/src/modules/accesscard/index.ts').includes("mount('/accesscard', () => import('./page'))"));
+  const policy=JSON.parse(read('packages/contracts/openapi.json')).paths['/api/v1/accesscard/viewer'].get['x-unicore'];
+  assert.deepEqual(policy.profiles,['web-platform']);
+  assert.deepEqual(policy.permissions,['accesscard:read']);
+  assert.equal(policy.access,'session');
+  assert.equal(policy.uiPage,'accesscard');
+  const previous=read('packages/contracts/openapi.json');
+  assert.throws(()=>run(script,...sample,'--apply'),/Reserved or used/);
+  assert.throws(()=>run(script,'second',...sample.slice(1),'--apply'),/Duplicate module title/);
+  assert.equal(read('packages/contracts/openapi.json'),previous);
+  run('scripts/generate-contracts.mjs');
+  run('scripts/generate-contracts.mjs','--check');
+  run('scripts/check-authors.mjs');
+ } finally {
+  rmSync(directory,{recursive:true,force:true});
+ }
 });

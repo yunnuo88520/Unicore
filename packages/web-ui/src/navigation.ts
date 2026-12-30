@@ -7,7 +7,7 @@ import type { Bootstrap, MenuList, NavigationNode, NavigationSection } from '@un
 import { Circle } from 'lucide-react';
 import type { IconComponent } from '@unicore/ui';
 import { defineMessages, t } from './i18n';
-import { navigationIcons, resolveNavigationIcon } from './navigation-icons';
+import { navigationIcons, navigationIconNames, resolveNavigationIcon } from './navigation-icons';
 import { canAccess, isAdminRealm, isAdministrator, routes, type Page } from './routes';
 
 export type MenuTreeNode = { node: NavigationNode; children: MenuTreeNode[] };
@@ -47,8 +47,8 @@ const builtinPageOrder: string[] = [
   'ai-access', 'ai-tools', 'ai-calls', 'ai-oauth',
 ];
 // Module pages append after the builtins in each module's declared order.
-export const defaultPageOrder: string[] = [...builtinPageOrder, ...uiModules().flatMap(item => item.order ?? [])];
-export function defaultRank(id: string): number { const index = defaultPageOrder.indexOf(id); return index < 0 ? defaultPageOrder.length : index; }
+export function defaultPageOrder(): string[] { return [...builtinPageOrder, ...uiModules().flatMap(item => item.order ?? [])]; }
+export function defaultRank(id: string): number { const order = defaultPageOrder(); const index = order.indexOf(id); return index < 0 ? order.length : index; }
 const titles = defineMessages({ business: '业务', system: '系统管理', administration: '超级管理员', settings: '系统设置', monitor: '运行监控', ai: 'MCP 管理' });
 // Seeded directories persist empty labels (names are operator-overridable), so
 // the display fallback resolves their well-known ids to localized titles.
@@ -91,6 +91,7 @@ export function defaultNavigation(_surface: NavigationSection['surfaces'], profi
     ...(platform ? [{ id: 'system', surfaces: adminOnly, name: titles.system, sort: 30, visible: true, show_title: true } as NavigationSection] : []),
   ];
   const nodes: NavigationNode[] = [];
+  const icons = defaultIcons();
   if (platform) {
     // The console directories mirror the sidebar: the system region keeps
     // 系统设置 with the console pages followed by 超级管理员 hosting the
@@ -112,7 +113,7 @@ export function defaultNavigation(_surface: NavigationSection['surfaces'], profi
     const parent = platform ? systemTopLevel ? undefined : group === 'administration' ? 'administration' : group === 'system' ? 'settings' : group === 'monitor' ? 'monitor-center' : group === 'ai' ? 'ai-management' : undefined : undefined;
     nodes.push({ ...newNavigationNode(id, sectionId, 'page', surfaces), parent_id: parent, route_id: id,
       label: '',
-      icon: defaultIcons[id] ?? 'Circle', sort: platform && id === 'files' ? 27 : systemTopLevel ? 30 : !platform && id === 'edition' ? (defaultPageOrder.length + 1) * 10 : defaultRank(id) * 10 });
+      icon: icons[id] ?? 'Circle', sort: platform && id === 'files' ? 27 : systemTopLevel ? 30 : !platform && id === 'edition' ? (defaultPageOrder().length + 1) * 10 : defaultRank(id) * 10 });
   }
   if (platform) {
     for (const [id, raw] of Object.entries(operations)) {
@@ -142,7 +143,7 @@ const builtinIcons: Record<string, string> = {
   'ai-access': 'Bot', 'ai-tools': 'Wrench', 'ai-calls': 'History', 'ai-oauth': 'KeySquare',
 };
 // Module icons merge after the builtins so a seeded tree and the client default match.
-const defaultIcons: Record<string, string> = { ...builtinIcons, ...Object.fromEntries(uiModules().flatMap(item => Object.entries(item.icons ?? []))) };
+function defaultIcons(): Record<string, string> { return { ...builtinIcons, ...Object.fromEntries(uiModules().flatMap(item => Object.entries(item.icons ?? {}))) }; }
 export function newNavigationNode(id: string, sectionId: string, type: NavigationNode['type'], surfaces: NavigationNode['surfaces'] = bothSurfaces): NavigationNode {
   return { id, section_id: sectionId, surfaces: [...surfaces], type, label: '', icon: type === 'directory' ? 'Folder' : type === 'link' ? 'Link' : type === 'action' ? 'MousePointerClick' : 'Circle',
     sort: 100, visible: true, open_mode: 'same_tab', badge_text: '', badge_color: '', badge_dot: false, operation_ids: [], disabled: false };
@@ -227,7 +228,7 @@ export function registeredNavigationIconNames(): string[] {
   const names = new Set<string>(editorIconNames);
   for (const name of Object.values(builtinIcons)) names.add(name);
   for (const name of Object.values(directoryIcons)) names.add(name);
-  for (const name of uiModules().flatMap(item => Object.values(item.icons ?? []))) if (navigationIcons[name]) names.add(name);
+  for (const name of uiModules().flatMap(item => Object.values(item.icons ?? []))) if (Object.hasOwn(navigationIcons, name) || navigationIconNames.includes(name)) names.add(name);
   for (const id of Object.keys(routes).filter(isRegisteredPage)) { const name = iconNameOf(routes[id].icon); if (name) names.add(name); }
   return [...names].sort();
 }

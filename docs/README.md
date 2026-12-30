@@ -32,7 +32,7 @@ Unicore 是用于构建 Web、原生桌面和命令行应用的 Go + React 框�
 
 ## 开发指南
 
-按 [创建项目](product/development.md) → [裁剪示例与可选能力](product/features.md) 开始；[第一个功能](product/first-feature.md) 和 [笔记模块源码导读](03-runbooks/business-example.md) 是可选的示例教程，再按需要查阅：
+按 [创建项目](product/development.md) → [裁剪示例与可选能力](product/features.md) 开始；[第一个功能](product/first-feature.md) 在新应用中完成，[笔记模块源码导读](03-runbooks/business-example.md) 用于阅读上游示例，再按需要查阅：
 
 | 任务 | 参考 |
 | --- | --- |

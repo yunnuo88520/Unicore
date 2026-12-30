@@ -209,7 +209,7 @@ func (t *Tokens) Resolve(ctx context.Context, bearer string) (BearerIdentity, er
 func (b BearerIdentity) Allows(operationID, path string) bool {
 	// Auth and credential issuance stay on dedicated proof endpoints. A PAT
 	// cannot mint more credentials or perform privileged account recovery.
-	if strings.Contains(path, "/auth/") || strings.Contains(path, "/account/tokens") || strings.Contains(path, "/account/token-roles") {
+	if strings.Contains(path, "/auth/") || strings.Contains(path, "/account/tokens") || strings.Contains(path, "/account/token-roles") || strings.Contains(path, "/account/mcp/oauth") {
 		return false
 	}
 	if b.Credential.Kind == "client" {
@@ -231,7 +231,7 @@ func (b BearerIdentity) ScopeRefusal(operationID, path string) bool {
 	if b.Credential.Kind != "pat" {
 		return false
 	}
-	if strings.Contains(path, "/auth/") || strings.Contains(path, "/account/tokens") || strings.Contains(path, "/account/token-roles") {
+	if strings.Contains(path, "/auth/") || strings.Contains(path, "/account/tokens") || strings.Contains(path, "/account/token-roles") || strings.Contains(path, "/account/mcp/oauth") {
 		return true
 	}
 	op, ok := Operation(operationID)

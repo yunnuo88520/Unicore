@@ -5,15 +5,23 @@ All notable changes to Unicore are documented here. 本文件只记录面向使�
 
 ## Unreleased
 
+## 0.2.6 — 2026-12-30
+
 ### 中文
 
-- 生产构建不再因 Zod 4.6.7 文档注释触发 Rollup `INVALID_ANNOTATION` 警告：共享构建 transform 仅改写两处把纯函数注解写进说明文字的注释，保留真实注解与既有告警阈值；依赖发布修正版本后移除该兼容层。
-- API 文档页改为按需加载本地静态资产形式的 Swagger UI 分发文件，不再把预构建 UMD 重新打包成 1.65 MB chunk；并发打开共享一次加载，加载失败时提示可重试，全程不访问第三方 CDN。
+- 共享界面、表单反馈与移动端无障碍：统一浮动反馈与字段预留校验行，修复切换窗口或弹窗遮蔽后提示定时器延迟/暂停的问题；`DataTable` 固定操作列并锁定宽表列宽；模块可通过 `UiModule.inboxMeta` 扩展通知中心状态色、图标与显示文案，单页签时隐藏切换条；打通 `registerUiModule` 的运行期路由、挂载与导航扩展，修复跨 Session GET 去重竞态、Router/侧栏状态泄漏、`AppField` ref 覆盖与共享 `TooltipProvider`，补齐移动导航抽屉焦点限制/回焦与双语漏翻。
+- 前端首屏减负与按需加载：英文词典、完整图标选择器目录、`recharts` 图表依赖与本地静态 Swagger UI 资产均改为按需加载，桌面端排除平台专属管理/认证/安装页面，入口静态 JS 体积降低 31%–34%；新增 `registerMessages` 支持模块独立注册双语词典，英文冷启动保持 `#boot` 遮罩至词典就绪消除中文短闪；构建转换绕开 Zod 4.6.7 注释引发的 Rollup 警告。
+- 后端安全、并发与可靠性加固：禁止客户端 JWT 非交互签发 MCP OAuth 授权，MCP OAuth 协议端点补齐 HTTP 方法校验、请求体上限、按 IP 限流、严格重定向 URI 校验、事务化授权吊销与安全孤立族清理；OIDC 客户端阻断私网与云元数据 SSRF 并校验 HTTPS 回环端口一致；修复超百人创建者范围的文件分页重复计数、释放文件上传/完成阶段的全局互斥锁 I/O、修复存储迁移重试失败计数虚增、品牌删除引用锁竞态、桌面 64 MiB 分片 base64 限制、监控告警规则先落盘后生效、安装失败服务指针清理与禁用定时任务更新返回状态；Web 安装向导为慢速数据库预留更长初始化时间，满容量限流/登录保护清理增加冷却节流。
+- 开源模板与开发体验：派生应用在初始提交中生成自身品牌、接口文档与版本历史，保留共享组件 jsdom 测试环境并验证真实导出应用的 Table/DataGrid 渲染；派生项目支持多贡献者合法 `Author: Name <email>` 头、通用 HTTPS Git 仓库地址（GitLab/Gitea/自建服务）与独立容器镜像配置，`doctor` 接受同主版本 pnpm；支持 `config.yaml` 自动发现与模块示例配置，修复 `umask 077` 下服务安装目录权限，发布候选按最近正式版校验三方言升级与恢复证据。
+- 兼容性与迁移：相对 v0.2.5 无新增数据库迁移，迁移目录与 schema 指纹不变，升级与回退均不涉及跨迁移数据降级；升级前照常停服备份数据库、私有数据目录与密钥，回退仍须使用升级前快照与匹配的旧程序。
 
 ### English
 
-- Production builds no longer emit Rollup `INVALID_ANNOTATION` warnings from Zod 4.6.7 documentation comments: the shared build transform rewords only the two comments that mention the pure annotation in prose, keeping genuine annotations and the regular warning threshold; the compatibility layer is removed once a corrected dependency release lands.
-- The API reference now loads the Swagger UI distribution as a local static asset on demand instead of re-bundling the prebuilt UMD into a 1.65 MB chunk; concurrent openings share one load, failures surface a retryable notice, and no third-party CDN is contacted.
+- Shared UI, form feedback, and mobile accessibility: unify floating feedback and reserved field validation slots, fixing delayed or stuck toast timers after switching windows or closing modals; pin `DataTable` action columns and lock wide-table column widths; allow modules to customize notification status, icons, and copy via `UiModule.inboxMeta` while hiding single-tab filter bars; wire runtime `registerUiModule` routes, mounts, and navigation dynamically; fix cross-session GET dedup races, router/sidebar leaks, `AppField` ref overwriting, shared `TooltipProvider`, mobile navigation focus containment/restoration, and remaining localization gaps.
+- Frontend bundle optimization and on-demand loading: defer the English catalog, full icon picker library, `recharts` chart dependencies, and local static Swagger UI assets on demand while pruning platform-only admin/auth/install pages from desktop builds, cutting initial JS payload by 31%–34%; export `registerMessages` for module-owned translations and hold `#boot` on cold English loads until the catalog settles to eliminate Chinese flashes; keep production builds free of Rollup warnings from Zod 4.6.7 prose comments.
+- Backend security, concurrency, and reliability hardening: block client JWTs from minting MCP OAuth grants without browser consent, enforce HTTP methods, body caps, rate limits, strict redirect URI validation, transactional grant revocation, and safe orphan-family sweeps on MCP OAuth endpoints; block private/metadata SSRF and cross-port HTTPS loopback requests in OIDC; fix duplicate rows and inflated totals in scoped file listings over 100 creators, move file upload/completion blob I/O out of the global mutex, fix migration retry failure counts, guard `brandStore.Delete` with `referenceMu`, raise desktop multipart base64 limits to match 64 MiB parts, persist monitor alert rules before mutating memory, detach closed stores on failed install completion, preserve disabled task state and zero `NextRunAt` in `UpdateTask`, extend Web installer deadlines for slow databases, and throttle full-map sweeps at capacity.
+- Open-source templates and developer workflow: generate derived application branding, API reference, and version history in the initial commit, preserve the jsdom component test setup with exported Table/DataGrid regressions; support valid multi-contributor `Author: Name <email>` headers, generic HTTPS Git repositories (GitLab, Gitea, self-hosted), and independent container image references in derived projects, and accept same-major pnpm versions in `doctor`; add `config.yaml` auto-discovery and module examples, enforce explicit directory modes under `umask 077` in service install, and gate release candidates on three-dialect upgrade and recovery evidence against the latest stable release.
+- Compatibility and migrations: no new database migrations relative to v0.2.5 — the migration catalog and schema fingerprint are unchanged, so upgrading or rolling back to 0.2.5 involves no cross-migration data downgrade; stop the service and back up the database, private data directory, and keys as usual before upgrading, and roll back using the pre-upgrade snapshot with the matching previous binary.
 
 ## 0.2.5 — 2026-12-21
 

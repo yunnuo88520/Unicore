@@ -4,6 +4,42 @@ import { mkdir } from 'node:fs/promises';
 import { test, expect, installStandalone } from './fixtures';
 
 const chinese = /[\u3400-\u9fff]/;
+
+for (const outcome of ['loaded', 'failed'] as const) {
+  test(`persisted English cold start keeps the splash until the catalog has ${outcome}`, async ({ page, instance }) => {
+    await installStandalone(instance);
+    await page.addInitScript(() => localStorage.setItem('unicore.preferences.v1', JSON.stringify({ locale: 'en' })));
+    let release!: () => void;
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    let requested!: () => void;
+    const loading = new Promise<void>(resolve => { requested = resolve; });
+    await page.route(/\/assets\/en-[^/]+\.js$/, async route => {
+      requested();
+      await pending;
+      if (outcome === 'loaded') await route.continue();
+      else await route.abort('failed');
+    });
+    try {
+      await page.goto(`${instance.url}/notes`);
+      await loading;
+      // No workspace frame or cached loading label mounts before its English chunk settles.
+      await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+      await expect(page.getByRole('heading')).toHaveCount(0);
+      await expect(page.locator('#boot')).toHaveCount(1);
+      await expect(page.locator('#boot')).not.toHaveClass(/boot-out/);
+      release();
+      await expect(page.locator('#boot')).toHaveCount(0);
+      if (outcome === 'loaded') {
+        await expect(page.getByRole('heading', { name: 'My notes', exact: true })).toBeVisible();
+        expect(await untranslated(page)).toEqual([]);
+      } else {
+        await page.getByLabel('搜索笔记').fill('Usable while offline');
+        await expect(page.getByLabel('搜索笔记')).toHaveValue('Usable while offline');
+      }
+    } finally { release(); }
+  });
+}
+
 async function untranslated(page: import('@playwright/test').Page) {
   // Wait for the cold-load #boot splash fade-out to finish before scanning UI text.
   await expect(page.locator('#boot')).toHaveCount(0);
@@ -90,8 +126,8 @@ test('English administrator pages retain appearance settings while authenticatio
   await page.getByRole('button', { name:'切换语言', exact:true }).click(); await page.getByRole('menuitemradio', { name:'English', exact:true }).click();
   for (const route of ['users','administrators','roles','site','site?tab=branding','site?tab=security','site?tab=registration','site?tab=maintenance','site?tab=oidc','mail','mail-templates','announcements','storage','storage?provider=minio','storage?provider=s3','storage?provider=oss','storage?provider=cos','storage?tab=rules','logs']) {
     await page.goto(`${instance.url}/admin/${route}`);
-    await expect(page.locator('#main-content h1')).toHaveCount(1);
-    await expect(page.locator('#main-content h1')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+    await expect(page.locator('#main-content h1')).toHaveCount(0);
     await expect(page.locator('.topbar h1')).toBeVisible();
     await expect(page.locator('.topbar nav')).toHaveCount(0);
     await expect(page.locator('[data-page-header] > p')).toHaveCount(0);

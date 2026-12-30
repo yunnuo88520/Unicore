@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {existsSync,mkdtempSync,mkdirSync,writeFileSync,readFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join,dirname} from 'node:path';
-import {applyIdentity,ciSecretPrefix,cookiePrefix,identityGenGo,loadIdentity,setHTMLString,setJSONStringField,validateIdentity} from './product-identity.mjs';
+import {normalizeRepository,repositoryImage,projectWorkspaceLinks,applyRepositoryLinks,applyIdentity,ciSecretPrefix,cookiePrefix,identityGenGo,loadIdentity,setHTMLString,setJSONStringField,validateIdentity} from './product-identity.mjs';
 
 const identity=validateIdentity({author:'yunnuo <ymz@ebox.vip>',schemaVersion:1,product:{name:'My Product',slug:'my-product',description:'基于 Unicore 构建'},go:{module:'example.test/team/product'},cli:{command:'my-product',opsCommand:'my-product-ops',description:'My Product CLI'},desktop:{bundleId:'test.example.product',outputName:'my-product-desktop'},deployment:{serviceName:'my-product',serviceUser:'my-product',installDirectory:'/opt/my-product',dataDirectory:'/var/lib/my-product',image:'my-product',volume:'my-product_data'},release:{artifactPrefix:'my-product'}});
 
@@ -138,4 +138,35 @@ test('module rewrites preserve other modules with a shared name prefix', async()
 test('module rewrites include escaped source-string line endings', async()=>{
  const {replaceModuleReferences}=await import('./product-identity.mjs');
  assert.equal(replaceModuleReferences(String.raw`module github.com/team/base\n`, 'github.com/team/base', 'example.test/product'), String.raw`module example.test/product\n`);
+});
+
+test('repository URLs and image references are independent of Git hosting', () => {
+  for (const repository of ['https://gitlab.com/group/subgroup/app.git', 'https://gitea.example.test:3443/team/app/', 'https://git.example.test/app']) {
+    assert.equal(normalizeRepository(repository), repository.replace(/\/$/, '').replace(/\.git$/, ''));
+    assert.ok(!repositoryImage(repository).startsWith('ghcr.io/'));
+    assert.equal(repositoryImage(repository, 'registry.example.test:5050/team/app:v1'), 'registry.example.test:5050/team/app:v1');
+    assert.ok(projectWorkspaceLinks("documentation: '', quickStart: ''", normalizeRepository(repository)).includes(normalizeRepository(repository)));
+  }
+  assert.equal(repositoryImage('https://github.com/Team/App.git'), 'ghcr.io/team/app');
+  for (const value of ['http://git.example.test/team/app', 'https://name:secret@git.example.test/team/app', 'https://git.example.test/team/app?token=secret', 'https://git.example.test/team/app#ref', 'https://git.example.test', 'https://git.example.test/a/../app', 'not-a-url']) assert.throws(() => normalizeRepository(value), /repository/);
+  for (const value of ['https://registry.example.test/app', 'registry.example.test/team app', 'registry.example.test/team/app;echo']) assert.throws(() => repositoryImage(undefined, value), /image/);
+});
+
+test('repository projections preserve dollar signs and normalize repeated trailing slashes', () => {
+  assert.equal(normalizeRepository('https://git.example.test/team/app.git///'), 'https://git.example.test/team/app');
+  const repository = normalizeRepository('https://git.example.test/team/app$&$1');
+  assert.equal(projectWorkspaceLinks("documentation: '', quickStart: ''", repository), `documentation: '${repository}', quickStart: '${repository}'`);
+});
+
+test('image projection works without a repository and preserves upstream attribution', () => {
+  const root = project();
+  try {
+    const path = join(root, 'docs/product/guide.md');
+    writeFileSync(path, 'Repository https://github.com/yunnuo88520/Unicore\nImage ghcr.io/yunnuo88520/unicore\n');
+    const shell = join(root, 'packages/web-ui/src/shell-tools.tsx');
+    writeFileSync(shell, "documentation: 'https://unicore.ebox.vip', quickStart: 'https://unicore.ebox.vip/product/'");
+    applyRepositoryLinks(root, null, 'my-product', 'registry.example.test/team/app:v1');
+    assert.equal(readFileSync(path, 'utf8'), 'Repository https://github.com/yunnuo88520/Unicore\nImage registry.example.test/team/app:v1\n');
+    assert.equal(readFileSync(shell, 'utf8'), "documentation: '', quickStart: ''");
+  } finally { rmSync(root, {recursive: true, force: true}); }
 });

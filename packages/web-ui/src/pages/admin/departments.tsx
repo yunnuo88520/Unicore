@@ -1,5 +1,6 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Department console: hierarchy tree, selected department profile, direct-child table and guarded profile/status editing.
+import { FloatingError } from '@unicore/ui/message';
 import { useMemo, useState, type ReactNode } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Building, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Folder, Network, Pencil, Plus, Search, Trash2, Users } from 'lucide-react';
@@ -89,7 +90,7 @@ function DepartmentConsole({ web, metadata }: { web: WebClient; metadata: Bootst
   }, [selected, childQuery]);
 
   const refresh = () => void invalidateAfter(cache, 'departments');
-  const create = useMutation({
+  const create = useMutation({ meta: { errorFeedback: 'local' },
     mutationFn: (input: DepartmentSaveInput) => web.createDepartment(input),
     onSuccess: created => {
       message.success(t('部门已创建'));
@@ -98,7 +99,7 @@ function DepartmentConsole({ web, metadata }: { web: WebClient; metadata: Bootst
       refresh();
     },
   });
-  const save = useMutation({
+  const save = useMutation({ meta: { errorFeedback: 'local' },
     mutationFn: ({ id, input }: { id: string; input: DepartmentSaveInput }) => web.updateDepartment(id, input),
     onSuccess: (_department, variables) => {
       message.success(t('部门已保存'));
@@ -166,10 +167,12 @@ function DepartmentConsole({ web, metadata }: { web: WebClient; metadata: Bootst
 
   return <div className="flex min-w-0 flex-col gap-6">
     <PageHeader title={t('部门管理')} description={t('维护部门层级、编码与成员归属，为角色的数据范围提供组织依据。')} />
-    {list.isError && <Alert action={<Button variant="secondary" size="sm" onClick={() => void list.refetch()}>{t('重试')}</Button>}>{t(list.error.message)}</Alert>}
+    {list.isError && (list.data
+      ? <FloatingError action={<Button variant="secondary" size="sm" pending={list.isFetching} onClick={() => void list.refetch()}>{t('重试')}</Button>}>{t(list.error.message)}</FloatingError>
+      : <Alert variant="danger" action={<Button variant="secondary" size="sm" pending={list.isFetching} onClick={() => void list.refetch()}>{t('重试')}</Button>}>{t(list.error.message)}</Alert>)}
     {list.isPending
       ? <div className="rounded-lg border border-line bg-surface px-6 py-16 text-center text-sm text-muted" role="status">{t('正在加载部门…')}</div>
-      : !tree.length
+      : list.isError && !list.data ? null : !tree.length
         ? <div className="rounded-lg border border-line bg-surface"><EmptyState icon={Network} title={t('还没有部门')}
             description={t('创建第一个部门，开始维护组织层级与成员归属。')}
             action={canCreate && <Button onClick={() => setCreating({ parent: null })}><Plus size={15} />{t('新增根部门')}</Button>} /></div>
@@ -387,7 +390,7 @@ function DepartmentEditor({ web, canSelectLeader, items, parent, department, onC
     try { await onSubmit(input); }
     catch (error) {
       if (error instanceof AppError && error.code === 'ENTITY_CONFLICT') setConflicted(true);
-      if (error instanceof AppError && error.code === 'DEPARTMENT_LEADER_INVALID') {
+      else if (error instanceof AppError && error.code === 'DEPARTMENT_LEADER_INVALID') {
         form.setError('leader_user_id', { type: 'server', message: t('负责人账号不存在或已停用，请重新选择。') });
         form.setFocus('leader_user_id');
       } else form.applyServerError(error);
@@ -467,8 +470,9 @@ function DepartmentEditor({ web, canSelectLeader, items, parent, department, onC
   return <FormDrawer title={title} description={description} pending={form.formState.isSubmitting || impactSaving} onClose={onClose}>
     <AppForm form={form} layout="panel">
       <AppFormBody>
-        {conflicted && <Alert variant="danger" action={<Button variant="secondary" onClick={() => setConfirmReload(true)}>{t('重新读取')}</Button>}>{t('记录已被其他人修改，草稿仍保留。请重新读取最新内容后再确认，不能直接覆盖。')}</Alert>}
-        {reloadError && <Alert variant="danger">{t(reloadError.message)}</Alert>}
+        {conflicted && <FloatingError action={<Button type="button" variant="secondary" size="sm" onClick={() => setConfirmReload(true)}>{t('重新读取')}</Button>}>
+          {reloadError ? t(reloadError.message) : t('记录已被其他人修改，草稿仍保留。请重新读取最新内容后再确认，不能直接覆盖。')}
+        </FloatingError>}
         {confirmReload && <ConfirmDialog title={t('重新读取')} description={t('重新读取会丢弃当前草稿，是否继续？')} confirmLabel={t('重新读取')} cancelLabel={t('取消')} pending={reloading} onCancel={() => setConfirmReload(false)} onConfirm={async () => {
           setReloading(true); setReloadError(null);
           try { await onReload?.(); }

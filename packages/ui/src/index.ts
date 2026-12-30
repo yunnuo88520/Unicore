@@ -37,8 +37,9 @@ export { Switch, SwitchPrimitive } from './switch';
 export { Checkbox } from './checkbox';
 export { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from './dropdown-menu';
 export { Tabs, TabsPrimitive } from './tabs';
-export { Tooltip } from './tooltip';
-export { MessageProvider, useMessage, type MessageAPI, type MessageOptions, type MessageProviderProps, type MessageType } from './message';
+export { Tooltip, TooltipProvider } from './tooltip';
+export { ValidationLine, ValidationText } from './validation-line';
+export { FloatingError, MessageProvider, useMessage, type MessageAPI, type MessageOptions, type MessageProviderProps, type MessageType } from './message';
 export { SelectionActionBar, type SelectionAction, type SelectionActionBarProps } from './selection-action-bar';
 // RichTextEditor (Tiptap) stays out of this barrel: import from '@unicore/ui/editor'
 // so heavy dependencies load only in the routes that use them.

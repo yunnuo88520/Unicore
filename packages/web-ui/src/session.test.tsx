@@ -3,9 +3,11 @@
 import { useEffect } from 'react';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { QueryClientProvider, useQuery } from '@tanstack/react-query';
+import { QueryClientProvider, useMutation, useQuery } from '@tanstack/react-query';
 import { MessageProvider } from '@unicore/ui';
-import type { AppClient } from '@unicore/sdk';
+import { AppError, type AppClient, type SessionEvent } from '@unicore/sdk';
+import userEvent from '@testing-library/user-event';
+import { setLocale, t, useLocale } from './i18n';
 import { CacheScope, SessionBoundary, useSession } from './session';
 
 let visibilityDescriptor: PropertyDescriptor | undefined;
@@ -14,8 +16,43 @@ beforeEach(() => {
   Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
 });
 afterEach(() => {
+  act(() => setLocale('zh-CN'));
   if (visibilityDescriptor) Object.defineProperty(document, 'visibilityState', visibilityDescriptor);
   else Reflect.deleteProperty(document, 'visibilityState');
+});
+
+it.each(['en', 'zh-CN'] as const)('translates unhandled mutation errors in %s', async locale => {
+  setLocale(locale);
+  const { client } = probeClient([]);
+  const error = '连接服务失败，请检查网络或稍后重试';
+  function MutationProbe() {
+    const mutation = useMutation({ mutationFn: async () => { throw new AppError('NETWORK_ERROR', error); } });
+    return <button onClick={() => mutation.mutate()}>Mutate</button>;
+  }
+  render(<MessageProvider><CacheScope client={client}><MutationProbe /></CacheScope></MessageProvider>);
+  await userEvent.click(screen.getByRole('button', { name: 'Mutate' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent(t(error));
+});
+
+it.each(['expired', 'password-changed'] as const)('keeps the %s notice key live across locale changes', async event => {
+  let changed: (event: SessionEvent) => void = () => {};
+  const { client } = probeClient([]);
+  client.subscribeSession = listener => { changed = listener; return () => {}; };
+  function Notice({ value }: { value: string }) {
+    useLocale();
+    return <output data-key={value}>{t(value)}</output>;
+  }
+  setLocale('en');
+  render(<MessageProvider><SessionBoundary client={client}>{notice => <Notice value={notice} />}</SessionBoundary></MessageProvider>);
+  await act(async () => changed(event));
+  const key = event === 'expired' ? '会话已失效，请重新登录。' : '密码已更新，所有设备的旧会话已退出，请重新登录。';
+  const notice = screen.getByRole('status');
+  expect(notice).toHaveAttribute('data-key', key);
+  expect(notice).toHaveTextContent(t(key));
+  act(() => setLocale('zh-CN'));
+  expect(notice).toHaveTextContent(key);
+  act(() => setLocale('en'));
+  expect(notice).toHaveTextContent(t(key));
 });
 
 function probeClient(responses: unknown[], options: { subscribe?: boolean } = {}) {

@@ -1,7 +1,7 @@
 <!-- Author: yunnuo <ymz@ebox.vip> -->
 # 前端基础封装与新增功能
 
-共享层按包拆分：组件原语 `@unicore/ui`（packages/ui）、表单层 `@unicore/form`（packages/form）、令牌与偏好 `@unicore/theme`（packages/theme），业务 Workspace 仍在 packages/web-ui，Web 用户/管理员和 Wails 只负责装配 transport、允许的页面与全局样式。新增业务先组合下面的公共入口，不复制布局、请求、主题、翻译或表单实现。WorkspaceLayout 在 main 内提供 PageTitleTarget，PageHeader 将唯一 h1 渲染在全局工具左侧，不显示默认面包屑、标题装饰图标或描述行。标准列表的主操作与搜索筛选合并到同一工具栏，窄屏自动换行，分节 h2/h3 和工作区外的 PageHeader 原位显示。页面已有 PageHeader 时由页面拥有，否则 Workspace 根据路由 label 提供共享标题，归属在 routes.ts 显式登记，不以 DOM 查询或滚动状态决定语义层级。
+共享层按包拆分：组件原语 `@unicore/ui`（packages/ui）、表单层 `@unicore/form`（packages/form）、令牌与偏好 `@unicore/theme`（packages/theme），业务 Workspace 仍在 packages/web-ui，Web 用户/管理员和 Wails 只负责装配 transport、允许的页面与全局样式。新增业务先组合下面的公共入口，不复制布局、请求、主题、翻译或表单实现。WorkspaceLayout 为 main 正文提供 PageTitleTarget，PageHeader 将唯一 h1 渲染在 main 外顶栏的全局工具左侧，不显示默认面包屑、标题装饰图标或描述行；跳至主要内容直接聚焦 main。标准列表的主操作与搜索筛选合并到同一工具栏，窄屏自动换行，分节 h2/h3 和工作区外的 PageHeader 原位显示。页面已有 PageHeader 时由页面拥有，否则 Workspace 根据路由 label 提供共享标题，归属在 routes.ts 显式登记，不以 DOM 查询或滚动状态决定语义层级。E2E 页面标题断言在 `.main-shell` 中按 `role=heading`、`level=1` 定位，并核对唯一性、可见性和页面标题。
 
 | 职责 | 入口 | 新功能约定 |
 | --- | --- | --- |
@@ -12,13 +12,17 @@
 | 本地偏好 | `@unicore/theme/preferences` / ClientControls | 唯一设备状态入口；不得用业务设置 API 或独立 localStorage |
 | 主题与布局控件 | AppearanceDrawer / AppearanceControls | 选项来自 preferenceOptions，标签满足完整类型映射；控件固定 LTR，工作区统一 LTR |
 | 表单与校验 | `@unicore/form` / useAppForm、AppForm、AppField | 契约约束经 constraintsToZod 生成 Zod schema 驱动 RHF；label/hint 收已翻译 ReactNode；服务端 AppError.fields 用 applyServerError 合并（聚焦限本表单）、pending 防重；新建/编辑实体默认 FormDrawer + AppForm `layout="panel"`，AppFormBody 独立滚动，AppFormFooter 固定操作 |
-| 反馈与控件 | `@unicore/ui`（useMessage / FormDrawer / Modal / ConfirmDialog / Tabs / Switch / Tooltip / Table 等） | 使用统一消息、焦点/关闭和键盘行为，避免自写重复弹层；Modal 用于确认、查看与短临时任务 |
+| 反馈与控件 | `@unicore/ui`（useMessage / FormDrawer / Modal / ConfirmDialog / Tabs / Switch / Tooltip / Table 等） | 使用统一消息队列、默认 3 条上限和可暂停倒计时；Modal/FormDrawer/ConfirmDialog 内的错误留在当前模态范围，避免自写重复弹层；Modal 用于确认、查看与短临时任务 |
 | 列表与页面骨架 | `@unicore/web-ui/shells`（`ListPageShell` / `FormPageShell`）与 `@unicore/web-ui/data-table` | 列表页优先组合 `ListPageShell`（统一工具栏对齐、按列骨架加载、后台重取细进度条、保留旧数据的错误重试、空态、分页），配置/页面表单优先组合 `FormPageShell` + `FormSection` + `FormGrid`（限制宽度 `max-w-5xl`、上置标签、`Alert` 错误重试），禁止逐页手写 TanStack Table 装配循环或超宽屏裸拉表单；页面仍负责取数、权限与列定义。行选择统一用 `useDataTableSelection` + `DataTable` 的 `selection`，批量操作进入固定浮动条，不在列表流中插入已选块 |
 | 路由加载占位 | `packages/web-ui/src/components/page-loader.tsx` | 按 page key 登记 dashboard/list/cards/feed/form/monitor/editor/catalog/directory/content 与容器宽度（default/form/wide）；工作区内通过 `PageTitleTarget` 将标题骨架投射至顶栏，不占用正文顶部高度；管理端与用户端共用对应页面的真实 chunk loader，跨路径导航驱动顶部进度条（同页 search 变更不触发），并在跨页提交时同步复位文档与桌面 `.main-content` 滚动位置 |
 | 站点页脚 | `SiteFooter` + `WorkspaceLayout` | 版权独立一行居中，备案与自定义内容可换行；短页由 flex + mt-auto 推到底部，末行距底部 12px（compact 为 16px），main 不叠加底部留白；长页随内容延伸，不使用覆盖正文的 fixed 定位 |
 | 富文本 | `@unicore/ui/editor` / RichTextEditor | Tiptap 受限标签、选择范围、变量插入、源码净化、纯文本粘贴；服务端再次校验，场景页复用组件 |
 | 图表与列设置 | widgets/activity.tsx / column-visibility.ts | Recharts 读取真实管理员统计；useColumnVisibility 按表 key 保存设备偏好，列隐藏不影响授权或导出 |
 | 视觉基础 | `@unicore/theme/styles.css` / tokens.json | Tailwind v4 经 `@theme inline` 映射生成令牌；颜色/尺度使用语义令牌类，不写页面专属主题常量 |
+
+模块通过 `registerUiModule` 贡献路由事实、`mounts`、默认顺序与图标；在创建 Workspace 路由树之前注册，构建时执行挂载函数，模块无需修改核心 router.tsx。路由事实和导航默认值在使用时读取当前注册表。挂载函数的第三个参数可声明搜索参数、管理端 loader 选择与骨架。独立使用 `createWorkspaceRouter` 的宿主须在卸载时调用返回路由的 `dispose()`；Workspace 已自动管理此生命周期。
+
+移动导航打开后以模态对话框呈现，焦点进入抽屉并限制在其内，正文及顶栏设置 inert；Escape、遮罩或关闭按钮关闭后回焦触发控件。内部 nav 单独提供主导航 landmark，外层 aside 不重复命名。共享 `TooltipProvider` 放在 Workspace 层，同组 Tooltip 共用悬停跳过延时；独立 Tooltip 仍自带兜底 Provider。AppField 会组合子组件与注册器的 ref，调用方可用 callback 或 object ref 取得同一 DOM 控件。
 
 ## 新页面的最小双语写法
 
@@ -28,6 +32,18 @@ return <button aria-label={t('保存')}>{t('保存')}</button>;
 ```
 
 同时在 `packages/web-ui/src/locales/en.json` 增加 `"保存": "Save"`。动态数据使用 `t('下载 {{v0}}',{v0:file.original_name})`，不要构造动态 key。路由/选项等模块级常量可 `defineMessages({save:'保存'})`，实际渲染仍调用 `t(labels.save)`；不能在模块加载时调用 t 固化语言。license/updater 专用词条放对应资源，保持编译裁剪。
+
+框架英文目录按需加载：默认中文入口不请求英文 JSON，切换或恢复英文偏好后异步加载，并通知已挂载的 Web 与共享 UI 组件重新渲染。恢复英文偏好的冷启动等待目录加载成功或失败后才淡出 HTML 启动遮罩；失败时保留源语言回退并正常进入界面，中文启动无需等待。使用 `useI18n()` / `useLocale()` 订阅；缓存翻译文案的 memo/effect 须依赖翻译后的值或 `useTranslationVersion()`，避免 locale 未变时保留旧词条。语言和目录变化不重建表单或会话。需要等待语言资源的测试或宿主可调用 `await loadMessages('en')`。
+
+下游模块可从 `@unicore/web-ui` 或 `@unicore/web-ui/i18n` 导入 `registerMessages`，在模块装配时注册独立词典：
+
+```ts
+registerMessages('en', { '订单已保存': 'Order saved' });
+```
+
+后注册的同名词条优先，且不受框架词典异步到达影响；源语言可直接使用中文 key，也可注册 `zh-CN` 覆盖。模块必须同步维护中英文；`pnpm check:i18n` 同时读取静态注册对象、顶层本地常量（可包装 `defineMessages`）及相对 JSON 导入，校验模块词条、空值和插值，无需写入框架单体词典。已注册词典按目录校验，中文覆盖值无需再作为英文 key 登记。为保持构建时可校验，注册调用使用字面量 locale 与上述静态词典；业务模块仍应补充语言切换测试。共享日历同样经 `setTranslator`，显式 locale 作为翻译器第三个参数，独立使用保留双语默认标签。
+
+默认导航只引入常用图标；完整选择器目录随菜单编辑器加载，持久化的不常用图标在渲染时按需加载。Recharts 与图表依赖独立分包。桌面构建在装配时排除 Web 安装、认证和平台管理页面；Standalone Web 保留同一套本地业务语义。Vite feature 插件构建前清理 `static/assets`，保留根目录的品牌资源，`emptyOutDir: false` 与该清理规则配套。生产构建不生成 Vite manifest，构建前同时清理历史 `.vite/manifest.json`；分包测试在临时输出目录显式启用 manifest，核对入口静态依赖和懒加载边界。
 
 界面默认中文、英文同步交付。用户输入、实例名称、文件名、第三方日志保留作者原文；不把业务内容传给 t。业务样本文本放 data，仅用于示例，禁止将界面文案搬过去绕过检查。
 
@@ -67,6 +83,8 @@ return <button aria-label={t('保存')}>{t('保存')}</button>;
 工作区页签使用共享 Tabs（受控 items API）或带同一默认样式的 TabsPrimitive；边框分段栏与强调色选中态统一，长标签在栏内单行滚动，不撑宽页面。className 只作用于容器，不复制到每个 Trigger。面板由调用方提供稳定 id、aria-labelledby，并保留 Radix 的方向键/Home/End 与焦点行为。Standalone 只渲染实际适用能力，不以“不适用”卡片或管理员权限说明暴露平台功能。
 
 表单实现按[表单交互规范](../product/form-interaction.md)：所有表单默认使用不透明 surface（浅色纯白），控件以可见细边框区分；实体抽屉使用固定上置标签，字段间隔 16px，帮助紧随字段，默认失焦校验；候选搜索使用浮层，不改变后续字段位置。新建/编辑实体以 FormDrawer 为默认入口，组合 `AppForm layout="panel"`、`AppFormBody` 与 `AppFormFooter`，不得逐页设置滚动正文、sticky footer 或抽屉宽度。字段默认单列；只在没有长帮助文字且语义相关时成对排列，显式 `grid-cols-1 items-start sm:grid-cols-2`，375px 单列。必要时使用 `size="lg"`。列表不要再套 Card/CardContent；工具栏、单层表格与分页直接排列。确认、查看和短临时任务仍用 Modal，危险操作用 ConfirmDialog；认证、安装、设置按自身流程。新建页面前阅读该规范。
+
+岗位编码重复使用固定的字段提示行，其他保存错误只显示一次浮层。版本冲突时保留输入并提供重新读取，禁止再次提交旧版本。用 `captureFormLayout` 对比首次校验前后和修正后的字段与按钮位置。按[页面验收](../product/frontend-foundations.md#验收清单)在成功、校验与冲突状态核对实际界面，使用 `tests/e2e/fixtures.ts` 中的 `expectEditorLayout` 和 `expectEditorTitleClear` 检查操作区与标题遮挡。
 
 ### 桌面长页面与页脚
 

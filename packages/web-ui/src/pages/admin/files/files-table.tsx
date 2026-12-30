@@ -5,7 +5,7 @@ import { createColumnHelper, type ColumnDef, tableFeatures, useTable } from '@ta
 import { Download, Eye, File as FilePlaceholderIcon, Info, Trash2 } from 'lucide-react';
 import type { FileCatalogEntry, FileCatalogClient, StorageLocation } from '@unicore/sdk';
 import { Badge, Button } from '@unicore/ui';
-import { t, useLocale } from '../../../i18n';
+import { t, useLocale, useTranslationVersion } from '../../../i18n';
 import { DataTable, type DataTableSelection } from '../../../components/data-table';
 import { FileThumb } from './file-thumb';
 import { creatorLabel, formatDate, formatSize, locationName, purposeLabel, stateLabel } from './shared';
@@ -21,6 +21,7 @@ export function FilesTable({ entries, locations, catalog, pending, busy, error, 
   onPreview: (entry: FileCatalogEntry) => void; onDetail: (entry: FileCatalogEntry) => void; onDelete: (entry: FileCatalogEntry) => void; onDownload: (entry: FileCatalogEntry) => void;
 }) {
   const locale = useLocale();
+  const translationVersion = useTranslationVersion();
   const columns = useMemo(() => column.columns([
     ...(selectionColumn ? [selectionColumn] : []),
     column.display({ id: 'name', header: t('文件名'), cell: context => {
@@ -50,7 +51,7 @@ export function FilesTable({ entries, locations, catalog, pending, busy, error, 
         {entry.file.capabilities.delete && <Button variant="ghost" size="icon" className="text-muted hover:bg-danger/10 hover:text-danger" title={t('删除文件')} aria-label={t('删除文件 {{name}}', { name: entry.file.original_name })} onClick={() => onDelete(entry)}><Trash2 size={14} /></Button>}
       </div>;
     } }),
-  ]), [catalog, entries, locale, locations, onDelete, onDetail, onDownload, onPreview, selectionColumn]);
+  ]), [catalog, entries, locale, translationVersion, locations, onDelete, onDetail, onDownload, onPreview, selectionColumn]);
   const table = useTable({ features: fileTableFeatures, columns, data: entries });
   return <DataTable table={table} pending={pending} busy={busy} error={error} onRetry={onRetry} selection={selection}
     className="table-fixed sm:min-w-[840px] [&_th]:whitespace-nowrap [&_th]:px-3 [&_td]:px-3"

@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Release tag to build and push (for example v0.1.3)
+        description: Release tag to build and push (for example v0.2.5)
         required: true
         type: string
       promote_floating_tag:
@@ -20,18 +20,35 @@ permissions:
 jobs:
   image:
     runs-on: ubuntu-22.04
+    outputs:
+      image: ${{ steps.tag.outputs.image }}
+      version: ${{ steps.tag.outputs.version }}
+      minor: ${{ steps.tag.outputs.minor }}
+      digest: ${{ steps.build.outputs.digest }}
     steps:
       - name: Resolve release tag
         id: tag
-        run: echo "tag=${{ inputs.tag || github.event.release.tag_name }}" >> "$GITHUB_OUTPUT"
+        env:
+          TAG: ${{ inputs.tag || github.event.release.tag_name }}
+        run: |
+          [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || exit 1
+          version="${TAG#v}"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "minor=${version%.*}" >> "$GITHUB_OUTPUT"
+          echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ steps.tag.outputs.tag }}
+          ref: refs/tags/v${{ steps.tag.outputs.version }}
+          persist-credentials: false
       # Stamp the OCI revision label with the exact release commit so the image's source
       # identity is verifiable from the registry (release-completeness checks it).
       - name: Resolve the image source commit
         id: commit
-        run: echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+        env:
+          EXPECTED: ${{ steps.tag.outputs.version }}
+        run: |
+          test "$(cat VERSION)" = "$EXPECTED"
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
@@ -39,48 +56,50 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      # Floating-tag policy: only a stable (non-prerelease) publication moves the
-      # major.minor tag that stable users track. Preview releases and manual candidate
-      # builds push their exact version tag only, so an unpublished candidate can never
-      # override the floating reference of published stable users.
-      - name: Compute image tags
-        id: meta
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -eu
-          tag="${{ steps.tag.outputs.tag }}"
-          repo="${{ github.repository }}"
-          version="${tag#v}"
-          repo="${repo,,}"
-          promote="${{ inputs.promote_floating_tag }}"
-          if [ -z "$promote" ]; then
-            if [ "${{ github.event.release.prerelease }}" = "true" ]; then promote=false; else promote=true; fi
-          fi
-          if [ "$promote" != "true" ]; then
-            echo "Floating major.minor tag stays untouched; publishing ghcr.io/$repo:$version only."
-            echo "tags=ghcr.io/$repo:$version" >> "$GITHUB_OUTPUT"
-          else
-            # A manual promotion must point at a published stable release; never trust the boolean alone.
-            gh api "repos/$repo/releases/tags/$tag" > "$RUNNER_TEMP/release-check.json"
-            node --input-type=module -e '
-              import {readFileSync} from "node:fs";
-              const release=JSON.parse(readFileSync(process.env.RUNNER_TEMP+"/release-check.json"));
-              if(release.draft||release.prerelease) throw Error(`Refusing to move the floating tag: the release for tag ${release.tag_name} is draft=${release.draft} prerelease=${release.prerelease}; only a published stable release may advance the major.minor tag`);
-            '
-            echo "Promoting the floating tag for stable $version."
-            echo "tags=ghcr.io/$repo:$version,ghcr.io/$repo:${version%.*}" >> "$GITHUB_OUTPUT"
-          fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        id: build
         with:
           context: .
           file: deploy/docker/Dockerfile
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: ${{ steps.meta.outputs.tags }}
+          tags: ${{ steps.tag.outputs.image }}:${{ steps.tag.outputs.version }}
           build-args: |
-            VERSION=${{ steps.meta.outputs.version }}
+            VERSION=${{ steps.tag.outputs.version }}
             COMMIT=${{ steps.commit.outputs.commit }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  promote:
+    needs: image
+    if: (github.event_name == 'release' && !github.event.release.prerelease) || (github.event_name == 'workflow_dispatch' && inputs.promote_floating_tag)
+    runs-on: ubuntu-22.04
+    concurrency:
+      group: image-promotion-${{ needs.image.outputs.minor }}
+      cancel-in-progress: false
+    steps:
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Advance the floating tag only for the newest published stable patch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE: ${{ needs.image.outputs.image }}
+          VERSION: ${{ needs.image.outputs.version }}
+          MINOR: ${{ needs.image.outputs.minor }}
+          DIGEST: ${{ needs.image.outputs.digest }}
+        run: |
+          set -eo pipefail
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name' > "$RUNNER_TEMP/stable-tags"
+          grep -Fxq "v$VERSION" "$RUNNER_TEMP/stable-tags" || { echo 'Expected a published stable release' >&2; exit 1; }
+          latest="$(awk -F. -v line="v$MINOR" '($1 "." $2) == line && NF == 3 && $3 ~ /^(0|[1-9][0-9]*)$/' "$RUNNER_TEMP/stable-tags" | sort -V | tail -1)"
+          if [ "$latest" != "v$VERSION" ]; then
+            echo "Leaving $MINOR untouched. Latest stable is $latest."
+            exit 0
+          fi
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          docker buildx imagetools create --tag "$IMAGE:$MINOR" "$IMAGE@$DIGEST"

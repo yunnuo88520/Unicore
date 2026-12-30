@@ -1,6 +1,7 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Administrator instance settings sections (base tabs and mail).
 import { defineMessages, t, useLocale } from '../i18n';
+import { FloatingError } from '@unicore/ui/message';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
@@ -76,7 +77,7 @@ function AdminSettings({ section = 'base', title, pageDescription, icon, client,
     },
   });
   if (query.isPending) return <FormPageShell title={title} description={pageDescription} icon={icon} width="wide" pending />;
-  if (query.isError) return <FormPageShell title={title} description={pageDescription} icon={icon} width="wide" busy={query.isFetching} error={query.error} onRetry={() => void query.refetch()} />;
+  if (!query.data) return <FormPageShell title={title} description={pageDescription} icon={icon} width="wide" busy={query.isFetching} error={query.error} onRetry={() => void query.refetch()} />;
   const registered = query.data.groups ?? [];
   const businessSections = registered.map(group => ({ id: group.id, label: locale === 'en' ? group.label_en : group.label, groups: [group.id] }));
   const groupLabel = (group: string) => { const definition = registered.find(item => item.id === group); return definition ? locale === 'en' ? definition.label_en : definition.label : t(groupNames[group] ?? group); };
@@ -102,6 +103,7 @@ function AdminSettings({ section = 'base', title, pageDescription, icon, client,
   </FormActionsBar> : undefined;
   return <FormPageShell title={title} description={pageDescription} icon={icon} width="wide" footer={footer}
     banner={client.web && section === 'mail' ? <MailTest web={client.web} canWrite dirty={dirty('mail')} revision={query.dataUpdatedAt} /> : undefined}>
+    {query.isError && <FloatingError action={<Button variant="secondary" size="sm" pending={query.isFetching} onClick={() => void query.refetch()}>{t('重试')}</Button>}>{t(query.error.message)}</FloatingError>}
     {section === 'base' && <Tabs
       id="instance-settings"
       label={t('设置分组')}

@@ -12,8 +12,10 @@ import { Input, Button } from '@unicore/ui';
 const form = useAppForm({
   schema: 'UserCreate',            // OpenAPI schema 名；字符串即得完整 zod 校验
   defaultValues: { username: '', email: '', password: '' },
-  onSubmit: async values => { await api.createUser(values); },
-  // 服务端错误：catch 里调 applyServerError(error)，字段级错误自动回填
+  onSubmit: async values => {
+    try { await api.createUser(values); }
+    catch (error) { form.applyServerError(error); }
+  },
 });
 
 <AppForm form={form}>
@@ -25,7 +27,8 @@ const form = useAppForm({
 
 行为约定：
 
-- `AppForm` 使用 `noValidate` + `aria-busy`；字段错误就地显示，不再汇总为重复的字段列表。`FormSummary` 用于表单级/root 错误，无字段目标的服务端失败也保留在表单内；不要只靠会消失的消息说明失败；
+- `AppForm` 使用 `noValidate` + `aria-busy`。字段校验在固定提示行显示，首次出现与纠正都不改变控件位置。自定义表单控件始终挂载 `FieldFeedback`，通过 `message` 切换内容。
+- `AppForm` 已包含 `FormSummary`，没有对应字段的失败通过浮层展示一次。需要恢复操作时用 `FloatingError` 的 `action` 保留入口。禁止同时调用 `message.error` 或向表单追加错误块。
 - `AppField` 注入 `register()`、`aria-invalid`、`aria-describedby` 与 `role="alert"` 错误行；`label`/`hint` 收 `ReactNode`，翻译由调用方完成；
 - 错误消息（契约校验与服务端 `AppError.fields`）作为目录 key 走宿主 i18n，组件内经翻译桩渲染；
 - 服务端错误聚焦只作用于本表单：`AppForm` 将自身元素登记为聚焦作用域，多表单页面不会误焦到别的表单（即使 `applyServerError` 在 submit 之外调用）。

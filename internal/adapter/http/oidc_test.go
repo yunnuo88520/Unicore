@@ -258,7 +258,14 @@ func TestOIDCHTTP(t *testing.T) {
 		if setup.Data.Secret == "" {
 			t.Fatal("missing authenticator secret")
 		}
-		assert(request("POST", "/account/totp/enable", contracts.SecurityCodeInput{Code: personalCode(setup.Data.Secret, time.Now().Unix()/30-1)}, sessionCookieValue, session.CsrfToken, "", ""), 200)
+		// Freeze only TOTP at a window's final second so the previous-window code
+		// cannot expire between generation and verification. Session/setup expiry
+		// continues to use real time.
+		totpNow := func() time.Time { return time.Unix(1700000009, 0) }
+		previousTOTPNow := identity.Personal.TOTPNow
+		identity.Personal.TOTPNow = totpNow
+		t.Cleanup(func() { identity.Personal.TOTPNow = previousTOTPNow })
+		assert(request("POST", "/account/totp/enable", contracts.SecurityCodeInput{Code: personalCode(setup.Data.Secret, totpNow().Unix()/30-1)}, sessionCookieValue, session.CsrfToken, "", ""), 200)
 		assert(request("GET", "/account/totp/setup", nil, sessionCookieValue, "", "", ""), 400)
 		assert(request("POST", "/account/oidc/totp", nil, sessionCookieValue, session.CsrfToken, "", ""), 401)
 		if _, e = identity.Session(ctx, other); e == nil {

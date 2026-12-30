@@ -67,7 +67,7 @@ func (b *Bridge) ReceiveFilePart(id string, number int, data string) contracts.A
 		return response
 	}
 	// Base64 expansion is bounded before allocating decoded bytes.
-	if len(data) > 12<<20 {
+	if len(data) > ((64<<20)+2)/3*4 {
 		return response
 	}
 	raw, err := base64.StdEncoding.Strict().DecodeString(data)

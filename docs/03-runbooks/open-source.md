@@ -23,6 +23,14 @@ Node 开发/CI 基线保留 22 系列，@types/node 随基线维护；TypeScript
 
 安全job检查Web/CLI/ops可达符号、业务导入包和桌面bindings导入包；pnpm audit包含开发依赖并在low级别阻断。模块级扫描与实际可达漏洞路径须区分，不能据此关闭全量检查。实时闭环以 [Dependabot告警](https://github.com/yunnuo88520/Unicore/security/dependabot) 和当前安全CI为准，不手动忽略告警或批量合并PR。
 
+## 持续集成与重跑
+
+普通开发分支 push 运行[快速检查](../../.github/workflows/quick.yml)，校验版本、契约与双语词条。main、dev 的 push、PR 和手动触发运行完整质量与安全检查。同一 PR 更新后取消旧运行。安全扫描另于每周一 04:17 UTC 执行。在线依赖审计用 `make audit`，`make test` 只测试审计逻辑。仅 high/critical 可以登记有缓解措施和截止日的例外，到期前 14 天提醒，截止日按 UTC 计算。
+
+`quality` 汇总生成一致性、后端、前端和构建打包。框架仓库还要求浏览器、功能裁剪和派生应用验收全部成功。失败、跳过或取消都会阻断。生成检查从干净检出执行 `make docs`，跟踪文件和新增文件都不能有差异。原生构建、部署和安全仍分别检查。
+
+若托管 runner 未分配，核实任务注释后仅重跑原 push 中受影响的 job。手动启动的新运行无法替代发布所需的 push。模板发布仅接受同仓 main push 的质量与安全检查。每日 05:43 UTC 或手动执行模板工作流时，只比较 main 导出树与已发布模板。若存在差异，先检查是否仍在构建，再排查原提交的两组检查与模板发布记录。树未改变时允许沿用旧的模板提交。
+
 ## GitHub 设置
 
 2026-10-28 完成配置并核对以下项目。设置会变化，后续以仓库当前页面/API 为准。
@@ -54,10 +62,10 @@ Actions 保持最小权限，fork PR 不提供发布密钥，不使用 pull_requ
 
 ## 持续发布与双语维护
 
-1. 确定发布点：按 [双语发行规范](release.md#双语文档与发布说明) 整理 Unreleased、兼容说明与未实现范围，版本仍只从 VERSION 生成。当前可先发布标记为 prerelease 的开发预览，不宣称稳定版。
+1. 确定发布点：按 [双语发行规范](release.md#双语文档与发布说明) 整理 Unreleased、兼容说明与未实现范围，版本仍只从 VERSION 生成。0.2.0 起已有正式发布。预览版本须标记为 prerelease。
 2. 在可信提交运行质量/安全/原生构建与部署检查，再手动运行 Prepare release candidate；核对下载的归档、manifest、checksum 与构建来源。失败不使用旧 artifact 冒充新提交。
 3. 另获发布授权后，创建匹配 VERSION 的 tag 和 GitHub Release，附各 profile 的 tar、checksums、manifest、系统/架构和安装/备份/升级说明。未签名与窗口未实测范围要写清；不附数据目录、实例配置、密钥或安装凭据。
-4. 原生桌面支持免费分发策略，应用发布者签名与摘要等 OTA 校验必需，平台签名/公证为可选严格策略；当前派生默认差异见 [更新手册](updates.md)，不能先宣称已修复。需要镜像时对接 GHCR 等受控 registry、版本标签和 digest，先验收公开拉取再提供运行命令。当前只配置候选 artifact，不存在可承诺的公开镜像地址。
+4. 原生桌面支持免费分发策略，应用发布者签名与摘要等 OTA 校验必需，平台签名/公证为可选严格策略；当前派生默认差异见 [更新手册](updates.md)，不能先宣称已修复。需要镜像时对接 GHCR 等受控 registry、版本标签和 digest，先验收公开拉取再提供运行命令。发布 Release 后由镜像工作流推送 GHCR，精确版本和浮动标签须分别验收。
 5. 建立后续小版本记录、迁移/恢复证据和已知问题。中文/英文 README 同步维护，版本变更在 Changelog 用配对语言分区；候选工作流生成 RELEASE_NOTES.md 并纳入来源证明。文档站主题、示例视频与 SBOM 按需持续补充；不把详细中文手册声称为已全量英译。
 
 构建和发布操作见 [发版手册](release.md)，派生项目需替换仓库链接、Issue 联系方式、维护者和上游反馈入口，见 [框架更新约定](framework-upgrade.md)。

@@ -1,6 +1,6 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Calendar-local Chinese source keys and English fallbacks, independent of host catalog readiness.
-import { defineMessages, useLocale } from '../i18n';
+import { defineMessages, translateMessage, useLocale } from '../i18n';
 
 /** English keys map to Chinese source messages; hosts may copy the inverse into their English catalog. */
 export const calendarMessages = defineMessages({
@@ -38,8 +38,7 @@ export function useCalendarI18n(override?: string) {
   const hostLocale = useLocale();
   const locale = override ?? hostLocale;
   function t(key: keyof typeof calendarMessages, parameters?: Record<string, unknown>): string {
-    const message = /^zh(?:-|$)/i.test(locale) ? calendarMessages[key] : key;
-    return message.replace(/\{\{(\w+)\}\}/g, (_, name: string) => String(parameters?.[name] ?? `{{${name}}}`));
+    return translateMessage(calendarMessages[key], key, parameters, locale);
   }
   return { locale, t };
 }

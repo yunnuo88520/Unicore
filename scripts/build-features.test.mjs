@@ -56,3 +56,58 @@ test('desktop Make targets compose flags accepted by the Wails CLI', () => {
   }
  }
 });
+
+test('built entry graphs defer English, picker and charts, and desktop excludes platform pages', async t => {
+  const { build } = await import('vite');
+  const { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { fileURLToPath } = await import('node:url');
+  const output = mkdtempSync(join(tmpdir(), 'unicore-bundles-'));
+  t.after(() => rmSync(output, { recursive: true, force: true }));
+  for (const app of ['web', 'desktop']) {
+    const root = fileURLToPath(new URL(`../apps/${app}/`, import.meta.url));
+    const outDir = join(output, app);
+    mkdirSync(join(outDir, 'assets'), { recursive: true });
+    writeFileSync(join(outDir, 'assets', 'obsolete.js'), 'stale');
+    writeFileSync(join(outDir, 'brand.svg'), 'preserve root assets');
+    await build({ root, configFile: join(root, 'vite.config.ts'), logLevel: 'silent', build: { outDir, manifest: true, copyPublicDir: false, rollupOptions: { input: app === 'web' ? { client: join(root, 'index.html'), administrator: join(root, 'admin.html') } : join(root, 'index.html') } } });
+    assert.equal(existsSync(join(outDir, 'assets', 'obsolete.js')), false);
+    assert.equal(readFileSync(join(outDir, 'brand.svg'), 'utf8'), 'preserve root assets');
+    const manifest = JSON.parse(readFileSync(join(outDir, '.vite', 'manifest.json'), 'utf8'));
+    const graph = key => {
+      const seen = new Set();
+      const visit = key => { if (seen.has(key)) return; seen.add(key); for (const dep of manifest[key]?.imports ?? []) visit(dep); };
+      visit(key); return [...seen];
+    };
+    const deferred = /(?:locales\/en\.json|navigation-icon-library|vendor-charts)/;
+    assert.ok(Object.keys(manifest).some(key => key.endsWith('/locales/en.json')));
+    assert.ok(Object.keys(manifest).some(key => key.includes('vendor-charts')));
+    for (const [key, chunk] of Object.entries(manifest)) {
+      if (chunk.isEntry || key.includes('pages/auth') || key.includes('runtime-format')) assert.ok(graph(key).every(dep => !deferred.test(dep)), `${app}: eager dependency in ${key}`);
+    }
+    if (app === 'desktop') assert.ok(Object.keys(manifest).every(key => !/pages\/(?:admin\/|auth\.|install\.|authorize\.)|modules\/notes\/management|live-logs/.test(key)));
+  }
+});
+
+test('production configs omit manifests and cleanup removes previously generated manifests', async t => {
+  const { resolveConfig } = await import('vite');
+  const { mkdtempSync, mkdirSync, writeFileSync, existsSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { fileURLToPath } = await import('node:url');
+  const output = mkdtempSync(join(tmpdir(), 'unicore-manifest-'));
+  t.after(() => rmSync(output, {recursive: true, force: true}));
+  for (const app of ['web', 'desktop']) {
+    const root = fileURLToPath(new URL(`../apps/${app}/`, import.meta.url));
+    const outDir = join(output, app);
+    const config = await resolveConfig({root, configFile: join(root, 'vite.config.ts'), build: {outDir}}, 'build');
+    assert.equal(config.build.manifest, false);
+    mkdirSync(join(outDir, '.vite'), {recursive: true});
+    writeFileSync(join(outDir, '.vite/manifest.json'), 'stale');
+    const plugin = featureBuild().plugin;
+    plugin.configResolved(config);
+    plugin.buildStart();
+    assert.equal(existsSync(join(outDir, '.vite/manifest.json')), false);
+  }
+});

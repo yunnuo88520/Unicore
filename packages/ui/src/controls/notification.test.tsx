@@ -113,3 +113,18 @@ it('hides an empty viewport', () => {
   render(<NotificationViewport position="top-center" />);
   expect(screen.queryByRole('region')).not.toBeInTheDocument();
 });
+
+it('preserves reading time when the application window loses focus', () => {
+  vi.useFakeTimers();
+  const dismiss = vi.fn();
+  render(<Notification title="Background result" autoDismissDuration={3000} onDismiss={dismiss} />);
+  act(() => vi.advanceTimersByTime(2000));
+  fireEvent(window, new Event('blur'));
+  act(() => vi.advanceTimersByTime(10000));
+  expect(screen.getByText('Background result')).toBeVisible();
+  fireEvent(window, new Event('focus'));
+  act(() => vi.advanceTimersByTime(999));
+  expect(dismiss).not.toHaveBeenCalled();
+  act(() => vi.advanceTimersByTime(151));
+  expect(dismiss).toHaveBeenCalledTimes(1);
+});

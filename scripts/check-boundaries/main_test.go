@@ -28,6 +28,7 @@ func TestCLIOutboundClientAndForbiddenAssemblies(t *testing.T) {
 		{"local SQL bootstrap", "cli", app + "/internal/bootstrap/local", app + "/internal/bootstrap/local"},
 		{"Wails", "cli", "github.com/wailsapp/wails/v2", "github.com/wailsapp/wails/v2"},
 		{"chi server router", "cli", "github.com/go-chi/chi/v5", "github.com/go-chi/chi/v5"},
+		{"desktop production identity", "desktop", app + "/internal/platform", app + "/internal/platform"},
 		{"domain HTTP", "domain", "net/http", "net/http"},
 		{"usecase HTTP", "usecase", "net/http", "net/http"},
 		{"module domain HTTP", "module-domain", "net/http", "net/http"},
@@ -61,13 +62,19 @@ func TestCLIOutboundClientAndForbiddenAssemblies(t *testing.T) {
 			}
 			write("cmd/cli/main.go", "package main\nfunc main() {}\n")
 			path := "internal/adapter/protocol/client.go"
-			if tc.layer == "cli" {
+			if tc.layer == "desktop" {
+				write("cmd/desktop/main.go", "package main\nfunc main() {}\n")
+				write("cmd/desktop/production.go", "//go:build desktop && production && updater\n\npackage main\nimport _ \""+app+"/internal/adapter/protocol\"\n")
+			} else if tc.layer == "cli" {
 				write("cmd/cli/main.go", "package main\nimport _ \""+app+"/internal/adapter/protocol\"\nfunc main() {}\n")
 			} else {
 				path = map[string]string{"domain": "internal/domain/fixture.go", "usecase": "internal/usecase/fixture.go", "module-domain": "internal/modules/demo/domain/fixture.go", "module-usecase": "internal/modules/demo/usecase/fixture.go"}[tc.layer]
 			}
 			write(path, "package fixture\nimport _ \""+dep+"\"\n")
 			command := exec.Command(binary)
+			if tc.layer == "desktop" {
+				command.Args = append(command.Args, "--desktop")
+			}
 			command.Dir = dir
 			out, err := command.CombinedOutput()
 			if tc.forbidden == "" {
@@ -79,4 +86,10 @@ func TestCLIOutboundClientAndForbiddenAssemblies(t *testing.T) {
 			}
 		})
 	}
+	t.Run("unknown flag fails fast", func(t *testing.T) {
+		out, err := exec.Command(binary, "--deskop").CombinedOutput()
+		if err == nil || !strings.Contains(string(out), "usage:") {
+			t.Fatalf("expected usage error for unknown flag: %v %s", err, out)
+		}
+	})
 }

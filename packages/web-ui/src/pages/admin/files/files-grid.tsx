@@ -1,5 +1,6 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Thumbnail grid alternative for scanning uploads visually, with parity for pending, busy, error and empty states.
+import { FloatingError } from '@unicore/ui/message';
 import { Download, Eye, File as FilePlaceholderIcon, Info, RotateCcw, Trash2 } from 'lucide-react';
 import type { FileCatalogEntry, FileCatalogClient } from '@unicore/sdk';
 import { Alert, Badge, Button, EmptyState, Skeleton } from '@unicore/ui';
@@ -70,7 +71,7 @@ export function FilesGrid({
   return (
     <div className="flex min-w-0 flex-col gap-2" aria-busy={busy || undefined}>
       {showBusy && <div aria-hidden="true" className="ui-busy-bar rounded-full" />}
-      {error && <Alert variant="danger" action={retryButton}>{t(error.message)}</Alert>}
+      {error && <FloatingError action={retryButton}>{t(error.message)}</FloatingError>}
       <ul className={cn('grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4', showBusy && 'opacity-70 transition-opacity duration-150')}>
         {entries.map(entry => <li key={entry.file.file_id} className="group relative flex min-w-0 flex-col gap-2 rounded-lg border border-line bg-surface p-2.5 transition-colors hover:border-line-strong">
           <button type="button" aria-label={t('预览 {{name}}', { name: entry.file.original_name })} className="relative block aspect-4/3 w-full overflow-hidden rounded-md border border-line bg-surface-alt" onClick={() => onPreview(entry)}>

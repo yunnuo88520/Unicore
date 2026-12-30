@@ -7,6 +7,9 @@ const future = '2099-12-31';
 
 test('every exception needs package, advisory, severity, mitigation and a future expiry', () => {
   validateExceptions({ exceptions: [{ package: 'x', advisory: 'GHSA-1', severity: 'high', mitigation: 'not reachable in our flows', expires_on: future }] });
+  const exception = { package: 'x', advisory: 'GHSA-1', severity: 'high', mitigation: 'unreachable', expires_on: '2026-12-31' };
+  assert.throws(() => validateExceptions({ exceptions: [exception] }, new Date('2027-01-01T00:00:00Z')), /expired/);
+  assert.throws(() => validateExceptions({ exceptions: [{ ...exception, expires_on: '2099-02-30' }] }), /calendar/);
   assert.throws(() => validateExceptions({}), /exceptions array/);
   assert.throws(() => validateExceptions({ exceptions: [{ advisory: 'GHSA-2', severity: 'high', mitigation: 'accepted risk here', expires_on: future }] }), /missing package/);
   assert.throws(() => validateExceptions({ exceptions: [{ package: 'x', advisory: 'GHSA-3', severity: 'moderate', mitigation: 'accepted risk here', expires_on: future }] }), /severity/);

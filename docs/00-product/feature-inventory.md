@@ -5,6 +5,8 @@
 
 标记语义（已实现/条件支持/受限/不装配/不适用/待决策）见 [形态规范第 2 节](product-forms.md#2-能力状态语义)。Standalone 列覆盖 Web 与 GUI 两个载体，载体差异以 ¹² 脚注标注（¹ = 仅 Standalone Web 载体，² = 仅 Standalone GUI 载体，¹² = 两载体同此差异），允许差异清单见 [形态规范第 5 节](product-forms.md#5-载体层允许的差异)。
 
+派生项目的 [module:create](../product/first-feature.md) 是开发工具，不随产品运行。按需生成的身份卡仅用于 Platform，读取已登录且持有对应权限和 API 授权的当前账号，不增加业务持久化。Standalone 两载体和 CLI 不装配该业务。
+
 ## A. 身份与访问治理（Platform 专属）
 
 装配省略点：`internal/install/manager.go` attach 仅在 web-platform 创建 identity/Accounts/OIDC/mailer；策略层对非平台形态的会话请求一律 404（`internal/adapter/http/policy.go`）。这里的“不装配”指治理服务和入口，不指物理表不存在：当前 Catalog 的三个 UI profile 均包含 platform，platform 包含 ADR-0042 整合后的 @1 终态基线（含收件箱 actions、角色版本列与 MCP 治理/OAuth 存储），并追加 @2 统一 MySQL 个人安全关联键排序规则、@3 收件箱去重键编码、@4 部门档案/状态列、@5 角色目录档案/状态列与 @6 账号/部门/岗位并发版本列；Standalone 同步迁移但不装配身份治理，CLI 无数据库。数据库隔离另行决策，见 [ADR-0046](../adr/ADR-0046-credential-delegation-role-concurrency.md)。
@@ -13,7 +15,7 @@
 | --- | --- | --- | --- | --- | --- |
 | 登录认证（密码/邮箱验证码/MFA/验证码） | 已实现（用户与管理员登录、注册和找回密码共用随主题变化的认证背景与表单布局，右上只提供语言切换，统一账号与共享会话；MySQL 个人安全关联键由 platform@2 显式统一排序规则，保留旧数据） | 不装配 | 不装配 | unicore_sessions 等 | `internal/platform/service.go`、`internal/platform/security.go`、`migrations/platform/mysql/0002_personal_key_collations.sql`、`packages/web-ui/src/pages/auth.tsx` |
 | 注册 / 找回密码 / 邮箱验证 | 已实现，默认关闭，依赖 SMTP 测试通过；找回密码分为输入邮箱和验证码重置两步 | 不装配 | 不装配 | unicore_account_tokens | `internal/platform/accounts.go`、`packages/web-ui/src/pages/auth.tsx` |
-| OIDC 企业登录与账号绑定 | 已实现，默认关闭 | 不装配 | 不装配 | unicore_oidc_flows | `internal/platform/oidc.go`、[OIDC 需求](feature-oidc.md) |
+| OIDC 企业登录与账号绑定 | 已实现，默认关闭；实际连接 IP 拒绝私网/元数据，显式回环 Issuer 仅允许同字面 IP 的本机端点，HTTPS 还须匹配有效端口 | 不装配 | 不装配 | unicore_oidc_flows | `internal/platform/oidc.go`、[OIDC 需求](feature-oidc.md) |
 | 用户管理（含 XLSX 导入导出） | 已实现，users:*；列表突出账号/归属/角色/状态，手机合并组织摘要；角色与岗位为可搜索多选下拉；支持组合筛选面板、当前页多选及逐账号 CAS 的批量启停/部门/岗位调整，逐项结果不自动重试；详情按需加载权限诊断；XLSX 操作集中在“更多操作”，导出复用全部筛选与既有列 | 不装配 | 不装配 | unicore_users | `internal/adapter/http/accounts.go`、`internal/adapter/http/xlsx.go`、`packages/web-ui/src/pages/admin/users.tsx`、[ADR-0059](../adr/ADR-0059-role-catalog-status-and-login-methods.md) |
 | 管理员账号管理 | 已实现，保护实际可登录的超管及本地密码恢复入口 | 不装配 | 不装配 | unicore_users 与 unicore_user_roles | `internal/platform/roles.go` |
 | 管理端凭据委派 | 已实现：users:credentials:write 独立范围，邮箱另需 users:update 范围；完整管理目标（含停用的管理角色）仅超管，PAT 禁止，旧角色不自动授予 | 不装配 | 不装配 | 复用 unicore_users 与安全状态表 | `internal/adapter/storage/platformsql/repository.go`、[ADR-0046](../adr/ADR-0046-credential-delegation-role-concurrency.md) |
@@ -37,7 +39,7 @@
 | 事件通知（14 个内置事件，可登记业务事件；邮件/企业微信/Webhook 独立路由；全部事件通知统一受系统通知总开关控制；原子 outbox 与分区设置保存） | 已实现 | 不装配 | 不装配 | settings notifications.* | `internal/notifycontent/catalog.go`、`internal/adapter/storage/platformsql/notifications.go`、[通知细节](../03-runbooks/notifications.md) |
 | 通用通知投递与收件箱 | 已实现（模块事件幂等入队、站内消息搜索与未读筛选、公告去重；无管理员群发 UI） | 已实现（Web coreAccess / 原生 Wails 桥；本地收件人 `local`、持久化、搜索与已读等效，无公告和外发） | 不装配（无数据库；CLI 组合根不含 notify） | unicore_inbox_messages | `internal/notify/event.go`、`internal/adapter/storage/inboxsql/inbox.go`、`internal/adapter/desktop/inbox.go`、`internal/adapter/http/inbox.go` |
 | 收件箱实时刷新（Web SSE / GUI Wails） | 已实现（进程内单实例语义） | 已实现（web 载体，本地收件人 `local`，契约声明 web-standalone；GUI 以原生 `inbox.new` 事件刷新，无 HTTP 通道）¹ | 不适用 | 无 | `internal/realtime/hub.go`、`internal/adapter/http/events.go` |
-| 通知默认详情入口与独立操作 | 已实现（UI 模块按类型登记只读默认目标，用户域与管理员域共用；目标资源继续鉴权） | 已实现（Web / 原生桥共用消息激活与独立按钮；无目标时展开正文） | 不适用（无 UI） | 复用收件箱记录，无新增字段或迁移 | `packages/web-ui/src/module-registry.ts`、`packages/web-ui/src/announcement-center.tsx`、[接入说明](../product/notifications.md#消息入口与场景操作) |
+| 通知默认详情入口、呈现与独立操作 | 已实现（UI 模块按类型登记只读目标与可选状态/图标/文案，用户域与管理员域共用；单页签隐藏切换条；目标资源继续鉴权） | 已实现（Web / 原生桥共用呈现扩展、消息激活与独立按钮；无目标时展开正文，单页签直接展示列表） | 不适用（无 UI） | 复用收件箱记录，无新增字段或迁移 | `packages/web-ui/src/module-registry.ts`、`packages/web-ui/src/announcement-center.tsx`、[接入说明](../product/notifications.md#消息入口与场景操作) |
 
 ## C. 内容运营（Platform 专属）
 
@@ -51,9 +53,9 @@
 
 | 功能单元 | Platform | Standalone | CLI | 持久化 | 证据 |
 | --- | --- | --- | --- | --- | --- |
-| 文件服务（上传/下载/签名访问/清理） | 已实现，支持本地及云位置；物理对象键统一由服务端生成（`objects/{目录}/{年}/{月}/{随机ID}.{扩展名}`，业务相对目录受白名单与穿越清洗约束），服务端异步迁移任务（暂停/恢复/取消/失败重试，仅平台），任务终态写入创建者通知中心并保留最近 20 条历史记录 | 已实现：固定本地位置，Web/原生桥等效 | 不装配 | core 的文件六表（含迁移任务与失败明细）+ blob | `internal/files/service.go`、`internal/files/migration.go`、`internal/files/worker.go`、`internal/bootstrap/filelocal/service.go`、[ADR-0043](../adr/ADR-0043-business-file-boundaries.md) |
+| 文件服务（上传/下载/签名访问/清理） | 已实现，支持本地及云位置；物理对象键统一由服务端生成（`objects/{目录}/{年}/{月}/{随机ID}.{扩展名}`，业务相对目录受白名单与穿越清洗约束），服务端异步迁移任务（暂停/恢复/取消/失败重试，仅平台），任务终态写入创建者通知中心并保留最近 20 条历史记录；失败数按当前逐文件失败记录统计，重复失败不累加 | 已实现：固定本地位置，Web/原生桥等效 | 不装配 | core 的文件六表（含迁移任务与失败明细）+ blob | `internal/files/service.go`、`internal/files/migration.go`、`internal/files/worker.go`、`internal/bootstrap/filelocal/service.go`、[ADR-0043](../adr/ADR-0043-business-file-boundaries.md) |
 | 平台文件治理 | 已实现：超级管理员全实例目录、用途/类型/位置筛选、内联预览（安全 MIME 白名单）、详情审计、引用保护删除；一级菜单位于监控与 AI 之间 | 不装配 | 不装配 | 复用文件元数据和位置，无新增表 | `internal/files/catalog.go`、`packages/web-ui/src/pages/admin/files/`、[ADR-0051](../adr/ADR-0051-platform-file-governance.md) |
-| 分片断点续传 | 已实现 | 已实现：本地分片与重启续传 | 不装配 | unicore_file_upload_sessions | `internal/files/multipart.go`、`internal/adapter/desktop/files.go` |
+| 分片断点续传 | 已实现 | 已实现：本地分片与重启续传，原生桥支持与 Web 相同的 5–64 MiB 分片策略 | 不装配 | unicore_file_upload_sessions | `internal/files/multipart.go`、`internal/adapter/desktop/files.go` |
 | 对象存储位置管理（local/minio/s3/oss/cos） | 已实现 | 不装配 | 不装配 | unicore_storage_locations | `internal/blob/store.go`、`internal/adapter/blobcloud/` |
 | 品牌图片资源（logo/favicon/accent） | 已实现：Logo 最大 500 KB，按解码内存预算接收高分辨率图片并等比规范化，错误区分格式/文件大小/解码容量；高度 32px、宽度自适应至 120px 的 Logo + 单行省略名称或独立字标，字标与版本纵向间距 8px、版本左内边距 2px、收起按钮固定于 Header 右上角；折叠时仅方形站点图标或名称首字居中、顶栏展开；真实组件预览 | 不装配运行时品牌：使用构建期品牌与共享侧栏布局 | 不适用 | branding.*（含 display_mode）+ 对象命名空间 | `internal/branding/service.go` |
 | 业务附件（如笔记附件 file_id 校验） | 已实现：笔记内直接上传/选择，按 notes 权限，服务端校验归属 | 已实现：两载体上传、下载、ready/归属校验 | 不装配 | file_id 随业务表，元数据在 core | `internal/files/attachment.go`、`internal/adapter/http/notes.go`、`internal/modules/notes/desktop/notes.go` |
@@ -62,7 +64,7 @@
 
 | 功能单元 | Platform | Standalone | CLI | 持久化 | 证据 |
 | --- | --- | --- | --- | --- | --- |
-| 安装向导 | 已实现（含管理员种子、profile 固化、可选证书与主机名校验） | 已实现：web 向导无账号步骤¹；desktop 自动初始化² | 不装配 | installation.json + unicore_install_state | `internal/install/manager.go`、`internal/bootstrap/local/local.go`、[安装规范](feature-installation.md) |
+| 安装向导 | 已实现（含管理员种子、profile 固化、可选证书与主机名校验，完成安装单独设置初始化时限） | 已实现：web 向导无账号步骤¹；desktop 自动初始化² | 不装配 | installation.json + unicore_install_state | `internal/install/manager.go`、`internal/bootstrap/local/local.go`、[安装规范](feature-installation.md) |
 | 基础设置 | 已实现：实例设置，仅管理端；模块描述符注册业务分组并自动呈现 | 不提供实例设置，外观仅设备偏好 | 不装配 | unicore_system_settings | `internal/settings/service.go`、[设置需求](feature-settings.md) |
 | 维护模式 | 已实现（应用内 + 离线开关） | 不装配（设置组不可见） | 不适用（运维命令面向平台实例） | maintenance.* | `internal/settings/service.go`、`internal/webmanage/instance.go` |
 | 定时任务管理 | 已实现（内置任务 + 白名单执行器） | 不装配（web 仅 localCron 日志保留¹；desktop 无²） | 不装配 | unicore_scheduled_jobs | `internal/scheduler/scheduler.go`、`cmd/server/main.go` |
@@ -99,7 +101,13 @@
 
 ### 共享设计系统（UI 基础能力，非新增业务）
 
+消息反馈在 Platform 两工作台和 Standalone Web/GUI 使用同一内存队列。Message 与 FloatingError 按模态上下文投递，同类文本去重、默认最多 3 条普通消息，阅读与窗口失焦时暂停计时。字段错误固定占位，恢复操作持续保留，初次加载失败与后台刷新失败分别处理。沿用当前访问主体，无新增权限、接口、设置、菜单或持久化，CLI 不适用。实现见 `packages/ui/src/message.tsx`，选型与校验见 [前端规范](../02-standards/frontend.md#消息与业务内容)。
+
 共享工作区的页面骨架沿用目标页容器宽度，页面淡入不改变浮动批量操作条的视口定位；导航图标注册接受 Lucide 与普通 React SVG 组件。Platform 两工作台与 Standalone Web/GUI 复用这些呈现能力，沿用各自业务授权，无新增持久化或 API，CLI 不适用。
+
+共享路由与导航消费当前 UI 模块注册表，在路由树创建时执行模块挂载；Session 代际结束时释放 history 与订阅，目录展开状态随组件重置。共享表单组合调用方 ref，Tooltip 共用应用 Provider；移动导航提供焦点限制与关闭回焦。提示、关闭按钮及监控数字格式跟随应用语言。适用形态与现有业务授权保持一致，无新增持久化、API 或菜单能力。
+
+共享语言目录按需加载，恢复英文偏好的冷启动在目录加载成功或失败后解除启动遮罩，中文零等待；支持模块词典注册与已挂载组件更新；默认导航与完整图标选择器分包，图表依赖独立加载。适用于 Platform 与 Standalone 两载体的既有访问主体，仅使用设备语言偏好，不新增权限、服务端数据或菜单；CLI 无 UI。桌面构建省略 Web 安装、认证与平台管理页面，不改变本地业务。派生开发工具接受多作者署名、标准 HTTPS Git 地址和独立镜像地址，doctor 接受同主版本 pnpm；这些工具属于开发流程。
 
 | 功能单元 | Platform | Standalone | CLI | 持久化 | 证据 |
 | --- | --- | --- | --- | --- | --- |
@@ -139,11 +147,11 @@ Platform 两工作台与 Standalone 两载体共用紧凑页头（单一页面�
 
 | 功能单元 | Platform | Standalone | CLI | 持久化 | 证据 |
 | --- | --- | --- | --- | --- | --- |
-| MCP Server（PAT 只读底座，P1） | 已实现：`/mcp` 固定入口（2026-07-28 基准档，go-sdk v1.8.0），默认关闭；PAT-only 认证、`mcp:access` + operation 显式授权、数据范围沿用、只读阶段门、限流/并发/体积/超时、调用元数据与 CAS 治理 | 不装配（`/mcp` 404，无 MCP 管理菜单） | 不装配 | unicore_mcp_control / capability_policies / calls（platform 基线）+ settings mcp.* | `internal/mcp/`、`internal/adapter/mcp/`、`internal/platform/mcpauth/`、`internal/adapter/storage/platformsql/mcp.go`、[ADR-0047](../adr/ADR-0047-mcp-server.md) |
+| MCP Server（PAT 只读底座，P1） | 已实现：`/mcp` 固定入口（2026-07-28 基准档，go-sdk v1.8.0），默认关闭；PAT-only 认证、`mcp:access` + operation 显式授权、数据范围沿用、只读阶段门、限流/并发/体积/超时（身份与窗口缓存各限 20,000 项，满容量扫描最短间隔 1 秒）、调用元数据与 CAS 治理 | 不装配（`/mcp` 404，无 MCP 管理菜单） | 不装配 | unicore_mcp_control / capability_policies / calls（platform 基线）+ settings mcp.* | `internal/mcp/`、`internal/adapter/mcp/`、`internal/platform/mcpauth/`、`internal/adapter/storage/platformsql/mcp.go`、[ADR-0047](../adr/ADR-0047-mcp-server.md) |
 | MCP 动态客户端注册（P4，部分完成） | 已实现（默认关闭，`mcp.dcr_enabled`）：RFC 7591 子集 `POST /oauth/mcp/register` 仅注册公开 PKCE 客户端，注册即启用并纳入既有治理；按地址限流，发现文档条件公告。原规划的 Resources 与 Prompts 能力未交付，DCR 不能替代 | 不装配 | 不装配 | settings mcp.dcr_enabled | `internal/adapter/mcp/oauth.go`、`internal/platform/mcpoauth/service.go`、[ADR-0047](../adr/ADR-0047-mcp-server.md) |
 | MCP 写阶段（P3，部分完成） | 已实现（默认关闭，`mcp.write_enabled`）：write 效果工具执行门、OAuth 令牌 mcp.write 传输预算、destructive 始终关闭、业务错误以 IsError 结果返回；样例写工具 notes.update 声明需本人确认——确认工作流未实现，该类工具当前一律拒绝执行且不进目录；持久幂等、执行状态与未知结果恢复未交付 | 不装配 | 不装配 | settings mcp.write_enabled | `internal/mcp/service.go`、`internal/adapter/mcp/notes.go`、[ADR-0047](../adr/ADR-0047-mcp-server.md) |
 | MCP OAuth 授权服务（P2） | 已实现（默认关闭，`mcp.oauth_enabled`）：发现端点（RFC 9728 + AS metadata）、授权码 + PKCE(S256)、单角色同意复用、不透明令牌（仅存摘要）、refresh 一次性轮换 + 同族重放撤销、RFC 7009 撤销、按小时清扫；`ucm_` 令牌与 PAT 同链鉴权，scope 仅 mcp.read/offline_access | 不装配 | 不装配 | unicore_mcp_oauth_clients / grants / codes / tokens（platform 基线）+ settings mcp.oauth_enabled | `internal/platform/mcpoauth/`、`internal/adapter/mcp/oauth.go`、`internal/adapter/storage/platformsql/mcp_oauth.go`、[ADR-0047](../adr/ADR-0047-mcp-server.md) |
-| OAuth 客户端管理与个人授权（P2） | 已实现：MCP 管理「OAuth 接入」页（注册/编辑 CAS/启停/密钥轮换/全局撤销，`mcp:clients:read|write`）；同意页 `/authorize`（登录墙原位继续、单角色选择）；个人中心「已授权应用」（本人授权与自撤销），中英双语 | 不呈现 | 不装配 | 同上 | `packages/web-ui/src/pages/admin/ai/oauth.tsx`、`packages/web-ui/src/pages/authorize.tsx`、`packages/web-ui/src/account-settings/apps.tsx`、`internal/adapter/http/mcp_oauth.go` |
+| OAuth 客户端管理与个人授权（P2） | 已实现：MCP 管理「OAuth 接入」页（注册/编辑 CAS/启停/密钥轮换/全局撤销，`mcp:clients:read|write`）；同意页 `/authorize`（登录墙原位继续、单角色选择）；个人中心「已授权应用」（本人授权与自撤销），中英双语；个人接口仅浏览器会话，写入另需 CSRF，拒绝 Authorization 头 | 不呈现 | 不装配 | 同上 | `packages/web-ui/src/pages/admin/ai/oauth.tsx`、`packages/web-ui/src/pages/authorize.tsx`、`packages/web-ui/src/account-settings/apps.tsx`、`internal/adapter/http/mcp_oauth.go` |
 | MCP 管理三页（接入配置/工具目录/调用记录） | 已实现（super_admin；MCP 管理目录三页，中英双语；接入配置为响应式分组表单，草稿固定编辑快照与 CAS 版本，冲突保留草稿，显式重新加载后复核） | 不呈现 | 不适用 | 无 | `packages/web-ui/src/pages/admin/ai/`、`internal/adapter/http/mcp.go` |
 | 能力注册（代码显式注册 + 指纹审查） | 已实现：notes.search/get 只读样例，`FEATURE_NOTES` 裁剪联动 | 不装配 | 不装配 | unicore_mcp_capability_policies | `internal/adapter/mcp/notes.go`、`internal/mcp/registry.go` |
 
@@ -157,7 +165,7 @@ Platform 两工作台与 Standalone 两载体共用紧凑页头（单一页面�
 - 更新兼容性使用 Catalog 世代与完整 SQL 指纹（D5 已解决）；包含迁移的版本需停服备份后人工升级。
 - 实例默认外观（appearance.theme）、bootstrap theme 和外观页面已移除（D13）：单机/桌面外观只走设备级偏好，右上角切换不受影响。
 
-共享表单交互在 Platform 与 Standalone 两载体统一提供上置/浮动标签、六格一次性代码（邮箱/短信/动态口令）、普通图形验证码输入与刷新图片、常驻帮助、失焦校验、按候选数量选控件、范围/出生日期、双端滑块、自动补全、级联、标签与真实文件进度；实体编辑默认使用固定头尾、正文独立滚动的 FormDrawer 表单模式，字段采用单列、固定上置标签、surface 底色与细边框。数据列表统一为工具栏、单层边框表格与分页，采用默认 14px 正文、13px 深色表头、收敛的选择/操作列与响应式常用动作；直接操作按钮及表头左对齐，三个点菜单及表头右对齐；总数、每页条数与数字页码统一放在表格下方右侧，空列表和单页也保留。用户分页接真实 page_size 并保留 URL，角色与岗位在完整目录上分页，筛选/改条数回到第一页。认证与安装页及共享编辑、上传表单统一使用不透明 surface（浅色纯白），静止状态保留可辨认的边框。Web 安装向导在宽屏使用左侧步骤导航，在窄屏使用顶部进度条。数据库类型可直接比较，输入框统一上置标签，TLS 和端口限宽。仅为 UI 能力，无新增身份、短信服务或业务资料持久化；CLI 不适用。见 [表单交互规范](../product/form-interaction.md)。
+共享表单交互在 Platform 与 Standalone 两载体统一提供上置/浮动标签、六格一次性代码（邮箱/短信/动态口令）、普通图形验证码输入与刷新图片、常驻帮助、失焦校验（窗口失焦或页面隐藏时解除错误行等待）、按候选数量选控件、范围/出生日期、双端滑块、自动补全、级联、标签与真实文件进度；实体编辑默认使用固定头尾、正文独立滚动的 FormDrawer 表单模式，字段采用单列、固定上置标签、surface 底色与细边框。数据列表统一为工具栏、单层边框表格与分页，采用默认 14px 正文、13px 深色表头、收敛的选择/操作列与响应式常用动作；直接操作按钮及表头左对齐，三个点菜单及表头右对齐；总数、每页条数与数字页码统一放在表格下方右侧，空列表和单页也保留。用户分页接真实 page_size 并保留 URL，角色与岗位在完整目录上分页，筛选/改条数回到第一页。认证与安装页及共享编辑、上传表单统一使用不透明 surface（浅色纯白），静止状态保留可辨认的边框。Web 安装向导在宽屏使用左侧步骤导航，在窄屏使用顶部进度条。数据库类型可直接比较，输入框统一上置标签，TLS 和端口限宽。仅为 UI 能力，无新增身份、短信服务或业务资料持久化；CLI 不适用。见 [表单交互规范](../product/form-interaction.md)。
 
 | 框架扩展单元 | Platform | Standalone | CLI | 持久化 | 证据 |
 | --- | --- | --- | --- | --- | --- |
@@ -172,6 +180,6 @@ Platform 两工作台与 Standalone 两载体共用紧凑页头（单一页面�
 | --- | --- | --- | --- | --- | --- |
 | 独立 API 开发者文档 | 条件支持：默认关闭，启用后公开只读 | Web 条件支持；desktop 无 HTTP 端点 | 不适用 | 无新表；启动定向清理退役页面绑定 | [开发者文档](../product/api-reference.md)、[ADR-0054](../adr/ADR-0054-independent-api-reference.md) |
 
-账号与组织治理完善（Platform）：账号、部门、岗位通过 version 拒绝过期草稿；部门停用与账号变更保护实际可登录的恢复超管。角色/部门/岗位成员入口联通带筛选 URL 的账号编辑，列表与导出共享全部筛选，受限目录只读并保留归属，密码重置提供持续可复制结果，375px 组织选择区限制高度。用户详情默认展示资料；“权限诊断”标签要求用户和角色查看权限及 userAccess API，按需展示角色来源与菜单，技术明细折叠 API 和各权限点范围。Standalone Web/desktop 只同步 platform@6 结构，不装配治理；CLI 无 UI/自身持久化。具体边界见 [角色权限](feature-roles.md) 与 [ADR-0060](../adr/ADR-0060-identity-governance-recovery-and-revisions.md)。
+账号与组织治理完善（Platform）：岗位有成员时阻止删除并提供可聚焦的原因，确认只说明对象与不可撤销后果，并发成员变更仍由服务端拒绝。账号、部门、岗位通过 version 拒绝过期草稿；部门停用与账号变更保护实际可登录的恢复超管。角色/部门/岗位成员入口联通带筛选 URL 的账号编辑，列表与导出共享全部筛选，受限目录只读并保留归属，密码重置提供持续可复制结果，375px 组织选择区限制高度。用户详情默认展示资料；“权限诊断”标签要求用户和角色查看权限及 userAccess API，按需展示角色来源与菜单，技术明细折叠 API 和各权限点范围。Standalone Web/desktop 只同步 platform@6 结构，不装配治理；CLI 无 UI/自身持久化。具体边界见 [角色权限](feature-roles.md) 与 [ADR-0060](../adr/ADR-0060-identity-governance-recovery-and-revisions.md)。
 
 角色目录支持除 super_admin 外的当前页多选与受内置/成员/版本校验约束的批量启停、删除。菜单管理使用中性树表与共享拖拽手柄（鼠标、触屏、键盘）；MCP 调用记录使用有界长文本、等高筛选和手机合并摘要。均仅 Platform 装配；共享表格拖拽原语可用于 Standalone 两载体，CLI 无 UI。

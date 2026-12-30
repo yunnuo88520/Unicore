@@ -1,6 +1,8 @@
 /** Author: yunnuo <ymz@ebox.vip>
  * Description: Explicit preview/save/reset for normalized instance images over the shared client.
  */
+import { FieldFeedback } from '@unicore/form';
+import { FloatingError } from '@unicore/ui/message';
 import { defineMessages, t, useLocale } from './i18n';
 import { useState, useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -35,7 +37,7 @@ export function BrandingPanel({ client, canWrite, onSaved, siteName }: { client:
   const query = useQuery({ queryKey: ['branding'], queryFn: () => client.branding!() });
   const currentDisplayMode = query.data?.display_mode ?? 'icon-title';
   const displayMode = displayModeDraft ?? currentDisplayMode;
-  const saveDisplayMode = useMutation({
+  const saveDisplayMode = useMutation({ meta: { errorFeedback: 'local' },
     mutationFn: (value: BrandDisplayMode) => client.patchSettings!({ changes: [{ key: 'branding.display_mode', value }] }),
     onSuccess: async () => {
       setDisplayModeDraft(null);
@@ -58,8 +60,9 @@ export function BrandingPanel({ client, canWrite, onSaved, siteName }: { client:
     <CardContent className="flex flex-col gap-5">
       <p className="text-xs text-muted">{t('图片保存后用于网站、登录页和新建邮件。应用安装包图标由项目品牌源生成。')}{!canWrite && t(' 当前账号仅可查看。')}</p>
       {query.isPending ? <p role="status" className="text-sm text-muted">{t('正在读取品牌…')}</p>
-        : query.error ? <Alert variant="danger" action={<Button type="button" variant="secondary" size="sm" pending={query.isFetching} onClick={() => void query.refetch()}>{t('重试')}</Button>}>{t(query.error.message)}</Alert>
+        : query.error && !query.data ? <Alert variant="danger" action={<Button type="button" variant="secondary" size="sm" pending={query.isFetching} onClick={() => void query.refetch()}>{t('重试')}</Button>}>{t(query.error.message)}</Alert>
           : <div className="flex flex-col gap-6">
+              {query.error && <FloatingError action={<Button type="button" variant="secondary" size="sm" pending={query.isFetching} onClick={() => void query.refetch()}>{t('重试')}</Button>}>{t(query.error.message)}</FloatingError>}
               <section className="border-t border-line pt-5">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                   <div className="min-w-0">
@@ -77,7 +80,7 @@ export function BrandingPanel({ client, canWrite, onSaved, siteName }: { client:
                     </span>
                   </RadioGroupItem>)}
                 </RadioGroup>
-                {saveDisplayMode.error && <Alert variant="danger" className="mt-2">{t(saveDisplayMode.error.message)}</Alert>}
+                {saveDisplayMode.error && <FloatingError>{t(saveDisplayMode.error.message)}</FloatingError>}
               </section>
               <div className="grid gap-x-8 gap-y-6 border-t border-line pt-5 lg:grid-cols-2">
                 {slots.filter(slot => slot.id !== 'favicon').map(slot => <BrandSlot key={slot.id} {...slot} branding={query.data!} client={client} canWrite={canWrite} onSaved={onSaved} siteName={siteName} displayMode={displayMode} />)}
@@ -100,7 +103,7 @@ function BrandAccent({ branding, client, canWrite, onSaved }: { branding: Brandi
   const queryClient = useQueryClient();
   const message = useMessage();
   const valid = /^#[0-9a-fA-F]{6}$/.test(draft);
-  const save = useMutation({
+  const save = useMutation({ meta: { errorFeedback: 'local' },
     mutationFn: (content: string) => client.updateBranding!({ slot: 'accent', content }),
     onSuccess: async (branding, content) => {
       queryClient.setQueryData(['branding'], branding);
@@ -124,10 +127,10 @@ function BrandAccent({ branding, client, canWrite, onSaved }: { branding: Brandi
     <div className="grid w-full min-w-0 grid-cols-[2.5rem_minmax(0,1fr)] items-center gap-2 sm:max-w-md">
       <label htmlFor="brand-accent-color" className="sr-only">{t('选择颜色')}</label>
       <Input id="brand-accent-color" type="color" className="size-10 shrink-0 cursor-pointer p-1" disabled={!canWrite || save.isPending} value={colorValue} onChange={event => setDraft(event.target.value)} />
-      <Input label={t('品牌主色')} aria-invalid={!!draft && !valid} disabled={!canWrite || save.isPending} value={draft} placeholder={t('跟随编译期品牌')} onChange={event => setDraft(event.target.value)} />
+      <Input label={t('品牌主色')} aria-invalid={!!draft && !valid} aria-describedby={draft && !valid ? 'brand-accent-error' : undefined} disabled={!canWrite || save.isPending} value={draft} placeholder={t('跟随编译期品牌')} onChange={event => setDraft(event.target.value)} />
     </div>
-    {draft && !valid && <p role="alert" className="text-2xs text-danger">{t('主色格式为 #RRGGBB')}</p>}
-    {save.error && <p role="alert" className="text-2xs text-danger">{t(save.error.message)}</p>}
+    <FieldFeedback id="brand-accent-error" message={draft && !valid ? t('主色格式为 #RRGGBB') : undefined} />
+    {save.error && <FloatingError>{t(save.error.message)}</FloatingError>}
     <div className="mt-auto flex flex-wrap items-center gap-2">
       <Button type="submit" size="sm" pending={save.isPending} disabled={!canWrite || !valid}>{t('保存品牌主色')}</Button>
       {draft && <Button type="button" variant="ghost" size="sm" disabled={save.isPending} onClick={() => setDraft('')}>{t('取消预览')}</Button>}
@@ -146,7 +149,7 @@ function BrandSlot({ id, label, help, branding, client, canWrite, onSaved, siteN
   const input = useRef<HTMLInputElement>(null);
   const queryClient = useQueryClient();
   const message = useMessage();
-  const save = useMutation({
+  const save = useMutation({ meta: { errorFeedback: 'local' },
     mutationFn: (content: string) => client.updateBranding!({ slot: id, content }),
     onSuccess: async (branding, content) => {
       queryClient.setQueryData(['branding'], branding);
@@ -210,7 +213,7 @@ function BrandSlot({ id, label, help, branding, client, canWrite, onSaved, siteN
     </div>
     <input className="hidden" ref={input} id={`brand-${id}`} type="file" accept={id === 'favicon' ? 'image/png,image/jpeg,image/x-icon,image/vnd.microsoft.icon,.ico' : 'image/png,image/jpeg'} disabled={!canWrite || save.isPending} onChange={event => { void select(event.target.files?.[0]); }} />
     {draft && <p className="text-2xs text-accent" role="status">{t('待保存预览，点击保存后生效。')}</p>}
-    {save.error && <p role="alert" className="text-2xs text-danger">{t(save.error.message)}</p>}
+    {save.error && <FloatingError>{t(save.error.message)}</FloatingError>}
     <div className="mt-auto flex flex-wrap items-center gap-2">
       <Button type="submit" size="sm" pending={save.isPending} disabled={!canWrite || !draft}>{t('保存{{label}}', { label: t(label) })}</Button>
       {draft && <Button type="button" variant="ghost" size="sm" disabled={save.isPending} onClick={() => { setDraft(''); setFilename(''); if (input.current) input.current.value = ''; }}>{t('取消预览')}</Button>}

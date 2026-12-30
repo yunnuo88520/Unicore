@@ -1,10 +1,12 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: One shared navigation tree drives every workspace: ordered sections with surfaces, unprefixed globally unique node ids, op:* actions parented on pages, menu-grant filtering and the super-admin recovery path.
+import { navigationIconEntries } from './navigation-icon-library';
 import { expect, it } from 'vitest';
 import { buildMenuTree, buildNavigation, configuredPageSurfaces, defaultNavigation, defaultPageOrder, flattenMenuTree, isLinkEntry, newNavigationNode, registeredNavigationIconNames, registeredPath, validNavigationUrl } from './navigation';
-import { navigationIconEntries, registerNavigationIcons, resolveNavigationIcon } from './navigation-icons';
+import { registerNavigationIcons, resolveNavigationIcon } from './navigation-icons';
+import { registerUiModule } from './module-registry';
 import { createElement, type SVGProps } from 'react';
-import { render as renderComponent, screen } from '@testing-library/react';
+import { render as renderComponent, screen, waitFor } from '@testing-library/react';
 import { grantUI } from './test-authorization';
 import { canAccess, routes } from './routes';
 import type { Bootstrap, NavigationNode, NavigationSection } from '@unicore/sdk';
@@ -72,7 +74,7 @@ it('seeds one shared default tree with ordered sections, registry-mirrored surfa
   for (const id of ids) expect(id).not.toMatch(/^(user|administrator):/);
   // Page nodes cover exactly the default page order.
   const pages = config.nodes.filter(node => node.type === 'page');
-  expect(pages.map(node => node.route_id!).slice().sort()).toEqual([...defaultPageOrder].sort());
+  expect(pages.map(node => node.route_id!).slice().sort()).toEqual(defaultPageOrder().sort());
   const platformEdition = pages.find(node => node.route_id === 'edition')!;
   const platformAccessTokens = pages.find(node => node.route_id === 'access-tokens')!;
   expect(platformEdition.sort).toBeLessThan(platformAccessTokens.sort);
@@ -326,4 +328,19 @@ it('allows derived modules to register custom navigation icons with search keywo
   expect(screen.getByRole('img', { name: 'Order glyph' }).tagName.toLowerCase()).toBe('svg');
   registerNavigationIcons({ BareOrderGlyph: CustomOrderGlyph });
   expect(resolveNavigationIcon('BareOrderGlyph')).toBe(CustomOrderGlyph);
+});
+
+it('resolves uncommon persisted icons lazily while preserving custom icons and the neutral fallback', async () => {
+  const Glyph = resolveNavigationIcon('Telescope');
+  expect(resolveNavigationIcon('Telescope')).toBe(Glyph);
+  renderComponent(createElement(Glyph, { role: 'img', 'aria-label': 'Persisted navigation icon', size: 18 }));
+  await waitFor(() => expect(screen.getByRole('img', { name: 'Persisted navigation icon' })).toHaveClass('lucide-telescope'));
+  expect(screen.getByRole('img', { name: 'Persisted navigation icon' })).toHaveAttribute('width', '18');
+  expect(resolveNavigationIcon('UnknownPersistedGlyph')).toBe(resolveNavigationIcon('Circle'));
+});
+
+it('includes module-declared catalog icons before their lazy components have loaded', () => {
+  registerUiModule({ slug: 'uncommon-icon-fixture', routes: {}, icons: { fixture: 'Sailboat', invalid: 'UnknownModuleGlyph' } });
+  expect(registeredNavigationIconNames()).toContain('Sailboat');
+  expect(registeredNavigationIconNames()).not.toContain('UnknownModuleGlyph');
 });

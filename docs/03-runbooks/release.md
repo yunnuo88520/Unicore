@@ -20,7 +20,7 @@ make build-web && make test-e2e        # 独立实例 PC/375px 页面测试
 
 ## 裁剪笔记样板
 
-默认发行物包含 Notes。使用 `FEATURE_NOTES=false make build-web`、`FEATURE_NOTES=false make build-desktop`、`FEATURE_NOTES=false make package` 或 `FEATURE_NOTES=false make docker-build` 构建不含笔记入口和业务实现依赖的产物；Compose 构建沿用该变量。开关必须同时传给前后端，勿仅手动重编译后端。系统设置与其他基础功能不受影响。`pnpm test:notes` 验证两种构建；已有表和迁移历史保留，恢复开启后继续使用。OTA 签名目标绑定裁剪状态，拒绝自动切换到另一种笔记配置。
+默认发行物包含 Notes。使用 `FEATURE_NOTES=false make build-web`、`FEATURE_NOTES=false make build-desktop`、`FEATURE_NOTES=false make package` 或 `FEATURE_NOTES=false make docker-build` 构建不含笔记入口和业务实现依赖的产物；Compose 构建沿用该变量。开关必须同时传给前后端，勿仅手动重编译后端。系统设置与其他基础功能不受影响。`pnpm test:notes` 验证两种构建，检查 Web 保留平台实例设置页、桌面排除该页，并沿应用入口的静态依赖核对两个界面包都保留设备外观设置；已有表和迁移历史保留，恢复开启后继续使用。OTA 签名目标绑定裁剪状态，拒绝自动切换到另一种笔记配置。
 
 ## 快速构建
 
@@ -133,25 +133,25 @@ make test-deploy
 
 Linux amd64 daemon 将上例改为 linux/amd64。验收只创建随机命名容器/网络/卷，结束删除这些一次性资源；不会操作已有实例。包括 Tar 真二进制解包 + Nginx，Docker、Compose 的 `/install`、PC/375px 向导、演示账号、验证码、CSRF、动态品牌、安装锁、重启与替换容器后持久化，报告/截图位于 build/acceptance/deployment。CI 在 Ubuntu amd64 跑同一命令；以该次隔离运行的实际结果为准，输出不提交主仓库。
 
-当前产物仍是开发预览：单包 manifest 的 `signature:null` 为保留字段，完整候选的 OTA 发行授权由 update-manifest.json/.sig 表示；platform_signature 独立记录系统签名。已有 checksum 不能替代 Ed25519 签名。真实授权服务仍未接入；公开版本的签名状态以实际 Release 资产和验签结果为准，OS 开发者凭据只用于可选严格策略，并非免费发行前提。仓库和创建器默认允许无 OS 证书的包，首次安装拦截消除及官方商店上架不属于发行验收；派生维护者可自行开启严格策略，见 [更新手册](updates.md)。`make test-deploy` 的同版本替换证明挂载和配置保留，不等于跨版本迁移回滚或生产恢复演练。跨版本 DDL 兼容仍按对应 ADR/迁移文档验收，不承诺替换旧 binary 就能回滚。报告该候选实际执行的检查与未测范围，输出存CI artifact或仓库外。
+日常 CI 产物用于验证。单包 manifest 的 `signature:null` 为保留字段，完整候选的 OTA 发行授权由 update-manifest.json/.sig 表示；platform_signature 独立记录系统签名。已有 checksum 不能替代 Ed25519 签名。真实授权服务仍未接入；公开版本的签名状态以实际 Release 资产和验签结果为准，OS 开发者凭据只用于可选严格策略，并非免费发行前提。仓库和创建器默认允许无 OS 证书的包，首次安装拦截消除及官方商店上架不属于发行验收；派生维护者可自行开启严格策略，见 [更新手册](updates.md)。`make test-deploy` 的同版本替换证明挂载和配置保留，不等于跨版本迁移回滚或生产恢复演练。跨版本 DDL 兼容仍按对应 ADR/迁移文档验收，不承诺替换旧 binary 就能回滚。报告该候选实际执行的检查与未测范围，输出存CI artifact或仓库外。
 
 ## 发布候选与恢复门禁
 
 源码采用 MIT，各 tar 包包含 LICENSE；Web 的备份/恢复共用 unicore 入口，manifest 从 Catalog 生成 schema_generation、schema_fingerprint 与 namespace_versions。归档及默认镜像名读取根 package.name，VERSION 仍唯一版本源。派生项目构建前按 [上游约定](framework-upgrade.md) 保留 provenance 与作者。
 
-提交 VERSION/CHANGELOG 并合入 main，等待 Quality and profile builds 与 Dependency security 全部成功，再手动运行 Prepare release candidate workflow，输入完全匹配的 version、该 main 质量 workflow 的 ci_run_id，以及可信的上一发布 tag 或提交（upgrade_from_ref，最近一个正式版本标签；0.1.x 实验标签不作为升级来源；首个正式版本没有前一正式基线，传 none，升级门禁记录基线证据 upgrade-baseline.json 而不执行跨版本演练）。调度前提交的更新渠道必须与 release_kind 一致：候选构建第一步即校验 assets/updates/config.json 的 channel，不一致直接失败——渠道切换须先提交配置再调度，避免产生只改说明而渠道不符的候选。候选构建全 Web/CLI tar，合并同一提交的三系统原生桌面归档，校验 13 个 tar 包以及 macOS DMG、Windows 便携 EXE 的版本、来源提交、目标矩阵和 SHA-256；后两者记录在对应桌面 artifact 的 downloads 字段，统一进入 checksums.txt 与来源证明，OTA 清单仍只选择 tar；同时核对该 main 提交的 Dependency security 成功后，要求 GitHub Secret UNICORE_UPDATE_SIGNING_KEY 匹配已提交公钥，签发两份 OTA 清单，再生成 GitHub 构建来源证明，输出 release-bundle artifact。旧运行、PR 构建、不同提交、缺包或校验和不符均拒绝；不创建 tag/Release 或推送镜像。
+提交 VERSION/CHANGELOG 并合入 main，等待 Quality and profile builds 与 Dependency security 全部成功，再手动运行 Prepare release candidate workflow，输入完全匹配的 version、该 main 质量 workflow 的 ci_run_id，以及最近正式版的标签或完整提交 SHA（upgrade_from_ref）。工作流分页读取已发布的稳定版本，按数字版本号选择最高版本，核对标签、VERSION 和祖先关系。来源必须低于候选，查询失败直接阻断。框架忽略 0.1.x 实验版本，禁止填 none。只有尚未发布稳定版的派生应用可填 none，并记录三份首发证据。调度前提交的更新渠道必须与 release_kind 一致：候选构建第一步即校验 assets/updates/config.json 的 channel，不一致直接失败——渠道切换须先提交配置再调度，避免产生只改说明而渠道不符的候选。候选构建全 Web/CLI tar，合并同一提交的三系统原生桌面归档，校验 13 个 tar 包以及 macOS DMG、Windows 便携 EXE 的版本、来源提交、目标矩阵和 SHA-256；后两者记录在对应桌面 artifact 的 downloads 字段，统一进入 checksums.txt 与来源证明，OTA 清单仍只选择 tar；同时核对该 main 提交的 Dependency security 成功后，要求 GitHub Secret UNICORE_UPDATE_SIGNING_KEY 匹配已提交公钥，签发两份 OTA 清单，再生成 GitHub 构建来源证明，输出 release-bundle artifact。旧运行、PR 构建、不同提交、缺包或校验和不符均拒绝；不创建 tag/Release 或推送镜像。
 
 ### 跨版本升级门禁
 
-候选工作流的独立 upgrade 任务按 SQLite、PostgreSQL、MySQL 三方言矩阵执行 `scripts/test-upgrade.mjs`：从 upgrade_from_ref 指定的旧提交构建真实旧程序，在专用数据库/数据目录安装 web-platform，创建设置、账号、业务记录与真实上传附件夹具，完整备份后升级到当前候选、重启核验，再把升级前快照恢复到隔离目录/专用空库并由旧 binary 复验。三个方言全部通过并产出 upgrade-<driver>.json 证据，bundle 才允许装配；任一方言失败或证据缺失即阻断候选。
+候选工作流的独立 upgrade 任务按 SQLite、PostgreSQL、MySQL 三方言矩阵执行 `scripts/test-upgrade.mjs`：从 upgrade_from_ref 指定的旧提交构建真实旧程序，在专用数据库/数据目录安装 web-platform，创建设置、账号、业务记录与真实上传附件夹具，完整备份后升级到当前候选、重启核验，再把升级前快照恢复到隔离目录/专用空库并由旧 binary 复验。三个方言全部通过并产出 upgrade-<driver>.json 证据，bundle 才允许装配；签名前逐份核对方言、两端版本与完整提交 SHA，以及升级、重启、旧程序恢复成功标记。任一方言失败或证据缺失即阻断候选。
 
-脚本按旧源码树判定旧版能力：旧版存在的业务能力（如笔记、文件上传）升级与恢复后必须仍为 200，不再静默接受 404；`UPGRADE_FROM_REF` 解析到当前提交或与当前源码树同内容时直接拒绝，同版本重建不能冒充跨版本升级；备份世代不在冻结 Catalog（schema 1）内时明确报错，不兼容旧预览基线只能用匹配旧版恢复并按发行说明迁移数据。CI 在 main 推送时自动从最新发布 tag 执行同一演练（SQLite），使升级回归在候选前暴露。SQL 结果不泛化：每个方言的证据只覆盖该方言，外部数据库的原生 dump/restore 工具由对应容器或本机工具提供。
+脚本按旧源码树判定旧版能力：旧版存在的业务能力（如笔记、文件上传）升级与恢复后必须仍为 200，不再静默接受 404；`UPGRADE_FROM_REF` 解析到当前提交或与当前源码树同内容时直接拒绝，日常回归允许同版本号的不同源码树，候选另行要求版本递增；备份世代不在冻结 Catalog（schema 1）内时明确报错，不兼容旧预览基线只能用匹配旧版恢复并按发行说明迁移数据。CI 在 main 推送时自动从最新发布 tag 执行同一演练（SQLite），使升级回归在候选前暴露。SQL 结果不泛化：每个方言的证据只覆盖该方言，外部数据库的原生 dump/restore 工具由对应容器或本机工具提供。
 
 用户已授权公开发布时，下载该 artifact，验证 checksums/manifest 和 `gh attestation verify <文件> --repo <owner/repo>`，在完全相同的 main 提交创建 `v<VERSION>` tag，将 13 个 tar.gz、macOS DMG、Windows EXE、manifest.json、checksums.txt、update-manifest.json、update-manifest.sig 上传 GitHub Release（preview 勾选 prerelease，stable 不勾选）。发布说明列出实际 OS/Arch、安装入口、备份/恢复、未签名及未测范围；核对 Release 页面和下载后的 checksum 后才能宣告完成。首次预览沿用正常递增版本流程，不重写已归档 Changelog。必须验证独立 Ed25519 OTA 清单，而非依据保留字段 signature:null 判断签名。macOS/Windows 凭据配置、密钥轮换与缺凭据行为见 [更新手册](updates.md)；GHCR 镜像由 image workflow 在 Release 发布后单独构建，需核对其成功与对应 tag；SBOM 另行对接。
 
 ### 镜像浮动标签策略
 
-镜像同时发布精确版本 tag（`<major.minor.patch>`）；只有 stable（非 prerelease）发布才推进 `major.minor` 浮动 tag，预览版与手动构建的候选镜像只写精确版本 tag，不覆盖稳定用户追踪的浮动引用。若需手动重推同版本镜像，workflow_dispatch 的 `promote_floating_tag` 默认 false，仅在补发 stable 同版本镜像时显式开启。宣告发布完成前，用 `node scripts/release-completeness.mjs --tag v<VERSION> --kind preview|stable` 核对下节身份链。
+镜像工作流只接受 `v<major.minor.patch>` 数字标签，从 refs/tags 检出并核对 VERSION。先发布精确版本镜像，再按 major.minor 串行核对已发布的稳定版本。只有该系列最新正式版可按构建摘要推进浮动标签，重跑旧版本不会使它回退。预览版与手动构建的候选镜像只写精确版本 tag，不覆盖稳定用户追踪的浮动引用。若需手动重推同版本镜像，workflow_dispatch 的 `promote_floating_tag` 默认 false，仅在补发 stable 同版本镜像时显式开启。宣告发布完成前，用 `node scripts/release-completeness.mjs --tag v<VERSION> --kind preview|stable` 核对下节身份链。
 
 ### 发布身份链与完成核对
 
@@ -167,7 +167,7 @@ Dependency security workflow 运行固定版 govulncheck：Web/CLI/ops 符号检
 
 ## 正式版准备与兼容承诺
 
-当前版本仍为开发预览，不因本流程存在而自动成为稳定版。候选 workflow 的 release_kind 默认 preview；正式发行选择 stable，控制双语发行说明。该 workflow 只准备 artifact，不创建 tag、不发布 Release、不部署；正式候选须先把 assets/updates/config.json 的 channel 改为 stable，重跑同提交的质量与原生构建；打包从该配置读取渠道，混合渠道拒绝装配，发行说明与包渠道不符也拒绝生成。发布时核对 GitHub prerelease 标记与文档版本入口一致。
+0.2.0 是首个正式版。已发布版本以 GitHub Release 和对应 tag 为准，main 上后续改动待发布。候选 workflow 的 release_kind 默认 preview；正式发行选择 stable，控制双语发行说明。该 workflow 只准备 artifact，不创建 tag、不发布 Release、不部署；正式候选须确保 assets/updates/config.json 的 channel 为 stable，重跑同提交的质量与原生构建；打包从该配置读取渠道，混合渠道拒绝装配，发行说明与包渠道不符也拒绝生成。发布时核对 GitHub prerelease 标记与文档版本入口一致。
 
 首个正式版后冻结已交付迁移，后续在 namespace 追加连续版本；API/配置变更须给出兼容与迁移说明，不将 framework 源码结构或三方合并定制视为稳定插件 API。发布前明确该版本开始承诺的 API、配置与运行组合，写入对应 tag 的支持范围和 Release 说明；不要仅凭开发机结果承诺所有数据库、云厂商或原生系统。安全支持按仓库 SECURITY 政策。
 

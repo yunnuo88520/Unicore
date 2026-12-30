@@ -2,14 +2,32 @@
 name: Quality and profile builds
 on:
   push:
+    branches: [main, dev]
   pull_request:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
-  quality:
+  generated:
     runs-on: ubuntu-22.04
-    services:
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: ./.github/actions/setup-ci
+      - name: Verify committed projections on a clean checkout
+        run: |
+          make docs
+          git status --short
+          changes="$(git status --porcelain --untracked-files=all)"
+          test -z "$changes"
+      - run: make test-gen
+  backend:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    services: &databases
       postgres:
         image: postgres:15
         env:
@@ -28,20 +46,8 @@ jobs:
         ports: ["3306:3306"]
         options: --health-cmd "mysqladmin ping --silent" --health-interval 5s --health-timeout 5s --health-retries 20
     steps:
-      # Full history: the main-push upgrade gate archives the previous release tag.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          fetch-depth: 0
-      - uses: ./.github/actions/ubuntu-mirrors
-      - name: Install quality tooling
-        run: sudo apt-get update && sudo apt-get install -y ripgrep
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with: { go-version-file: go.mod }
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
-        with: { version: 11.25.0 }
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        with: { node-version: 22, cache: pnpm }
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup-ci
       - name: Prepare dedicated backup, announcement, file and collation databases
         run: |
           docker exec ${{ job.services.postgres.id }} psql -U unicore -d unicore_test -c 'CREATE DATABASE backup_source' -c 'CREATE DATABASE backup_target' -c 'CREATE DATABASE announcement_test' -c 'CREATE DATABASE file_test' -c 'CREATE DATABASE prefix_core' -c 'CREATE DATABASE prefix_platform' -c 'CREATE DATABASE installer_test' -c 'CREATE DATABASE api_token_test'
@@ -59,10 +65,8 @@ jobs:
           GRANT PROCESS ON *.* TO 'unicore_inbox_ci'@'%';
           SQL
           go test -race -count=1 -v ./internal/adapter/storage/platformsql -run '^TestDeliverInboxSurvivesConcurrentSameSource$'
-      - name: Verify optional notes builds and retained data
-        run: pnpm test:notes
       # END framework-only
-      - run: make test
+      - run: make test-go
         env:
           UNICORE_MAINTENANCE_POSTGRES_DSN: postgres://unicore:unicore_ci_test@127.0.0.1:5432/backup_source?sslmode=disable
           UNICORE_MAINTENANCE_POSTGRES_TARGET_DSN: postgres://unicore:unicore_ci_test@127.0.0.1:5432/backup_target?sslmode=disable
@@ -85,12 +89,26 @@ jobs:
           UNICORE_TEST_MYSQL_DSN: unicore:unicore_ci_test@tcp(127.0.0.1:3306)/unicore_test
           UNICORE_ANNOUNCEMENT_POSTGRES_DSN: postgres://unicore:unicore_ci_test@127.0.0.1:5432/announcement_test?sslmode=disable
           UNICORE_ANNOUNCEMENT_MYSQL_DSN: unicore:unicore_ci_test@tcp(127.0.0.1:3306)/announcement_test
-      # BEGIN framework-only
-      - name: Verify a genuinely renamed downstream application
-        if: hashFiles('project.provenance.json') == ''
-        run: pnpm verify:derived
-      # END framework-only
-      - run: pnpm build && make build-web build-cli build-ops
+  frontend:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: ./.github/actions/setup-ci
+      - run: make test-web
+  packages:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    # BEGIN framework-only
+    services: *databases
+    # END framework-only
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/setup-ci
+      - run: make build-web build-cli build-ops
+      - run: pnpm --filter @unicore/desktop build
       # BEGIN framework-only
       - name: Rehearse cross-version upgrades and backup recovery
         if: github.event_name == 'push' || github.event_name == 'pull_request'
@@ -121,6 +139,7 @@ jobs:
           echo "Upgrading from $tag"
           make test-upgrade FROM_REF="$tag"
           if [ -n "$PR_BASE" ]; then
+            docker exec -e MYSQL_PWD=unicore_ci_root "$UNICORE_MAINTENANCE_MYSQL_CONTAINER" mysql -u root -e "SET GLOBAL log_bin_trust_function_creators=1"
             docker exec "$UNICORE_MAINTENANCE_POSTGRES_CONTAINER" psql -v ON_ERROR_STOP=1 -U unicore -d unicore_test -c 'CREATE DATABASE upgrade_source' -c 'CREATE DATABASE upgrade_restore'
             docker exec -e MYSQL_PWD=unicore_ci_root "$UNICORE_MAINTENANCE_MYSQL_CONTAINER" mysql -u root -e "CREATE DATABASE upgrade_source; CREATE DATABASE upgrade_restore; GRANT ALL ON upgrade_source.* TO 'unicore'@'%'; GRANT ALL ON upgrade_restore.* TO 'unicore'@'%';"
             UPGRADE_DRIVER=postgres \
@@ -139,11 +158,26 @@ jobs:
           name: upgrade-rehearsal
           path: build/acceptance/developer-kit/upgrade-*.json
           if-no-files-found: ignore
+      # END framework-only
+      - run: make release
+      - name: Exercise packaged Linux Web entry points
+        run: node scripts/check-release-entrypoints.mjs web
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with: { name: web-cli-preview, path: build/releases/ }
+      # BEGIN framework-only
+  browser:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    services: *databases
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: ./.github/actions/setup-ci
       - run: pnpm exec playwright install --with-deps chromium
       # The reset step intentionally clears its target. Each viewport owns a
       # separate database in this job's disposable services, with two fixtures.
       - name: Prepare isolated browser installer databases
         run: |
+          docker exec -e MYSQL_PWD=unicore_ci_root ${{ job.services.mysql.id }} mysql -u root -e "SET GLOBAL log_bin_trust_function_creators=1"
           for db in unicore_ui_chromium unicore_ui_mobile; do
             tables='CREATE TABLE fixture_a(id INT); CREATE TABLE fixture_b(id INT);'
             docker exec ${{ job.services.postgres.id }} createdb -U unicore "$db"
@@ -164,13 +198,70 @@ jobs:
           path: |
             build/acceptance/
             test-results/
+  editions:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    services: *databases
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: ./.github/actions/setup-ci
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Prepare isolated Notes transition databases
+        run: |
+          docker exec ${{ job.services.postgres.id }} psql -U unicore -v ON_ERROR_STOP=1 -d unicore_test -c 'CREATE DATABASE notes_cycle' -c 'CREATE DATABASE notes_fresh'
+          docker exec -e MYSQL_PWD=unicore_ci_root ${{ job.services.mysql.id }} mysql -u root -e "SET GLOBAL log_bin_trust_function_creators=1; CREATE DATABASE notes_cycle; CREATE DATABASE notes_fresh; GRANT ALL ON notes_cycle.* TO 'unicore'@'%'; GRANT ALL ON notes_fresh.* TO 'unicore'@'%';"
+      - name: Verify optional notes builds and retained data on all three databases
+        env:
+          UNICORE_NOTES_TEST_POSTGRES_DSN: postgres://unicore:unicore_ci_test@127.0.0.1:5432/notes_cycle?sslmode=disable
+          UNICORE_NOTES_TEST_POSTGRES_FRESH_DSN: postgres://unicore:unicore_ci_test@127.0.0.1:5432/notes_fresh?sslmode=disable
+          UNICORE_NOTES_TEST_MYSQL_DSN: unicore:unicore_ci_test@tcp(127.0.0.1:3306)/notes_cycle
+          UNICORE_NOTES_TEST_MYSQL_FRESH_DSN: unicore:unicore_ci_test@tcp(127.0.0.1:3306)/notes_fresh
+        run: pnpm test:notes
+      - name: Exercise both Web profiles with Notes disabled
+        env:
+          FEATURE_NOTES: 'false'
+        run: |
+          make build-web
+          pnpm test:e2e tests/e2e/overview-without-notes.spec.ts
       - run: make test-features
-      # END framework-only
-      - run: make release
-      - name: Exercise packaged Linux Web entry points
-        run: node scripts/check-release-entrypoints.mjs web
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with: { name: web-cli-preview, path: build/releases/ }
+        if: always()
+        with:
+          name: edition-acceptance
+          path: |
+            build/acceptance/
+            test-results/
+  derived:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: ./.github/actions/setup-ci
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Verify a genuinely renamed downstream application
+        if: hashFiles('project.provenance.json') == ''
+        env:
+          VERIFY_DERIVED_BROWSER: "1"
+        run: pnpm verify:derived
+      # END framework-only
+  quality:
+    if: always()
+    runs-on: ubuntu-22.04
+    needs:
+      - generated
+      - backend
+      - frontend
+      - packages
+      # BEGIN framework-only
+      - browser
+      - editions
+      - derived
+      # END framework-only
+    steps:
+      - name: Require every expected job to succeed
+        env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: jq -e 'length > 0 and all(. == "success")' <<< "$RESULTS"
   native-desktop:
     # Keep the protected check name stable while moving off the retired macOS 14 image.
     name: native-desktop (${{ matrix.check_name || matrix.os }})
@@ -199,6 +290,7 @@ jobs:
         uses: ./.github/actions/ubuntu-mirrors
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.0-dev build-essential pkg-config
+      - run: go run ./scripts/check-boundaries --desktop
       - name: Verify signed update helpers on the native OS
         run: go test ./internal/updates ./internal/adapter/updatechannel ./internal/adapter/updateinstall
       # BEGIN framework-only
@@ -243,22 +335,27 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always() && runner.os == 'Windows'
         with: { name: windows-startup-evidence, path: build/acceptance/windows-startup/ }
-      - name: Sign and notarize native desktop when configured
-        if: github.event_name != 'pull_request' && vars.UNICORE_PLATFORM_SIGNING == 'required'
+      - name: Sign macOS desktop when configured
+        if: runner.os == 'macOS' && github.event_name == 'push' && github.ref == 'refs/heads/main' && github.ref_protected && vars.UNICORE_PLATFORM_SIGNING == 'required'
         run: node scripts/platform-sign.mjs
         env:
-          UNICORE_PLATFORM_SIGNING: ${{ github.event_name != 'pull_request' && vars.UNICORE_PLATFORM_SIGNING || 'unsigned' }}
+          UNICORE_PLATFORM_SIGNING: required
           MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
           MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
           MACOS_SIGNING_IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
           APPLE_NOTARY_KEY_P8: ${{ secrets.APPLE_NOTARY_KEY_P8 }}
           APPLE_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
           APPLE_NOTARY_ISSUER: ${{ secrets.APPLE_NOTARY_ISSUER }}
+      - name: Sign Windows desktop when configured
+        if: runner.os == 'Windows' && github.event_name == 'push' && github.ref == 'refs/heads/main' && github.ref_protected && vars.UNICORE_PLATFORM_SIGNING == 'required'
+        run: node scripts/platform-sign.mjs
+        env:
+          UNICORE_PLATFORM_SIGNING: required
           WINDOWS_CERTIFICATE_PFX: ${{ secrets.WINDOWS_CERTIFICATE_PFX }}
           WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
       - run: make package-desktop
         env:
-          UNICORE_PLATFORM_SIGNING: ${{ github.event_name != 'pull_request' && vars.UNICORE_PLATFORM_SIGNING || 'unsigned' }}
+          UNICORE_PLATFORM_SIGNING: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.ref_protected && runner.os != 'Linux' && vars.UNICORE_PLATFORM_SIGNING || 'unsigned' }}
       - name: Verify native desktop downloads
         run: node scripts/check-release-entrypoints.mjs desktop
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -296,14 +393,7 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: ./.github/actions/ubuntu-mirrors
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with: { go-version-file: go.mod }
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
-        with: { version: 11.25.0 }
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        with: { node-version: 22, cache: pnpm }
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup-ci
       - run: make docker-build
       - run: make package RELEASE_TARGETS=linux/amd64 RELEASE_PROFILES=web-platform,web-standalone
       - run: pnpm exec playwright install --with-deps chromium

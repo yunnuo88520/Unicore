@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"net"
 	"net/url"
+	"strconv"
 	"strings"
 )
 
@@ -20,14 +21,44 @@ func ValidOIDCURL(value string) bool {
 // Endpoints may carry a query, but cannot contain credentials or fragments.
 func ValidOIDCEndpoint(value string) bool {
 	u, err := url.Parse(value)
-	if err != nil || u.Host == "" || u.User != nil || u.Fragment != "" || len(value) > 2048 || strings.ContainsAny(value, "\r\n\\") {
+	if err != nil || u.Hostname() == "" || u.User != nil || u.Fragment != "" || len(value) > 2048 || strings.ContainsAny(value, "#\\") || strings.IndexFunc(value, func(r rune) bool { return r <= 32 || r == 127 }) >= 0 {
+		return false
+	}
+	if port := u.Port(); port != "" {
+		n, err := strconv.Atoi(port)
+		if err != nil || n < 1 || n > 65535 {
+			return false
+		}
+	} else if strings.HasSuffix(u.Host, ":") {
+		return false
+	}
+	ip := net.ParseIP(u.Hostname())
+	if ip != nil && !ValidOIDCAddress(ip, ip.IsLoopback()) {
 		return false
 	}
 	if u.Scheme == "https" {
 		return true
 	}
-	ip := net.ParseIP(u.Hostname())
 	return u.Scheme == "http" && ip != nil && ip.IsLoopback()
+}
+
+// ValidOIDCAddress gates literal settings and resolved socket destinations.
+// Loopback is allowed only for an explicitly configured local issuer.
+func ValidOIDCAddress(ip net.IP, allowLoopback bool) bool {
+	if ip == nil {
+		return false
+	}
+	if ip.IsLoopback() {
+		return allowLoopback
+	}
+	if !ip.IsGlobalUnicast() || ip.IsPrivate() || ip.IsLinkLocalUnicast() {
+		return false
+	}
+	if v4 := ip.To4(); v4 != nil {
+		// Shared address space also hosts cloud metadata services.
+		return v4[0] != 0 && !(v4[0] == 100 && v4[1]&0xc0 == 64)
+	}
+	return true
 }
 
 var OIDCDefinitions = []SettingDefinition{

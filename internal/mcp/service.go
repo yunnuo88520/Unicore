@@ -8,8 +8,9 @@ import (
 	"errors"
 	"sort"
 	"strings"
-	"sync/atomic"
+	"sync"
 	"time"
+	"unicode/utf8"
 )
 
 // Limits are the runtime bounds read from settings on every request.
@@ -58,9 +59,10 @@ type ServiceConfig struct {
 // registered in code but never executed in P1; the phase gate lives here so
 // no admin switch can widen it.
 type Service struct {
-	cfg      ServiceConfig
-	limits   atomic.Pointer[limiter]
-	limiterKey atomic.Value // Limits of the active limiter
+	cfg        ServiceConfig
+	limiterMu  sync.Mutex
+	limits     *limiter
+	limiterKey Limits
 }
 
 func NewService(cfg ServiceConfig) *Service {
@@ -71,13 +73,14 @@ func NewService(cfg ServiceConfig) *Service {
 // limits change. Rebuilding drops in-flight windows; slots of the old
 // limiter drain through their own release closures.
 func (s *Service) limiterFor(limits Limits) *limiter {
-	if current, ok := s.limiterKey.Load().(Limits); ok && current == limits {
-		return s.limits.Load()
+	s.limiterMu.Lock()
+	defer s.limiterMu.Unlock()
+	if s.limits != nil && s.limiterKey == limits {
+		return s.limits
 	}
-	fresh := newLimiter(limits)
-	s.limits.Store(fresh)
-	s.limiterKey.Store(limits)
-	return fresh
+	s.limits = newLimiter(limits)
+	s.limiterKey = limits
+	return s.limits
 }
 
 // AllowDirectory rate-checks a discovery request. Directory queries
@@ -317,7 +320,13 @@ func classify(err error) (status, code string, external error) {
 }
 
 func truncate(value string, max int) string {
+	if max <= 0 {
+		return ""
+	}
 	if len(value) > max {
+		for max > 0 && !utf8.RuneStart(value[max]) {
+			max--
+		}
 		return strings.TrimSpace(value[:max])
 	}
 	return value

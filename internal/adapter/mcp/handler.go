@@ -69,12 +69,12 @@ func Mount(router chi.Router, surface *Surface) {
 		Logger:              surface.log(),
 	})
 	router.Handle("/mcp", surface)
-	router.HandleFunc("/.well-known/oauth-protected-resource/mcp", surface.handleProtectedResourceMetadata)
-	router.HandleFunc("/.well-known/oauth-authorization-server", surface.handleAuthorizationServerMetadata)
-	router.HandleFunc("/oauth/mcp/authorize", surface.handleAuthorize)
-	router.HandleFunc("/oauth/mcp/token", surface.handleToken)
-	router.HandleFunc("/oauth/mcp/revoke", surface.handleRevoke)
-	router.HandleFunc("/oauth/mcp/register", surface.handleRegister)
+	router.Get("/.well-known/oauth-protected-resource/mcp", surface.handleProtectedResourceMetadata)
+	router.Get("/.well-known/oauth-authorization-server", surface.handleAuthorizationServerMetadata)
+	router.Get("/oauth/mcp/authorize", surface.handleAuthorize)
+	router.Post("/oauth/mcp/token", surface.handleToken)
+	router.Post("/oauth/mcp/revoke", surface.handleRevoke)
+	router.Post("/oauth/mcp/register", surface.handleRegister)
 }
 
 func (s *Surface) log() *slog.Logger {

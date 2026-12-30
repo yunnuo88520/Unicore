@@ -9,6 +9,8 @@
 
 权限：读取及更改自己的关联只需有效 session，写入另需 CSRF/本地密码；更改企业设置与连接检查需 settings:write 且真实超管。至少保留一个 active 本地密码超管。非平台接口返回 404，不创建身份表，也不引入登录页面。
 
+出站连接在解析后、建立 socket 前校验实际目标 IP，拒绝私网、链路本地、云元数据、共享地址空间、未指定及组播地址。仅显式使用回环 IP 的 Issuer 允许同一字面 IP 的本机端点；不使用环境代理，不跟随重定向。配置步骤见 [企业登录配置](../product/configuration.md#smtp邮件与企业登录)。
+
 验收范围：真实签名 IdP 的授权码与 PKCE、浏览器绑定、state/nonce/重放拒绝，JIT 最低权限、邮箱冲突、显式绑定/解除、配置变更/账号禁用撤销、密码回退；SQLite/PostgreSQL/MySQL 的同组事务与迁移；PC/375px、浅/深/system、键盘、loading/error/success；真实 Wails 冒烟与主题替换回归。
 
 限制：已验证隔离 IdP，尚未连接客户真实企业租户；只支持一个 Issuer，不做企业权限同步、SCIM 或单点退出。品牌上传和自动升级仍属后续增量。

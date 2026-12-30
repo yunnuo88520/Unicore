@@ -8,9 +8,11 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/coreos/go-oidc/v3/oidc"
@@ -52,9 +54,32 @@ func (t transport) RoundTrip(r *http.Request) (*http.Response, error) {
 
 func oidcHTTPClient(issuer *url.URL) *http.Client {
 	base := http.DefaultTransport.(*http.Transport).Clone()
+	// Validate the address actually selected by the resolver, immediately
+	// before connect. Avoid environment proxies bypassing this destination gate.
+	base.Proxy = nil
+	base.DialContext = func(ctx context.Context, network, address string) (net.Conn, error) {
+		host, _, err := net.SplitHostPort(address)
+		if err != nil {
+			return nil, err
+		}
+		configured := net.ParseIP(issuer.Hostname())
+		allowLoopback := configured != nil && configured.IsLoopback() && host == issuer.Hostname()
+		dialer := oidcDialer(allowLoopback)
+		return dialer.DialContext(ctx, network, address)
+	}
 	base.DisableKeepAlives = true
 	base.TLSClientConfig = &tls.Config{MinVersion: tls.VersionTLS12}
 	return &http.Client{Timeout: 8 * time.Second, Transport: transport{base: base, issuer: issuer}, CheckRedirect: func(*http.Request, []*http.Request) error { return errors.New("OIDC redirects are not permitted") }}
+}
+
+func oidcDialer(allowLoopback bool) *net.Dialer {
+	return &net.Dialer{Timeout: 8 * time.Second, Control: func(_, address string, _ syscall.RawConn) error {
+		host, _, err := net.SplitHostPort(address)
+		if err != nil || !settings.ValidOIDCAddress(net.ParseIP(host), allowLoopback) {
+			return errors.New("unsafe OIDC destination address")
+		}
+		return nil
+	}}
 }
 
 // resolved carries every endpoint the flows need after discovery and manual overrides.

@@ -263,7 +263,7 @@ func TestMCPProtocolOAuthInteropOverHTTP(t *testing.T) {
 	}
 
 	// Register and enable one public client the way the admin console would.
-	client, _, err := env.oauth.CreateClient(ctx, "E2E CLI", mcpoauth.ClientPublic, "", []string{"http://127.0.0.1:0/callback"}, env.admin.Username)
+	client, _, err := env.oauth.CreateClient(ctx, "E2E CLI", mcpoauth.ClientPublic, "", []string{"http://127.0.0.1:12345/callback"}, env.admin.Username)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -383,7 +383,7 @@ func TestMCPWritePhaseGate(t *testing.T) {
 
 	oauthSession := func(scopes []string) *sdk.ClientSession {
 		t.Helper()
-		client, _, err := env.oauth.CreateClient(ctx, "Writer", mcpoauth.ClientPublic, "", []string{"http://127.0.0.1:0/callback"}, env.admin.Username)
+		client, _, err := env.oauth.CreateClient(ctx, "Writer", mcpoauth.ClientPublic, "", []string{"http://127.0.0.1:12345/callback"}, env.admin.Username)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -659,7 +659,7 @@ func TestMCPPatSwitchGatesPersonalTokens(t *testing.T) {
 	}
 	oauthSession := func() *sdk.ClientSession {
 		t.Helper()
-		client, _, err := env.oauth.CreateClient(ctx, "Reader", mcpoauth.ClientPublic, "", []string{"http://127.0.0.1:0/callback"}, env.admin.Username)
+		client, _, err := env.oauth.CreateClient(ctx, "Reader", mcpoauth.ClientPublic, "", []string{"http://127.0.0.1:12345/callback"}, env.admin.Username)
 		if err != nil {
 			t.Fatal(err)
 		}

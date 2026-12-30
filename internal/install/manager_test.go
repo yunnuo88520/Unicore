@@ -17,7 +17,50 @@ import (
 	"github.com/yunnuo/unicore/internal/adapter/storage/webdb"
 	"github.com/yunnuo/unicore/internal/contracts"
 	"github.com/yunnuo/unicore/internal/platform"
+	"github.com/yunnuo/unicore/migrations/runner"
 )
+
+func TestCompleteDoesNotPublishInstalledOnPostCommitFailure(t *testing.T) {
+	for _, stage := range []string{"navigation", "finalize"} {
+		t.Run(stage, func(t *testing.T) {
+			ctx := t.Context()
+			m, options, token := testManager(t)
+			input := standaloneInput()
+			input.Profile, input.AdminUsername, input.AdminEmail, input.AdminPassword = "web-platform", "admin", "admin@example.test", "test-password-strong"
+			if stage == "navigation" {
+				store, err := m.connect(ctx)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err = runner.Apply(ctx, store.DB, runner.Options{Dialect: "sqlite", Profile: "web-platform"}); err != nil {
+					t.Fatal(err)
+				}
+				_, err = store.DB.ExecContext(ctx, "CREATE TRIGGER fail_navigation BEFORE INSERT ON unicore_navigation_nodes BEGIN SELECT RAISE(ABORT,'injected failure'); END")
+				if err != nil {
+					t.Fatal(err)
+				}
+				_ = store.Close()
+				m.config.State, m.config.Profile, m.config.OwnsSchema = "INSTALL_FAILED", "web-platform", true
+			} else if err := os.Mkdir(filepath.Join(options.DataDir, "install.lock"), 0700); err != nil {
+				t.Fatal(err)
+			}
+			if _, _, err := m.Complete(ctx, token, input); err == nil {
+				t.Fatal("post-commit failure ignored")
+			}
+			if m.Installed() || m.config.State != "INSTALL_FAILED" || m.config.TokenHash == "" {
+				t.Fatal("incomplete installation published as installed", m.config.State)
+			}
+			raw, err := os.ReadFile(filepath.Join(options.DataDir, "installation.json"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var persisted record
+			if err = json.Unmarshal(raw, &persisted); err != nil || persisted.State == "INSTALLED" {
+				t.Fatal("disk claims completed installation", persisted.State, err)
+			}
+		})
+	}
+}
 
 func testManager(t *testing.T) (*Manager, Options, string) {
 	t.Helper()

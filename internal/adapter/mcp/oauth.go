@@ -132,6 +132,10 @@ func (s *Surface) handleToken(w http.ResponseWriter, r *http.Request) {
 		oauthTokenError(w, "server_error")
 		return
 	}
+	if !s.allowOAuthRequest(w, r, "token") {
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
 	if err := r.ParseForm(); err != nil {
 		oauthTokenError(w, "invalid_request")
 		return
@@ -256,6 +260,14 @@ func ipOf(r *http.Request) string {
 	return host
 }
 
+func (s *Surface) allowOAuthRequest(w http.ResponseWriter, r *http.Request, endpoint string) bool {
+	if s.registerLimiter == nil || !s.registerLimiter.Allow("mcp-"+endpoint+":"+ipOf(r), 60, time.Minute) {
+		writeJSONValue(w, http.StatusTooManyRequests, map[string]any{"error": "access_denied"})
+		return false
+	}
+	return true
+}
+
 // handleRevoke answers RFC 7009; unknown tokens still return 200 so the
 // endpoint cannot be probed.
 func (s *Surface) handleRevoke(w http.ResponseWriter, r *http.Request) {
@@ -266,6 +278,10 @@ func (s *Surface) handleRevoke(w http.ResponseWriter, r *http.Request) {
 		oauthTokenError(w, "server_error")
 		return
 	}
+	if !s.allowOAuthRequest(w, r, "revoke") {
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
 	if err := r.ParseForm(); err != nil {
 		oauthTokenError(w, "invalid_request")
 		return

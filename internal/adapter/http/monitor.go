@@ -3,7 +3,6 @@
 package httpadapter
 
 import (
-	"encoding/json"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
@@ -80,20 +79,23 @@ func mountMonitor(api chi.Router, config Config) {
 			return
 		}
 		var submitted contracts.MonitorAlertRules
-		if err := json.NewDecoder(r.Body).Decode(&submitted); err != nil {
-			failure(w, 400, "VALIDATION_FAILED", "请求体不是合法的规则集")
+		if !decode(w, r, &submitted) {
 			return
+		}
+		if err := monitor.ValidateRulesContract(submitted); err != nil {
+			failure(w, 400, "VALIDATION_FAILED", err.Error())
+			return
+		}
+		if config.AlertRulesStore != nil {
+			if err := config.AlertRulesStore.SaveRulesJSON(r.Context(), monitor.EncodeRules(monitor.RulesFromContract(submitted))); err != nil {
+				failure(w, 503, "NOT_READY", "规则持久化失败")
+				return
+			}
 		}
 		normalized, err := engine.ApplyContract(submitted)
 		if err != nil {
 			failure(w, 400, "VALIDATION_FAILED", err.Error())
 			return
-		}
-		if config.AlertRulesStore != nil {
-			if err := config.AlertRulesStore.SaveRulesJSON(r.Context(), monitor.EncodeRules(monitor.RulesFromContract(normalized))); err != nil {
-				failure(w, 503, "NOT_READY", "规则持久化失败")
-				return
-			}
 		}
 		success(w, normalized)
 	})

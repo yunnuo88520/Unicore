@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -16,6 +17,36 @@ import (
 	"github.com/yunnuo/unicore/internal/platform"
 	"github.com/yunnuo/unicore/tests/oidcfixture"
 )
+
+func TestOIDCDialerRejectsResolvedPrivateAddresses(t *testing.T) {
+	for _, host := range []string{"10.0.0.1", "172.16.0.1", "192.168.1.1", "169.254.169.254", "100.100.100.200", "0.0.0.0", "127.0.0.1", "::1", "::", "fe80::1", "fc00::1", "::ffff:192.168.1.1", "224.0.0.1"} {
+		// Control receives the resolved socket address, never the original DNS
+		// name. Rebinding a public name to any of these addresses is rejected.
+		if err := oidcDialer(false).Control("tcp", net.JoinHostPort(host, "443"), nil); err == nil {
+			t.Errorf("accepted resolved address %s", host)
+		}
+	}
+	for _, host := range []string{"8.8.8.8", "2606:4700:4700::1111"} {
+		if err := oidcDialer(false).Control("tcp", net.JoinHostPort(host, "443"), nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(204) }))
+	defer server.Close()
+	local, _ := url.Parse(server.URL)
+	response, err := oidcHTTPClient(local).Get(server.URL)
+	if err != nil {
+		t.Fatal("explicit loopback issuer blocked", err)
+	}
+	response.Body.Close()
+	remote, _ := url.Parse("https://issuer.example")
+	if _, err = oidcHTTPClient(remote).Get(server.URL); err == nil {
+		t.Fatal("remote issuer reached loopback")
+	}
+	if err = oidcDialer(true).Control("tcp", "169.254.169.254:443", nil); err == nil {
+		t.Fatal("loopback exception allowed metadata")
+	}
+}
 
 func TestSignedOIDC(t *testing.T) {
 	p := oidcfixture.New()

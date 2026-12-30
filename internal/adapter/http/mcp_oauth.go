@@ -28,6 +28,10 @@ var oauthConsentLimiter = platform.NewLimiter()
 // signed-in platform account, CSRF on every write.
 func mountMcpOauth(api chi.Router, config Config) {
 	oauthContext := func(w http.ResponseWriter, r *http.Request) (*mcpoauth.Service, map[string]string, bool) {
+		if _, present := r.Header["Authorization"]; present {
+			webError(w, platform.ErrForbidden)
+			return nil, nil, false
+		}
 		_, settingsService, _, profile := config.Install.Services()
 		if profile != runtime.WebPlatform || settingsService == nil || !config.Install.Installed() {
 			failure(w, 404, "NOT_AVAILABLE", "此运行形态不提供该能力")

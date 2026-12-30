@@ -17,6 +17,35 @@ import (
 	"github.com/yunnuo/unicore/internal/contracts"
 )
 
+func TestNativeFilePartsAboveNineMiB(t *testing.T) {
+	for _, partSize := range []int{10, 64} {
+		t.Run(fmt.Sprint(partSize), func(t *testing.T) {
+			directory := t.TempDir()
+			store, settings, err := local.Open(t.Context(), directory)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer store.Close()
+			service, err := filelocal.NewWithPolicy(store, directory, filelocal.Policy{PartSizeMB: partSize})
+			if err != nil {
+				t.Fatal(err)
+			}
+			b := NewLocal(bootstrap.Core(), settings, store, service)
+			content := bytes.Repeat([]byte("x"), 10<<20)
+			upload := b.BeginFileUpload(contracts.MultipartUploadInput{OriginalName: "large.bin", MimeType: "application/octet-stream", Size: len(content), Fingerprint: fmt.Sprintf("%x", sha256.Sum256(content))})
+			if upload.Code != "OK" || upload.Data.PartSize != partSize<<20 {
+				t.Fatal(upload)
+			}
+			if got := b.ReceiveFilePart(upload.Data.File.FileID, 1, base64.StdEncoding.EncodeToString(content)); got.Code != "OK" {
+				t.Fatal("large native part refused", got)
+			}
+			if got := b.CompleteFileUpload(upload.Data.File.FileID); got.Code != "OK" || got.Data.Size != len(content) {
+				t.Fatal("large native upload incomplete", got)
+			}
+		})
+	}
+}
+
 func TestNativeFilesSurviveRestartAndSaveOnlyOwnedBytes(t *testing.T) {
 	directory := t.TempDir()
 	ctx := context.Background()

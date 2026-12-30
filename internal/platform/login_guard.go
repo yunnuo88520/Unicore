@@ -21,7 +21,19 @@ type loginGuard struct {
 func (g *loginGuard) check(ip string, now time.Time) bool {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	return !now.Before(g.items[ip].until)
+	if len(g.items) >= 20000 {
+		g.prune(now)
+	}
+	item, exists := g.items[ip]
+	return (exists || len(g.items) < 20000) && !now.Before(item.until)
+}
+
+func (g *loginGuard) prune(now time.Time) {
+	for key, item := range g.items {
+		if !now.Before(item.until) && (!item.until.IsZero() || now.Sub(item.seen) > 24*time.Hour) {
+			delete(g.items, key)
+		}
+	}
 }
 func (g *loginGuard) record(ip string, success bool, limit int, ban time.Duration, now time.Time) {
 	g.mu.Lock()
@@ -34,13 +46,10 @@ func (g *loginGuard) record(ip string, success bool, limit int, ban time.Duratio
 		return
 	}
 	if len(g.items) >= 10000 {
-		for key, item := range g.items {
-			if !now.Before(item.until) && now.Sub(item.seen) > 24*time.Hour {
-				delete(g.items, key)
-			}
-		}
+		g.prune(now)
 	}
-	if len(g.items) >= 20000 {
+	if _, exists := g.items[ip]; !exists && len(g.items) >= 20000 {
+		// check rejects untracked addresses until capacity becomes available.
 		return
 	}
 	item := g.items[ip]

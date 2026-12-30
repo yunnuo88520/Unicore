@@ -317,15 +317,24 @@ func (s *Service) Snapshot(ctx context.Context, embedded bool) (contracts.Brandi
 }
 func (s *Service) Update(ctx context.Context, input contracts.BrandingInput, actor string, embedded bool) (contracts.Branding, error) {
 	var result contracts.Branding
+	guard, guarded := s.objects.(interface {
+		WithReferenceGuard(context.Context, func() error) error
+	})
 	update := func() error {
 		var err error
-		result, err = s.update(ctx, input, actor, embedded)
+		result, err = s.update(ctx, input, actor, embedded, !guarded)
 		return err
 	}
-	if guard, ok := s.objects.(interface {
-		WithReferenceGuard(context.Context, func() error) error
-	}); ok {
-		if err := guard.WithReferenceGuard(ctx, update); err != nil {
+	if guarded {
+		err := guard.WithReferenceGuard(ctx, update)
+		// Delete takes its own reference guard and rechecks current references.
+		// Run cleanup after releasing the write guard, without holding s.mu.
+		if input.Slot != "accent" {
+			if values, readErr := s.store.ReadSettings(ctx); readErr == nil {
+				s.cleanup(ctx, values)
+			}
+		}
+		if err != nil {
 			return contracts.Branding{}, err
 		}
 		return result, nil
@@ -336,7 +345,7 @@ func (s *Service) Update(ctx context.Context, input contracts.BrandingInput, act
 	return result, nil
 }
 
-func (s *Service) update(ctx context.Context, input contracts.BrandingInput, actor string, embedded bool) (contracts.Branding, error) {
+func (s *Service) update(ctx context.Context, input contracts.BrandingInput, actor string, embedded, cleanup bool) (contracts.Branding, error) {
 	if !Managed("branding." + input.Slot) {
 		return contracts.Branding{}, ErrInvalid
 	}
@@ -377,13 +386,15 @@ func (s *Service) update(ctx context.Context, input contracts.BrandingInput, act
 		}
 	}
 	if err = s.store.SaveSettings(ctx, map[string]string{"branding." + input.Slot: name}, actor); err != nil {
-		if confirmed, readErr := s.store.ReadSettings(ctx); readErr == nil {
+		if confirmed, readErr := s.store.ReadSettings(ctx); cleanup && readErr == nil {
 			s.cleanup(ctx, confirmed)
 		}
 		return contracts.Branding{}, err
 	}
 	values["branding."+input.Slot] = name
-	s.cleanup(ctx, values)
+	if cleanup {
+		s.cleanup(ctx, values)
+	}
 	return s.snapshot(ctx, values, embedded), nil
 }
 

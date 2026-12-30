@@ -126,7 +126,7 @@ type alertState struct {
 	lastNotify        time.Time
 	pendingDue        time.Time
 	pending           *AlertNotice
-	firedAt           time.Time // when the current firing episode started
+	firedAt           time.Time       // when the current firing episode started
 	failedTasks       map[string]bool // names behind the current firing (task rule)
 }
 
@@ -767,8 +767,23 @@ func (e *AlertEngine) RulesContract() contracts.MonitorAlertRules {
 // ApplyContract validates and adopts a submitted rule set (unknown ids are
 // rejected so clients cannot invent rules) and returns the normalized set.
 func (e *AlertEngine) ApplyContract(submitted contracts.MonitorAlertRules) (contracts.MonitorAlertRules, error) {
+	rules, err := rulesFromSubmission(submitted)
+	if err != nil {
+		return contracts.MonitorAlertRules{}, err
+	}
+	e.SetRules(rules)
+	return e.RulesContract(), nil
+}
+
+// ValidateRulesContract checks the complete submission without changing live rules.
+func ValidateRulesContract(submitted contracts.MonitorAlertRules) error {
+	_, err := rulesFromSubmission(submitted)
+	return err
+}
+
+func rulesFromSubmission(submitted contracts.MonitorAlertRules) ([]AlertRule, error) {
 	if submitted.Version != 1 {
-		return contracts.MonitorAlertRules{}, errors.New("unsupported rule version")
+		return nil, errors.New("unsupported rule version")
 	}
 	valid := map[string]AlertRule{}
 	for _, rule := range DefaultAlertRules(true) {
@@ -779,7 +794,7 @@ func (e *AlertEngine) ApplyContract(submitted contracts.MonitorAlertRules) (cont
 	for _, stored := range submitted.Rules {
 		base, ok := valid[stored.ID]
 		if !ok || seen[stored.ID] {
-			return contracts.MonitorAlertRules{}, fmt.Errorf("unknown or duplicate rule id %q", stored.ID)
+			return nil, fmt.Errorf("unknown or duplicate rule id %q", stored.ID)
 		}
 		seen[stored.ID] = true
 		base.Enabled = stored.Enabled
@@ -791,20 +806,19 @@ func (e *AlertEngine) ApplyContract(submitted contracts.MonitorAlertRules) (cont
 		}
 		if stored.Consecutive != nil {
 			if *stored.Consecutive < 1 || *stored.Consecutive > 20 {
-				return contracts.MonitorAlertRules{}, fmt.Errorf("rule %s: consecutive out of range", stored.ID)
+				return nil, fmt.Errorf("rule %s: consecutive out of range", stored.ID)
 			}
 			base.Consecutive = *stored.Consecutive
 		}
 		if stored.CooldownMinutes != nil {
 			if *stored.CooldownMinutes < 0 || *stored.CooldownMinutes > 24*60 {
-				return contracts.MonitorAlertRules{}, fmt.Errorf("rule %s: cooldown out of range", stored.ID)
+				return nil, fmt.Errorf("rule %s: cooldown out of range", stored.ID)
 			}
 			base.CooldownMinutes = *stored.CooldownMinutes
 		}
 		rules = append(rules, base)
 	}
-	e.SetRules(rules)
-	return e.RulesContract(), nil
+	return rules, nil
 }
 
 // RulesFromContract converts a normalized contract payload back into engine

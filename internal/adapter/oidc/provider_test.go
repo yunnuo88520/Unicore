@@ -4,6 +4,7 @@ package oidcadapter
 
 import (
 	"context"
+	"crypto/x509"
 	"encoding/json"
 	"errors"
 	"net"
@@ -12,8 +13,10 @@ import (
 	"net/url"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 
+	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/yunnuo/unicore/internal/platform"
 	"github.com/yunnuo/unicore/tests/oidcfixture"
 )
@@ -45,6 +48,78 @@ func TestOIDCDialerRejectsResolvedPrivateAddresses(t *testing.T) {
 	}
 	if err = oidcDialer(true).Control("tcp", "169.254.169.254:443", nil); err == nil {
 		t.Fatal("loopback exception allowed metadata")
+	}
+}
+
+func TestHTTPSLoopbackEndpointPorts(t *testing.T) {
+	for _, tc := range []struct {
+		issuer, endpoint string
+		allowed          bool
+	}{
+		{"https://127.0.0.1:8443", "https://127.0.0.1:8443/token", true},
+		{"https://127.0.0.1:8443", "https://127.0.0.1:9443/token", false},
+		{"https://127.0.0.1:8443", "https://127.0.0.2:8443/token", false},
+		{"https://127.0.0.1:8443", "https://127.0.0.1/token", false},
+		{"https://127.0.0.1", "https://127.0.0.1:443/token", true},
+		{"https://127.0.0.1:443", "https://127.0.0.1/token", true},
+		{"https://[::1]:8443", "https://[::1]:8443/jwks", true},
+		{"https://[::1]:8443", "https://[::1]:9443/jwks", false},
+	} {
+		issuer, _ := url.Parse(tc.issuer)
+		if err := validateEndpoint(tc.endpoint, issuer); (err == nil) != tc.allowed {
+			t.Errorf("issuer %s endpoint %s: %v", tc.issuer, tc.endpoint, err)
+		}
+	}
+
+	var crossPortRequests atomic.Int32
+	other := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		crossPortRequests.Add(1)
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer other.Close()
+	var issuerURL string
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/.well-known/openid-configuration" {
+			_ = json.NewEncoder(w).Encode(map[string]string{
+				"issuer": issuerURL, "authorization_endpoint": issuerURL + "/authorize",
+				"token_endpoint": other.URL + "/token", "jwks_uri": other.URL + "/jwks",
+			})
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer server.Close()
+	issuerURL = server.URL
+	issuer, _ := url.Parse(issuerURL)
+	client := oidcHTTPClient(issuer)
+	base := client.Transport.(transport).base
+	roots := x509.NewCertPool()
+	roots.AddCert(server.Certificate())
+	roots.AddCert(other.Certificate())
+	base.TLSClientConfig.RootCAs = roots
+	// Trust only the isolated test certificates; retain production TLS verification.
+	p, err := oidc.NewProvider(oidc.ClientContext(context.Background(), client), issuerURL)
+	if err != nil {
+		t.Fatal("same-port HTTPS discovery blocked", err)
+	}
+	if err := validateEndpoint(p.Endpoint().TokenURL, issuer); !errors.Is(err, platform.ErrInput) {
+		t.Fatal("cross-port discovered token endpoint accepted", err)
+	}
+	response, err := client.Get(issuerURL + "/jwks")
+	if err != nil {
+		t.Fatal("same-port HTTPS request blocked", err)
+	}
+	response.Body.Close()
+	if _, err := client.Get(other.URL + "/jwks"); err == nil || !strings.Contains(err.Error(), "unsafe OIDC endpoint") {
+		t.Fatal("HTTPS transport accepted another loopback port", err)
+	}
+	otherURL, _ := url.Parse(other.URL)
+	if conn, err := base.DialContext(context.Background(), "tcp", otherURL.Host); err == nil {
+		conn.Close()
+		t.Fatal("HTTPS dialer accepted another loopback port")
+	}
+	if crossPortRequests.Load() != 0 {
+		t.Fatal("request reached another loopback port")
 	}
 }
 

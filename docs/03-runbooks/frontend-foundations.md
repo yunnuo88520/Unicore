@@ -33,7 +33,7 @@ return <button aria-label={t('保存')}>{t('保存')}</button>;
 
 同时在 `packages/web-ui/src/locales/en.json` 增加 `"保存": "Save"`。动态数据使用 `t('下载 {{v0}}',{v0:file.original_name})`，不要构造动态 key。路由/选项等模块级常量可 `defineMessages({save:'保存'})`，实际渲染仍调用 `t(labels.save)`；不能在模块加载时调用 t 固化语言。license/updater 专用词条放对应资源，保持编译裁剪。
 
-框架英文目录按需加载：默认中文入口不请求英文 JSON，切换或恢复英文偏好后异步加载，并通知已挂载的 Web 与共享 UI 组件重新渲染。使用 `useI18n()` / `useLocale()` 订阅；缓存翻译文案的 memo/effect 须依赖翻译后的值或 `useTranslationVersion()`，避免 locale 未变时保留旧词条。语言和目录变化不重建表单或会话。需要等待语言资源的测试或宿主可调用 `await loadMessages('en')`。
+框架英文目录按需加载：默认中文入口不请求英文 JSON，切换或恢复英文偏好后异步加载，并通知已挂载的 Web 与共享 UI 组件重新渲染。恢复英文偏好的冷启动等待目录加载成功或失败后才淡出 HTML 启动遮罩；失败时保留源语言回退并正常进入界面，中文启动无需等待。使用 `useI18n()` / `useLocale()` 订阅；缓存翻译文案的 memo/effect 须依赖翻译后的值或 `useTranslationVersion()`，避免 locale 未变时保留旧词条。语言和目录变化不重建表单或会话。需要等待语言资源的测试或宿主可调用 `await loadMessages('en')`。
 
 下游模块可从 `@unicore/web-ui` 或 `@unicore/web-ui/i18n` 导入 `registerMessages`，在模块装配时注册独立词典：
 

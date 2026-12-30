@@ -14,8 +14,9 @@ type loginFailure struct {
 	until, seen time.Time
 }
 type loginGuard struct {
-	mu    sync.Mutex
-	items map[string]loginFailure
+	mu        sync.Mutex
+	items     map[string]loginFailure
+	nextPrune time.Time
 }
 
 func (g *loginGuard) check(ip string, now time.Time) bool {
@@ -29,6 +30,10 @@ func (g *loginGuard) check(ip string, now time.Time) bool {
 }
 
 func (g *loginGuard) prune(now time.Time) {
+	if now.Before(g.nextPrune) {
+		return
+	}
+	g.nextPrune = now.Add(time.Second)
 	for key, item := range g.items {
 		if !now.Before(item.until) && (!item.until.IsZero() || now.Sub(item.seen) > 24*time.Hour) {
 			delete(g.items, key)

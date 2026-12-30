@@ -24,7 +24,7 @@ export {
   type NavigationIconSpec,
 } from './module-registry';
 import { MessageProvider, PageHeader, TooltipProvider } from '@unicore/ui';
-import { BootReady, hasActiveBootSplash } from './boot-splash';
+import { BootMessages, BootReady, hasActiveBootSplash } from './boot-splash';
 import { SiteFooter } from './site-footer';
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { RouterProvider, Outlet, Navigate, createBrowserHistory, useRouter, useRouterState, type RouterHistory } from '@tanstack/react-router';
@@ -99,11 +99,11 @@ export function Workspace({ client, registry, administratorPage, adminLoaders, h
     for (const widget of registry?.entries() ?? []) widgets.register(widget);
     return widgets;
   }, [client, registry]);
-  return <TooltipProvider><MessageProvider>
+  return <BootMessages><TooltipProvider><MessageProvider>
     <SessionBoundary client={client} initialBootstrap={initialBootstrap}>
       {notice => <BrandedApp client={client} registry={dashboard} notice={t(notice)} administratorPage={administratorPage} adminLoaders={adminLoaders} history={history} basepath={basepath} consoles={consoles} />}
     </SessionBoundary>
-  </MessageProvider></TooltipProvider>;
+  </MessageProvider></TooltipProvider></BootMessages>;
 }
 
 function BrandedApp({ client, registry, notice, administratorPage, adminLoaders, history, basepath, consoles }: Omit<WorkspaceProps, 'registry' | 'initialBootstrap'> & { registry: DashboardWidgetRegistry; notice: string }) {

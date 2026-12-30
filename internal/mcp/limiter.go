@@ -20,15 +20,16 @@ type limiterSlot struct {
 // limiter bounds concurrent executions and rate windows in one process.
 // Rebuilding on a settings change leaves old slots to their release closures.
 type limiter struct {
-	global        chan struct{}
-	userCap       int
-	credentialCap int
-	mu            sync.Mutex
-	users         map[string]*limiterSlot
-	creds         map[string]*limiterSlot
-	windows       map[string][]int64
-	nextSweep     int64
-	now           func() int64
+	global            chan struct{}
+	userCap           int
+	credentialCap     int
+	mu                sync.Mutex
+	users             map[string]*limiterSlot
+	creds             map[string]*limiterSlot
+	windows           map[string][]int64
+	nextSweep         int64
+	nextCapacitySweep int64
+	now               func() int64
 }
 
 func newLimiter(limits Limits) *limiter {
@@ -43,7 +44,7 @@ func newLimiter(limits Limits) *limiter {
 // sweep runs under mu. Busy slots are never evicted: acquisition and release
 // also hold mu so an idle entry cannot disappear just before it is acquired.
 func (l *limiter) sweep(now int64) {
-	if now < l.nextSweep && len(l.users) < limiterMaxEntries && len(l.creds) < limiterMaxEntries && len(l.windows) < limiterMaxEntries {
+	if now < l.nextCapacitySweep || now < l.nextSweep && len(l.users) < limiterMaxEntries && len(l.creds) < limiterMaxEntries && len(l.windows) < limiterMaxEntries {
 		return
 	}
 	for _, slots := range []map[string]*limiterSlot{l.users, l.creds} {
@@ -59,6 +60,8 @@ func (l *limiter) sweep(now int64) {
 		}
 	}
 	l.nextSweep = now + 60
+	// Full caches may retry expiry sooner, but never scan on every request.
+	l.nextCapacitySweep = now + 1
 }
 
 // slots acquires all three budgets atomically, failing closed at capacity.

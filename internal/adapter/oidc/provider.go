@@ -37,7 +37,7 @@ type transport struct {
 }
 
 func (t transport) RoundTrip(r *http.Request) (*http.Response, error) {
-	if !settings.ValidOIDCEndpoint(r.URL.String()) || (r.URL.Scheme == "http" && (t.issuer.Scheme != "http" || r.URL.Host != t.issuer.Host)) {
+	if validateEndpoint(r.URL.String(), t.issuer) != nil {
 		return nil, errors.New("unsafe OIDC endpoint")
 	}
 	resp, err := t.base.RoundTrip(r)
@@ -63,7 +63,7 @@ func oidcHTTPClient(issuer *url.URL) *http.Client {
 			return nil, err
 		}
 		configured := net.ParseIP(issuer.Hostname())
-		allowLoopback := configured != nil && configured.IsLoopback() && host == issuer.Hostname()
+		allowLoopback := configured != nil && configured.IsLoopback() && host == issuer.Hostname() && (issuer.Scheme != "https" || address == endpointAddress(issuer))
 		dialer := oidcDialer(allowLoopback)
 		return dialer.DialContext(ctx, network, address)
 	}
@@ -121,7 +121,22 @@ func validateEndpoint(value string, issuer *url.URL) error {
 	if err != nil || !settings.ValidOIDCEndpoint(value) || (v.Scheme == "http" && (issuer.Scheme != "http" || v.Host != issuer.Host)) {
 		return platform.ErrInput
 	}
+	if ip := net.ParseIP(v.Hostname()); ip != nil && ip.IsLoopback() && issuer.Scheme == "https" && endpointAddress(v) != endpointAddress(issuer) {
+		return platform.ErrInput
+	}
 	return nil
+}
+
+// Compare the effective host:port, including omitted default ports and IPv6 brackets.
+func endpointAddress(u *url.URL) string {
+	port := u.Port()
+	if port == "" {
+		port = "443"
+		if u.Scheme == "http" {
+			port = "80"
+		}
+	}
+	return net.JoinHostPort(u.Hostname(), port)
 }
 
 // resolve builds the effective endpoints: discovery as the base, then per-key manual

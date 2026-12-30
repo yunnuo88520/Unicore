@@ -37,7 +37,8 @@ function loadPreferredMessages() {
 }
 const unsubscribePreferences = subscribePreferences(loadPreferredMessages);
 if (import.meta.hot) import.meta.hot.dispose(unsubscribePreferences);
-loadPreferredMessages();
+/** English cold starts retain the HTML splash until loading settles; Chinese never waits. */
+export const initialMessagesReady = currentLocale() === 'en' ? loadMessages('en').catch(() => {}) : undefined;
 setTranslator(t);
 
 const validationPatterns = defineMessages([

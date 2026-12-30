@@ -15,7 +15,7 @@
 | --- | --- | --- | --- | --- | --- |
 | 登录认证（密码/邮箱验证码/MFA/验证码） | 已实现（用户与管理员登录、注册和找回密码共用随主题变化的认证背景与表单布局，右上只提供语言切换，统一账号与共享会话；MySQL 个人安全关联键由 platform@2 显式统一排序规则，保留旧数据） | 不装配 | 不装配 | unicore_sessions 等 | `internal/platform/service.go`、`internal/platform/security.go`、`migrations/platform/mysql/0002_personal_key_collations.sql`、`packages/web-ui/src/pages/auth.tsx` |
 | 注册 / 找回密码 / 邮箱验证 | 已实现，默认关闭，依赖 SMTP 测试通过；找回密码分为输入邮箱和验证码重置两步 | 不装配 | 不装配 | unicore_account_tokens | `internal/platform/accounts.go`、`packages/web-ui/src/pages/auth.tsx` |
-| OIDC 企业登录与账号绑定 | 已实现，默认关闭；实际连接 IP 拒绝私网/元数据，显式回环 Issuer 仅允许同字面 IP 的本机端点 | 不装配 | 不装配 | unicore_oidc_flows | `internal/platform/oidc.go`、[OIDC 需求](feature-oidc.md) |
+| OIDC 企业登录与账号绑定 | 已实现，默认关闭；实际连接 IP 拒绝私网/元数据，显式回环 Issuer 仅允许同字面 IP 的本机端点，HTTPS 还须匹配有效端口 | 不装配 | 不装配 | unicore_oidc_flows | `internal/platform/oidc.go`、[OIDC 需求](feature-oidc.md) |
 | 用户管理（含 XLSX 导入导出） | 已实现，users:*；列表突出账号/归属/角色/状态，手机合并组织摘要；角色与岗位为可搜索多选下拉；支持组合筛选面板、当前页多选及逐账号 CAS 的批量启停/部门/岗位调整，逐项结果不自动重试；详情按需加载权限诊断；XLSX 操作集中在“更多操作”，导出复用全部筛选与既有列 | 不装配 | 不装配 | unicore_users | `internal/adapter/http/accounts.go`、`internal/adapter/http/xlsx.go`、`packages/web-ui/src/pages/admin/users.tsx`、[ADR-0059](../adr/ADR-0059-role-catalog-status-and-login-methods.md) |
 | 管理员账号管理 | 已实现，保护实际可登录的超管及本地密码恢复入口 | 不装配 | 不装配 | unicore_users 与 unicore_user_roles | `internal/platform/roles.go` |
 | 管理端凭据委派 | 已实现：users:credentials:write 独立范围，邮箱另需 users:update 范围；完整管理目标（含停用的管理角色）仅超管，PAT 禁止，旧角色不自动授予 | 不装配 | 不装配 | 复用 unicore_users 与安全状态表 | `internal/adapter/storage/platformsql/repository.go`、[ADR-0046](../adr/ADR-0046-credential-delegation-role-concurrency.md) |
@@ -107,7 +107,7 @@
 
 共享路由与导航消费当前 UI 模块注册表，在路由树创建时执行模块挂载；Session 代际结束时释放 history 与订阅，目录展开状态随组件重置。共享表单组合调用方 ref，Tooltip 共用应用 Provider；移动导航提供焦点限制与关闭回焦。提示、关闭按钮及监控数字格式跟随应用语言。适用形态与现有业务授权保持一致，无新增持久化、API 或菜单能力。
 
-共享语言目录按需加载，并支持模块词典注册与已挂载组件更新；默认导航与完整图标选择器分包，图表依赖独立加载。适用于 Platform 与 Standalone 两载体的既有访问主体，仅使用设备语言偏好，不新增权限、服务端数据或菜单；CLI 无 UI。桌面构建省略 Web 安装、认证与平台管理页面，不改变本地业务。派生开发工具接受多作者署名、标准 HTTPS Git 地址和独立镜像地址，doctor 接受同主版本 pnpm；这些工具属于开发流程。
+共享语言目录按需加载，恢复英文偏好的冷启动在目录加载成功或失败后解除启动遮罩，中文零等待；支持模块词典注册与已挂载组件更新；默认导航与完整图标选择器分包，图表依赖独立加载。适用于 Platform 与 Standalone 两载体的既有访问主体，仅使用设备语言偏好，不新增权限、服务端数据或菜单；CLI 无 UI。桌面构建省略 Web 安装、认证与平台管理页面，不改变本地业务。派生开发工具接受多作者署名、标准 HTTPS Git 地址和独立镜像地址，doctor 接受同主版本 pnpm；这些工具属于开发流程。
 
 | 功能单元 | Platform | Standalone | CLI | 持久化 | 证据 |
 | --- | --- | --- | --- | --- | --- |
@@ -147,7 +147,7 @@ Platform 两工作台与 Standalone 两载体共用紧凑页头（单一页面�
 
 | 功能单元 | Platform | Standalone | CLI | 持久化 | 证据 |
 | --- | --- | --- | --- | --- | --- |
-| MCP Server（PAT 只读底座，P1） | 已实现：`/mcp` 固定入口（2026-07-28 基准档，go-sdk v1.8.0），默认关闭；PAT-only 认证、`mcp:access` + operation 显式授权、数据范围沿用、只读阶段门、限流/并发/体积/超时、调用元数据与 CAS 治理 | 不装配（`/mcp` 404，无 MCP 管理菜单） | 不装配 | unicore_mcp_control / capability_policies / calls（platform 基线）+ settings mcp.* | `internal/mcp/`、`internal/adapter/mcp/`、`internal/platform/mcpauth/`、`internal/adapter/storage/platformsql/mcp.go`、[ADR-0047](../adr/ADR-0047-mcp-server.md) |
+| MCP Server（PAT 只读底座，P1） | 已实现：`/mcp` 固定入口（2026-07-28 基准档，go-sdk v1.8.0），默认关闭；PAT-only 认证、`mcp:access` + operation 显式授权、数据范围沿用、只读阶段门、限流/并发/体积/超时（身份与窗口缓存各限 20,000 项，满容量扫描最短间隔 1 秒）、调用元数据与 CAS 治理 | 不装配（`/mcp` 404，无 MCP 管理菜单） | 不装配 | unicore_mcp_control / capability_policies / calls（platform 基线）+ settings mcp.* | `internal/mcp/`、`internal/adapter/mcp/`、`internal/platform/mcpauth/`、`internal/adapter/storage/platformsql/mcp.go`、[ADR-0047](../adr/ADR-0047-mcp-server.md) |
 | MCP 动态客户端注册（P4，部分完成） | 已实现（默认关闭，`mcp.dcr_enabled`）：RFC 7591 子集 `POST /oauth/mcp/register` 仅注册公开 PKCE 客户端，注册即启用并纳入既有治理；按地址限流，发现文档条件公告。原规划的 Resources 与 Prompts 能力未交付，DCR 不能替代 | 不装配 | 不装配 | settings mcp.dcr_enabled | `internal/adapter/mcp/oauth.go`、`internal/platform/mcpoauth/service.go`、[ADR-0047](../adr/ADR-0047-mcp-server.md) |
 | MCP 写阶段（P3，部分完成） | 已实现（默认关闭，`mcp.write_enabled`）：write 效果工具执行门、OAuth 令牌 mcp.write 传输预算、destructive 始终关闭、业务错误以 IsError 结果返回；样例写工具 notes.update 声明需本人确认——确认工作流未实现，该类工具当前一律拒绝执行且不进目录；持久幂等、执行状态与未知结果恢复未交付 | 不装配 | 不装配 | settings mcp.write_enabled | `internal/mcp/service.go`、`internal/adapter/mcp/notes.go`、[ADR-0047](../adr/ADR-0047-mcp-server.md) |
 | MCP OAuth 授权服务（P2） | 已实现（默认关闭，`mcp.oauth_enabled`）：发现端点（RFC 9728 + AS metadata）、授权码 + PKCE(S256)、单角色同意复用、不透明令牌（仅存摘要）、refresh 一次性轮换 + 同族重放撤销、RFC 7009 撤销、按小时清扫；`ucm_` 令牌与 PAT 同链鉴权，scope 仅 mcp.read/offline_access | 不装配 | 不装配 | unicore_mcp_oauth_clients / grants / codes / tokens（platform 基线）+ settings mcp.oauth_enabled | `internal/platform/mcpoauth/`、`internal/adapter/mcp/oauth.go`、`internal/adapter/storage/platformsql/mcp_oauth.go`、[ADR-0047](../adr/ADR-0047-mcp-server.md) |

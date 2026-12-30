@@ -46,6 +46,73 @@ func (m *memoryStore) SaveSettings(_ context.Context, values map[string]string, 
 	}
 	return nil
 }
+
+type countingSettings struct {
+	memoryStore
+	reads int
+}
+
+func (s *countingSettings) ReadSettings(ctx context.Context) (map[string]string, error) {
+	s.reads++
+	return s.memoryStore.ReadSettings(ctx)
+}
+
+type guardedObjects struct {
+	*bloblocal.Store
+	guarded, scannedUnderGuard bool
+	scans                      int
+}
+
+func (s *guardedObjects) WithReferenceGuard(_ context.Context, update func() error) error {
+	s.guarded = true
+	defer func() { s.guarded = false }()
+	return update()
+}
+
+func (s *guardedObjects) Keys(ctx context.Context) ([]string, error) {
+	s.scans++
+	s.scannedUnderGuard = s.scannedUnderGuard || s.guarded
+	return s.Store.Keys(ctx)
+}
+
+func TestInvalidUpdateSkipsGuardedCleanup(t *testing.T) {
+	for _, input := range []contracts.BrandingInput{
+		{Slot: "unknown"}, {Slot: "logo", Content: "invalid"},
+		{Slot: "favicon", Content: "invalid"}, {Slot: "accent", Content: "invalid"},
+		{Slot: "logo", Content: strings.Repeat("a", base64.StdEncoding.EncodedLen(MaxBytes)+1)},
+	} {
+		t.Run(input.Slot, func(t *testing.T) {
+			store := &countingSettings{memoryStore: memoryStore{values: map[string]string{}}}
+			objects := &guardedObjects{Store: bloblocal.New(t.TempDir())}
+			if _, err := New(store, objects).Update(context.Background(), input, "actor", false); err == nil {
+				t.Fatal("invalid input accepted")
+			}
+			if store.reads != 0 || objects.scans != 0 {
+				t.Fatalf("invalid input triggered settings reads (%d) or key scans (%d)", store.reads, objects.scans)
+			}
+		})
+	}
+}
+
+func TestGuardedUpdateCleansAfterWriteAndSaveFailure(t *testing.T) {
+	for _, fail := range []bool{false, true} {
+		store := &countingSettings{memoryStore: memoryStore{values: map[string]string{}, fail: fail}}
+		objects := &guardedObjects{Store: bloblocal.New(t.TempDir())}
+		ctx := context.Background()
+		_, err := New(store, objects).Update(ctx, contracts.BrandingInput{Slot: "logo", Content: imageInput(t, 16, 16, false)}, "actor", false)
+		if (err != nil) != fail {
+			t.Fatal("unexpected save result", err)
+		}
+		if store.reads != 2 || objects.scans != 1 || objects.scannedUnderGuard {
+			t.Fatalf("cleanup must read once after releasing guard: reads=%d scans=%d underGuard=%v", store.reads, objects.scans, objects.scannedUnderGuard)
+		}
+		keys, err := objects.Store.Keys(ctx)
+		if err != nil || fail && len(keys) != 0 || !fail && len(keys) != 1 {
+			t.Fatal("cleanup lost a published asset or leaked a failed upload", keys, err)
+		}
+	}
+}
+
 func imageInput(t *testing.T, w, h int, jpg bool) string {
 	t.Helper()
 	img := image.NewNRGBA(image.Rect(0, 0, w, h))

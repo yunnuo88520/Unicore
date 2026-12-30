@@ -99,6 +99,52 @@ func TestLimiterConcurrentSlotsAndWindows(t *testing.T) {
 	}
 }
 
+func TestLimiterCapacitySweepCooldown(t *testing.T) {
+	l := newLimiter(Limits{GlobalConcurrency: 1, UserConcurrency: 1, CredentialConcurrency: 1})
+	now := int64(1000)
+	l.now = func() int64 { return now }
+	for i := range limiterMaxEntries {
+		key := fmt.Sprint(i)
+		l.users[key] = &limiterSlot{channel: make(chan struct{}, 1), seen: now}
+		l.creds[key] = &limiterSlot{channel: make(chan struct{}, 1), seen: now}
+		l.windows[key] = []int64{now}
+	}
+	if l.allow(1, "overflow") {
+		t.Fatal("new window admitted at capacity")
+	}
+	// Make an idle entry reclaimable after a sweep found no expired keys.
+	// Its survival proves repeated calls do not scan within the cooldown.
+	l.users["0"].seen, l.creds["0"].seen = now-limiterIdleSeconds, now-limiterIdleSeconds
+	l.windows["0"] = []int64{now - 60}
+	var wg sync.WaitGroup
+	for range 16 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if release, ok := l.slots("overflow", "overflow"); ok {
+				release()
+				t.Error("slot sweep ignored cooldown")
+			}
+			if l.allow(1, "overflow") {
+				t.Error("window sweep ignored cooldown")
+			}
+		}()
+	}
+	wg.Wait()
+	if l.users["0"] == nil || l.creds["0"] == nil || len(l.windows["0"]) == 0 {
+		t.Fatal("expired entries scanned during cooldown")
+	}
+	now++
+	release, ok := l.slots("overflow", "overflow")
+	if !ok || !l.allow(1, "overflow") {
+		t.Fatal("capacity did not recover after one second")
+	}
+	release()
+	if len(l.users) != limiterMaxEntries || len(l.creds) != limiterMaxEntries || len(l.windows) != limiterMaxEntries {
+		t.Fatal("capacity changed after reclaiming expired entries")
+	}
+}
+
 func TestTruncateUTF8(t *testing.T) {
 	for _, tc := range []struct {
 		value string

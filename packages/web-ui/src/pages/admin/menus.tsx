@@ -1,5 +1,6 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Single tree-table navigation editor over the one persisted shared navigation tree: region root rows with nested directory/page/link/action rows, one per-row more-actions dropdown (every directory, page and link can add sub-menus), parent picking, full tree drag & drop (same-list reorder, re-parent and cross-region moves through one subtree-rewriting primitive shared with the move dialog), search, bulk expand/collapse and subtree copy; one save derives surfaces from the route registry and submits the whole tree with a version CAS.
+import { FloatingError } from '@unicore/ui/message';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -8,7 +9,7 @@ import {
 } from 'lucide-react';
 import { Accordion } from '@unicore/ui/controls';
 import { Alert, Badge, Button, Checkbox, ConfirmDialog, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, FormDrawer, Input, Modal, SimpleSelect, Skeleton, Switch, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableDragHandle, useTableRowDrag, useMessage } from '@unicore/ui';
-import { AppFormBody, AppFormFooter } from '@unicore/form';
+import { FieldFeedback, AppFormBody, AppFormFooter } from '@unicore/form';
 import { AppError, type AppClient, type Bootstrap, type MenuList, type MenuSaveInput, type NavigationNode, type NavigationSection, type RoleList, type WebClient } from '@unicore/sdk';
 import {
   buildMenuTree, configuredPageSurfaces, copyMenuNode, defaultNavigation, filterMenuTree, isRegisteredPage, menuNodeLabel, menuNodeTarget,
@@ -433,7 +434,7 @@ function MenuPanel({ web, metadata }: { web: WebClient; metadata: Bootstrap }) {
         <Button size="sm" disabled={!pageSection} onClick={() => { if (pageSection) setNodeDialog({ mode: 'create', type: 'page', sectionId: pageSection.id }); }}><Plus size={14} />{t('添加页面')}</Button></>,
     }}
     beforeTable={<>{config.isFetching && <p role="status" className="text-xs text-muted">{t('正在刷新菜单配置…')}</p>}
-      {canAssign && roleList.isError && <LoadError error={roleList.error} onRetry={() => void roleList.refetch()} />}
+      {canAssign && roleList.isError && <FloatingError action={<Button variant="secondary" size="sm" pending={roleList.isFetching} onClick={() => void roleList.refetch()}>{t('重试')}</Button>}>{t(roleList.error.message)}</FloatingError>}
       {canAssign && roleList.isSuccess && !roleList.data.items.some(role => !role.builtin) && <p className="text-xs text-muted">{t('还没有自定义角色')}{' '}<a href="roles" className="text-accent hover:underline" onClick={event => { if (dirty) { event.preventDefault(); message.error(t('请先保存菜单配置再前往角色管理')); } }}>{t('前往角色管理')}</a></p>}</>}
     footer={dirty && <span role="status" className="text-xs text-warning">{t('有未保存的更改')}</span>}
     overlays={<>
@@ -800,22 +801,22 @@ function NodeDialog({ state, draft, pages, onClose, onSubmit }: {
         </label>
         {type === 'page' && <label className={`${nodeField} sm:col-span-2`}>{t('目标页面（仅已注册路由）')}
           <SimpleSelect label={t('目标页面（仅已注册路由）')} value={form.routeId} placeholder={targetOptions.length ? t('选择页面') : t('没有可添加的页面')}
-            aria-invalid={!!errors.route || undefined}
+            aria-invalid={!!errors.route || undefined} aria-describedby={errors.route ? 'menu-route-error' : undefined}
             onChange={value => patch({ routeId: value })}
             disabled={!targetOptions.length} className="disabled:opacity-100 data-[placeholder]:text-muted" options={targetOptions} />
           {form.routeId && <small className="text-xs font-normal text-muted">{t('适用工作台：{{surfaces}}', { surfaces: routeSurfaces(form.routeId).map(surface => t(SURFACE_LABELS[surface])).join(' · ') })}</small>}
-          {errors.route && <small role="alert" className="text-xs font-normal text-danger">{errors.route}</small>}
+          <FieldFeedback id="menu-route-error" message={errors.route} />
         </label>}
         {type === 'link' && <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium text-ink sm:col-span-2">{t('链接地址')}
           <Input value={form.url} maxLength={2048} inputMode="url" aria-label={t('链接地址')} placeholder="https://example.com/help"
-            aria-invalid={!!errors.url || undefined} onChange={event => patch({ url: event.target.value })} />
-          {errors.url && <small role="alert" className="text-xs font-normal text-danger">{errors.url}</small>}
+            aria-invalid={!!errors.url || undefined} aria-describedby={errors.url ? 'menu-url-error' : undefined} onChange={event => patch({ url: event.target.value })} />
+          <FieldFeedback id="menu-url-error" message={errors.url} />
           <small className="text-xs font-normal text-muted">{t('站内地址需指向已注册页面，不能指向任意文件路径。')}</small>
         </label>}
         <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium text-ink">{t('显示名称')}
           <Input aria-label={t('显示名称')} value={form.name} maxLength={64} autoComplete="off" placeholder={type === 'page' ? t('留空使用页面默认名称') : t('请输入名称')}
-            aria-invalid={!!errors.name || undefined} onChange={event => patch({ name: event.target.value })} />
-          {errors.name && <small role="alert" className="text-xs font-normal text-danger">{errors.name}</small>}
+            aria-invalid={!!errors.name || undefined} aria-describedby={errors.name ? 'menu-name-error' : undefined} onChange={event => patch({ name: event.target.value })} />
+          <FieldFeedback id="menu-name-error" message={errors.name} />
         </label>
         <NavigationIconPicker value={form.icon} onChange={icon => patch({ icon })} />
         <label className="flex items-center justify-between gap-3 text-sm font-medium text-ink sm:col-span-2">
@@ -917,7 +918,7 @@ function LoadedMenuRolesDialog({ web, node, config, roles, onClose, onSaved }: {
     <p className="text-sm text-muted">{t('适用工作台：{{surfaces}}', { surfaces: node.surfaces.map(surface => surface === 'user' ? t('用户工作台') : t('管理工作台')).join(' · ') })}</p>
     <label className="mt-4 flex items-center gap-2 text-sm"><Checkbox aria-label={roleDisplayName('super_admin')} checked disabled onChange={() => {}} />{roleDisplayName('super_admin')}<span className="text-xs text-muted">{t('默认访问，不可取消')}</span></label>
     {!roles.items.some(role => !role.builtin) && <p className="text-sm text-muted">{t('还没有自定义角色')}{' '}<a href="roles" className="underline">{t('前往角色管理')}</a></p>}
-    {save.error && <Alert variant="danger" className="mt-3">{t(save.error.message)}</Alert>}
+    {save.error && <FloatingError>{t(save.error.message)}</FloatingError>}
     <div className="my-4 flex max-h-80 flex-col gap-3 overflow-y-auto" role="group" aria-label={t('角色')}>
       {roles.items.filter(role => role.id !== 'super_admin').map(role => <label key={role.id} className="flex items-center gap-2 text-sm">
         <Checkbox aria-label={roleDisplayLabel(role)} disabled={save.isPending || (!selected.includes(role.id) && (reserved || (role.id === 'user' && !!definition && !definition.assignable)))}

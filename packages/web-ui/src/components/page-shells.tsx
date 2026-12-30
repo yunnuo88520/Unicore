@@ -1,5 +1,6 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Opinionated page-level archetypes (ListPageShell, FormPageShell) combining PageHeader, DataTable, forms, and unified loading/error states.
+import { FloatingError } from '@unicore/ui/message';
 import { isValidElement, type FormEventHandler, type ReactNode } from 'react';
 import type { RowData, TableFeatures } from '@tanstack/react-table';
 import { RotateCcw } from 'lucide-react';
@@ -79,8 +80,7 @@ export function ListPageShell<TFeatures extends TableFeatures, TData extends Row
     <div className="flex min-w-0 flex-col gap-4">
       {toolbarNode}
       {!table && error && (
-        <Alert
-          variant="danger"
+        <FloatingError
           action={onRetry && (
             <Button variant="secondary" size="sm" pending={busy} onClick={onRetry}>
               {!busy && <RotateCcw size={14} />}
@@ -89,7 +89,7 @@ export function ListPageShell<TFeatures extends TableFeatures, TData extends Row
           )}
         >
           {t(error.message)}
-        </Alert>
+        </FloatingError>
       )}
       {table ? <DataTable {...table} /> : children}
       {pagination && <DataTablePagination {...pagination} />}

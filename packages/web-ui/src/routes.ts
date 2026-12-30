@@ -1,9 +1,10 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Single source of page facts (labels, permissions, icons, nav groups); backend authorization remains authoritative.
 // Module pages merge in from src/modules; the backend module registry stays authoritative for grants.
+import './modules';
 import {defineMessages} from './i18n';
 import type { Bootstrap } from '@unicore/sdk';
-import { pageSurfaces } from './module-registry';
+import { pageSurfaces, uiModules, type UiRoute } from './module-registry';
 import { Bell, Activity, BookMarked, Bot, Circle, Cloud, Cpu, FileClock, FileText, Files, History, KeyRound, KeySquare, LayoutDashboard, ListChecks, ListTree, Mail, MailCheck, Megaphone, Network, PackageCheck, Palette, Radar, ScrollText, Settings2, ShieldCheck, UserCog, UserLock, UserRound, Webhook, Wrench, type LucideIcon } from 'lucide-react';
 
 // Dev-only component catalog: define-replaced to false in production builds, so the
@@ -13,7 +14,7 @@ const devRoutes = import.meta.env.DEV && !import.meta.env.VITEST ? defineMessage
   'ui-preview': { label: '组件预览', title: '组件预览', description: '开发环境专用的组件一览，自检双主题与双语。', icon: Palette, defaultMenu: false },
 }) : {};
 
-export const routes = defineMessages({
+const builtinRoutes = defineMessages({
   ...devRoutes,
   overview: { label: '工作台概览', title: '工作台概览', description: '查看当前工作台的数据与待处理内容。', icon: LayoutDashboard, skeleton: 'dashboard' },
   site: { label: '基础设置', title: '基础设置', description: '集中管理站点、品牌与适用的实例配置。', permission: 'settings:read', icon: Settings2, group: 'system', skeleton: 'form', width: 'wide' },
@@ -49,7 +50,25 @@ export const routes = defineMessages({
   'ai-oauth': { label: 'OAuth 接入', title: 'MCP 管理 · OAuth 接入', description: '预注册通过授权码 + PKCE 接入 MCP 的外部应用并管理其授权。', permission: 'mcp:clients:read', icon: KeySquare, group: 'ai', skeleton: 'list' },
   'not-found': { label: '页面不存在', title: '页面不存在', description: '这个地址尚未注册，请通过导航进入已有页面。', icon: Circle },
 } as const);
-export type Page = keyof typeof routes;
+export type Page = keyof typeof builtinRoutes | (string & {});
+
+/** A live view keeps existing route consumers in sync with modules registered after import. */
+function registeredRoutes(): Record<string, UiRoute & { icon: LucideIcon }> {
+  const merged: Record<string, UiRoute> = Object.assign({}, ...uiModules().map(module => module.routes), builtinRoutes);
+  return Object.fromEntries(Object.entries(merged).map(([id, route]) => [id, { ...route, icon: route.icon ?? Circle }]));
+}
+export const routes = new Proxy({} as Record<Page, UiRoute & { icon: LucideIcon }>, {
+  get: (_target, key) => {
+    const current = registeredRoutes();
+    return typeof key === 'string' && Object.hasOwn(current, key) ? current[key] : undefined;
+  },
+  has: (_target, key) => Object.hasOwn(registeredRoutes(), key),
+  ownKeys: () => Object.keys(registeredRoutes()),
+  getOwnPropertyDescriptor: (_target, key) => {
+    const current = registeredRoutes();
+    return Object.hasOwn(current, key) ? { configurable: true, enumerable: true, value: current[key as string] } : undefined;
+  },
+});
 
 const pageHeadingOwners = new Set<string>([
   'overview', 'users', 'administrators', 'roles', 'departments', 'announcements', 'posts',
@@ -80,6 +99,7 @@ export function isAdministrator(metadata?: Bootstrap): boolean {
   return isAdminRealm(metadata) && !!metadata?.current_user?.roles.includes('super_admin');
 }
 export function canAccess(page: Page, metadata?: Bootstrap): boolean {
+  if (!Object.hasOwn(routes, page)) return false;
   if (page === 'files') return metadata?.profile === 'web-platform' && isAdministrator(metadata);
   if (page === 'access-tokens') return isAdministrator(metadata);
   // Registration bounds both menu visibility and deep links, including super

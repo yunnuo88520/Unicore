@@ -7,7 +7,6 @@ import { flattenNavigation, navEntryActive, subtreeContains, type NavEntry, type
 import { useI18n } from './i18n';
 import type { Page } from './routes';
 
-const expansion = new Map<string, boolean>();
 export function NavigationBadge({ node }: { node: NavEntry }) {
   const tones: Record<string, string> = { primary: 'bg-primary-soft text-accent', success: 'bg-success-soft text-success', warning: 'bg-warning-soft text-warning', danger: 'bg-danger-soft text-danger', muted: 'bg-surface-alt text-muted' };
   if (!node.badgeText && !node.badgeDot) return null;
@@ -50,7 +49,7 @@ function TreeNode({ node, page, onNavigate, depth = 0, searching = false }: { no
   const { t } = useI18n();
   // Directories start collapsed (unless the entry page lives inside); the
   // operator's toggle stays authoritative — navigating only ever expands.
-  const [expanded, setExpanded] = useState(() => expansion.get(node.id) ?? subtreeContains(node, page));
+  const [expanded, setExpanded] = useState(() => subtreeContains(node, page));
   const lastPage = useRef(page);
   useEffect(() => {
     if (page === lastPage.current) return;
@@ -58,7 +57,7 @@ function TreeNode({ node, page, onNavigate, depth = 0, searching = false }: { no
     if (subtreeContains(node, page)) setExpanded(true);
   }, [page, node]);
   const open = searching || expanded;
-  const toggle = () => setExpanded(current => { expansion.set(node.id, !current); return !current; });
+  const toggle = () => setExpanded(current => !current);
   const active = navEntryActive(node, page);
   const rowClass = `flex min-h-9 w-full min-w-0 items-center gap-2 rounded-lg px-2 text-start text-base font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-focus ${active ? 'bg-button text-on-primary shadow-control' : 'text-muted hover:bg-surface-inset hover:text-ink'} disabled:opacity-50`;
   return <div data-nav-node={node.id} data-nav-target={node.routeId ?? node.url}>

@@ -7,6 +7,7 @@ import (
 	"github.com/yunnuo/unicore/internal/contracts"
 	"github.com/yunnuo/unicore/internal/platform"
 	"net/http"
+	"strings"
 )
 
 func mountEmail(api chi.Router, config Config) {
@@ -76,7 +77,7 @@ func mountEmail(api chi.Router, config Config) {
 					return
 				}
 				if purpose == "reset" {
-					http.SetCookie(w, &http.Cookie{Name: identityCookie(r), Path: "/", HttpOnly: true, MaxAge: -1, SameSite: http.SameSiteLaxMode})
+					http.SetCookie(w, &http.Cookie{Name: identityCookie(r), Path: "/", HttpOnly: true, Secure: strings.HasPrefix(config.Install.BaseURL(), "https://"), MaxAge: -1, SameSite: http.SameSiteLaxMode})
 				}
 				success(w, contracts.ActionResult{Success: true})
 			})

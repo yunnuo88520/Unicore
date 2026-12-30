@@ -107,6 +107,19 @@
       "site_order": 0
     },
     {
+      "source": "docs/product/first-feature.md",
+      "target": "docs/product/first-feature.md",
+      "audiences": [
+        "project-template",
+        "public-wiki",
+        "public-site"
+      ],
+      "slug": "First-Feature",
+      "title": "第一个功能：受权限保护的页面",
+      "site_group": "develop",
+      "site_order": 2
+    },
+    {
       "source": "docs/product/frontend-foundations.md",
       "target": "docs/product/frontend-foundations.md",
       "audiences": [
@@ -459,9 +472,11 @@
     ".github/ISSUE_TEMPLATE/config.yml",
     ".github/ISSUE_TEMPLATE/feature_request.yml",
     ".github/PULL_REQUEST_TEMPLATE.md",
+    ".github/actions/setup-ci/action.yml",
     ".github/actions/ubuntu-mirrors/action.yml",
     ".github/dependabot.yml",
     ".github/workflows/ci.yml",
+    ".github/workflows/quick.yml",
     ".github/workflows/release.yml",
     ".github/workflows/security.yml",
     ".gitignore",
@@ -596,6 +611,51 @@
       "source": "distribution/template/framework.manifest.json",
       "target": "framework.manifest.json"
     },
+    "distribution/template/application.md",
+    {
+      "source": "distribution/template/application.md",
+      "target": "docs/application/README.md"
+    },
+    "distribution/template/skills/add-api-operation/SKILL.md",
+    {
+      "source": "distribution/template/skills/add-api-operation/SKILL.md",
+      "target": ".agents/skills/add-api-operation/SKILL.md"
+    },
+    "distribution/template/skills/add-business-module/SKILL.md",
+    {
+      "source": "distribution/template/skills/add-business-module/SKILL.md",
+      "target": ".agents/skills/add-business-module/SKILL.md"
+    },
+    "distribution/template/skills/add-business-page/SKILL.md",
+    {
+      "source": "distribution/template/skills/add-business-page/SKILL.md",
+      "target": ".agents/skills/add-business-page/SKILL.md"
+    },
+    "distribution/template/skills/add-cli-command/SKILL.md",
+    {
+      "source": "distribution/template/skills/add-cli-command/SKILL.md",
+      "target": ".agents/skills/add-cli-command/SKILL.md"
+    },
+    "distribution/template/skills/db-migration/SKILL.md",
+    {
+      "source": "distribution/template/skills/db-migration/SKILL.md",
+      "target": ".agents/skills/db-migration/SKILL.md"
+    },
+    "distribution/template/skills/design-feature/SKILL.md",
+    {
+      "source": "distribution/template/skills/design-feature/SKILL.md",
+      "target": ".agents/skills/design-feature/SKILL.md"
+    },
+    "distribution/template/skills/integrate-framework/SKILL.md",
+    {
+      "source": "distribution/template/skills/integrate-framework/SKILL.md",
+      "target": ".agents/skills/integrate-framework/SKILL.md"
+    },
+    "distribution/template/skills/verify-feature/SKILL.md",
+    {
+      "source": "distribution/template/skills/verify-feature/SKILL.md",
+      "target": ".agents/skills/verify-feature/SKILL.md"
+    },
     "distribution/template/skills/develop-application/SKILL.md",
     {
       "source": "distribution/template/skills/develop-application/SKILL.md",
@@ -606,6 +666,7 @@
       "source": "distribution/template/task-template.md",
       "target": "docs/developer/task-template.md"
     },
+    "scripts/module-create.mjs",
     "go.mod",
     "go.sum",
     "internal/adapter/blobcloud/copy.go",
@@ -632,6 +693,7 @@
     "internal/adapter/http/departments.go",
     "internal/adapter/http/dictionaries.go",
     "internal/adapter/http/email.go",
+    "internal/adapter/http/envelope_test.go",
     "internal/adapter/http/events.go",
     "internal/adapter/http/file_catalog.go",
     "internal/adapter/http/inbox.go",
@@ -645,6 +707,7 @@
     "internal/adapter/http/oidc.go",
     "internal/adapter/http/personal.go",
     "internal/adapter/http/policy.go",
+    "internal/adapter/http/policy_test.go",
     "internal/adapter/http/posts.go",
     "internal/adapter/http/roles.go",
     "internal/adapter/http/router.go",
@@ -889,6 +952,7 @@
     "packages/form/src/form.tsx",
     "packages/form/tsup.config.ts",
     "packages/sdk/package.json",
+    "packages/sdk/src/dedup.test.ts",
     "packages/sdk/src/index.ts",
     "packages/sdk/src/upload.ts",
     "packages/theme/README.md",
@@ -990,6 +1054,7 @@
     "packages/ui/src/table-drag.tsx",
     "packages/ui/src/tabs.tsx",
     "packages/ui/src/tooltip.tsx",
+    "packages/ui/src/validation-line.tsx",
     "packages/ui/tsup.config.ts",
     "packages/web-ui/fixtures/upload-harness.tsx",
     "packages/web-ui/package.json",
@@ -1155,6 +1220,7 @@
     "scripts/framework-sync.mjs",
     "scripts/framework-template.mjs",
     "scripts/template-clean.mjs",
+    "scripts/brand-vectors.mjs",
     "scripts/generate-brand.mjs",
     "scripts/generate-contracts.mjs",
     "scripts/generate-migrations.mjs",
@@ -1166,6 +1232,7 @@
     "scripts/release-completeness.mjs",
     "scripts/release-layout.mjs",
     "scripts/release-notes.mjs",
+    "scripts/release-upgrade.mjs",
     "scripts/release.mjs",
     "scripts/sync-brand.mjs",
     "scripts/test-deployment.mjs",
@@ -1183,6 +1250,7 @@
     "scripts/vite-zod-annotations.mjs",
     "scripts/version.mjs",
     "scripts/wiki.mjs",
+    "tests/e2e/fixtures.ts",
     "tests/oidcfixture/provider.go",
     "tests/oidcprovider/main.go",
     "tests/setup.ts",
@@ -1198,7 +1266,8 @@
     "internal/adapter/storage/platformsql/navigation_retired.go",
     "internal/adapter/storage/platformsql/identity_guards.go",
     "internal/adapter/storage/platformsql/user_access.go",
-    "packages/web-ui/src/components/bulk-action-dialog.tsx"
+    "packages/web-ui/src/components/bulk-action-dialog.tsx",
+    "packages/web-ui/src/navigation-icon-library.tsx"
   ],
   "ownership": {
     "product-owned": [

@@ -1,13 +1,13 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: React Hook Form layer bound to contract schemas: pending, server field errors, first-error focus.
 import { t, useLocale } from '@unicore/ui/i18n';
-import { cloneElement, createContext, isValidElement, useContext, useEffect, useId, useMemo, useRef, useState, type ReactElement, type ReactNode, type InputHTMLAttributes } from 'react';
+import { cloneElement, createContext, isValidElement, useContext, useEffect, useId, useMemo, useRef, useState, type ReactElement, type ReactNode, type InputHTMLAttributes, type RefAttributes } from 'react';
 import { useForm, FormProvider, useFormContext, Controller, type DefaultValues, type FieldValues, type RegisterOptions, type Resolver, type UseFormReturn, type Path } from 'react-hook-form';
 import { flushSync } from 'react-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { AppError, constraints, constraintsToZod, type SchemaName } from '@unicore/sdk';
 import { cn } from '@unicore/ui/cn';
-import { Input, Textarea } from '@unicore/ui';
+import { FloatingError, Input, Textarea, ValidationLine, ValidationText } from '@unicore/ui';
 
 type Constraint = { $ref?: string; type?: string; properties?: Record<string, Constraint>; required?: readonly string[]; minLength?: number; maxLength?: number; minimum?: number; maximum?: number; format?: string };
 type FieldDesign = { schema?: SchemaName; requiredMode: 'required' | 'optional' };
@@ -26,21 +26,18 @@ function FieldMark({ required, mode }: { required: boolean; mode: FieldDesign['r
   return mode === 'optional' ? !required && <span className="ms-1 text-xs font-normal text-muted">{t('（选填）')}</span> : required && <span aria-hidden="true" className="ms-1 text-danger">*</span>;
 }
 
-// The first error row shifts every control below it. When that insertion lands
-// between a button's pointerdown and pointerup, the browser dispatches the click
-// to the common ancestor of the two targets and the first press is silently lost.
-// A document-level press tracker lets a field hold its first row back until the
-// active press ends; the row then stays reserved (invisible after resolution)
-// exactly as before, so no later transition moves the layout either.
+// Defer announcements until the current pointer gesture finishes. Neither
+// showing nor clearing the text changes the reserved line height.
 const pressWaiters = new Set<() => void>();
-let pressDepth = 0;
+const pressedPointers = new Set<number>();
 let pressTracking = false;
 function trackPointerPresses() {
   if (pressTracking || typeof document === 'undefined') return;
   pressTracking = true;
-  const release = () => {
-    pressDepth = Math.max(0, pressDepth - 1);
-    if (pressDepth === 0 && pressWaiters.size) {
+  const release = (event?: PointerEvent) => {
+    if (event) pressedPointers.delete(event.pointerId);
+    else pressedPointers.clear();
+    if (!pressedPointers.size && pressWaiters.size) {
       const waiters = [...pressWaiters];
       pressWaiters.clear();
       // The click target is fixed by the pointerdown/up targets, both captured
@@ -50,35 +47,34 @@ function trackPointerPresses() {
       flushSync(() => { for (const waiter of waiters) waiter(); });
     }
   };
-  document.addEventListener('pointerdown', () => { pressDepth++; }, true);
+  document.addEventListener('pointerdown', event => pressedPointers.add(event.pointerId), true);
   document.addEventListener('pointerup', release, true);
   document.addEventListener('pointercancel', release, true);
+  // The OS may deliver pointerup to another window after focus changes.
+  window.addEventListener('blur', () => release());
+  window.addEventListener('pagehide', () => release());
+  document.addEventListener('visibilitychange', () => { if (document.hidden) release(); });
 }
 
-/** Whether the error message row may occupy layout yet: the first insertion waits out an active press. */
-function useErrorRow(message: string | undefined): { shown: boolean; text: string } {
-  const lastError = useRef('');
-  if (message) lastError.current = message;
-  // One-way row lifecycle, decided at render time: idle (never errored) -> held
-  // (first error arrived mid-press; the row stays out of the layout) -> shown
-  // (released; the row then stays in the DOM forever, turning invisible when the
-  // error resolves, so no later transition can shift the layout again). Re-holding
-  // on the error-clearing render would unmount a visible row mid-press and shift
-  // the layout exactly like the bug being fixed.
-  const wantsRow = lastError.current !== '';
-  const [rowState, setRowState] = useState<'idle' | 'held' | 'shown'>('idle');
-  if (wantsRow && rowState === 'idle') setRowState(pressDepth > 0 ? 'held' : 'shown');
-  const shown = rowState === 'shown';
+/** Always mount the slot, including before validation. Long explanations expand
+ * on hover or keyboard/touch focus above adjacent content, without moving it. */
+export function FieldFeedback({ id, message }: { id?: string; message?: string }) {
+  useLocale();
+  useEffect(trackPointerPresses, []);
+  return <ValidationLine>{message && <FieldError id={id} message={message} />}</ValidationLine>;
+}
+
+function FieldError({ id, message }: { id?: string; message: string }) {
+  const [held, setHeld] = useState(() => pressedPointers.size > 0);
   useEffect(() => {
-    trackPointerPresses();
-    if (rowState !== 'held') return;
-    const flush = () => flushSync(() => setRowState('shown'));
+    if (!held) return;
+    const flush = () => setHeld(false);
+    if (!pressedPointers.size) { flush(); return; }
     pressWaiters.add(flush);
-    // A press that never releases (dragged off-window) must not hide the error forever.
     const fallback = setTimeout(flush, 3000);
     return () => { pressWaiters.delete(flush); clearTimeout(fallback); };
-  }, [rowState]);
-  return { shown, text: lastError.current };
+  }, [held]);
+  return held ? null : <ValidationText id={id} message={t(message)} />;
 }
 
 type AppFormOptions<T extends FieldValues> = {
@@ -109,20 +105,24 @@ export function useAppForm<T extends FieldValues>({ schema, defaultValues, onSub
   const fieldDesign: FieldDesign = { schema, requiredMode: requiredCount > Object.keys(defaultValues).length / 2 ? 'optional' : 'required' };
   const submit: AppForm<T>['submit'] = event => form.handleSubmit(async values => { setServerError(null); await onSubmit(values); })(event);
   function applyServerError(error: unknown) {
-    if (!(error instanceof AppError)) return;
+    if (!(error instanceof AppError)) {
+      if (error instanceof Error) form.setError('root', { type: 'server', message: error.message });
+      return;
+    }
+    if (error.code === 'SESSION_CHANGED') return;
     setServerError(error);
     const fields = error.fields ?? {};
-    // Field messages render beside their controls; non-field failures render
-    // once in the shared form summary.
-    for (const [name, message] of Object.entries(fields)) {
-      if (name === '$form' || name === '') continue;
-      form.setError(name as Path<T>, { type: 'server', message });
-    }
-    if (fields.$form || fields['']) form.setError('root', { type: 'server', message: fields.$form ?? fields[''] });
+    // Do not swallow a rejection for a field absent from this step of a wizard.
+    const controls = Array.from(scope.current?.querySelectorAll<HTMLElement>('[name], [data-field-name]') ?? []);
+    const names = new Set(controls.map(node => node.dataset.fieldName ?? node.getAttribute('name')));
+    const mapped = Object.entries(fields).filter(([name, message]) => name && name !== '$form' && message && names.has(name));
+    if (mapped.length) form.clearErrors('root');
+    else form.setError('root', { type: 'server', message: fields.$form || fields[''] || error.message });
+    for (const [name, message] of mapped) form.setError(name as Path<T>, { type: 'server', message });
     queueMicrotask(() => {
-      const controls = Array.from(scope.current?.querySelectorAll<HTMLElement>('[name]') ?? []);
-      const target = controls.find(element => Object.hasOwn(fields, element.getAttribute('name') ?? ''));
-      target?.focus();
+      const first = controls.find(node => mapped.some(([name]) => name === (node.dataset.fieldName ?? node.getAttribute('name'))));
+      const name = first?.dataset.fieldName ?? first?.getAttribute('name');
+      if (name) form.setFocus(name as Path<T>);
     });
   }
   return Object.assign(form, { submit, applyServerError, serverError, focusScope: scope, fieldDesign }) as AppForm<T>;
@@ -131,9 +131,7 @@ export function useAppForm<T extends FieldValues>({ schema, defaultValues, onSub
 export function AppForm<T extends FieldValues>({ form, className, children, requiredMode, layout = 'default', ...props }: { form: AppForm<T>; className?: string; children: ReactNode; requiredMode?: FieldDesign['requiredMode']; layout?: 'default' | 'panel' } & Omit<React.FormHTMLAttributes<HTMLFormElement>, 'onSubmit' | 'children'>) {
   useLocale();
   const rootMessage = form.formState.errors.root?.message as string | undefined;
-  // Banner only for errors WITHOUT field targets: field-carrying errors render
-  // inline next to their controls (applyServerError maps them), and rendering
-  // the message twice breaks strict-mode queries.
+  // Only unscoped rejections use the form-level notification.
   const nonField = form.serverError != null && Object.keys(form.serverError.fields ?? {}).length === 0;
   const serverMessage = rootMessage ?? (nonField ? form.serverError?.message ?? null : null);
   return <FormProvider {...form}><FieldDesignContext.Provider value={{ ...form.fieldDesign, requiredMode: requiredMode ?? form.fieldDesign.requiredMode }}>
@@ -183,19 +181,21 @@ export function AppField<T extends FieldValues>({ name, label, hint, rules, onFi
   const id = useId();
   const message = getFieldState(name, formState).error?.message;
   const registration = register(name, rules);
+  const childRef = (children.props as RefAttributes<HTMLInputElement>).ref;
+  const registrationRef = registration.ref;
+  const ref = useMemo(() => (element: HTMLInputElement | null) => {
+    registrationRef(element);
+    if (typeof childRef === 'function') {
+      const cleanup = childRef(element);
+      if (typeof cleanup === 'function') return () => { cleanup(); registrationRef(null); };
+    } else if (childRef) childRef.current = element;
+  }, [childRef, registrationRef]);
   const design = useContext(FieldDesignContext);
   const constraint = fieldConstraint(design.schema, name);
   const required = requiredProp ?? (!!rules?.required || children.props.required || constraint.required);
   const floating = floatingProp ?? (children.type === Input || children.type === Textarea);
   const mark = <FieldMark required={required} mode={design.requiredMode} />;
-  // Once a field has shown an error the message row stays reserved (invisible
-  // after the error resolves): blur validation would otherwise add or remove
-  // the row between a submit button's mousedown and mouseup, moving the button
-  // so the click lands outside it — on narrow viewports the submit becomes a
-  // silent no-op. The very first insertion is held back until the active press
-  // ends (useErrorRow), so the initial reveal cannot swallow a click either.
-  const errorRow = useErrorRow(message);
-  return <div data-app-field="" data-invalid={!!message || undefined} className={cn('flex min-w-0 flex-col gap-1.5', className)}>
+  return <div data-app-field="" data-field-name={name} data-invalid={!!message || undefined} className={cn('flex min-w-0 flex-col gap-1.5', className)}>
     {!floating && <label htmlFor={id} className="text-sm font-medium text-ink">{label}{mark}</label>}
     {isValidElement(children) ? cloneElement(children, {
       id,
@@ -211,11 +211,11 @@ export function AppField<T extends FieldValues>({ name, label, hint, rules, onFi
         else registration.onBlur(event);
         children.props.onBlur?.(event);
       },
-      ref: registration.ref,
+      ref,
       'aria-invalid': !!message,
       'aria-describedby': [hint ? `${id}-hint` : '', message ? `${id}-error` : '', children.props['aria-describedby']].filter(Boolean).join(' ') || undefined,
     } as InputHTMLAttributes<HTMLInputElement>) : children}
-    {errorRow.shown && <p id={`${id}-error`} role={message ? 'alert' : undefined} className={cn('text-xs', message ? 'text-danger' : 'invisible')}>{t(errorRow.text)}</p>}
+    <FieldFeedback id={`${id}-error`} message={message} />
     {hint && <p id={`${id}-hint`} className="text-xs leading-5 text-muted">{hint}</p>}
   </div>;
 }
@@ -243,7 +243,7 @@ export function AppControllerField<T extends FieldValues>({ name, label, hint, c
   return <Controller
     control={control}
     name={name}
-    render={({ field, fieldState }) => <ControlledFieldShell id={id} label={label} hint={hint} required={required} mode={design.requiredMode} invalid={fieldState.invalid} message={fieldState.error?.message} floating={floating} className={className}>
+    render={({ field, fieldState }) => <ControlledFieldShell name={name} id={id} label={label} hint={hint} required={required} mode={design.requiredMode} invalid={fieldState.invalid} message={fieldState.error?.message} floating={floating} className={className}>
       {children({ ...field, id,
         onChange: value => { if (getFieldState(name).error?.type === 'server') clearErrors(name); field.onChange(value); },
         onBlur: () => { if (getFieldState(name).error?.type === 'server') setValue(name, getValues(name), { shouldTouch: true }); else field.onBlur(); },
@@ -252,7 +252,8 @@ export function AppControllerField<T extends FieldValues>({ name, label, hint, c
   />;
 }
 
-function ControlledFieldShell({ id, label, hint, required, mode, invalid, message, floating, className, children }: {
+function ControlledFieldShell({ name, id, label, hint, required, mode, invalid, message, floating, className, children }: {
+  name: string;
   id: string;
   label?: ReactNode;
   hint?: ReactNode;
@@ -264,30 +265,26 @@ function ControlledFieldShell({ id, label, hint, required, mode, invalid, messag
   className?: string;
   children: ReactNode;
 }) {
-  const errorRow = useErrorRow(message);
-  return <div data-app-field="" data-invalid={invalid || undefined} className={cn('flex min-w-0 flex-col gap-1.5', className)}>
+  return <div data-app-field="" data-field-name={name} data-invalid={invalid || undefined} className={cn('flex min-w-0 flex-col gap-1.5', className)}>
     {label && <label htmlFor={id} className={cn('text-sm font-medium text-ink', floating && 'sr-only')}><span id={`${id}-label`}>{label}</span><FieldMark required={required} mode={mode} /></label>}
     {children}
-    {errorRow.shown && <p id={`${id}-error`} role={message ? 'alert' : undefined} className={cn('min-h-4 text-xs', message ? 'text-danger' : 'invisible')}>{message ? t(message) : t(errorRow.text)}</p>}
+    <FieldFeedback id={`${id}-error`} message={message} />
     {hint && <p id={`${id}-hint`} className="text-xs leading-5 text-muted">{hint}</p>}
   </div>;
 }
 
-/** Form-wide error banner: root/server messages only. Field errors render inline in their AppField,
- *  so the banner never duplicates them and never follows the user across wizard steps. */
+/** Render a root rejection outside the form without duplicating field errors. */
 export function FormSummary({ message: suppliedMessage }: { message?: string | null } = {}) {
   useLocale();
   const form = useFormContext();
   const root = form.formState.errors.root?.message as string | undefined;
   // Standalone consumers may provide the extended form context themselves.
-  // Field errors stay beside their controls; root overrides stay authoritative.
+  // Explicit root overrides stay authoritative.
   const server = (form as unknown as { serverError?: AppError | null }).serverError ?? null;
   const nonField = server && Object.keys(server.fields ?? {}).length === 0;
   const message = suppliedMessage ?? root ?? (nonField ? server.message : null);
   if (!message) return null;
-  return <div role="alert" aria-label={t('表单校验')} tabIndex={-1} className="mb-3 rounded-md border border-danger-line bg-danger-soft px-3 py-2 text-sm text-danger">
-    <p>{t(message)}</p>
-  </div>;
+  return <FloatingError label={t('表单校验')}>{t(message)}</FloatingError>;
 }
 
 /** Readonly display row for detail panels. */

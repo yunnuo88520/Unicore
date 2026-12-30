@@ -1,5 +1,6 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Account directory with searchable assignments, compact details and permission-bound bulk management.
+import { FloatingError } from '@unicore/ui/message';
 import { useMemo, useRef, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { columnVisibilityFeature, createColumnHelper, createPaginatedRowModel, rowPaginationFeature, tableFeatures, useTable, type PaginationState } from '@tanstack/react-table';
@@ -12,8 +13,8 @@ import { usePermissions } from '../../permissions';
 import { roleDisplayLabels, roleDisplayLabel } from '../../role-display';
 import { UserAvatar, displayLabel } from '../../user-avatar';
 import { useColumnVisibility } from '../../column-visibility';
-import { AppControllerField, AppField, AppForm, AppFormBody, AppFormFooter, useAppForm } from '@unicore/form';
-import { Alert, Badge, Button, Checkbox, ConfirmDialog, FormDrawer, Input, Modal, RadioGroup, RadioGroupItem, SimpleSelect, DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, Popover, PopoverClose, PopoverTrigger, PopoverContent, Tooltip, useMessage } from '@unicore/ui';
+import { FieldFeedback, AppControllerField, AppField, AppForm, AppFormBody, AppFormFooter, useAppForm } from '@unicore/form';
+import { Badge, Button, Checkbox, ConfirmDialog, FormDrawer, Input, Modal, RadioGroup, RadioGroupItem, SimpleSelect, DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, Popover, PopoverClose, PopoverTrigger, PopoverContent, Tooltip, useMessage } from '@unicore/ui';
 import { DataTableRowActions, useDataTableSelection } from '../../components/data-table';
 import { UserRoleSelect, UserPostSelect, UserFormSection } from './user-selects';
 import { UserDetailsDialog } from './user-details';
@@ -466,9 +467,9 @@ function UserEditForm({ web, administrators, user, rolesEditable, canCredentials
   const saving = form.formState.isSubmitting;
   return <FormDrawer title={t('编辑{{v0}}', { v0: displayLabel(user.display_name, user.username) || user.username })} onClose={onClose} pending={saving}>
     <AppForm form={form} layout="panel"><AppFormBody>
-      {conflicted && <Alert variant="danger">{t('记录已被其他人修改，草稿仍保留。请重新读取最新内容后再确认，不能直接覆盖。')}</Alert>}
-      {reloadError && <Alert variant="danger">{t(reloadError.message)}</Alert>}
-      {conflicted && <Button variant="secondary" onClick={() => setConfirmReload(true)}>{t('重新读取')}</Button>}
+      {conflicted && <FloatingError action={<Button type="button" variant="secondary" size="sm" onClick={() => setConfirmReload(true)}>{t('重新读取')}</Button>}>
+          {reloadError ? t(reloadError.message) : t('记录已被其他人修改，草稿仍保留。请重新读取最新内容后再确认，不能直接覆盖。')}
+        </FloatingError>}
       <UserFormSection title={t('基本资料')}>
         <label className="flex flex-col gap-1.5 text-sm"><span className="font-medium text-ink">{t('账号')}</span><Input value={user.username} readOnly aria-readonly="true" aria-label={t('账号')} /></label>
         <AppField name="display_name" label={t('昵称')}><Input maxLength={80} autoComplete="nickname" placeholder={user.username} /></AppField>
@@ -558,7 +559,7 @@ function UserImportDialog({ web, onClose, onImported }: { web: WebClient; onClos
   useLocale();
   const [file, setFile] = useState<File | null>(null);
   const input = useRef<HTMLInputElement>(null);
-  const run = useMutation({ mutationFn: () => web.importUsers(file!), onSuccess: onImported });
+  const run = useMutation({ meta: { errorFeedback: 'local' }, mutationFn: () => web.importUsers(file!), onSuccess: onImported });
   const invalid = !!file && (!file.name.toLowerCase().endsWith('.xlsx') || file.size > 5 * 1024 * 1024);
   return <Modal title={run.isSuccess ? t('导入结果') : t('导入用户')} onClose={onClose} pending={run.isPending}>
     {run.isSuccess ? <div className="flex flex-col gap-3">
@@ -568,10 +569,10 @@ function UserImportDialog({ web, onClose, onImported }: { web: WebClient; onClos
     </div> : <div className="flex flex-col gap-3">
       <p className="text-sm text-muted">{t('请使用导入模板填写用户信息，支持 5 MiB 以内的 XLSX 文件。')}</p>
       <input ref={input} type="file" className="sr-only" tabIndex={-1} accept=".xlsx" aria-label={t('选择 XLSX 文件')} disabled={run.isPending} onChange={event => { setFile(event.target.files?.[0] ?? null); run.reset(); }} />
-      <Button variant="secondary" disabled={run.isPending} onClick={() => input.current?.click()}>{t('选择 XLSX 文件')}</Button>
-      {file && <p className="break-all text-sm">{file.name}</p>}
-      {invalid && <p role="alert" className="text-sm text-danger">{t('请选择 5 MiB 以内的 XLSX 文件')}</p>}
-      {run.isError && <p role="alert" className="text-sm text-danger">{t(run.error.message)}</p>}
+      <Button variant="secondary" aria-invalid={invalid || undefined} aria-describedby={invalid ? 'import-file-error' : undefined} disabled={run.isPending} onClick={() => input.current?.click()}>{t('选择 XLSX 文件')}</Button>
+      <FieldFeedback id="import-file-error" message={invalid ? t('请选择 5 MiB 以内的 XLSX 文件') : undefined} />
+      <p className="h-5 truncate text-sm" title={file?.name}>{file?.name}</p>
+      {run.isError && <FloatingError>{t(run.error.message)}</FloatingError>}
       <div className="flex justify-end gap-2"><Button variant="secondary" disabled={run.isPending} onClick={onClose}>{t('取消')}</Button><Button pending={run.isPending} disabled={!file || invalid} onClick={() => run.mutate()}>{t('开始导入')}</Button></div>
     </div>}
   </Modal>;

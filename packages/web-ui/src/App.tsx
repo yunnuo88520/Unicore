@@ -16,14 +16,15 @@ export {
   registerNavigationIcons,
   resolveNavigationIcon,
   type UiModule,
+  type InboxMeta,
   type UiRoute,
   type PageSkeletonVariant,
   type NavigationIconCategory,
   type NavigationIconEntry,
   type NavigationIconSpec,
 } from './module-registry';
-import { MessageProvider, PageHeader } from '@unicore/ui';
-import { BootReady, hasActiveBootSplash } from './boot-splash';
+import { MessageProvider, PageHeader, TooltipProvider } from '@unicore/ui';
+import { BootMessages, BootReady, hasActiveBootSplash } from './boot-splash';
 import { SiteFooter } from './site-footer';
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { RouterProvider, Outlet, Navigate, createBrowserHistory, useRouter, useRouterState, type RouterHistory } from '@tanstack/react-router';
@@ -51,15 +52,15 @@ import { AccountBackdrop } from './components/public-artwork';
 import { NotFoundPage } from './pages/not-found';
 import { ForbiddenPage, NoAccessPage } from './pages/forbidden';
 
-const InstallPage = lazy(() => import('./pages/install').then(module => ({ default: module.InstallPage })));
-const HomePage = lazy(() => import('./pages/home').then(module => ({ default: module.HomePage })));
-const LoginPage = lazy(() => import('./pages/auth').then(module => ({ default: module.LoginPage })));
-const VerifyEmailPage = lazy(() => import('./pages/auth').then(module => ({ default: module.VerifyEmailPage })));
-const ResetPasswordPage = lazy(() => import('./pages/auth').then(module => ({ default: module.ResetPasswordPage })));
-const PasswordDialog = lazy(() => import('./password-dialog').then(module => ({ default: module.PasswordDialog })));
-const AccountSettingsModal = lazy(() => import('./account-settings/modal').then(module => ({ default: module.AccountSettingsModal })));
-const LiveLogsButton = lazy(() => import('./live-logs').then(module => ({ default: module.LiveLogsButton })));
-const AuthorizePage = lazy(() => import('./pages/authorize').then(module => ({ default: module.AuthorizePage })));
+const InstallPage = !import.meta.env.UNICORE_DESKTOP ? lazy(() => import('./pages/install').then(module => ({ default: module.InstallPage }))) : () => null;
+const HomePage = !import.meta.env.UNICORE_DESKTOP ? lazy(() => import('./pages/home').then(module => ({ default: module.HomePage }))) : () => null;
+const LoginPage = !import.meta.env.UNICORE_DESKTOP ? lazy(() => import('./pages/auth').then(module => ({ default: module.LoginPage }))) : () => null;
+const VerifyEmailPage = !import.meta.env.UNICORE_DESKTOP ? lazy(() => import('./pages/auth').then(module => ({ default: module.VerifyEmailPage }))) : () => null;
+const ResetPasswordPage = !import.meta.env.UNICORE_DESKTOP ? lazy(() => import('./pages/auth').then(module => ({ default: module.ResetPasswordPage }))) : () => null;
+const PasswordDialog = !import.meta.env.UNICORE_DESKTOP ? lazy(() => import('./password-dialog').then(module => ({ default: module.PasswordDialog }))) : () => null;
+const AccountSettingsModal = !import.meta.env.UNICORE_DESKTOP ? lazy(() => import('./account-settings/modal').then(module => ({ default: module.AccountSettingsModal }))) : () => null;
+const LiveLogsButton = !import.meta.env.UNICORE_DESKTOP ? lazy(() => import('./live-logs').then(module => ({ default: module.LiveLogsButton }))) : () => null;
+const AuthorizePage = !import.meta.env.UNICORE_DESKTOP ? lazy(() => import('./pages/authorize').then(module => ({ default: module.AuthorizePage }))) : () => null;
 
 function RedirectToInstall() {
   useEffect(() => { window.location.replace('/install'); }, []);
@@ -76,6 +77,7 @@ function StandaloneSurfaceLoader({ label }: { label: string }) {
   </div>;
 }
 
+export { registerMessages, loadMessages, type Messages, type Locale } from './i18n';
 export { DashboardWidgetRegistry } from './registry';
 export type { PageProps, PageComponent, PageLoaderMap } from './router';
 
@@ -97,11 +99,11 @@ export function Workspace({ client, registry, administratorPage, adminLoaders, h
     for (const widget of registry?.entries() ?? []) widgets.register(widget);
     return widgets;
   }, [client, registry]);
-  return <MessageProvider>
+  return <BootMessages><TooltipProvider><MessageProvider>
     <SessionBoundary client={client} initialBootstrap={initialBootstrap}>
       {notice => <BrandedApp client={client} registry={dashboard} notice={t(notice)} administratorPage={administratorPage} adminLoaders={adminLoaders} history={history} basepath={basepath} consoles={consoles} />}
     </SessionBoundary>
-  </MessageProvider>;
+  </MessageProvider></TooltipProvider></BootMessages>;
 }
 
 function BrandedApp({ client, registry, notice, administratorPage, adminLoaders, history, basepath, consoles }: Omit<WorkspaceProps, 'registry' | 'initialBootstrap'> & { registry: DashboardWidgetRegistry; notice: string }) {
@@ -109,11 +111,19 @@ function BrandedApp({ client, registry, notice, administratorPage, adminLoaders,
   const { metadata } = useSession(client);
   const accent = metadata.data?.branding?.accent;
   useEffect(() => { setCustomAccent(accent ?? ''); }, [accent]);
-  const [router] = useState(() => createWorkspaceRouter({ history: history ?? createBrowserHistory, basepath, shell: WorkspaceShell, consoles: !!consoles?.length, adminLoaders }));
+  const [router, setRouter] = useState<ReturnType<typeof createWorkspaceRouter> | null>(null);
+  const hasConsoles = !!consoles?.length;
+  const routerInputs = useRef({ history, adminLoaders });
+  routerInputs.current = { history, adminLoaders };
+  useEffect(() => {
+    const next = createWorkspaceRouter({ history: routerInputs.current.history ?? createBrowserHistory, basepath, shell: WorkspaceShell, consoles: hasConsoles, adminLoaders: routerInputs.current.adminLoaders });
+    setRouter(next);
+    return next.dispose;
+  }, [basepath, hasConsoles]);
   return <ShellOptionsProvider value={{ client, registry, administratorPage, consoles }}>
     <NoticeProvider value={notice}>
       <BrandProvider branding={metadata.data?.branding} name={metadata.data?.site_name}>
-        <RouterProvider router={router} />
+        {router && <RouterProvider router={router} />}
       </BrandProvider>
     </NoticeProvider>
   </ShellOptionsProvider>;
@@ -151,8 +161,8 @@ function WorkspaceShell() {
   const data = metadata.data;
   const basename = pathname.replace(/^\//, '').split('?')[0];
 
-  const locale = useLocale();
-  useEffect(() => { if (data) document.title = t('{{v0}} · 工作空间', { v0: data.site_name }); }, [data?.site_name, locale]);
+  const workspaceTitle = data ? t('{{v0}} · 工作空间', { v0: data.site_name }) : '';
+  useEffect(() => { if (workspaceTitle) document.title = workspaceTitle; }, [workspaceTitle]);
   // Enrollment pins the personal center on its security page until 2FA is on.
   useEffect(() => { if (data?.mfa_enrollment_required) openAccount('security'); }, [data?.mfa_enrollment_required]);
   // OIDC binding and enrollment callbacks used to land on the removed

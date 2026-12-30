@@ -5,6 +5,9 @@ package mcpoauth
 import (
 	"encoding/json"
 	"fmt"
+	"net"
+	"net/url"
+	"strconv"
 	"strings"
 )
 
@@ -189,17 +192,48 @@ func ValidateRedirectURIs(uris []string) error {
 			return fmt.Errorf("redirect URIs must be unique and at most 2048 characters")
 		}
 		seen[uri] = true
-		if strings.ContainsAny(uri, " \t\r\n\"'\\") {
+		if strings.ContainsAny(uri, " \"'\\*#") || strings.IndexFunc(uri, func(r rune) bool { return r < 32 || r == 127 }) >= 0 {
 			return fmt.Errorf("redirect URI %q contains forbidden characters", uri)
 		}
-		if !strings.HasPrefix(uri, "https://") && !strings.HasPrefix(uri, "http://127.0.0.1:") && !strings.HasPrefix(uri, "http://localhost:") && !strings.HasPrefix(uri, "http://[::1]:") {
-			return fmt.Errorf("redirect URI %q must be HTTPS or a loopback callback", uri)
+		u, err := url.Parse(uri)
+		if err != nil || u.User != nil || u.Fragment != "" || !validRedirectHost(u) {
+			return fmt.Errorf("redirect URI %q has an invalid authority", uri)
 		}
-		if strings.Contains(uri[strings.Index(uri, "://")+3:], "@") || strings.Contains(uri, "*") {
-			return fmt.Errorf("redirect URI %q must not carry credentials or wildcards", uri)
+		if u.Scheme != "https" && (u.Scheme != "http" || u.Port() == "" || (u.Hostname() != "127.0.0.1" && u.Hostname() != "localhost" && u.Hostname() != "::1")) {
+			return fmt.Errorf("redirect URI %q must be HTTPS or a loopback callback", uri)
 		}
 	}
 	return nil
+}
+
+func validRedirectHost(u *url.URL) bool {
+	host := u.Hostname()
+	if host == "" || strings.HasSuffix(u.Host, ":") {
+		return false
+	}
+	if port := u.Port(); port != "" {
+		n, err := strconv.Atoi(port)
+		if err != nil || n < 1 || n > 65535 {
+			return false
+		}
+	}
+	if net.ParseIP(host) != nil {
+		return !strings.Contains(host, ":") || strings.HasPrefix(u.Host, "[")
+	}
+	if strings.HasPrefix(u.Host, "[") || len(host) > 253 {
+		return false
+	}
+	for _, label := range strings.Split(strings.TrimSuffix(host, "."), ".") {
+		if len(label) == 0 || len(label) > 63 || label[0] == '-' || label[len(label)-1] == '-' {
+			return false
+		}
+		for _, c := range label {
+			if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-') {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // canonicalResource builds the RFC 8707 resource indicator for one instance.

@@ -1,14 +1,14 @@
-import { canAction } from '../../permissions';
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Mail template drafts on the restricted Tiptap editor: named variables, preview, test delivery and restore.
+import { canAction } from '../../permissions';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Controller, useWatch } from 'react-hook-form';
 import { Braces, Eye, MailCheck, RotateCcw, Save, Send } from 'lucide-react';
 import type { MailTemplate, MailTemplateInput, MailTemplateTestInput, WebClient } from '@unicore/sdk';
 import { defineMessages, t, useI18n } from '../../i18n';
-import { AppForm, useAppForm } from '@unicore/form';
-import { Alert, Badge, Button, Card, CardContent, Input, Label, Modal, Tabs, useMessage } from '@unicore/ui';
+import { FieldFeedback, AppForm, useAppForm } from '@unicore/form';
+import { FloatingError, Alert, Badge, Button, Card, CardContent, Input, Label, Modal, Tabs, useMessage } from '@unicore/ui';
 import { RichTextEditor, type RichTextHandle } from '@unicore/ui/editor';
 import { FormPageShell } from '../../components/page-shells';
 import { routes } from '../../routes';
@@ -44,7 +44,7 @@ function MailTemplatePanel({ web, title, description }: { web: WebClient; title:
       return next;
     });
   };
-  const save = useMutation({
+  const save = useMutation({ meta: { errorFeedback: 'local' },
     mutationFn: (values: MailTemplateInput) => web.saveMailTemplate(values),
     onSuccess: value => { apply(value); message.success(t('邮件模板已保存')); },
   });
@@ -89,7 +89,9 @@ function MailTemplatePanel({ web, title, description }: { web: WebClient; title:
         onChange={id => { if (!pending) setPurpose(id as MailTemplateInput['purpose']); }}
         items={Object.entries(purposes).map(([id, label]) => ({ id, label: t(label), dirty: isDirty(id) }))} />
       {query.isPending && <p role="status" className="py-6 text-center text-sm text-muted">{t('正在读取邮件模板…')}</p>}
-      {query.isError && <Alert action={<Button variant="secondary" size="sm" onClick={() => void query.refetch()}>{t('重试')}</Button>}>{t(query.error.message)}</Alert>}
+      {query.isError && (query.data
+        ? <FloatingError action={<Button variant="secondary" size="sm" pending={query.isFetching} onClick={() => void query.refetch()}>{t('重试')}</Button>}>{t(query.error.message)}</FloatingError>
+        : <Alert variant="danger" action={<Button variant="secondary" size="sm" pending={query.isFetching} onClick={() => void query.refetch()}>{t('重试')}</Button>}>{t(query.error.message)}</Alert>)}
       {query.data && draft && <MailTemplateForm key={purpose} draft={draft} selected={selected} pending={pending}
         savePending={save.isPending} saveError={save.error} resetToken={resetToken}
         onDraftChange={onDraftChange} onSave={values => save.mutate(values)}
@@ -226,7 +228,7 @@ function MailTemplateForm({ draft, selected, pending, savePending, saveError, re
               onFocus={() => { target.current = 'subject'; }}
               onBlur={field.onBlur}
               onChange={event => field.onChange(event)} />
-            {fieldState.error && <p id="template-subject-error" role="alert" className="text-xs text-danger">{t(fieldState.error.message)}</p>}
+            <FieldFeedback id="template-subject-error" message={fieldState.error?.message} />
           </div>
         )} />
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -266,7 +268,7 @@ function MailTemplateForm({ draft, selected, pending, savePending, saveError, re
             <RotateCcw size={13} aria-hidden="true" />{rendering ? t('正在渲染…') : t('刷新预览')}
           </Button>
         </div>
-        {renderError && <p role="alert" className="text-xs text-danger">{t('预览生成失败，请点击刷新重试。')}</p>}
+        {renderError && <FloatingError>{t('预览生成失败，请点击刷新重试。')}</FloatingError>}
         <iframe title={t('实时预览内容')} sandbox="" className="min-h-[360px] w-full flex-1 rounded-lg border border-line bg-surface"
           srcDoc={live ? `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">${live.html}` : undefined} />
         <small className="text-2xs text-muted">{t('品牌页眉页脚与真实邮件一致；输入停顿后自动刷新，也可手动刷新。')}</small>

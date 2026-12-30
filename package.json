@@ -1,6 +1,6 @@
 {
   "name": "unicore",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "private": true,
   "author": "yunnuo <ymz@ebox.vip>",
   "packageManager": "pnpm@11.25.0",
@@ -41,7 +41,8 @@
     "check:i18n": "node scripts/check-i18n.mjs",
     "check:release-notes": "node scripts/release-notes.mjs --check",
     "audit:deps": "node scripts/audit-dependencies.mjs",
-    "verify:derived": "node scripts/verify-derived-project.mjs"
+    "verify:derived": "node scripts/verify-derived-project.mjs",
+    "module:create": "node scripts/module-create.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

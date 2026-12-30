@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { User, WebClient } from '@unicore/sdk';
 import { AppFormBody, AppFormFooter } from '@unicore/form';
-import { Alert, Badge, Button, FormDrawer, Tabs } from '@unicore/ui';
+import { FloatingError, Alert, Badge, Button, FormDrawer, Tabs } from '@unicore/ui';
 import { t, useLocale } from '../../i18n';
 import { roleDisplayLabel, roleDisplayLabels } from '../../role-display';
 import { displayLabel, UserAvatar } from '../../user-avatar';
@@ -35,7 +35,9 @@ export function UserDetailsDialog({ web, user, canAccess, departmentNames, postN
       </dl> : <div className="flex flex-col gap-5 text-sm">
         <p className="text-xs leading-relaxed text-muted">{t('用于排查账号为什么无法登录、看不到菜单或不能操作。此处仅查看，授权请在角色管理中调整。')}</p>
         {access.isPending && <p role="status">{t('正在加载…')}</p>}
-        {access.isError && <Alert action={<Button onClick={() => void access.refetch()}>{t('重试')}</Button>}>{t(access.error.message)}</Alert>}
+        {access.isError && (data
+          ? <FloatingError action={<Button pending={access.isFetching} onClick={() => void access.refetch()}>{t('重试')}</Button>}>{t(access.error.message)}</FloatingError>
+          : <Alert variant="danger" action={<Button pending={access.isFetching} onClick={() => void access.refetch()}>{t('重试')}</Button>}>{t(access.error.message)}</Alert>)}
         {data && <>
           <Alert>{data.login_allowed ? t('账号与所属部门允许登录；实际登录还须满足凭据和双因素策略。') : t('账号或所属部门已停用，当前无法登录。')}</Alert>
           <section><h3 className="font-medium">{t('权限来源')}</h3><ul className="mt-2 divide-y divide-line">{data.roles.map(role => <li key={role.id} className="flex items-center justify-between gap-3 py-2"><span className="min-w-0 break-words">{roleDisplayLabel(role)}</span><Badge variant={role.enabled ? 'success' : 'subtle'}>{role.enabled ? t('已启用') : t('已停用，不提供权限')}</Badge></li>)}</ul></section>

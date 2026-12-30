@@ -8,9 +8,11 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/coreos/go-oidc/v3/oidc"
@@ -35,7 +37,7 @@ type transport struct {
 }
 
 func (t transport) RoundTrip(r *http.Request) (*http.Response, error) {
-	if !settings.ValidOIDCEndpoint(r.URL.String()) || (r.URL.Scheme == "http" && (t.issuer.Scheme != "http" || r.URL.Host != t.issuer.Host)) {
+	if validateEndpoint(r.URL.String(), t.issuer) != nil {
 		return nil, errors.New("unsafe OIDC endpoint")
 	}
 	resp, err := t.base.RoundTrip(r)
@@ -52,9 +54,32 @@ func (t transport) RoundTrip(r *http.Request) (*http.Response, error) {
 
 func oidcHTTPClient(issuer *url.URL) *http.Client {
 	base := http.DefaultTransport.(*http.Transport).Clone()
+	// Validate the address actually selected by the resolver, immediately
+	// before connect. Avoid environment proxies bypassing this destination gate.
+	base.Proxy = nil
+	base.DialContext = func(ctx context.Context, network, address string) (net.Conn, error) {
+		host, _, err := net.SplitHostPort(address)
+		if err != nil {
+			return nil, err
+		}
+		configured := net.ParseIP(issuer.Hostname())
+		allowLoopback := configured != nil && configured.IsLoopback() && host == issuer.Hostname() && (issuer.Scheme != "https" || address == endpointAddress(issuer))
+		dialer := oidcDialer(allowLoopback)
+		return dialer.DialContext(ctx, network, address)
+	}
 	base.DisableKeepAlives = true
 	base.TLSClientConfig = &tls.Config{MinVersion: tls.VersionTLS12}
 	return &http.Client{Timeout: 8 * time.Second, Transport: transport{base: base, issuer: issuer}, CheckRedirect: func(*http.Request, []*http.Request) error { return errors.New("OIDC redirects are not permitted") }}
+}
+
+func oidcDialer(allowLoopback bool) *net.Dialer {
+	return &net.Dialer{Timeout: 8 * time.Second, Control: func(_, address string, _ syscall.RawConn) error {
+		host, _, err := net.SplitHostPort(address)
+		if err != nil || !settings.ValidOIDCAddress(net.ParseIP(host), allowLoopback) {
+			return errors.New("unsafe OIDC destination address")
+		}
+		return nil
+	}}
 }
 
 // resolved carries every endpoint the flows need after discovery and manual overrides.
@@ -96,7 +121,22 @@ func validateEndpoint(value string, issuer *url.URL) error {
 	if err != nil || !settings.ValidOIDCEndpoint(value) || (v.Scheme == "http" && (issuer.Scheme != "http" || v.Host != issuer.Host)) {
 		return platform.ErrInput
 	}
+	if ip := net.ParseIP(v.Hostname()); ip != nil && ip.IsLoopback() && issuer.Scheme == "https" && endpointAddress(v) != endpointAddress(issuer) {
+		return platform.ErrInput
+	}
 	return nil
+}
+
+// Compare the effective host:port, including omitted default ports and IPv6 brackets.
+func endpointAddress(u *url.URL) string {
+	port := u.Port()
+	if port == "" {
+		port = "443"
+		if u.Scheme == "http" {
+			port = "80"
+		}
+	}
+	return net.JoinHostPort(u.Hostname(), port)
 }
 
 // resolve builds the effective endpoints: discovery as the base, then per-key manual

@@ -92,7 +92,7 @@ func (r *Repository) RestartMigrationJob(ctx context.Context, id string, now int
 
 // SaveMigrationProgress never touches status: transitions own it exclusively.
 func (r *Repository) SaveMigrationProgress(ctx context.Context, job files.MigrationJobRow) error {
-	_, e := r.Store.Exec(ctx, r.Store.DB, "UPDATE unicore_storage_migration_jobs SET succeeded_count=?,failed_count=?,scan_cursor=?,mode=?,updated_at=? WHERE id=?", job.SucceededCount, job.FailedCount, job.ScanCursor, job.Mode, job.UpdatedAt, job.ID)
+	_, e := r.Store.Exec(ctx, r.Store.DB, "UPDATE unicore_storage_migration_jobs SET succeeded_count=?,failed_count=(SELECT COUNT(*) FROM unicore_storage_migration_failures WHERE job_id=?),scan_cursor=?,mode=?,updated_at=? WHERE id=?", job.SucceededCount, job.ID, job.ScanCursor, job.Mode, job.UpdatedAt, job.ID)
 	return e
 }
 

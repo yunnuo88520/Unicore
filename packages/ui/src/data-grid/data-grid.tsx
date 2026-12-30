@@ -3,6 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { Button } from '../button';
 import { Checkbox } from '../checkbox';
+import { ValidationLine } from '../validation-line';
 import { cn } from '../cn';
 import { Input, NativeSelect } from '../input';
 import { useI18n } from '../i18n';
@@ -277,6 +278,6 @@ export function DataGrid<T>({ label, data, columns, getRowId, onDataChange, pend
       {!rows.length && <div role="status" className="p-6 text-subtle">{t(pending ? dataGridMessages.pending : dataGridMessages.empty)}</div>}
     </div>
     <div aria-live="polite" className="sr-only">{pending ? t(dataGridMessages.pending) : readOnly ? t(dataGridMessages.readOnly) : ''}</div>
-    {errors.length > 0 && <div id={`${uid}-errors`} role="alert" className="text-sm text-danger"><strong>{t(dataGridMessages.error)}</strong><ul>{errors.map((error, index) => <li key={index}>{t(error.message)}</li>)}</ul></div>}
+    <ValidationLine id={`${uid}-errors`} message={errors.length ? [t(dataGridMessages.error), ...new Set(errors.map(error => t(error.message)))].join(' ') : undefined} />
   </section>;
 }

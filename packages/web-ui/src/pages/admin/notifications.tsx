@@ -7,6 +7,7 @@ import type { NotifyConfiguration, NotifyPreview, NotifyTemplate, NotifyTest, We
 import { t, useI18n } from '../../i18n';
 import { AppForm, useAppForm } from '@unicore/form';
 import { Badge, Button, Card, CardContent, CardDescription, CardTitle, Checkbox, Input, Textarea, Modal, RadioGroup, RadioGroupItem, SimpleSelect, Switch as Toggle, Tabs, useMessage } from '@unicore/ui';
+import { FloatingError } from '@unicore/ui/message';
 import { FormPageShell } from '../../components/page-shells';
 import { canAccess, isAdministrator, routes } from '../../routes';
 import type { PageProps } from '../../router';
@@ -38,9 +39,9 @@ function NotificationPanel({web,section,title,description,related}:{web:WebClien
  const SectionIcon = section==='channels'?Webhook:section==='templates'?FileText:Bell;
  const pageIcon=<SectionIcon size={20} aria-hidden="true" />;
  if(query.isPending)return <FormPageShell title={title} description={description} icon={pageIcon} width="wide" pending />;
- if(query.isError)return <FormPageShell title={title} description={description} icon={pageIcon} width="wide" busy={query.isFetching} error={query.error} onRetry={()=>void query.refetch()} />;
+ if(!query.data)return <FormPageShell title={title} description={description} icon={pageIcon} width="wide" busy={query.isFetching} error={query.error} onRetry={()=>void query.refetch()} />;
  // The key remounts the draft form per section, mirroring the former per-section draft reset.
- return <FormPageShell title={title} description={description} icon={pageIcon} width="wide" banner={related}><NotificationForm key={section} web={web} section={section} initial={query.data}/></FormPageShell>;
+ return <FormPageShell title={title} description={description} icon={pageIcon} width="wide" banner={related}>{query.isError && <FloatingError action={<Button variant="secondary" size="sm" pending={query.isFetching} onClick={()=>void query.refetch()}>{t('重试')}</Button>}>{t(query.error.message)}</FloatingError>}<NotificationForm key={section} web={web} section={section} initial={query.data}/></FormPageShell>;
 }
 function NotificationForm({web,section,initial}:{web:WebClient;section:Section;initial:NotifyConfiguration}){
  const {t,locale}=useI18n();const message=useMessage();const cache=useQueryClient();

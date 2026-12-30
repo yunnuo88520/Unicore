@@ -49,7 +49,8 @@ function decode(raw: string): Preferences {
   }
   return result;
 }
-function subscribe(listener: () => void) {
+export function subscribePreferences(listener: () => void) {
+  if (typeof window === 'undefined') return () => {};
   const storage = (event: StorageEvent) => { if (event.key === preferencesKey || event.key === 'unicore.theme' || event.key === null) listener(); };
   window.addEventListener(changed, listener); window.addEventListener('storage', storage);
   return () => { window.removeEventListener(changed, listener); window.removeEventListener('storage', storage); };
@@ -69,7 +70,7 @@ export function resetPreferences() {
   window.dispatchEvent(new Event(changed));
 }
 export function usePreferences() {
-  const raw = useSyncExternalStore(subscribe, snapshot, () => '');
+  const raw = useSyncExternalStore(subscribePreferences, snapshot, () => '');
   return useMemo(() => decode(raw), [raw]);
 }
 // Reset presentation while keeping the user's chosen language.

@@ -47,17 +47,17 @@ var (
 )
 
 type Scheduler struct {
-	mu        sync.Mutex
-	Store     *sqlstore.Store
-	cron      *cron.Cron
-	jobs      map[string]Job
-	executors map[string]Executor
-	ids       map[string]cron.EntryID
-	running   map[string]bool
-	started   bool
-	ctx       context.Context
-	cancel    context.CancelFunc
-	done      sync.WaitGroup
+	mu         sync.Mutex
+	Store      *sqlstore.Store
+	cron       *cron.Cron
+	jobs       map[string]Job
+	executors  map[string]Executor
+	ids        map[string]cron.EntryID
+	running    map[string]bool
+	started    bool
+	ctx        context.Context
+	cancel     context.CancelFunc
+	done       sync.WaitGroup
 	resultHook ResultHook
 }
 
@@ -302,6 +302,7 @@ func (s *Scheduler) execute(name string, manual bool) {
 	}
 	s.run(ctx, job)
 }
+
 // ResultHook receives every task completion straight from the run site, so
 // observers see failures and recoveries even when no monitor page is open.
 // Set it once during assembly; runs read it without locking.
@@ -499,7 +500,7 @@ func (s *Scheduler) CreateTask(ctx context.Context, input contracts.TaskCreateIn
 
 // UpdateTask edits a custom task; builtin rows (empty executor) are immutable.
 func (s *Scheduler) UpdateTask(ctx context.Context, name string, input contracts.TaskEditInput, actor string) (contracts.TaskEntry, error) {
-	entry := contracts.TaskEntry{Name: name, Description: input.Description, Enabled: true}
+	entry := contracts.TaskEntry{Name: name, Description: input.Description}
 	executor, err := s.executor(input.Executor)
 	if err != nil {
 		return entry, err
@@ -515,12 +516,14 @@ func (s *Scheduler) UpdateTask(ctx context.Context, name string, input contracts
 	}
 	defer tx.Rollback()
 	var storedExecutor string
-	if err = s.Store.Row(ctx, tx, "SELECT executor FROM unicore_scheduled_jobs WHERE name=?", name).Scan(&storedExecutor); err != nil {
+	var enabled int
+	if err = s.Store.Row(ctx, tx, "SELECT executor,enabled FROM unicore_scheduled_jobs WHERE name=?", name).Scan(&storedExecutor, &enabled); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return entry, ErrTaskNotFound
 		}
 		return entry, err
 	}
+	entry.Enabled = enabled != 0
 	if storedExecutor == "" {
 		return entry, ErrBuiltinImmutable
 	}
@@ -534,7 +537,9 @@ func (s *Scheduler) UpdateTask(ctx context.Context, name string, input contracts
 		return entry, err
 	}
 	s.rescheduleJob(name, Job{Name: name, Schedule: schedule, Executor: input.Executor, Fn: executor.Fn})
-	entry.NextRunAt = int(s.nextRun(name))
+	if entry.Enabled {
+		entry.NextRunAt = int(s.nextRun(name))
+	}
 	return entry, nil
 }
 

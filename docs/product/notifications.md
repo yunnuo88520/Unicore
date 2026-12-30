@@ -196,6 +196,35 @@ const reports: UiModule = {
 
 审批、拒绝、下载等独立场景可继续使用 `InboxAction`，标签应说明具体动作；需要确认的变更由目标业务页面完成。独立按钮不会触发消息默认入口。已存消息中与默认入口 URL 完全相同的冗余导航按钮不再重复显示，其他按钮继续保留；两者不需要数据库迁移。通知类型的默认入口只能由一个 UI 模块登记。
 
+### 通知中心呈现扩展
+
+模块可在 `UiModule.inboxMeta` 按站内通知类型提供可选的 `InboxMeta`，自定义顶部通知中心的状态色、Lucide 图标、标题和描述：
+
+```tsx
+// Author: yunnuo <ymz@ebox.vip>
+import { CheckCircle2 } from 'lucide-react';
+import { registerUiModule, type UiModule } from '@unicore/web-ui';
+
+const reports: UiModule = {
+    slug: 'reports', routes: {},
+    inboxMeta: {
+        report_ready: entry => ({
+            status: 'success',
+            icon: CheckCircle2,
+            title: entry.title,
+            description: entry.body,
+        }),
+    },
+};
+registerUiModule(reports);
+```
+
+`status` 使用 `NotificationStatus`：`neutral`、`information`、`success`、`warning`、`error`。省略的字段或返回 `undefined` 会沿用原始消息与内置类型默认值；未知类型保持中性铃铛。格式化描述仍按既有规则截断，展开后显示完整内容。该扩展只改变顶部通知中心的显示，不改写持久化记录；消息历史、搜索与权限仍基于原始消息。
+
+回调必须是纯函数，不发请求、执行变更或调用 React Hook；它在渲染时重新求值，应用界面文案应在回调中通过 `t()` 翻译，不能在模块加载时固定语言。消息自带的业务标题和正文保持原文。`inboxMeta` 和 `inboxLinks` 可独立登记，每种扩展的同一通知类型只允许一个模块拥有，重复登记会被拒绝。
+
+Platform 用户域与管理员域、Standalone Web 与桌面共用扩展；只存在一个页签时直接显示通知列表，多页签时保留切换条。CLI 无界面，不适用。
+
 ## 开发者：同一业务事务触发站内与站外通知
 
 使用上方模块描述符的 `Inbox: true`（事件键最长 32 字节）即可同时登记站内类型。业务服务端先校验访问权限，在 SQL adapter 中传入已写入业务结果与审计的 `*sql.Tx`，收件人取自业务数据，不接受客户端任意指定：

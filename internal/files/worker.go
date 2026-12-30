@@ -41,7 +41,9 @@ type MigrationNotifier interface {
 // MigrationNotifierFunc adapts a plain function to MigrationNotifier.
 type MigrationNotifierFunc func(ctx context.Context, notice MigrationNotice)
 
-func (fn MigrationNotifierFunc) NotifyMigration(ctx context.Context, notice MigrationNotice) { fn(ctx, notice) }
+func (fn MigrationNotifierFunc) NotifyMigration(ctx context.Context, notice MigrationNotice) {
+	fn(ctx, notice)
+}
 
 // locationLabel renders a human-readable storage location name; removed or
 // unknown locations fall back to their identifier.
@@ -195,9 +197,7 @@ func (s *Service) runRetryBatch(ctx context.Context, repo MigrationJobRepository
 			batch = append(batch, record)
 		} else {
 			// The file vanished meanwhile and can never succeed again.
-			if deleted, _ := repo.ClearMigrationFailure(ctx, job.ID, failure.FileID); deleted {
-				job.FailedCount--
-			}
+			_, _ = repo.ClearMigrationFailure(ctx, job.ID, failure.FileID)
 		}
 	}
 	s.migrateBatch(ctx, repo, job, batch, logger)
@@ -230,19 +230,20 @@ func (s *Service) migrateBatch(ctx context.Context, repo MigrationJobRepository,
 			results <- batchOutcome{fileID: record.FileID}
 		}(record)
 	}
-	succeeded, failed := 0, 0
+	succeeded := 0
 	for i := 0; i < spawned; i++ {
 		result := <-results
 		if result.reason == "" {
 			succeeded++
-			if deleted, _ := repo.ClearMigrationFailure(ctx, job.ID, result.fileID); deleted {
-				job.FailedCount--
-			}
+			_, _ = repo.ClearMigrationFailure(ctx, job.ID, result.fileID)
 			continue
 		}
-		failed++
-		job.FailedCount++
 		_ = repo.RecordMigrationFailure(ctx, job.ID, contracts.StorageMigrationFailure{FileID: result.fileID, OriginalName: result.name, Reason: result.reason, CreatedAt: int(s.now().Unix())})
+	}
+	if count, err := repo.CountMigrationFailures(ctx, job.ID); err != nil {
+		logger.Warn("migration failure count unavailable", "event", "files.migration_progress_unavailable", "job", job.ID)
+	} else {
+		job.FailedCount = count
 	}
 	job.SucceededCount += succeeded
 	if spawned > 0 && job.Mode == MigrationModeScan {
@@ -258,6 +259,11 @@ func (s *Service) migrateBatch(ctx context.Context, repo MigrationJobRepository,
 // point at the target so new files land there during the run; no activation
 // happens afterwards.
 func (s *Service) finishMigration(ctx context.Context, repo MigrationJobRepository, job MigrationJobRow) {
+	count, err := repo.CountMigrationFailures(ctx, job.ID)
+	if err != nil {
+		return
+	}
+	job.FailedCount = count
 	ok, _ := repo.TransitionMigrationJob(ctx, job.ID, MigrationRunning, MigrationCompleted, s.now().Unix())
 	if !ok {
 		return

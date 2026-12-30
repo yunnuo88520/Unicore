@@ -1,8 +1,25 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Read-only development prerequisites and optional native/container diagnostics.
 // Failures distinguish "not installed", "failed to start" and "version does not meet the requirement".
+import { pathToFileURL } from 'node:url';
 import { existsSync, readFileSync } from 'node:fs';
 import { spawnTool } from './tool-spawn.mjs';
+/** The lockfile pins reproducibility; local diagnostics accept patches/minors in the same major. */
+export function pnpmCompatibility(pinned, output) {
+  // Prefer the version line so warnings mentioning other tool versions cannot win.
+  const semver = '\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?';
+  const actual = output.match(new RegExp(`^\\s*v?(${semver})\\s*$`, 'm'))?.[1]
+    ?? output.match(new RegExp(`\\b(${semver})\\b`))?.[1];
+  if (!pinned) return { ok: true };
+  if (!actual) return { ok: false, reason: 'unrecognized pnpm version output' };
+  if (actual.split('.')[0] !== pinned.split('.')[0]) return { ok: false, reason: `pnpm ${pinned.split('.')[0]}.x required, found ${actual}; activate the pinned version with: corepack prepare pnpm@${pinned} --activate` };
+  return { ok: true, reason: actual === pinned ? '' : `compatible pnpm ${actual}; CI uses package.json pin ${pinned}` };
+}
+export function pinnedPnpm(packageManager) {
+  return packageManager?.match(/^pnpm@(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)(?:\+sha(?:224|256|384|512)\.[0-9a-f]+)?$/)?.[1];
+}
+
+export function runDoctor() {
 const results=[];
 function command(name,args,{required=true,accept=()=>({ok:true})}={}) {
   const run = spawnTool(name, args, { timeout: 15000 });
@@ -28,15 +45,9 @@ command('node',['--version'],{accept:s=>{
   });
   return matching?{ok:true}:{ok:false,reason:`node ${actual.join('.')} does not satisfy engines ${supportedNode}`};
 }});
-// package.json#packageManager is the single pinning source (go.mod and
-// engines.node are read from their origins the same way); a mismatch reports
-// the expected and actual versions plus an executable switch hint.
-const pinnedPnpm=JSON.parse(readFileSync('package.json','utf8')).packageManager?.match(/^pnpm@(\d+\.\d+\.\d+)$/)?.[1];
-command('pnpm',['--version'],{accept:s=>{
-  const actual=s.trim();
-  if(!pinnedPnpm)return{ok:true};
-  return actual===pinnedPnpm?{ok:true}:{ok:false,reason:`pnpm ${pinnedPnpm} is pinned by package.json packageManager, found ${actual||'(empty output)'}; activate it with: corepack prepare pnpm@${pinnedPnpm} --activate (or npm i -g pnpm@${pinnedPnpm})`};
-}});
+// The pin remains the reproducible CI version; compatible local patches/minors are informational.
+const requiredPnpm=pinnedPnpm(JSON.parse(readFileSync('package.json','utf8')).packageManager);
+command('pnpm',['--version'],{accept:s=>pnpmCompatibility(requiredPnpm,s)});
 command('git',['--version']);
 command('rg',['--version']);
 results.push({name:'workspace dependencies (run make install)',ok:existsSync('node_modules'),required:true,reason:existsSync('node_modules')?'':'node_modules is missing; run make install'});
@@ -45,3 +56,5 @@ if(process.argv.includes('--native')){command('wails',['version']);if(process.pl
 if(process.argv.includes('--docker')){command('docker',['info','--format','{{.OSType}}/{{.Architecture}}']);command('docker',['compose','version']);}
 for(const r of results)console.log(`${r.ok?'PASS':'FAIL'} ${r.name}${r.reason?` (${r.reason})`:''}`);
 if(results.some(r=>r.required&&!r.ok))process.exitCode=1;
+}
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) runDoctor();

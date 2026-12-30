@@ -2,10 +2,16 @@
 name: Dependency security
 on:
   push:
+    branches: [main, dev]
   pull_request:
+  schedule:
+    - cron: '17 4 * * 1'
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: security-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   scan:
     runs-on: ubuntu-22.04
@@ -25,6 +31,6 @@ jobs:
       - run: govulncheck -tags=updater ./cmd/server ./cmd/cli ./cmd/ops
       - run: govulncheck -scan=package ./...
       - run: govulncheck -tags=bindings,updater -scan=package ./cmd/desktop
-      # Same gate as make test: high/critical advisories fail closed unless a reviewed
-      # ledger entry (package, advisory, mitigation, expiry) accepts them.
+      # Online audit covers development dependencies and blocks all severities.
+      # Only high/critical advisories can have reviewed, time-limited exceptions.
       - run: pnpm audit:deps

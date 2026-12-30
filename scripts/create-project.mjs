@@ -5,7 +5,10 @@ import { copyDistribution, distributionPlan, regularFile, validateDocuments } fr
 import { COMMAND_TIMEOUT, runBounded } from './bounded-run.mjs';
 import { exportTemplateTree } from './framework-template.mjs';
 import { applyCleanTemplate, writeTemplateFlavor } from './template-clean.mjs';
-import { applyIdentity, applyRepositoryLinks, validateIdentity, replaceModuleReferences } from './product-identity.mjs';
+import { applyIdentity, applyRepositoryLinks, normalizeRepository, repositoryImage, validateIdentity, replaceModuleReferences } from './product-identity.mjs';
+import { brandVectors } from './brand-vectors.mjs';
+import { renderReference } from './contract-artifacts.mjs';
+import { renderHistory } from './update-history.mjs';
 import { writeAIContext } from './ai-context.mjs';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -64,14 +67,14 @@ function templateDrift(git, source, templateRevision, dirty) {
 // SQL and docs are downstream sources and do not carry the framework author header.
 // `version` is the application's own product version (VERSION single source); it is
 // independent of the framework version recorded in provenance.
-export function createProject({ source = frameworkRoot, directory, name, module, bundle, slug, repository, author = 'yunnuo <ymz@ebox.vip>', version = '0.1.0', allowDirty = false }) {
+export function createProject({ source = frameworkRoot, directory, name, module, bundle, slug, repository, image, author = 'yunnuo <ymz@ebox.vip>', version = '0.1.0', allowDirty = false }) {
   if (!/^[a-z][a-z0-9-]{1,39}$/.test(slug ?? '')) throw Error('slug must contain 2–40 lowercase letters, digits or hyphens');
   if (!/^[\p{L}\p{N}][\p{L}\p{N} ._-]{1,39}$/u.test(name ?? '')) throw Error('name must contain 2–40 letters, digits, spaces, dots, underscores or hyphens');
   if (!/^[a-zA-Z0-9][a-zA-Z0-9.-]+\/[a-zA-Z0-9_./-]+$/.test(module ?? '') || module.includes('..')) throw Error('module must be a Go module path, e.g. github.com/team/product');
   if (!/^[a-z][a-z0-9]*(\.[a-z][a-z0-9-]*){2,}$/.test(bundle ?? '')) throw Error('bundle must be a reverse-domain application identifier');
   if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(version ?? '')) throw Error('version must be a numeric SemVer (major.minor.patch); it is the application product version, independent of the framework');
-  if (repository !== undefined && (typeof repository !== 'string' || !/^https:\/\/github\.com\/[A-Za-z0-9][A-Za-z0-9-]*\/[A-Za-z0-9][A-Za-z0-9_.-]*\/?$/.test(repository))) throw Error('repository must be an HTTPS GitHub repository URL without credentials, query or fragment');
-  const repositoryUrl = repository?.replace(/\/$/, '').replace(/\.git$/, '');
+  const repositoryUrl = repository === undefined ? undefined : normalizeRepository(repository);
+  const imageReference = repositoryImage(repositoryUrl, image);
   source = realpathSync(resolve(source)); let target = resolve(directory);
   if (target === source || relative(source, target).split(sep)[0] !== '..' && !isAbsolute(relative(source, target))) throw Error('destination must be outside the framework checkout');
   if (existsSync(target)) throw Error('destination already exists; choose a new directory');
@@ -142,15 +145,6 @@ export function createProject({ source = frameworkRoot, directory, name, module,
     writeFileSync(join(staging, 'product.identity.json'), JSON.stringify(identity, null, 2)+'\n');
     // One identity pass applies every projection: mixed-file fields, generated sources, deployment renames and doc tokens.
     applyIdentity(staging, identity, false);
-    // The FAQ's image registry is the framework's; the application publishes under
-    // its own account when a release repository is given, and a placeholder marks
-    // the decision as open otherwise. The residue scan rejects any leftover.
-    const registryOwner = repositoryUrl?.match(/^https:\/\/github\.com\/([^/]+)\//)?.[1];
-    // The image workflow publishes ghcr.io/<owner>/<repository> (lowercased): the
-    // repository name may differ from the product slug, so both come from the URL.
-    const imageReference = repositoryUrl
-      ? `ghcr.io/${repositoryUrl.replace(/^https:\/\/github\.com\//, '').toLowerCase()}`
-      : 'ghcr.io/<your-release-account>/<your-image-name>';
     for (const {target: path} of plan) {
       if (!path.endsWith('.md')) continue;
       const to = join(staging, path);
@@ -172,14 +166,14 @@ export function createProject({ source = frameworkRoot, directory, name, module,
       runBounded(process.execPath, [join(staging, 'scripts', 'version.mjs')], { cwd: staging, stdio: ['ignore', 'pipe', 'pipe'], timeout: COMMAND_TIMEOUT });
     }
     // Project-facing help and feedback follow its own repository; upstream attribution stays in provenance.
-    applyRepositoryLinks(staging, repositoryUrl);
+    applyRepositoryLinks(staging, repositoryUrl, slug, image);
     edit('package.json', p => { p.license='MIT'; });
-    writeFileSync(join(staging, 'project.provenance.json'), JSON.stringify({author, framework: 'Unicore', upstream: upstreamUrl, framework_version: frameworkVersion, generator_version: 1, repository: repositoryUrl ?? null, identity_sha256: createHash('sha256').update(readFileSync(join(staging, 'product.identity.json'))).digest('hex'), template_revision: templateRevision, template_flavor: JSON.parse(readFileSync(join(staging, 'template.flavor.json'), 'utf8')).flavor, revision: upstream, source_mode: upstream ? (dirty ? 'reviewed-working-tree' : 'clean-git-inputs') : 'unversioned', worktree_modified: worktreeModified, selected_inputs_modified: dirty, input_files: inputFiles, created_at: new Date().toISOString()}, null, 2)+'\n');
+    writeFileSync(join(staging, 'project.provenance.json'), JSON.stringify({author, framework: 'Unicore', upstream: upstreamUrl, framework_version: frameworkVersion, generator_version: 1, repository: repositoryUrl ?? null, image: image ?? null, identity_sha256: createHash('sha256').update(readFileSync(join(staging, 'product.identity.json'))).digest('hex'), template_revision: templateRevision, template_flavor: JSON.parse(readFileSync(join(staging, 'template.flavor.json'), 'utf8')).flavor, revision: upstream, source_mode: upstream ? (dirty ? 'reviewed-working-tree' : 'clean-git-inputs') : 'unversioned', worktree_modified: worktreeModified, selected_inputs_modified: dirty, input_files: inputFiles, created_at: new Date().toISOString()}, null, 2)+'\n');
     const repositoryInstructions = repositoryUrl
       ? { zh: `创建器已配置自己的 origin：${repositoryUrl}，只读 framework 远端仍指向上游；没有创建远程仓库或推送代码。源码升级流程见 docs/product/framework-upgrade.md。`, en: `Your origin is configured as ${repositoryUrl}; the read-only framework remote still points upstream. No remote repository was created and no code was pushed. See docs/product/framework-upgrade.md for source upgrades.` }
       : { zh: '创建器已完成 git init 与初始基线提交，并添加只读 framework 远端指向上游；推送前先添加自己的 origin，源码升级流程见 docs/product/framework-upgrade.md。', en: 'The creator has already run git init, committed the initial baseline, and added the read-only framework remote pointing upstream; add your own origin before pushing. See docs/product/framework-upgrade.md for source upgrades.' };
-    writeFileSync(join(staging,'README.md'),`<!-- Author: yunnuo <ymz@ebox.vip> -->\n# ${name}\n\n**简体中文** · [English](README.en.md)\n\n基于 Unicore 的应用。上游版本见 project.provenance.json，保留 LICENSE 与框架作者头。\n\nGo module：${module}；桌面标识：${bundle}。产品身份唯一入口为 product.identity.json（名称、CLI 命令与部署标识），变更后运行 pnpm product:generate 并用 pnpm product:check 对账；产品版本独立于框架，根目录 VERSION 是唯一来源（pnpm version:sync 同步投影，pnpm release --release X.Y.Z 发版）；主题色板 assets/theme/tokens.json，图标矢量 assets/brand/identity.json。\n\n开发：\n\n\`\`\`sh\nmake install\nmake docs\nmake dev\n\`\`\`\n\nWeb 首次启动访问 /install，选择平台或单机；桌面自动初始化本地数据库，CLI 不连接数据库。业务样板见 docs/product/development.md；框架源码升级、冲突处理与上游反馈见 [框架升级](docs/product/framework-upgrade.md)。\n\n本模板不含可选的 Notes 参考业务；功能开关见 docs/product/features.md。\n\n更新渠道默认清空，避免安装上游框架发行包。按 docs/product/updates.md 配置自己的仓库、公钥和发布私钥。\n\n${repositoryInstructions.zh}\n\n提交前执行 make docs、make test 和受影响构建；两份 README 和新增 Changelog 条目须同步中英文。\n`);
-    writeFileSync(join(staging,'README.en.md'),`<!-- Author: yunnuo <ymz@ebox.vip> -->\n# ${name}\n\n[简体中文](README.md) · **English**\n\nAn application built with Unicore. See project.provenance.json for the upstream revision. Preserve LICENSE and framework author headers.\n\nGo module: ${module}; desktop bundle: ${bundle}. product.identity.json is the single identity entry (name, CLI commands, deployment names); run pnpm product:generate after changes and reconcile with pnpm product:check. The product version is independent of the framework: root VERSION is the single source (pnpm version:sync regenerates projections; pnpm release --release X.Y.Z cuts a release). Theme palette lives in assets/theme/tokens.json and icon vectors in assets/brand/identity.json.\n\nDevelopment:\n\n\`\`\`sh\nmake install\nmake docs\nmake dev\n\`\`\`\n\nOpen /install on first Web launch and choose the platform or standalone profile. Desktop initializes its local database automatically; CLI has no database. See docs/product/development.md for business development and [framework source upgrades](docs/product/framework-upgrade.md) for upstream integration and feedback.\n\nThis template excludes the optional Notes reference business; see docs/product/features.md for feature flags.\n\nUpdate channels default to empty to prevent installation of upstream framework packages. Configure your own repository, public key, and release private key as described in docs/product/updates.md.\n\n${repositoryInstructions.en}\n\nRun make docs, make test, and affected builds before committing. Maintain both READMEs and paired Chinese/English Changelog entries together.\n`);
+    writeFileSync(join(staging,'README.md'),`<!-- Author: yunnuo <ymz@ebox.vip> -->\n# ${name}\n\n**简体中文** · [English](README.en.md)\n\n基于 Unicore 的应用。上游版本见 project.provenance.json，保留 LICENSE 与框架作者头。\n\nGo module：${module}；桌面标识：${bundle}。产品身份唯一入口为 product.identity.json（名称、CLI 命令与部署标识），变更后运行 pnpm product:generate 并用 pnpm product:check 对账；产品版本独立于框架，根目录 VERSION 是唯一来源（pnpm version:sync 同步投影，pnpm version:sync --release X.Y.Z 准备版本及变更记录）；主题色板 assets/theme/tokens.json，图标矢量 assets/brand/identity.json。\n\n开发：\n\n\`\`\`sh\nmake install\nmake docs\nmake dev\n\`\`\`\n\nWeb 首次启动访问 /install，选择平台或单机；桌面自动初始化本地数据库，CLI 不连接数据库。从[第一个功能](docs/product/first-feature.md)开始。AI 开发先读 [AGENTS](AGENTS.md) 与[应用约定](docs/application/README.md)，未自动发现 Skill 时打开[任务入口](.agents/skills/develop-application/SKILL.md)；框架源码升级、冲突处理与上游反馈见 [框架升级](docs/product/framework-upgrade.md)。\n\n本模板不含可选的 Notes 参考业务；功能开关见 docs/product/features.md。\n\n更新渠道默认清空，避免安装上游框架发行包。按 docs/product/updates.md 配置自己的仓库、公钥和发布私钥。\n\n${repositoryInstructions.zh}\n\n提交前执行 make docs、make test 和受影响构建；两份 README 和新增 Changelog 条目须同步中英文。\n`);
+    writeFileSync(join(staging,'README.en.md'),`<!-- Author: yunnuo <ymz@ebox.vip> -->\n# ${name}\n\n[简体中文](README.md) · **English**\n\nAn application built with Unicore. See project.provenance.json for the upstream revision. Preserve LICENSE and framework author headers.\n\nGo module: ${module}; desktop bundle: ${bundle}. product.identity.json is the single identity entry (name, CLI commands, deployment names); run pnpm product:generate after changes and reconcile with pnpm product:check. The product version is independent of the framework: root VERSION is the single source (pnpm version:sync regenerates projections; pnpm version:sync --release X.Y.Z prepares the version and changelog). Theme palette lives in assets/theme/tokens.json and icon vectors in assets/brand/identity.json.\n\nDevelopment:\n\n\`\`\`sh\nmake install\nmake docs\nmake dev\n\`\`\`\n\nOpen /install on first Web launch and choose the platform or standalone profile. Desktop initializes its local database automatically; CLI has no database. See the [first feature](docs/product/first-feature.md), [AI instructions](AGENTS.md), [application rules](docs/application/README.md), [task index](.agents/skills/develop-application/SKILL.md) and [framework source upgrades](docs/product/framework-upgrade.md) for upstream integration and feedback.\n\nThis template excludes the optional Notes reference business; see docs/product/features.md for feature flags.\n\nUpdate channels default to empty to prevent installation of upstream framework packages. Configure your own repository, public key, and release private key as described in docs/product/updates.md.\n\n${repositoryInstructions.en}\n\nRun make docs, make test, and affected builds before committing. Maintain both READMEs and paired Chinese/English Changelog entries together.\n`);
     if (!existsSync(join(staging, 'docs/product/framework-upgrade.md'))) {
       for (const path of ['README.md', 'README.en.md']) writeFileSync(join(staging,path), readFileSync(join(staging,path),'utf8').replaceAll('[框架升级](docs/product/framework-upgrade.md)', 'docs/product/development.md').replaceAll('[framework source upgrades](docs/product/framework-upgrade.md)', 'docs/product/development.md'));
     }
@@ -189,6 +183,18 @@ export function createProject({ source = frameworkRoot, directory, name, module,
         'README.en.md': '\n\nSource upgrades are unavailable: this export has no template ancestor. Create upgradeable projects from a normal Git clone that includes framework-template.\n',
       };
       for (const [path,notice] of Object.entries(notices)) writeFileSync(join(staging,path),readFileSync(join(staging,path),'utf8')+notice);
+    }
+    // The first commit must pass the same clean-generation gate as later edits.
+    // Render from data only, without installing the staged application's dependencies.
+    const json = path => JSON.parse(readFileSync(join(staging, path), 'utf8'));
+    if (existsSync(join(staging, 'packages/contracts/reference.gen.html'))) {
+      const palette = json('assets/theme/resolved.gen.json');
+      const { wordmark } = brandVectors(palette, json('assets/brand/identity.json'));
+      writeFileSync(join(staging, 'assets/brand/wordmark.svg'), wordmark);
+      writeFileSync(join(staging, 'packages/theme/src/resolved.gen.json'), JSON.stringify(palette, null, 2)+'\n');
+      writeFileSync(join(staging, 'packages/contracts/reference.gen.html'),
+        renderReference(json('packages/contracts/openapi.json'), json('assets/theme/tokens.json'), palette));
+      writeFileSync(join(staging, 'assets/updates/history.gen.json'), renderHistory(readFileSync(join(staging, 'CHANGELOG.md'), 'utf8')));
     }
     writeAIContext(staging);
     // Initialize the independent Git workspace: one baseline commit from the whitelisted export, plus the read-only framework remote.
@@ -210,7 +216,7 @@ export function createProject({ source = frameworkRoot, directory, name, module,
     }
     targetGit('remote', 'add', 'framework', upstreamUrl);
     targetGit('remote', 'set-url', '--push', 'framework', 'disabled://framework');
-    if (repositoryUrl) targetGit('remote', 'add', 'origin', `${repositoryUrl}.git`);
+    if (repositoryUrl) targetGit('remote', 'add', 'origin', new URL(repositoryUrl).hostname === 'github.com' ? `${repositoryUrl}.git` : new URL(repository).href.replace(/\/$/, ''));
     // No source-tree scripts are executed; the trusted context renderer only reads template data.
     // Sources are exported only; package installation and code execution remain explicit next steps.
     renameSync(staging,target);
@@ -232,7 +238,7 @@ if (invokedAsCli()) {
     const args = process.argv.slice(2), options = {};
     for (let i = 0; i < args.length; i += 2) {
       if (args[i] === '--allow-dirty') { options.allowDirty = true; i--; continue; }
-      if (!['--directory', '--name', '--module', '--bundle', '--slug', '--repository', '--author', '--version'].includes(args[i]) || !args[i + 1]) throw Error('Use --directory PATH --name NAME --slug SLUG --module MODULE --bundle ID [--version 0.1.0] [--repository https://github.com/OWNER/REPO] [--author "Team <email>"]');
+      if (!['--directory', '--name', '--module', '--bundle', '--slug', '--repository', '--image', '--author', '--version'].includes(args[i]) || !args[i + 1]) throw Error('Use --directory PATH --name NAME --slug SLUG --module MODULE --bundle ID [--version 0.1.0] [--repository https://git.example.com/TEAM/REPO] [--image registry.example.com/team/image] [--author "Team <email>"]');
       options[args[i].slice(2)] = args[i + 1];
     }
     if (!options.directory) throw Error('--directory is required');

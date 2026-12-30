@@ -261,5 +261,40 @@
     "fields": [
       "version"
     ]
+  },
+  {
+    "name": "alert rule permits fractional thresholds",
+    "schema": "MonitorAlertRule",
+    "value": {
+      "id": "cpu",
+      "enabled": true,
+      "trigger_value": 85.5,
+      "recover_value": 70.25
+    },
+    "fields": []
+  },
+  {
+    "name": "alert threshold must be a number",
+    "schema": "MonitorAlertRule",
+    "value": {
+      "id": "cpu",
+      "enabled": true,
+      "trigger_value": "85.5"
+    },
+    "fields": [
+      "trigger_value"
+    ]
+  },
+  {
+    "name": "alert threshold cannot be null",
+    "schema": "MonitorAlertRule",
+    "value": {
+      "id": "cpu",
+      "enabled": true,
+      "recover_value": null
+    },
+    "fields": [
+      "recover_value"
+    ]
   }
 ]

@@ -7,7 +7,7 @@ import { Copy, Download, Link2, Unlink } from 'lucide-react';
 import QRCode from 'qrcode';
 import type { AppClient, Bootstrap, OIDCInfo, TOTPSetup } from '@unicore/sdk';
 import { Badge, Button, Input, Modal, useMessage } from '@unicore/ui';
-import { AppField, AppForm, useAppForm } from '@unicore/form';
+import { FieldFeedback, AppField, AppForm, useAppForm } from '@unicore/form';
 import { AppOTPField } from '@unicore/form/fields';
 import { t, useLocale } from '../i18n';
 import { PasswordDialog } from '../password-dialog';
@@ -156,7 +156,7 @@ function EnterpriseBindingCard({ web, enterprise, enterpriseError, onRetry, onCh
       setPassword('');
       onChanged();
     },
-    onError: err => setError(t(err.message)),
+    onError: err => message.error(t(err.message)),
   });
   const submit = () => {
     setError('');
@@ -193,13 +193,13 @@ function EnterpriseBindingCard({ web, enterprise, enterpriseError, onRetry, onCh
           <p className="text-xs text-muted">{linked ? t('解除后保留本地账号和密码，可继续正常登录。') : t('下一步将重新验证企业账号，请确认选择自己的账号。')}</p>
           <div className="flex flex-wrap items-center gap-2">
             <Input type="password" required minLength={12} maxLength={128} autoComplete="current-password" aria-label={t('确认本地密码')} placeholder={t('确认本地密码')}
-              value={password} onChange={event => setPassword(event.target.value)} disabled={change.isPending} className="w-[202px] max-w-full" />
+              aria-invalid={!!error} aria-describedby={error ? 'enterprise-password-error' : undefined} value={password} onChange={event => { setPassword(event.target.value); setError(''); }} disabled={change.isPending} className="w-[202px] max-w-full" />
             <Button variant={linked ? 'secondary' : 'primary'} size="sm" className="h-8" pending={change.isPending} onClick={submit}>
               {!change.isPending && (linked ? <Unlink size={14} aria-hidden="true" /> : <Link2 size={14} aria-hidden="true" />)}
               {linked ? t('确认解除绑定') : t('验证并绑定企业账号')}
             </Button>
           </div>
-          {error && <p role="alert" className="text-xs text-danger">{error}</p>}
+          <FieldFeedback id="enterprise-password-error" message={error} />
         </>}
     </div>
   </SettingsCard>;

@@ -7,8 +7,8 @@ import {tmpdir} from 'node:os';
 import {distributionPlan} from '../../scripts/distribution.mjs';
 
 export const verificationGitEnv = () => ({...process.env,GIT_AUTHOR_NAME:'Template regression',GIT_AUTHOR_EMAIL:'template@example.test',GIT_COMMITTER_NAME:'Template regression',GIT_COMMITTER_EMAIL:'template@example.test'});
-export function snapshotFramework(repository) {
-  const directory=mkdtempSync(join(tmpdir(),'unicore-real-template-')), source=join(directory,'source');
+export function snapshotFramework(repository, temporaryRoot = tmpdir()) {
+  const directory=mkdtempSync(join(temporaryRoot,'unicore-real-template-')), source=join(directory,'source');
   mkdirSync(source);
   for(const path of new Set([...distributionPlan(repository,'project-template').map(file=>file.source),'product.identity.json'])) {
     mkdirSync(dirname(join(source,path)),{recursive:true});cpSync(join(repository,path),join(source,path));

@@ -7,7 +7,7 @@ manifest.json 是 user-release、project-template、public-wiki、public-site �
 
 用户发行文档由 release.mjs 调用 copyDistribution 复制；许可证始终保留。Wiki 从 public-wiki 文档生成并验证正文链接闭包；维护者流程与用户指南分开，研发过程材料不进入源码文档或产品。
 
-项目模板保留业务源码、四 Profile 装配、构建/质量脚本与新旧迁移资产；替换根协作入口/manifest 为应用级版本，使用一个按任务触发的应用开发 Skill。历史比较器与其专用隔离采集器不属于派生项目模板，因此不复制上游七份历史 JSON；原仓库七份 JSON、比较器与全部 SQL 均保持原样。不要将这项分发决定误读成删除原始测试输入。
+项目模板保留业务源码、四 Profile 装配、构建/质量脚本与新旧迁移资产；替换根协作入口/manifest 为应用级版本，由 develop-application 按任务分发到应用专用 Skill。模板保留独立的 HTTP 策略、信封与 SDK 去重测试，实际生成项目的演练还要验证首个模块。历史比较器与其专用隔离采集器不属于派生项目模板，因此不复制上游七份历史 JSON；原仓库七份 JSON、比较器与全部 SQL 均保持原样。不要将这项分发决定误读成删除原始测试输入。
 
 创建器默认拒绝选中 Git 输入的未提交修改；显式 --allow-dirty 只表示调用者已审阅，仍不绕过白名单、敏感路径、链接和目标目录保护。provenance 记录精确输入 SHA-256、原 revision 和选择范围/整体工作区状态。源码归档无 Git 时标记 unversioned，不伪造 revision。生成索引由可信渲染函数完成，不执行来源项目的脚本或安装依赖。
 

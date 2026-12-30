@@ -1,13 +1,14 @@
-import { canAction } from '../../permissions';
 // Author: yunnuo <ymz@ebox.vip>
 // Description: One configuration per provider, explicit activation and shared upload rules.
+import { canAction } from '../../permissions';
+import { FloatingError } from '@unicore/ui/message';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AppSwitchField } from '@unicore/form/fields';
 import { CheckCircle2, Cloud, FlaskConical, Globe, HardDrive, Info, Plus, RefreshCw, RotateCcw, Save, Server, ShieldCheck, X } from 'lucide-react';
 import type { AppClient, StorageClient, StorageLocation, StorageLocationInput } from '@unicore/sdk';
 import { defineMessages, t, useLocale } from '../../i18n';
-import { AppField, AppForm, useAppForm } from '@unicore/form';
+import { FieldFeedback, AppField, AppForm, useAppForm } from '@unicore/form';
 import { cn } from '@unicore/ui/cn';
 import { Badge, Button, Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, Input, Switch, Tabs, Textarea, useMessage } from '@unicore/ui';
 import { FormPageShell } from '../../components/page-shells';
@@ -63,7 +64,7 @@ function StoragePanel({ client, storage }: { client: AppClient; storage: Storage
     onSettled: () => setPending(''),
   });
   if (locations.isPending) return <FormPageShell title={t(routes.storage.title)} description={t(routes.storage.description)} icon={pageIcon} width="wide" pending />;
-  if (locations.isError) return <FormPageShell title={t(routes.storage.title)} description={t(routes.storage.description)} icon={pageIcon} width="wide" busy={locations.isFetching} error={locations.error} onRetry={() => void locations.refetch()} />;
+  if (!locations.data) return <FormPageShell title={t(routes.storage.title)} description={t(routes.storage.description)} icon={pageIcon} width="wide" busy={locations.isFetching} error={locations.error} onRetry={() => void locations.refetch()} />;
   const active = locations.data.items.find(item => item.id === locations.data.active_id);
   const requested = search.provider ?? '';
   const provider = providers.some(item => item.id === requested) ? requested : active?.provider ?? 'local';
@@ -78,6 +79,7 @@ function StoragePanel({ client, storage }: { client: AppClient; storage: Storage
   const activateControl = item && item.id !== active?.id && <Button type="button" disabled={!item.tested || action.isPending} pending={pending === 'activate'} onClick={() => action.mutate({ kind: 'activate', item })}>{t('设为全局默认')}</Button>;
   const ProviderIcon = providers.find(entry => entry.id === provider)?.icon ?? HardDrive;
   return <FormPageShell title={t(routes.storage.title)} description={t(routes.storage.description)} icon={pageIcon} width="wide">
+    {locations.isError && <FloatingError action={<Button variant="secondary" size="sm" pending={locations.isFetching} onClick={() => void locations.refetch()}>{t('重试')}</Button>}>{t(locations.error.message)}</FloatingError>}
     <Card variant="outlined" className="border-primary-line/60 bg-primary-soft/35">
       <CardContent className="flex flex-wrap items-center gap-2.5 text-sm" aria-label={t('全局默认')}>
         <CheckCircle2 size={17} className="shrink-0 text-success" aria-hidden="true" />
@@ -227,7 +229,7 @@ function StoragePolicy({ client, cleanup }: { client: AppClient; cleanup: React.
               <p className="text-xs leading-relaxed text-muted">{t('第一个路径为默认，上传时可选择其他路径；留空使用托管根目录。')}</p>
               <div className="flex flex-wrap gap-2">{paths.map(item => <span key={item} className="flex min-w-0 items-center gap-2 rounded-md border border-line bg-surface-alt py-1 ps-2.5 text-xs"><span className="break-all">{item}</span><Button type="button" variant="ghost" size="icon" className="size-7 shrink-0" aria-label={t('移除路径 {{path}}', { path: item })} onClick={() => setDraft(current => ({ ...current, 'storage.upload_paths': paths.filter(candidate => candidate !== item).join('\n') }))}><X size={13} aria-hidden="true" /></Button></span>)}</div>
               <div className="flex gap-2"><Input label={t('自定义上传路径')} id="storage-upload-path" className="min-w-0 sm:max-w-sm" value={path} maxLength={200} placeholder={t('例如 reports/2026')} aria-invalid={!!pathError} aria-describedby={pathError ? 'storage-path-error' : undefined} onChange={event => { setPath(event.target.value); setPathError(''); }} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); addPath(); } }} /><Button type="button" variant="secondary" onClick={addPath}><Plus size={14} />{t('添加')}</Button></div>
-              {pathError && <p id="storage-path-error" role="alert" className="text-xs text-danger">{pathError}</p>}
+              <FieldFeedback id="storage-path-error" message={pathError} />
             </div>
             <div className="flex flex-col gap-3 border-b border-line px-4 py-5"><Textarea label={t('允许的文件扩展名')} id="storage-extensions" rows={3} maxLength={16000} value={value('storage.allowed_extensions')} onChange={event => setDraft(current => ({ ...current, 'storage.allowed_extensions': event.target.value }))} /><p className="text-xs text-muted">{t('每行一个扩展名，如 jpg、png、tar.gz，不区分大小写；留空允许所有类型。')}</p></div>
             <div className="grid gap-4 border-b border-line px-4 py-5 sm:grid-cols-2 2xl:grid-cols-3">{fields(['storage.max_size_mb', 'storage.url_ttl', 'storage.retention_days'])}<p className="self-end text-xs leading-relaxed text-muted 2xl:col-span-3">{t('保留天数只作用于新上传的文件。0 表示永久保留；临时访问链接默认 5 分钟失效。')}</p></div>

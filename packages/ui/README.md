@@ -10,7 +10,7 @@ Unicore 共享 UI 层：基于 Radix UI、原生控件与 Tailwind v4 设计令�
 | 组件 barrel | `@unicore/ui` | Alert/Breadcrumb/Button/Card/Drawer/EmptyState/Kbd/PageHeader/Popover/RadioGroup/StatCard/Input/Checkbox/Switch/Select/Tabs/Dialog/Modal/ConfirmDialog/DropdownMenu/Table/Tooltip/Message/SelectionActionBar 等 |
 | `cn` | `@unicore/ui/cn` | clsx + tailwind-merge |
 | i18n 桩 | `@unicore/ui/i18n` | `t`/`useLocale`/`useI18n`/`defineMessages`/`setTranslator` |
-| 消息 | `@unicore/ui/message` | MessageProvider/useMessage（五态、语义色底、独立叠加、可选 `max`、自动消失） |
+| 消息 | `@unicore/ui/message` | MessageProvider/useMessage（五态、语义色底、同类文本去重、默认最多 3 条、可选 `max`、可暂停自动消失）。FloatingError 与 Message 共用队列，支持模态上下文与持续重试操作 |
 | 富文本 | `@unicore/ui/editor` | Tiptap 封装（较重，刻意不入 barrel 以保持代码分割） |
 | 独立控件 | `@unicore/ui/controls` | Accordion、Combobox、CommandPalette、ContextMenu、Carousel、TreeView、InputOTP、Pagination、FileUploadDropzone、Notification、NotificationViewport（可暂停倒计时、限高滚动），以及操作、输入、选择与反馈组件 |
 | 图表卡片 | `@unicore/ui/charts` | Area/Line/Combo、比较、条形、径向、雷达、矩阵、散点与 Sankey；数据与交互回调由宿主持有 |
@@ -43,6 +43,8 @@ import { t } from './i18n'; // 你的目录实现（如 @unicore/web-ui/i18n）
 setTranslator(t);
 ```
 
+异步词典到达后调用 `notifyTranslationsChanged()`，已订阅 `useLocale` / `useI18n` 的组件会重新渲染；`setTranslator` 更换翻译器时自动通知。UI 不向宿主传入插值参数，先获取翻译模板，再统一插值一次，保留参数值中的字面量 `{{...}}`；未接线时同样支持插值。翻译器可接收第三个参数 locale，供日历显式语言覆盖；日历、独立控件与图表的内置双语默认文案均经 `translateMessage` 传入中文 source key，宿主可统一覆盖；其他组件同样经 `t` 注入出口。
+
 ## 组件速览
 
 ```tsx
@@ -70,7 +72,9 @@ import { Button, Switch, SimpleSelect, Modal, ConfirmDialog, useMessage } from '
 
 ```tsx
 const message = useMessage();
-message.success(t('已保存')); // success/info/warning/error/loading
+message.success(t('已保存')); // primary/success/info/warning/error
+message.open({ id: 'save', type: 'info', content: t('正在保存…'), duration: 0 });
+message.destroy('save');
 ```
 
 ## 构建与发布

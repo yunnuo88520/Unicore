@@ -1,6 +1,14 @@
 <!-- Author: yunnuo <ymz@ebox.vip> -->
 # 应用协作约定
 
+开始时确认分支、HEAD、未提交文件与任务范围。先读[应用约定](docs/application/README.md)，用 [develop-application](.agents/skills/develop-application/SKILL.md) 选择任务，手动打开对应 SKILL.md 也可以。新会话先核对现有实现与测试，不把练习模块当作需求。
+
+如果根目录已有 `project.provenance.json`，直接在当前应用开发。开发指南中的创建命令只在上游框架仓库执行。使用 [任务模板](docs/developer/task-template.md) 交接时，把已验证行为和待确认的业务选择分开写。
+
+- 明确主体、资源所有者、默认授权、目标形态和一个必须拒绝的场景。Platform 使用统一账号与角色；Standalone 是单机的 Web 和 Wails 两个载体，业务能力等效；CLI 无界面和自身持久化。
+- 应用团队维护业务目录和 docs/application 下的术语、权限与规则。共享清单、组合根、契约、路由和语言目录按需追加。框架内核优先走扩展点，生成文件只从源更新。应用新增源码用 product.identity.json 的 author，原文件保留作者头。
+- 首次练习见[第一个功能](docs/product/first-feature.md)。交付前按 [verify-feature](.agents/skills/verify-feature/SKILL.md) 验证真实结果。编译、基础测试与本次业务测试分开报告。
+
 按任务阅读 [开发入口](docs/product/development.md) 与 [框架内置能力与扩展点速查](docs/product/development.md#框架内置能力与扩展点速查)，只加载相关代码与 Skill，不遍历历史资料。
 
 ## 先用框架能力，不重复造轮子
@@ -27,10 +35,10 @@
 
 业务模块的操作和管理页面默认只放在用户工作台的业务区，按实际业务建一级入口或目录。审批、吊销等操作所需的业务权限在业务区内控制。管理员工作台用于框架和实例治理，只有需求明确指定某个业务页面在此呈现时，才为该页增加管理员工作台入口。该入口仍放在业务区。「系统管理」只放系统设置、平台账号权限、运行监控和框架更新等治理功能。下手前先读 [业务导航规划](docs/product/development.md#业务导航规划)，明确工作台、区域、父级及权限。
 
-1. domain/usecase 依赖向内，adapter 按 Profile 装配；CLI 不引入 HTTP、SQL 或平台身份。
-2. API/DTO 以 OpenAPI 为源，pnpm generate 后不手改生成物；运行时按契约访问策略 fail-closed，未声明的已注册路由直接拒绝；服务端执行权限与资源范围校验。
+1. domain/usecase 依赖向内，adapter 按 Profile 装配；CLI 不启动 HTTP 服务、不装配 SQL 驱动、Wails 或平台身份。出站 HTTP 客户端仅在适配器和组合根注入。
+2. API/DTO 以 OpenAPI 为源，pnpm generate 后不手改生成物；运行时按契约访问策略 fail-closed，未声明的已注册路由直接拒绝；服务端执行权限与资源范围校验。Assignable 为 true 的点会进入新实例内置 user 的默认权限，新增权限默认保持 false，除非业务明确要求。
 3. 共享 UI 同时中英文，页面装配先读 [前端页面装配基础](docs/product/frontend-foundations.md)，复用布局、会话、请求、表单与消息；工作区固定 LTR。
-4. 数据库变更先审当前执行器和兼容策略，不改已发布 SQL 字节，不改账本、不自动 DROP/reset；新世代 Catalog 不等于已切换运行时。
+4. 数据库变更先审当前执行器和兼容策略，不改已发布 SQL 字节，不改账本、不自动 DROP/reset；在 migrations/catalog.json 登记追加版本，启动时由 migrations/runner 校验和应用。
 5. 先检查工作区，保护已有工作；手写源码保留作者头；新 Git 消息全英文。
 6. 按影响运行 make docs、make test、Profile 构建与真实目标测试；区分自动测试、原生实测、生产验证。
 7. 私钥、凭据、业务数据不入仓库。外发消息、公开发布和生产操作须明确授权，Skill 不新增授权。

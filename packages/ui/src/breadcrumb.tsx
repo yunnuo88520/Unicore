@@ -3,9 +3,11 @@
 import { forwardRef, type ComponentPropsWithoutRef } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { cn } from './cn';
+import { t, useLocale } from './i18n';
 
 export function Breadcrumb({ className, ...props }: ComponentPropsWithoutRef<'nav'>) {
-  return <nav aria-label="Breadcrumb" className={cn('flex min-w-0 items-center gap-1.5 text-xs text-muted', className)} {...props} />;
+  useLocale();
+  return <nav aria-label={t('面包屑导航')} className={cn('flex min-w-0 items-center gap-1.5 text-xs text-muted', className)} {...props} />;
 }
 
 export function BreadcrumbItem({ className, current = false, ...props }: ComponentPropsWithoutRef<'span'> & { current?: boolean }) {

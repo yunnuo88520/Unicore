@@ -1,5 +1,6 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Linked authentication pages with shared forms, confirmed passwords and real email recovery.
+import { FloatingError } from '@unicore/ui/message';
 import { t, useLocale, defineMessages } from '../i18n';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -316,14 +317,14 @@ function AuthFlow({ administrator = false, web, siteName, homeHref, onDone, noti
   return <AuthLayout siteName={siteName} homeHref={homeHref} scene={scene} caption={caption} steps={steps} current={challenge ? 1 : 0}>
     <AuthHeading title={title} description={closed ? '' : description} complete={complete} />
     {notice && !complete && <p role="status" className="mb-4 rounded-xl bg-primary-soft px-4 py-3 text-sm text-ink">{t(notice)}</p>}
-    {loadError && !complete && !closed && <Alert variant="danger" className="mb-4" action={<Button type="button" variant="secondary" size="sm" pending={policy.isFetching || captcha.isFetching} onClick={() => { void policy.refetch(); if (needsCaptcha) void captcha.refetch(); }}>{t('重试')}</Button>}>{t(loadError.message)}</Alert>}
+    {loadError && !complete && !closed && <FloatingError action={<Button type="button" variant="secondary" size="sm" pending={policy.isFetching || captcha.isFetching} onClick={() => { void policy.refetch(); if (needsCaptcha) void captcha.refetch(); }}>{t('重试')}</Button>}>{t(loadError.message)}</FloatingError>}
     {bindState && !complete && <BindLoginCard web={web} state={bindState} onDone={onDone} />}
     {complete ? <div className="flex flex-col items-center gap-6">
       <Link to="/login" replace onClick={beforeNavigation} className={cn(buttonVariants(), 'h-11 w-full')}>{t('返回登录')}<ArrowRight size={17} aria-hidden="true" /></Link>
     </div> : <>
       {closed ? <ClosedNotice icon={<ClosedIcon size={22} aria-hidden="true" />} message={closedMessage} /> :
         <AppForm form={form} requiredMode="optional" className="flex flex-col gap-4 [&_[data-app-field]_input]:h-11 [&_button[aria-pressed]]:h-11" onBlur={blurValidate}>
-          {/* Non-field auth errors render through the AppForm summary banner; field-carrying
+          {/* Non-field auth errors render through the AppForm floating notice; field-carrying
               errors (duplicate account) surface inline next to their controls. */}
           <fieldset disabled={busy} className="contents">
             {!challenge && (mode === 'login' || mode === 'register') && <AppField<AuthValues> name="username" label={mode === 'login' ? t('账号或邮箱') : t('账号')} floating={false}>
@@ -412,7 +413,7 @@ function BindLoginCard({ web, state, onDone }: { web: WebClient; state: string; 
       <strong className="text-sm font-semibold text-ink">{t('绑定企业账号并登录')}</strong>
       <p className="mt-1 text-xs leading-5 text-muted">{t('检测到与你本地账号同邮箱的企业身份。验证该账号的本地密码后即可完成绑定并直接登录。')}</p>
     </div>
-    {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+    {error && <FloatingError>{error}</FloatingError>}
     <div className="flex flex-col gap-1.5">
       <label htmlFor="bind-email" className="text-sm font-medium text-ink">{t('邮箱')}</label>
       <Input id="bind-email" type="email" required autoComplete="email" maxLength={254} value={email} onChange={event => setEmail(event.target.value)} placeholder="name@example.com" />
@@ -436,9 +437,9 @@ function EnterpriseLoginBlock({ web, suppressError = false }: { web: WebClient; 
   const query = useQuery({ queryKey: ['oidc-public'], queryFn: () => web.oidcInfo() });
   const start = useMutation({ mutationFn: () => web.oidcStart(), onSuccess: data => window.location.assign(data.authorization_url) });
   return <div className="mt-4 flex flex-col gap-2">
-    {result && <Alert variant="danger">{result}</Alert>}
+    {result && <FloatingError>{result}</FloatingError>}
     {query.isPending && !suppressError && <p role="status" className="text-sm text-muted">{t('正在读取企业登录方式…')}</p>}
-    {query.error && !suppressError && <Alert variant="danger" action={<Button type="button" variant="secondary" size="sm" pending={query.isFetching} onClick={() => void query.refetch()}>{t('重试')}</Button>}>{t(query.error.message)}</Alert>}
+    {query.error && !suppressError && <FloatingError action={<Button type="button" variant="secondary" size="sm" pending={query.isFetching} onClick={() => void query.refetch()}>{t('重试')}</Button>}>{t(query.error.message)}</FloatingError>}
     {query.data?.enabled && <>
       <div className="my-1 flex items-center gap-3 text-2xs text-muted" role="separator">
         <span className="h-px flex-1 bg-line" /><span>{t('企业工作空间')}</span><span className="h-px flex-1 bg-line" />
@@ -477,7 +478,7 @@ function TokenFlow({ kind, web, siteName, homeHref, onDone }: { kind: 'verify' |
       <Link to="/login" className={cn(buttonVariants(), 'h-11 w-full')} onClick={onDone}>{t('返回登录')}</Link>
     </div> : <AppForm form={form} requiredMode="optional" className="flex flex-col gap-4 [&_[data-app-field]_input]:h-11 [&_button[aria-pressed]]:h-11">
       {!token && <Alert variant="danger">{t('链接缺少凭据，请从最新邮件重新打开。')}</Alert>}
-      {(submit.error || policy.error) && <Alert variant="danger" action={policy.error ? <Button type="button" variant="secondary" size="sm" pending={policy.isFetching} onClick={() => void policy.refetch()}>{t('重试')}</Button> : undefined}>{t((submit.error ?? policy.error)?.message)}</Alert>}
+      {policy.error && <FloatingError action={<Button type="button" variant="secondary" size="sm" pending={policy.isFetching} onClick={() => void policy.refetch()}>{t('重试')}</Button>}>{t(policy.error.message)}</FloatingError>}
       {kind === 'reset' && <>
         <AppField name="password" label={t('新密码')} floating={false}><Input type="password" required autoComplete="new-password" maxLength={128} placeholder={t('至少 12 个字符')} /></AppField>
         <AppField name="confirm_password" label={t('确认新密码')} floating={false}><Input type="password" required autoComplete="new-password" maxLength={128} placeholder={t('再次输入新密码')} /></AppField>

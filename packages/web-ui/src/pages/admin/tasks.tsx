@@ -3,7 +3,6 @@
 import { useState, useId, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ListChecks, Play, Plus } from 'lucide-react';
-import { AppError } from '@unicore/sdk';
 import type { TaskEntry, WebClient } from '@unicore/sdk';
 import { AppControllerField, AppField, AppForm, AppFormBody, AppFormFooter, useAppForm } from '@unicore/form';
 import { Badge, Button, ConfirmDialog, FormDrawer, Input, Modal, SimpleSelect, PageHeader, Switch as Toggle, Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow, Textarea, useMessage, selectOptions } from '@unicore/ui';
@@ -124,12 +123,11 @@ function TaskEditor({ web, executors, entry, onClose, onSaved }: {
   useLocale();
   const message = useMessage();
   const editing = !!entry;
-  const save = useMutation({
+  const save = useMutation({ meta: { errorFeedback: 'local' },
     mutationFn: (values: { name: string; description: string; schedule: string; executor: string }) => editing
       ? web.editTask(entry!.name, { description: values.description, schedule: values.schedule, executor: values.executor })
       : web.createTask(values),
     onSuccess: () => { message.success(t('任务已保存')); onSaved(); },
-    onError: error => { if (error instanceof AppError && error.code !== 'SESSION_CHANGED') message.error(t(error.message)); },
   });
   const form = useAppForm<{ name: string; description: string; schedule: string; executor: string }>({
     schema: editing ? 'TaskEditInput' : 'TaskCreateInput',

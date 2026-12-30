@@ -5,6 +5,7 @@ import { Suspense, Component, createContext, lazy, useContext, useMemo, useCallb
 import { createRootRoute, createRoute, createRouter, redirect, useRouterState, useNavigate, useSearch, Outlet, createBrowserHistory, createHashHistory, type AnyRoute, type RouterHistory } from '@tanstack/react-router';
 import type { AppClient, Bootstrap } from '@unicore/sdk';
 import { pageOwnsHeading, routes, type Page } from './routes';
+import { uiModules, type MountOptions } from './module-registry';
 import type { DashboardWidgetRegistry } from './registry';
 import type { Theme } from '@unicore/theme';
 import { NotFoundPage } from './pages/not-found';
@@ -118,7 +119,7 @@ export function createWorkspaceRouter(options: {
     component: () => <><NavigationProgressBar />{options.shell()}</>,
   });
   // Route helpers erase per-route generics; the tree is assembled dynamically so runtime wiring stays authoritative.
-  function pageRoute(path: string, userLoader: () => Promise<{ default: PageComponent }>, routeOptions?: { adminEligible?: boolean; search?: Record<string, unknown>; skeleton?: PageSkeletonVariant }): AnyRoute {
+  function pageRoute(path: string, userLoader: () => Promise<{ default: PageComponent }>, routeOptions?: MountOptions): AnyRoute {
     const pageKey = pageFromPath(path);
     const skeleton = routeOptions?.skeleton ?? pageSkeletonForPath(path);
     const width = pageWidthForPath(path);
@@ -139,10 +140,15 @@ export function createWorkspaceRouter(options: {
       component: frame(effectiveLoader, routeOptions?.adminEligible, skeleton, width, showHeading),
     }) as unknown as AnyRoute;
   }
+  const moduleRoutes: AnyRoute[] = [];
+  for (const module of uiModules()) {
+    for (const mount of module.mounts ?? []) mount((path, loader, routeOptions) => { moduleRoutes.push(pageRoute(path, loader, routeOptions)); });
+  }
   const tree = rootRoute.addChildren([
     pageRoute('/', () => import('./pages/overview').then(module => ({ default: module.OverviewPage })), { adminEligible: true, search: { oidc: '' } }),
     pageRoute('/workspace', () => import('./pages/overview').then(module => ({ default: module.OverviewPage })), { search: { oidc: '' } }),
     ...(options.consoles ? [createRoute({ getParentRoute: () => rootRoute, path: '/workspaces/$', component: () => null }) as unknown as AnyRoute] : []),
+    ...(!import.meta.env.UNICORE_DESKTOP ? [
     pageRoute('/home', () => import('./pages/home').then(module => ({ default: module.HomePage }))),
     pageRoute('/install', () => import('./pages/install').then(module => ({ default: module.InstallPage }))),
     pageRoute('/login', () => import('./pages/auth').then(module => ({ default: module.LoginPage })), { search: { oidc: '', state: '' } }),
@@ -153,6 +159,9 @@ export function createWorkspaceRouter(options: {
     pageRoute('/registration-success', () => import('./pages/auth').then(module => ({ default: module.LoginPage }))),
     pageRoute('/verify-email', () => import('./pages/auth').then(module => ({ default: module.VerifyEmailPage })), { search: { token: '' } }),
     pageRoute('/reset-password', () => import('./pages/auth').then(module => ({ default: module.ResetPasswordPage })), { search: { token: '' } }),
+    ] : []),
+    ...moduleRoutes,
+    ...(!import.meta.env.UNICORE_DESKTOP ? [
     pageRoute('/access-tokens', () => import('./pages/admin/access-tokens').then(module => ({ default: module.AdminAccessTokensPage })), { adminEligible: true }),
     pageRoute('/site', () => import('./pages/appearance').then(module => ({ default: module.AdminMailSettingsPage })), { adminEligible: true, search: { tab: '' } }),
     pageRoute('/account-policy', () => import('./pages/appearance').then(module => ({ default: module.AdminMailSettingsPage })), { adminEligible: true }),
@@ -182,6 +191,7 @@ export function createWorkspaceRouter(options: {
     pageRoute('/ai-calls', () => import('./pages/admin/ai/calls').then(module => ({ default: module.AdminAiCallsPage })), { adminEligible: true }),
     pageRoute('/ai-oauth', () => import('./pages/admin/ai/oauth').then(module => ({ default: module.AdminAiOauthPage })), { adminEligible: true }),
     pageRoute('/authorize', () => import('./pages/authorize').then(module => ({ default: module.AuthorizePage })), { search: { client_id: '', redirect_uri: '', scope: '', state: '', code_challenge: '', code_challenge_method: '', resource: '' } }),
+    ] : []),
     ...(import.meta.env.DEV && !import.meta.env.VITEST ? [pageRoute('/ui-preview', () => import('./pages/ui-preview').then(module => ({ default: module.UiPreviewPage })))] : []),
     pageRoute('/edition', () => import('./pages/edition').then(module => ({ default: module.UserEditionPage })), { adminEligible: true }),
     createRoute({ getParentRoute: () => rootRoute, path: '/settings', beforeLoad: () => { throw redirect({ to: '/site', replace: true }); } }) as unknown as AnyRoute,
@@ -190,7 +200,7 @@ export function createWorkspaceRouter(options: {
   // Reset both document scroll (Web) and .main-content container scroll (macOS Wails desktop) on cross-page commits.
   let lastPathname: string | null = null;
   let trackedPathname = router.history.location.pathname;
-  router.subscribe('onResolved', () => {
+  const unsubscribeResolved = router.subscribe('onResolved', () => {
     const pathname = router.state.location.pathname;
     trackedPathname = pathname;
     if (lastPathname !== null && pathname !== lastPathname) {
@@ -202,14 +212,24 @@ export function createWorkspaceRouter(options: {
     navigationFinish();
   });
   // Only cross-pathname transitions trigger the top progress bar; same-page tab/filter search updates stay quiet.
-  router.history.subscribe(() => {
+  const unsubscribeHistory = router.history.subscribe(() => {
     const nextPathname = router.history.location.pathname;
     if (nextPathname !== trackedPathname) {
       trackedPathname = nextPathname;
       navigationStart();
     }
   });
-  return router;
+  let disposed = false;
+  return Object.assign(router, { dispose: () => {
+    if (disposed) return;
+    disposed = true;
+    unsubscribeResolved();
+    unsubscribeHistory();
+    router.history.destroy();
+    navigationFinish();
+    moduleCache.clear();
+    lazyCache.clear();
+  } });
 }
 
 /** Map a router pathname back to the page key used by navigation and permission checks.

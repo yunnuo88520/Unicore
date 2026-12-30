@@ -450,6 +450,9 @@ func verifyPKCE(challenge, verifier string) bool {
 // change orphans the tokens minted under the previous one instead of silently
 // relocating them.
 func (s *Service) verifyGrantFresh(ctx context.Context, grant Grant) error {
+	if grant.Status != GrantActive {
+		return ErrInvalidGrant
+	}
 	if client, err := s.Store.Client(ctx, grant.ClientID); err != nil || !client.Enabled {
 		// A disabled client stops honoring its standing tokens immediately,
 		// independent of which endpoint or grant type produced them.
@@ -576,7 +579,7 @@ func (s *Service) Refresh(ctx context.Context, clientID, clientSecret, refreshTo
 		return Issued{}, ErrInvalidGrant
 	}
 	grant, err := s.Store.Grant(ctx, record.GrantID)
-	if err != nil || grant.ClientID != clientID {
+	if err != nil || grant.Status != GrantActive || grant.ClientID != clientID {
 		return Issued{}, ErrInvalidGrant
 	}
 	if record.Revoked || record.Consumed || record.ConsentEpoch != grant.ConsentEpoch {
@@ -631,7 +634,10 @@ func (s *Service) RevokeToken(ctx context.Context, clientID, clientSecret, token
 	}
 	if record.GrantID != "" {
 		grant, err := s.Store.Grant(ctx, record.GrantID)
-		if err == nil && grant.ClientID != clientID {
+		if err != nil {
+			return err
+		}
+		if grant.ClientID != clientID {
 			return nil
 		}
 	}

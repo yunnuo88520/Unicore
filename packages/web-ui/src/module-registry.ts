@@ -3,6 +3,7 @@
  */
 import type { InboxEntry } from '@unicore/sdk';
 import type { PageContainerProps } from '@unicore/ui';
+import type { NotificationStatus } from '@unicore/ui/composites';
 import type { LucideIcon } from 'lucide-react';
 import { registerNavigationIcons, type NavigationIconSpec } from './navigation-icons';
 import type { PageSkeletonVariant } from './components/page-loader';
@@ -20,6 +21,7 @@ export interface UiRoute {
   permission?: string;
   icon?: LucideIcon;
   group?: string;
+  defaultMenu?: boolean;
   /** The page needs the database capability; local profiles keep it usable. */
   database?: boolean;
   /** The page is available to signed-in local profiles without a platform grant. */
@@ -46,13 +48,24 @@ export function pageSurfaces(id: string, route?: Partial<UiRoute>): ('user' | 'a
   return route?.surfaces?.length ? [...route.surfaces] : ['user'];
 }
 
-export type MountFn = (path: string, loader: () => Promise<{ default: PageComponent }>) => void;
+export type MountOptions = { adminEligible?: boolean; search?: Record<string, unknown>; skeleton?: PageSkeletonVariant };
+export type MountFn = (path: string, loader: () => Promise<{ default: PageComponent }>, options?: MountOptions) => void;
+
+/** Optional display overrides for a persisted inbox entry; no data or action changes. */
+export interface InboxMeta {
+  status?: NotificationStatus;
+  icon?: LucideIcon;
+  title?: string;
+  description?: string;
+}
 
 export interface UiModule<R extends Record<string, UiRoute> = Record<string, UiRoute>> {
   slug: string;
   routes: R;
   /** Optional read-only destination when a message of this type is activated. */
   inboxLinks?: Record<string, (entry: InboxEntry) => string | undefined>;
+  /** Pure presentation callbacks evaluated during render, including after locale changes. */
+  inboxMeta?: Record<string, (entry: InboxEntry) => InboxMeta | undefined>;
   /** Lazy route loaders appended to the workspace router. */
   mounts?: ((mount: MountFn) => void)[];
   /** Page ids in the module's preferred default order. */
@@ -75,6 +88,9 @@ export function registerUiModule(...items: UiModule<any>[]): void {
     for (const type of Object.keys(item.inboxLinks ?? {})) {
       if (modules.some(existing => Object.hasOwn(existing.inboxLinks ?? {}, type))) throw new Error(`Duplicate inbox link: ${type}`);
     }
+    for (const type of Object.keys(item.inboxMeta ?? {})) {
+      if (modules.some(existing => Object.hasOwn(existing.inboxMeta ?? {}, type))) throw new Error(`Duplicate inbox metadata: ${type}`);
+    }
     if (item.iconComponents) {
       registerNavigationIcons(item.iconComponents);
     }
@@ -90,7 +106,9 @@ export function uiModules(): readonly UiModule[] {
 export function inboxPresentation(entry: InboxEntry) {
   const owner = modules.find(module => Object.hasOwn(module.inboxLinks ?? {}, entry.type));
   const href = owner?.inboxLinks?.[entry.type](entry);
+  const presenter = modules.find(module => Object.hasOwn(module.inboxMeta ?? {}, entry.type));
+  const meta = presenter?.inboxMeta?.[entry.type](entry);
   // Existing deliveries may contain a button for the same destination. Keep
   // other contextual actions independent, including a single action-only notice.
-  return { href, actions: (entry.actions ?? []).filter(action => !href || action.href !== href) };
+  return { ...meta, href, actions: (entry.actions ?? []).filter(action => !href || action.href !== href) };
 }

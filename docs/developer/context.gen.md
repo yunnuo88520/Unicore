@@ -4,7 +4,7 @@
 
 此文件只提供导航；行为与完成状态以链接的源码、当前需求和验收为准。用户本次指令优先。
 
-先读：[AGENTS.md](../../AGENTS.md) → [docs/product/development.md](../product/development.md)。
+先读：[AGENTS.md](../../AGENTS.md) → [docs/application/README.md](../application/README.md) → [docs/product/development.md](../product/development.md)。
 
 | Profile | 组合根 | 身份 | 存储 |
 | --- | --- | --- | --- |
@@ -32,13 +32,30 @@
 | notifications | [docs/03-runbooks/notifications.md](../03-runbooks/notifications.md) |
 | notificationIntegration | [docs/product/notifications.md](../product/notifications.md) |
 | frameworkUpgrade | [docs/product/framework-upgrade.md](../product/framework-upgrade.md) |
+| firstFeature | [docs/product/first-feature.md](../product/first-feature.md) |
+| moduleManifest | [internal/module/manifest.json](../../internal/module/manifest.json) |
+| moduleDescriptor | [internal/module/module.go](../../internal/module/module.go) |
+| httpAssembly | [internal/adapter/http/web.go](../../internal/adapter/http/web.go) |
+| sdk | [packages/sdk/src/index.ts](../../packages/sdk/src/index.ts) |
+| router | [packages/web-ui/src/router.tsx](../../packages/web-ui/src/router.tsx) |
+| uiModules | [packages/web-ui/src/modules/index.ts](../../packages/web-ui/src/modules/index.ts) |
+| policyTests | [internal/adapter/http/policy_test.go](../../internal/adapter/http/policy_test.go) |
+| sdkTests | [packages/sdk/src/dedup.test.ts](../../packages/sdk/src/dedup.test.ts) |
 
 OpenAPI 当前包含 271 个 operation、320 个 schema。Go/TS 模型、调用描述与离线文档从同一源生成。不要手改生成文件。
 
 | 任务 Skill | 用途 |
 | --- | --- |
-| [develop-application](../../.agents/skills/develop-application/SKILL.md) | 修改派生应用的 Go 用例、API、React 页面或数据库设计时，按任务读取规范和验证跨 Profile 边界。 |
+| [add-api-operation](../../.agents/skills/add-api-operation/SKILL.md) | 新增或修改 OpenAPI、HTTP handler、权限点、数据范围、角色授权与 SDK 方法。 |
+| [add-business-module](../../.agents/skills/add-business-module/SKILL.md) | 在应用中新建或扩展跨层业务模块，连接注册清单、组合根、HTTP 或 Wails 和前端。 |
+| [add-business-page](../../.agents/skills/add-business-page/SKILL.md) | 新增或修改业务页面、菜单、路由、国际化、表单、表格或工作台。 |
+| [add-cli-command](../../.agents/skills/add-cli-command/SKILL.md) | 增加独立 Cobra CLI 命令、参数、管道输入、文件处理、出站请求或机器可读输出。 |
+| [db-migration](../../.agents/skills/db-migration/SKILL.md) | 新增业务表、索引或字段，处理历史数据兼容、升级、恢复和迁移验收。 |
+| [design-feature](../../.agents/skills/design-feature/SKILL.md) | 拆解派生应用的新需求、变更和跨端范围，确认数据所有权、非目标与验收条件。 |
+| [develop-application](../../.agents/skills/develop-application/SKILL.md) | 派生应用开发总入口。按需求选择业务模块、API 与授权、页面、迁移、CLI、框架集成和验收流程。 |
 | [framework-upstream](../../.agents/skills/framework-upstream/SKILL.md) | 派生项目发现疑似框架通用缺陷、准备上游修复，或同步框架源码更新时使用；业务专属功能留在应用内。 |
+| [integrate-framework](../../.agents/skills/integrate-framework/SKILL.md) | 接入设置、配置、文件、通知、定时任务、字典或已有框架能力，避免重复实现。 |
+| [verify-feature](../../.agents/skills/verify-feature/SKILL.md) | 交付前验证新功能、修复失败或审查 AI 改动，检查越权、生成物和真实行为。 |
 
 常用命令：
 
@@ -49,12 +66,12 @@ OpenAPI 当前包含 271 个 operation、320 个 schema。Go/TS 模型、调用�
 - verifyWeb：`make test-web`
 - verifyContracts：`make test-gen`
 - docs：`make docs`
-- create：`pnpm create:project`
 - doctor：`make doctor`
 - wiki：`make wiki`
 - i18n：`pnpm check:i18n`
 - releaseNotes：`pnpm check:release-notes`
 - frameworkCheck：`pnpm framework:check`
 - frameworkSync：`pnpm framework:sync`
+- moduleHelp：`pnpm module:create`
 
 不保存凭据到上下文或验收记录。任务记录使用 [任务模板](task-template.md)，交付记录须区分实测、未测与未来目标。

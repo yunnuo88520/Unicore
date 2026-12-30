@@ -57,9 +57,16 @@ func (m *Manager) finalize() error {
 	if err := secret.AtomicWrite(filepath.Join(m.directory, "install.lock"), []byte(m.config.Instance+"\n")); err != nil {
 		return err
 	}
-	m.config.LockVersion = 1
-	m.config.Reinstall = nil
-	return m.save()
+	completed := m.config
+	completed.State = "INSTALLED"
+	completed.TokenHash = ""
+	completed.LockVersion = 1
+	completed.Reinstall = nil
+	if err := m.saveRecord(completed); err != nil {
+		return err
+	}
+	m.config = completed
+	return nil
 }
 
 func (m *Manager) inspectTarget(ctx context.Context, store *sqlstore.Store, driver, dsn string) (initialized, own bool, err error) {

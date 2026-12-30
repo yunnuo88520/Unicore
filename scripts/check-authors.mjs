@@ -3,10 +3,12 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 
 const files = execFileSync('rg', ['--files', '--no-require-git', '--hidden', '-g', '!.git', '-g', '!.zcode/**'], { encoding: 'utf8' }).trim().split('\n');
+const derived = existsSync('project.provenance.json');
+const authorHeader = /\bAuthor: [^<>\s][^<>\r\n]* <[^<>\s@]+@[^<>\s@]+>/;
 const authors = ['yunnuo <ymz@ebox.vip>'];
-if (existsSync('project.provenance.json')) {
+if (derived) {
   const owner = JSON.parse(readFileSync('product.identity.json','utf8')).author;
-  if (typeof owner === 'string' && /^[^<>]+ <[^<>\s]+@[^<>\s]+>$/.test(owner)) authors.push(owner);
+  if (typeof owner === 'string' && /^[^<>]+ <[^<>\s@]+@[^<>\s@]+>$/.test(owner)) authors.push(owner);
 }
 // A skill whose SKILL.md frontmatter declares another author is vendored
 // third-party content; coding.md exempts third-party files from this metadata.
@@ -21,6 +23,7 @@ for (const file of files) {
 const missing = files.filter(path => /\.(go|tsx?|mjs|css|ya?ml|sh|sql|html|svg|md)$/.test(path) && !path.includes('.gen.') && !path.endsWith('pnpm-lock.yaml')).filter(path => {
   if ([...thirdPartySkills].some(dir => path.startsWith(dir + '/'))) return false;
   const header = readFileSync(path, 'utf8').slice(0, 1200);
+  if (derived && authorHeader.test(header)) return false;
   return !authors.some(author => author === 'yunnuo <ymz@ebox.vip>' ? header.includes('yunnuo') && header.includes('ymz@ebox.vip') : header.includes(author));
 });
 if (missing.length) { console.error(`Missing author metadata:\n${missing.join('\n')}`); process.exit(1); }

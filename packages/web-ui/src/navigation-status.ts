@@ -65,7 +65,7 @@ export function navigationStatuses(metadata: Bootstrap, config: NavigationConfig
         if ('database' in route && route.database && !metadata.capabilities.database) reasons.add('feature');
         if (metadata.profile === 'web-platform') {
           if (['files', 'access-tokens', 'edition'].includes(page) && !isAdministrator(metadata)) reasons.add('super');
-          if ('permission' in route && !metadata.current_user?.permissions.includes(route.permission)) reasons.add('permission');
+          if (route.permission && !metadata.current_user?.permissions.includes(route.permission)) reasons.add('permission');
         } else if (!canAccess(page, metadata) && !reasons.has('feature')) reasons.add('profile');
       }
     }

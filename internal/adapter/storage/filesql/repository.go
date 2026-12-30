@@ -117,18 +117,23 @@ func fileScopeGroups(a files.Actor, scope files.ScopeFilter) []fileScopeGroup {
 	if scope.All {
 		return []fileScopeGroup{{where: " AND creator_realm=?", args: []any{a.Realm}}}
 	}
-	if len(scope.CreatorIDs) == 0 {
-		return []fileScopeGroup{{where: " AND creator_id=? AND creator_realm=?", args: []any{a.ID, a.Realm}}}
+	ids := []string{a.ID}
+	seen := map[string]bool{a.ID: true}
+	for _, id := range scope.CreatorIDs {
+		if !seen[id] {
+			ids = append(ids, id)
+			seen[id] = true
+		}
 	}
 	groups := []fileScopeGroup{}
-	for start := 0; start < len(scope.CreatorIDs); start += scopeBatchSize {
+	for start := 0; start < len(ids); start += scopeBatchSize {
 		end := start + scopeBatchSize
-		if end > len(scope.CreatorIDs) {
-			end = len(scope.CreatorIDs)
+		if end > len(ids) {
+			end = len(ids)
 		}
-		batch := scope.CreatorIDs[start:end]
-		where := " AND creator_realm=? AND (creator_id=? OR creator_id IN (?" + strings.Repeat(",?", len(batch)-1) + "))"
-		args := []any{a.Realm, a.ID}
+		batch := ids[start:end]
+		where := " AND creator_realm=? AND creator_id IN (?" + strings.Repeat(",?", len(batch)-1) + ")"
+		args := []any{a.Realm}
 		for _, id := range batch {
 			args = append(args, id)
 		}

@@ -1,0 +1,20 @@
+# Author: yunnuo <ymz@ebox.vip>
+name: Branch checks
+on:
+  push:
+    branches-ignore: [main, dev, framework-template]
+permissions:
+  contents: read
+concurrency:
+  group: quick-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  quick:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: ./.github/actions/setup-ci
+      - run: pnpm check:version
+      - run: pnpm check:contracts
+      - run: pnpm check:i18n

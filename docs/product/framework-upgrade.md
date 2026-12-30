@@ -31,7 +31,7 @@ make build-web build-cli build-ops
 
 ## 应用模板的 clean 基线
 
-`framework-template` 发布 clean 业务基线：不包含 Notes 参考业务源码、接口、页面、权限、迁移或测试，也不携带依赖 Notes 夹具的框架回归测试套件。`pnpm create:project` 从该模板导出的应用，初始提交即不含 Notes，`project.provenance.json` 记录 `template_flavor`；应用按业务补充自己的 Go、Vitest 与 E2E 用例。框架仓库的 `main` 仍保留 Notes demo 与完整回归套件，用于源码开发和参考，不会随应用模板导出。决策与数据边界记录在框架维护资料 ADR-0055；应用模板不携带维护者 ADR。
+`framework-template` 发布 clean 业务基线：不包含 Notes 参考业务源码、接口、页面、权限、迁移或测试，也不携带依赖 Notes 夹具的框架回归测试套件。`pnpm create:project` 从该模板导出的应用，初始提交即不含 Notes，`project.provenance.json` 记录 `template_flavor`；模板保留路由契约、鉴权、响应格式及 SDK 并发测试，应用按业务补充自己的 Go、Vitest 与 E2E 用例。同步后复核应用自有的 `docs/application/` 和业务用例。框架仓库的 `main` 仍保留 Notes demo 与完整回归套件，用于源码开发和参考，不会随应用模板导出。决策与数据边界记录在框架维护资料 ADR-0055；应用模板不携带维护者 ADR。
 
 投影将需要编辑的源码统一为 LF，兼容 Windows CRLF 工作副本；不转换已发布的迁移 SQL 字节，迁移校验和继续保持冻结。
 
@@ -46,15 +46,15 @@ pnpm framework:sync --accept-template-flavor
 
 ## 应用链接与自动化检查
 
-创建时指定 `--repository`，首页和「关于」会使用应用仓库的文档地址。没有仓库时可以省略该参数，未配置的帮助和部署链接会隐藏。要使用自有站点，请在 `packages/web-ui/src/shell-tools.tsx` 的 `workspaceLinks` 中分别填写 `documentation` 和 `quickStart`。同步时如这两行发生冲突，保留应用自己的地址，或留空未配置项，再继续同步。用 `pnpm check:residuals` 检查产品标识。
+创建时指定 `--repository`（标准 HTTPS Git 地址，含 GitLab、Gitea 与自建服务），首页和「关于」会使用应用仓库的文档地址。没有仓库时可以省略该参数，未配置的帮助和部署链接会隐藏。要使用自有站点，请在 `packages/web-ui/src/shell-tools.tsx` 的 `workspaceLinks` 中分别填写 `documentation` 和 `quickStart`。GitHub 自动使用文档目录地址，其他托管默认链接仓库首页以避免假定 tree URL 规则。镜像可用创建器 `--image` 独立配置并记录在 provenance；同步保留该地址，不从非 GitHub 主机推导 GHCR。同步时如这两行发生冲突，保留应用自己的地址，或留空未配置项，再继续同步。用 `pnpm check:residuals` 检查产品标识。
 
-clean 应用工作流执行生成、测试、构建和打包检查。应用自行维护业务测试、浏览器场景和构建组合。生成项目后先运行 `make docs`，审阅并提交应用自己的生成结果，再准备发布。可用 `go mod tidy -diff` 核对依赖分类。
+clean 应用工作流执行生成、测试、构建和打包检查。应用自行维护业务测试、浏览器场景和构建组合。创建器已将应用品牌、契约参考和版本历史写入初始提交。首次开发执行 `make install` 和 `make docs`，确认重新生成后工作区干净。可用 `go mod tidy -diff` 核对依赖分类。
 
-首次正式发布没有历史版本时，发布候选工作流的 `upgrade_from_ref` 填 `none`。后续发布必须指定可信的上一版，并在应用内提供 `scripts/application-upgrade.mjs`。工作流按 SQLite、PostgreSQL、MySQL 分别运行该脚本，传入 `UPGRADE_FROM_REF`、`UPGRADE_DRIVER`，外部数据库另提供 `UPGRADE_DSN` 和 `UPGRADE_RESTORE_DSN`。脚本应在隔离数据上验证升级、重启和备份恢复，失败时返回非零状态，将各方言的验证结果写入 `build/acceptance/developer-kit/`。缺少脚本或验证结果会阻止候选包组装。
+首次正式发布没有历史版本时，发布候选工作流的 `upgrade_from_ref` 填 `none`。后续发布必须指定已发布的最高稳定版本标签（如 `v0.1.0`）或其完整提交 SHA，目标版本须更高，并在应用内提供 `scripts/application-upgrade.mjs`。工作流按 SQLite、PostgreSQL、MySQL 分别运行该脚本，传入解析为完整 SHA 的 `UPGRADE_FROM_REF`、`UPGRADE_DRIVER`，外部数据库另提供 `UPGRADE_DSN` 和 `UPGRADE_RESTORE_DSN`。脚本应在隔离数据上验证升级、重启和备份恢复，失败时返回非零状态，将结果写入 `build/acceptance/developer-kit/upgrade-<driver>.json`。必填字段包括 `driver`、`from_revision`（来源 SHA）、`to_revision`（GITHUB_SHA）、`from_version` 和 `to_version`（对应 VERSION 字符串），以及值均为布尔 true 的 `upgrade`、`restart`、`restore_old_binary`。缺少脚本或验证结果会阻止候选包组装。
 
 ## 检查与同步
 
-先提交自己的业务改动和身份配置，在单独的升级分支操作：
+先提交业务改动和身份配置。全新检出先用 `pnpm install --frozen-lockfile` 安装依赖，避免 pnpm 首次执行脚本时改写锁文件。确认工作区干净后在单独的升级分支操作。
 
 ```sh
 git switch -c upgrade/framework
@@ -66,14 +66,18 @@ pnpm framework:sync
 
 `sync` 先创建 `backup/pre-sync-*` 备份分支，在隔离的 Git worktree 中归一化名称与 Go module、三方合并，再恢复应用自己的身份与来源记录。身份和残留校验通过，且原分支/工作区没有并发变化时，才以 fast-forward 推进应用分支。普通准备、合并命令或校验异常不推进原分支，也不留下半套产品名称。工具不自动执行上游脚本、生产迁移、测试或推送。
 
-成功后仍须执行：
+同步成功后，按新锁文件安装依赖并验证应用。
 
 ```sh
+pnpm install --frozen-lockfile
 make docs
+git status --short
 make test
 make build-web build-cli build-ops
 # 有页面改动时执行真实后端浏览器测试；原生变化在对应系统验证。
 ```
+
+旧应用第一次接入生成一致性检查时，`make docs` 可能更新 `assets/brand/wordmark.svg`、`assets/updates/history.gen.json`、`packages/contracts/reference.gen.html` 和 `packages/theme/src/resolved.gen.json`。核对应用名称、版本与变更记录后，将生成结果一起提交。CI 会在干净检出重新生成，任何差异或新增文件都会阻断。
 
 检查真实数据库与迁移兼容后，再审阅和推送。同步报告在 `build/sync-report-*.md`。备份分支只保存源码，不能撤销已经运行的数据库迁移；运行部署前按[备份与恢复](backup.md)准备独立恢复副本。
 

@@ -1,6 +1,7 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Coordinate handoff from the pre-React HTML #boot splash overlay to the first ready React surface so cold loads show exactly one continuous loader.
-import { useEffect } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { initialMessagesReady } from './i18n';
 
 const BOOT_ID = 'boot';
 const BOOT_OUT_CLASS = 'boot-out';
@@ -36,4 +37,15 @@ export function BootReady() {
     dismissBootSplash();
   }, []);
   return null;
+}
+
+/** Keep cold English views, including cached loading fallbacks, behind #boot until the catalog settles. */
+export function BootMessages({ children }: { children: ReactNode }) {
+  const [ready, setReady] = useState(initialMessagesReady === undefined);
+  useEffect(() => {
+    let active = true;
+    if (initialMessagesReady) void initialMessagesReady.then(() => { if (active) setReady(true); });
+    return () => { active = false; };
+  }, []);
+  return ready ? children : null;
 }

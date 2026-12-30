@@ -1,5 +1,6 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: MCP OAuth client console: pre-registered clients, one-time secrets, CAS edits and global grant revocation.
+import { FloatingError } from '@unicore/ui/message';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { KeyRound, Lock, Plug, ShieldCheck } from 'lucide-react';
@@ -86,7 +87,7 @@ function SecretDisclosure({ secret, label }: { secret: string; label: string }) 
 function CreateClient({ web, onClose, onCreated }: { web: WebClient; onClose: () => void; onCreated: () => void }) {
   useLocale();
   const [created, setCreated] = useState<{ id: string; secret: string } | null>(null);
-  const save = useMutation({
+  const save = useMutation({ meta: { errorFeedback: 'local' },
     mutationFn: (values: { name: string; clientType: 'public' | 'confidential'; uris: string }) => web.createMcpOauthClient({ name: values.name.trim(), client_type: values.clientType, redirect_uris: redirectList(values.uris) }),
     onSuccess: result => { setCreated({ id: result.client.id, secret: result.secret }); onCreated(); },
   });
@@ -121,7 +122,7 @@ function CreateClient({ web, onClose, onCreated }: { web: WebClient; onClose: ()
 
 function EditClient({ web, client, onClose, onSaved }: { web: WebClient; client: McpOauthClient; onClose: () => void; onSaved: () => void }) {
   useLocale();
-  const save = useMutation({
+  const save = useMutation({ meta: { errorFeedback: 'local' },
     mutationFn: (values: { name: string; uris: string; enabled: boolean }) => web.updateMcpOauthClient(client.id, { name: values.name.trim(), redirect_uris: redirectList(values.uris), enabled: values.enabled, expected_version: client.version }),
     onSuccess: () => { onSaved(); onClose(); },
   });
@@ -150,7 +151,7 @@ function EditClient({ web, client, onClose, onSaved }: { web: WebClient; client:
 function RotateSecret({ web, client, onClose, onRotated }: { web: WebClient; client: McpOauthClient; onClose: () => void; onRotated: () => void }) {
   useLocale();
   const [secret, setSecret] = useState('');
-  const rotate = useMutation({
+  const rotate = useMutation({ meta: { errorFeedback: 'local' },
     mutationFn: () => web.rotateMcpOauthClientSecret(client.id),
     onSuccess: result => { setSecret(result.secret); onRotated(); },
   });
@@ -163,7 +164,7 @@ function RotateSecret({ web, client, onClose, onRotated }: { web: WebClient; cli
         </div>
       : <div className="flex min-w-0 flex-col gap-4">
           <p className="flex items-start gap-2 text-sm"><Lock size={15} className="mt-0.5 shrink-0 text-warning" aria-hidden="true" />{t('轮换后使用旧密钥的客户端将无法通过令牌端点认证，需要更新其配置。')}</p>
-          {rotate.error && <p role="alert" className="text-sm text-danger">{t(rotate.error.message)}</p>}
+          {rotate.error && <FloatingError>{t(rotate.error.message)}</FloatingError>}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="secondary" disabled={rotate.isPending} onClick={onClose}>{t('取消')}</Button>
             <Button pending={rotate.isPending} onClick={() => rotate.mutate()}>{t('确认轮换')}</Button>
@@ -188,7 +189,7 @@ function ClientGrants({ web, client, onClose, onChanged }: { web: WebClient; cli
   return <>
     <Modal title={t('授权记录 · {{v0}}', { v0: client.name })} onClose={onClose}>
       <div className="flex min-w-0 flex-col gap-3">
-        {revoke.error && <p role="alert" className="text-sm text-danger">{t(revoke.error.message)}</p>}
+        {revoke.error && <FloatingError>{t(revoke.error.message)}</FloatingError>}
         {list.isError && <p role="alert" className="text-sm text-danger">{t(list.error.message)}</p>}
         {list.data?.items.length === 0 && <p className="text-sm text-muted">{t('该客户端暂无有效授权。')}</p>}
         {(list.data?.items ?? []).map(grant => <div key={grant.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-line p-3 text-sm">

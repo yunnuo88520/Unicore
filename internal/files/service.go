@@ -493,32 +493,47 @@ func (s *Service) Upload(ctx context.Context, a Actor, input contracts.FileUploa
 	return contracts.FileUploadGrant{FileID: f.FileID, Url: grant.URL, Method: grant.Method, Headers: grant.Headers, Fields: grant.Fields, Direct: direct, ExpiresAt: int(now.Add(time.Duration(ttl) * time.Second).Unix())}, nil
 }
 func (s *Service) Receive(ctx context.Context, a Actor, fileID string, source io.Reader, n int64) error {
+	lock := s.fileLock(fileID)
+	lock.Lock()
+	defer lock.Unlock()
+	s.mu.Lock()
+	f, st, e := func() (Record, blob.Store, error) {
+		f, e := s.owned(ctx, fileID, a)
+		if e != nil {
+			return f, nil, e
+		}
+		if isMultipart(f) || f.State != "pending" || f.StorageType != "local" || f.UploadExpires <= s.now().Unix() {
+			return f, nil, ErrBusy
+		}
+		if n != int64(f.Size) {
+			return f, nil, ErrInvalid
+		}
+		l, e := s.location(ctx, f.LocationID)
+		if e != nil {
+			return f, nil, e
+		}
+		st, e := s.store(l)
+		return f, st, e
+	}()
+	s.mu.Unlock()
+	if e != nil {
+		return e
+	}
+	if _, e = st.Put(ctx, f.Staging, source, n, f.MimeType); e != nil {
+		return ErrUnavailable
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	f, e := s.owned(ctx, fileID, a)
+	current, e := s.owned(ctx, fileID, a)
 	if e != nil {
 		return e
 	}
-	if isMultipart(f) || f.State != "pending" || f.StorageType != "local" || f.UploadExpires <= s.now().Unix() {
+	if current.State != "pending" || current.Staging != f.Staging || current.LocationID != f.LocationID || current.UploadExpires <= s.now().Unix() {
 		return ErrBusy
-	}
-	if n != int64(f.Size) {
-		return ErrInvalid
-	}
-	l, e := s.location(ctx, f.LocationID)
-	if e != nil {
-		return e
-	}
-	st, e := s.store(l)
-	if e != nil {
-		return e
-	}
-	_, e = st.Put(ctx, f.Staging, source, n, f.MimeType)
-	if e != nil {
-		return ErrUnavailable
 	}
 	return nil
 }
+
 // verifyHash computes content hashes for stores whose cheap Stat carries no
 // ETag; only explicit verification moments pay for the extra read.
 func (s *Service) verifyHash(ctx context.Context, st blob.Store, key string) (string, error) {
@@ -534,27 +549,27 @@ func (s *Service) verifyHash(ctx context.Context, st blob.Store, key string) (st
 }
 
 func (s *Service) Complete(ctx context.Context, a Actor, fileID string) (contracts.FileEntry, error) {
+	lock := s.fileLock(fileID)
+	lock.Lock()
+	defer lock.Unlock()
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	f, e := s.owned(ctx, fileID, a)
-	if e != nil {
-		return f.FileEntry, e
-	}
-	if f.State == "ready" {
-		return f.FileEntry, nil
-	}
-	if isMultipart(f) {
-		return f.FileEntry, ErrBusy
-	}
-	if f.CleanupAt <= s.now().Unix() {
-		return f.FileEntry, ErrBusy
-	}
-	l, e := s.location(ctx, f.LocationID)
-	if e != nil {
-		return f.FileEntry, e
-	}
-	st, e := s.store(l)
-	if e != nil {
+	f, st, e := func() (Record, blob.Store, error) {
+		f, e := s.owned(ctx, fileID, a)
+		if e != nil || f.State == "ready" {
+			return f, nil, e
+		}
+		if isMultipart(f) || (f.State != "pending" && f.State != "copying") || f.CleanupAt <= s.now().Unix() {
+			return f, nil, ErrBusy
+		}
+		l, e := s.location(ctx, f.LocationID)
+		if e != nil {
+			return f, nil, e
+		}
+		st, e := s.store(l)
+		return f, st, e
+	}()
+	s.mu.Unlock()
+	if e != nil || f.State == "ready" {
 		return f.FileEntry, e
 	}
 	obj, e := st.Stat(ctx, f.Staging)
@@ -570,9 +585,22 @@ func (s *Service) Complete(ctx context.Context, a Actor, fileID string) (contrac
 			return f.FileEntry, e
 		}
 	}
-	f.State = "copying"
-	if e = s.Repo.Change(ctx, f, nil, a.ID); e != nil {
-		return f.FileEntry, ErrUnavailable
+	s.mu.Lock()
+	current, e := s.owned(ctx, fileID, a)
+	if e == nil {
+		if current.State != f.State || current.Staging != f.Staging || current.LocationID != f.LocationID || current.Key != f.Key || current.CleanupAt <= s.now().Unix() {
+			e = ErrBusy
+		} else {
+			f = current
+			f.State = "copying"
+			if e = s.Repo.Change(ctx, f, nil, a.ID); e != nil {
+				e = ErrUnavailable
+			}
+		}
+	}
+	s.mu.Unlock()
+	if e != nil {
+		return f.FileEntry, e
 	}
 	if e = st.Copy(ctx, f.Staging, f.Key, etag); e != nil {
 		return f.FileEntry, ErrUnavailable
@@ -581,13 +609,22 @@ func (s *Service) Complete(ctx context.Context, a Actor, fileID string) (contrac
 	if e != nil || confirmed.Size != obj.Size || (confirmed.MIME != "" && confirmed.MIME != f.MimeType) {
 		return f.FileEntry, ErrUnavailable
 	}
-	f.State = "ready"
-	f.ETag = etag
-	f.Staging = ""
-	if e = s.Repo.Change(ctx, f, nil, a.ID); e != nil {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	current, e = s.owned(ctx, fileID, a)
+	if e != nil {
+		return f.FileEntry, e
+	}
+	if current.State != "copying" || current.Staging != f.Staging || current.LocationID != f.LocationID || current.Key != f.Key || current.CleanupAt <= s.now().Unix() {
+		return f.FileEntry, ErrBusy
+	}
+	current.State = "ready"
+	current.ETag = etag
+	current.Staging = ""
+	if e = s.Repo.Change(ctx, current, nil, a.ID); e != nil {
 		return f.FileEntry, ErrUnavailable
 	}
-	return f.FileEntry, nil
+	return current.FileEntry, nil
 }
 
 // Access signs a short-lived download for a file inside the actor's own

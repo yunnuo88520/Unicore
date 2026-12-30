@@ -107,6 +107,8 @@
 
 共享路由与导航消费当前 UI 模块注册表，在路由树创建时执行模块挂载；Session 代际结束时释放 history 与订阅，目录展开状态随组件重置。共享表单组合调用方 ref，Tooltip 共用应用 Provider；移动导航提供焦点限制与关闭回焦。提示、关闭按钮及监控数字格式跟随应用语言。适用形态与现有业务授权保持一致，无新增持久化、API 或菜单能力。
 
+共享语言目录按需加载，并支持模块词典注册与已挂载组件更新；默认导航与完整图标选择器分包，图表依赖独立加载。适用于 Platform 与 Standalone 两载体的既有访问主体，仅使用设备语言偏好，不新增权限、服务端数据或菜单；CLI 无 UI。桌面构建省略 Web 安装、认证与平台管理页面，不改变本地业务。派生开发工具接受多作者署名、标准 HTTPS Git 地址和独立镜像地址，doctor 接受同主版本 pnpm；这些工具属于开发流程。
+
 | 功能单元 | Platform | Standalone | CLI | 持久化 | 证据 |
 | --- | --- | --- | --- | --- | --- |
 | 共享原语、独立控件、图表、日历、组合件、浮动选择条与可编辑网格 | 已实现 UI 层（用户/管理员域按既有业务授权接入） | 已实现 UI 层（Web/GUI 共享；不增加平台身份与治理能力） | 不适用（无 UI） | 无新增业务持久化；组件本地状态与现有设备偏好分离 | `packages/ui/src/controls/`、`packages/ui/src/charts/`、`packages/ui/src/calendar/`、`packages/ui/src/composites/`、`packages/ui/src/selection-action-bar.tsx`、`packages/ui/src/data-grid/`、`packages/web-ui/src/components/data-table/`、[UI 参考](../product/ui-components.md) |

@@ -17,7 +17,7 @@ const notes: UiModule<typeof routes> = {
   icons: { notes: 'NotebookPen', 'note-management': 'NotebookPen' },
   mounts: [mount => {
     mount('/notes', () => import('./notes').then(module => ({ default: module.NotesPage })), { search: { search: '', create: '' } });
-    mount('/note-management', () => import('./management'), { adminEligible: true });
+    if (!import.meta.env.UNICORE_DESKTOP) mount('/note-management', () => import('./management'), { adminEligible: true });
   }],
 };
 

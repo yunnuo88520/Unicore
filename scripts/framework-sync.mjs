@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { applyIdentity, applyIdentityContent, applyTokens, loadIdentity, reverseRenames, reverseTokenMaps, validateIdentity, applyRepositoryLinks, replaceModuleReferences } from './product-identity.mjs';
+import { normalizeRepository, applyIdentity, applyIdentityContent, applyTokens, loadIdentity, reverseRenames, reverseTokenMaps, validateIdentity, applyRepositoryLinks, replaceModuleReferences } from './product-identity.mjs';
 import { scanResiduals } from './check-product-residuals.mjs';
 import { regularFile, safePath } from './distribution.mjs';
 
@@ -52,14 +52,14 @@ function validateProjectionFiles(dir, state) {
   }
 }
 
-function applicationRepository(dir, provenance) {
-  if (provenance.repository) return provenance.repository;
+export function applicationRepository(dir, provenance) {
+  if (provenance.repository) return normalizeRepository(provenance.repository);
   // Older exports did not record the application's repository. Read the public
   // origin identity without fetching it or persisting any embedded credentials.
   let origin;
   try { origin = git(dir, 'remote', 'get-url', 'origin'); } catch { return null; }
-  origin = origin.replace(/^git@github\.com:/, 'https://github.com/').replace(/\.git$/, '');
-  return /^https:\/\/github\.com\/[A-Za-z0-9][A-Za-z0-9-]*\/[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(origin) ? origin : null;
+  origin = origin.replace(/^git@([^:]+):/, 'https://$1/');
+  try { return normalizeRepository(origin); } catch { return null; }
 }
 
 function mergeBase(dir, upstream) {
@@ -239,7 +239,7 @@ function finishSync(dir, state) {
   // projections regenerate from it below, so upstream structure changes are received
   // at the application's version.
   writeFileSync(join(stage, 'VERSION'), state.applicationVersion);
-  applyRepositoryLinks(stage, state.applicationRepository, state.identity.product.slug);
+  applyRepositoryLinks(stage, state.applicationRepository, state.identity.product.slug, provenance.image ?? undefined);
   applyIdentity(stage, state.identity, false);
   applyIdentity(stage, state.identity, true);
   // Real applications ship the version synchronizer; minimal fixtures without it

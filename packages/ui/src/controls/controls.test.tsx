@@ -180,7 +180,7 @@ it('tree single selection, none mode and controlled expansion are distinct', () 
 });
 
 it('new built-in labels react to locale changes through the shared translation surface', () => {
-  setTranslator(key => key === 'Loading' ? 'Working' : key);
+  setTranslator(key => key === '加载中' ? 'Working' : key);
   render(<Spinner />); expect(screen.getByText('Working')).toBeInTheDocument();
   setTranslator(key => key); act(() => setLocale('zh-CN')); expect(screen.getByText('加载中')).toBeInTheDocument();
 });

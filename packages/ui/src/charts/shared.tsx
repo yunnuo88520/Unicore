@@ -4,7 +4,7 @@ import { useId, useState, type ReactNode } from 'react';
 import './charts.css';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '../card';
 import { cn } from '../cn';
-import { defineMessages, useI18n } from '../i18n';
+import { defineMessages, translateMessage, useI18n } from '../i18n';
 import { finiteValue } from './data';
 import type { ChartCardProps, ChartHover, ChartMessages, ChartSeries, ChartTableRow, ChartValue, ChartFormatContext } from './types';
 
@@ -20,9 +20,9 @@ export function formatChartValue(value: ChartValue, options: { locale: string; m
   return new Intl.NumberFormat(options.locale, { maximumFractionDigits: 2, ...(options.percent ? { style: 'percent', maximumFractionDigits: 1 } : {}), ...(options.signed ? { signDisplay: 'exceptZero' } : {}) }).format(options.percent ? value / 100 : value);
 }
 export function useChart(props: ChartCardProps) {
-  const { locale: hostLocale, t } = useI18n();
+  const { locale: hostLocale } = useI18n();
   const locale = props.locale ?? hostLocale;
-  const messages = { ...Object.fromEntries(Object.entries(chartMessages).map(([key, value]) => [key, t(locale.startsWith('zh') ? chartMessagesZh[key as keyof ChartMessages] : value)])) as ChartMessages, ...props.messages };
+  const messages = { ...Object.fromEntries(Object.entries(chartMessages).map(([key, value]) => [key, translateMessage(chartMessagesZh[key as keyof ChartMessages], value, undefined, locale)])) as ChartMessages, ...props.messages };
   const format = (value: ChartValue, context: ChartFormatContext = { purpose: 'tooltip' }) => formatChartValue(value, { locale, missing: messages.missing, context, formatter: props.formatValue });
   const formatPercent = (value: ChartValue) => formatChartValue(value, { locale, missing: messages.missing, percent: true });
   return { locale, messages, format, formatPercent };

@@ -12,6 +12,16 @@
 5. **双语**：正文与属性用 `t()`，模块级常量用 `defineMessages` 并在渲染时翻译，英文词条登记进 `packages/web-ui/src/locales/en.json`；用户输入与业务数据不进 `t()`，不在模块加载期调用 `t()` 固化语言。
 6. **验证**：`pnpm check:i18n`、`make docs`、`make test`；移动端（375px）必须用带数据的真实状态验收，空态不算覆盖。
 
+## 新页面的最小双语写法
+
+组件通过 `useI18n()` 订阅语言变化并用 `t()` 渲染中文 key；静态路由与选项用 `defineMessages` 声明，渲染时再翻译。独立模块可从 `@unicore/web-ui` 或 `@unicore/web-ui/i18n` 注册自己的词典：
+
+```ts
+registerMessages('en', { '订单已保存': 'Order saved' });
+```
+
+`registerMessages('zh-CN', dict)` 可覆盖中文显示。词典支持静态对象、顶层本地常量（可包装 `defineMessages`）及相对 JSON 导入；使用字面量 locale，保持中英文 key 与插值参数同步，并运行 `pnpm check:i18n`。框架英文词典按需加载，注册词条到达时会通知已挂载组件；需要等待框架英文资源的宿主可调用 `await loadMessages('en')`。用户数据只作为插值参数，不作为翻译 key。
+
 ## 硬性规则
 
 | 规则 | 说明 |

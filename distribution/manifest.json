@@ -1385,6 +1385,7 @@
     "packages/web-ui/src/navigation-icons.tsx",
     "packages/web-ui/src/navigation-view.tsx",
     "packages/web-ui/src/navigation.test.ts",
+    "packages/web-ui/src/navigation-icons.test.tsx",
     "packages/web-ui/src/navigation.ts",
     "packages/web-ui/src/notes-edition.test.ts",
     "packages/web-ui/src/notification-center.test.tsx",
@@ -1672,7 +1673,13 @@
     "internal/adapter/storage/platformsql/user_access.go",
     "internal/adapter/http/identity_governance_test.go",
     "tests/e2e/identity-governance.spec.ts",
-    "packages/web-ui/src/components/bulk-action-dialog.tsx"
+    "packages/web-ui/src/components/bulk-action-dialog.tsx",
+    "packages/web-ui/src/navigation-icon-library.tsx",
+    "packages/web-ui/src/i18n.loading.test.tsx",
+    "packages/ui/src/calendar/messages.test.tsx",
+    "scripts/check-authors.test.mjs",
+    "scripts/doctor.test.mjs",
+    "packages/ui/src/i18n.test.tsx"
   ],
   "ownership": {
     "product-owned": [

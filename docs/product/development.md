@@ -22,8 +22,9 @@ make dev
 | 内容 | 结果 |
 | --- | --- |
 | 产品身份 | 替换名称、Go module、CLI/运维命令、桌面标识、服务与发行名称 |
-| 应用作者 | `--author "Team <email>"` 写入 `product.identity.json` 与 `project.provenance.json`；应用自有代码（业务 Go/SQL/md）用该作者头即可通过作者检查，无需框架作者头；缺省保留框架作者 |
-| Git 仓库 | 初始化本地 `main`，可选的 `--repository` 配置为 `origin` |
+| 应用作者 | `--author "Team <email>"` 写入 `product.identity.json` 与 `project.provenance.json`；应用自有代码可使用团队或其他贡献者的合法 `Author: Name <email>` 头；框架已有文件保留原作者；缺省保留框架作者 |
+| Git 仓库 | 初始化本地 `main`，`--repository` 接受无凭据、查询与片段的 HTTPS Git 地址，支持 GitHub、GitLab、Gitea 与自建服务，配置为 `origin` |
+| 镜像仓库 | `--image registry.example.com/team/app` 独立于 Git 托管地址，用于派生部署文档；GitHub 缺省沿用 GHCR，其他托管未配置时显示通用占位地址；已有发布工作流仍需按托管服务调整 |
 | 框架来源 | 只读 `framework` 远端与 `project.provenance.json` 保存上游来源 |
 | 应用更新 | 清空上游 OTA 仓库和公钥，由你配置自己的更新渠道 |
 
@@ -120,7 +121,7 @@ make build-web build-cli
 
 模板保留独立于 Notes 的 HTTP 契约、鉴权、响应信封及 SDK 并发请求测试。随附的 `tests/setup.ts` 提供 jest-dom 断言、组件清理以及 jsdom 缺失的 `ResizeObserver` 等浏览器 API 兜底，可直接渲染共享 Table、DataGrid 和浮层组件；兜底不模拟布局或触发尺寸回调，需要验证溢出和缩放时应在对应测试提供可触发的 observer，并用真实浏览器检查布局。`make test` 也检查生成物、文档、依赖边界、双语和类型。接入业务后应为模块补充 Go、Vitest 与 E2E 用例，而不是批量回拷框架测试，避免重新引入示例依赖并在同步时制造冲突。页面变更还需检查权限状态、双语和窄屏；桌面变更在目标系统构建并验证原生窗口。数据库变更应使用隔离实例验证适用方言。运行时升级前按 [备份恢复](backup.md) 演练恢复。
 
-新建业务源码可使用 `product.identity.json` 的团队作者配置，框架已有文件保留原作者与许可证。通过 `pnpm framework:check` 检查上游模板，使用 `pnpm framework:sync` 合并更新，流程见 [框架源码升级](framework-upgrade.md)。
+新建业务源码可使用 `product.identity.json` 的团队作者或合法贡献者署名，框架已有文件保留原作者与许可证。通过 `pnpm framework:check` 检查上游模板，使用 `pnpm framework:sync` 合并更新，流程见 [框架源码升级](framework-upgrade.md)。
 
 开发途中若遇到可复现的框架通用问题，按 [上游反馈流程](framework-upgrade.md#应用反馈与框架通用问题) 查找或提交 Issue。即使已经在应用内临时修复，也要保留对应的上游记录，方便模板更新后核对。
 
@@ -206,4 +207,4 @@ const registry = new DashboardWidgetRegistry({ standaloneStatus: false }).regist
 
 后端在组合根打开实例前调用 `module.Register`。权限的 `ID`、`Name` 和页面的 `ID`、`Permission`、`Surfaces` 应与契约和前端一致。仅在明确需要普通用户首次安装即获得权限时设 `Assignable: true`。已有实例启动不自动扩大普通角色权限。
 
-前端包内从 `../../i18n` 引入 `defineMessages`，从 `../../module-registry` 引入 `registerUiModule`。复用内置图标；自定义图标对象使用 `icon`、`category` 和字符串 `keywords`。站内信只在发送方明确约定时将 `source_id` 用作业务键，目标接口仍需复核权限。登记元数据、路由汇入和页面挂载分别按[页面装配](frontend-foundations.md)完成。
+独立模块可用 `registerMessages(locale, dict)` 注册词典，见[双语接线](frontend-foundations.md#新页面的最小双语写法)。前端包内从 `../../i18n` 引入 `defineMessages`，从 `../../module-registry` 引入 `registerUiModule`。复用内置图标；自定义图标对象使用 `icon`、`category` 和字符串 `keywords`。站内信只在发送方明确约定时将 `source_id` 用作业务键，目标接口仍需复核权限。登记元数据、路由汇入和页面挂载分别按[页面装配](frontend-foundations.md)完成。

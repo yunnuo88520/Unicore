@@ -46,7 +46,7 @@ pnpm framework:sync --accept-template-flavor
 
 ## 应用链接与自动化检查
 
-创建时指定 `--repository`，首页和「关于」会使用应用仓库的文档地址。没有仓库时可以省略该参数，未配置的帮助和部署链接会隐藏。要使用自有站点，请在 `packages/web-ui/src/shell-tools.tsx` 的 `workspaceLinks` 中分别填写 `documentation` 和 `quickStart`。同步时如这两行发生冲突，保留应用自己的地址，或留空未配置项，再继续同步。用 `pnpm check:residuals` 检查产品标识。
+创建时指定 `--repository`（标准 HTTPS Git 地址，含 GitLab、Gitea 与自建服务），首页和「关于」会使用应用仓库的文档地址。没有仓库时可以省略该参数，未配置的帮助和部署链接会隐藏。要使用自有站点，请在 `packages/web-ui/src/shell-tools.tsx` 的 `workspaceLinks` 中分别填写 `documentation` 和 `quickStart`。GitHub 自动使用文档目录地址，其他托管默认链接仓库首页以避免假定 tree URL 规则。镜像可用创建器 `--image` 独立配置并记录在 provenance；同步保留该地址，不从非 GitHub 主机推导 GHCR。同步时如这两行发生冲突，保留应用自己的地址，或留空未配置项，再继续同步。用 `pnpm check:residuals` 检查产品标识。
 
 clean 应用工作流执行生成、测试、构建和打包检查。应用自行维护业务测试、浏览器场景和构建组合。创建器已将应用品牌、契约参考和版本历史写入初始提交。首次开发执行 `make install` 和 `make docs`，确认重新生成后工作区干净。可用 `go mod tidy -diff` 核对依赖分类。
 

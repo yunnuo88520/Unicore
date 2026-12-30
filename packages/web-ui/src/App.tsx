@@ -52,15 +52,15 @@ import { AccountBackdrop } from './components/public-artwork';
 import { NotFoundPage } from './pages/not-found';
 import { ForbiddenPage, NoAccessPage } from './pages/forbidden';
 
-const InstallPage = lazy(() => import('./pages/install').then(module => ({ default: module.InstallPage })));
-const HomePage = lazy(() => import('./pages/home').then(module => ({ default: module.HomePage })));
-const LoginPage = lazy(() => import('./pages/auth').then(module => ({ default: module.LoginPage })));
-const VerifyEmailPage = lazy(() => import('./pages/auth').then(module => ({ default: module.VerifyEmailPage })));
-const ResetPasswordPage = lazy(() => import('./pages/auth').then(module => ({ default: module.ResetPasswordPage })));
-const PasswordDialog = lazy(() => import('./password-dialog').then(module => ({ default: module.PasswordDialog })));
-const AccountSettingsModal = lazy(() => import('./account-settings/modal').then(module => ({ default: module.AccountSettingsModal })));
-const LiveLogsButton = lazy(() => import('./live-logs').then(module => ({ default: module.LiveLogsButton })));
-const AuthorizePage = lazy(() => import('./pages/authorize').then(module => ({ default: module.AuthorizePage })));
+const InstallPage = !import.meta.env.UNICORE_DESKTOP ? lazy(() => import('./pages/install').then(module => ({ default: module.InstallPage }))) : () => null;
+const HomePage = !import.meta.env.UNICORE_DESKTOP ? lazy(() => import('./pages/home').then(module => ({ default: module.HomePage }))) : () => null;
+const LoginPage = !import.meta.env.UNICORE_DESKTOP ? lazy(() => import('./pages/auth').then(module => ({ default: module.LoginPage }))) : () => null;
+const VerifyEmailPage = !import.meta.env.UNICORE_DESKTOP ? lazy(() => import('./pages/auth').then(module => ({ default: module.VerifyEmailPage }))) : () => null;
+const ResetPasswordPage = !import.meta.env.UNICORE_DESKTOP ? lazy(() => import('./pages/auth').then(module => ({ default: module.ResetPasswordPage }))) : () => null;
+const PasswordDialog = !import.meta.env.UNICORE_DESKTOP ? lazy(() => import('./password-dialog').then(module => ({ default: module.PasswordDialog }))) : () => null;
+const AccountSettingsModal = !import.meta.env.UNICORE_DESKTOP ? lazy(() => import('./account-settings/modal').then(module => ({ default: module.AccountSettingsModal }))) : () => null;
+const LiveLogsButton = !import.meta.env.UNICORE_DESKTOP ? lazy(() => import('./live-logs').then(module => ({ default: module.LiveLogsButton }))) : () => null;
+const AuthorizePage = !import.meta.env.UNICORE_DESKTOP ? lazy(() => import('./pages/authorize').then(module => ({ default: module.AuthorizePage }))) : () => null;
 
 function RedirectToInstall() {
   useEffect(() => { window.location.replace('/install'); }, []);
@@ -77,6 +77,7 @@ function StandaloneSurfaceLoader({ label }: { label: string }) {
   </div>;
 }
 
+export { registerMessages, loadMessages, type Messages, type Locale } from './i18n';
 export { DashboardWidgetRegistry } from './registry';
 export type { PageProps, PageComponent, PageLoaderMap } from './router';
 
@@ -160,8 +161,8 @@ function WorkspaceShell() {
   const data = metadata.data;
   const basename = pathname.replace(/^\//, '').split('?')[0];
 
-  const locale = useLocale();
-  useEffect(() => { if (data) document.title = t('{{v0}} · 工作空间', { v0: data.site_name }); }, [data?.site_name, locale]);
+  const workspaceTitle = data ? t('{{v0}} · 工作空间', { v0: data.site_name }) : '';
+  useEffect(() => { if (workspaceTitle) document.title = workspaceTitle; }, [workspaceTitle]);
   // Enrollment pins the personal center on its security page until 2FA is on.
   useEffect(() => { if (data?.mfa_enrollment_required) openAccount('security'); }, [data?.mfa_enrollment_required]);
   // OIDC binding and enrollment callbacks used to land on the removed

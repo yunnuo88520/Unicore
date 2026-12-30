@@ -148,6 +148,7 @@ export function createWorkspaceRouter(options: {
     pageRoute('/', () => import('./pages/overview').then(module => ({ default: module.OverviewPage })), { adminEligible: true, search: { oidc: '' } }),
     pageRoute('/workspace', () => import('./pages/overview').then(module => ({ default: module.OverviewPage })), { search: { oidc: '' } }),
     ...(options.consoles ? [createRoute({ getParentRoute: () => rootRoute, path: '/workspaces/$', component: () => null }) as unknown as AnyRoute] : []),
+    ...(!import.meta.env.UNICORE_DESKTOP ? [
     pageRoute('/home', () => import('./pages/home').then(module => ({ default: module.HomePage }))),
     pageRoute('/install', () => import('./pages/install').then(module => ({ default: module.InstallPage }))),
     pageRoute('/login', () => import('./pages/auth').then(module => ({ default: module.LoginPage })), { search: { oidc: '', state: '' } }),
@@ -158,7 +159,9 @@ export function createWorkspaceRouter(options: {
     pageRoute('/registration-success', () => import('./pages/auth').then(module => ({ default: module.LoginPage }))),
     pageRoute('/verify-email', () => import('./pages/auth').then(module => ({ default: module.VerifyEmailPage })), { search: { token: '' } }),
     pageRoute('/reset-password', () => import('./pages/auth').then(module => ({ default: module.ResetPasswordPage })), { search: { token: '' } }),
+    ] : []),
     ...moduleRoutes,
+    ...(!import.meta.env.UNICORE_DESKTOP ? [
     pageRoute('/access-tokens', () => import('./pages/admin/access-tokens').then(module => ({ default: module.AdminAccessTokensPage })), { adminEligible: true }),
     pageRoute('/site', () => import('./pages/appearance').then(module => ({ default: module.AdminMailSettingsPage })), { adminEligible: true, search: { tab: '' } }),
     pageRoute('/account-policy', () => import('./pages/appearance').then(module => ({ default: module.AdminMailSettingsPage })), { adminEligible: true }),
@@ -188,6 +191,7 @@ export function createWorkspaceRouter(options: {
     pageRoute('/ai-calls', () => import('./pages/admin/ai/calls').then(module => ({ default: module.AdminAiCallsPage })), { adminEligible: true }),
     pageRoute('/ai-oauth', () => import('./pages/admin/ai/oauth').then(module => ({ default: module.AdminAiOauthPage })), { adminEligible: true }),
     pageRoute('/authorize', () => import('./pages/authorize').then(module => ({ default: module.AuthorizePage })), { search: { client_id: '', redirect_uri: '', scope: '', state: '', code_challenge: '', code_challenge_method: '', resource: '' } }),
+    ] : []),
     ...(import.meta.env.DEV && !import.meta.env.VITEST ? [pageRoute('/ui-preview', () => import('./pages/ui-preview').then(module => ({ default: module.UiPreviewPage })))] : []),
     pageRoute('/edition', () => import('./pages/edition').then(module => ({ default: module.UserEditionPage })), { adminEligible: true }),
     createRoute({ getParentRoute: () => rootRoute, path: '/settings', beforeLoad: () => { throw redirect({ to: '/site', replace: true }); } }) as unknown as AnyRoute,

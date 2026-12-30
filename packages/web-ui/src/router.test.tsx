@@ -80,3 +80,12 @@ it('mounts a module registered after core imports and includes its live order, i
   expect(loader).toHaveBeenCalledOnce();
   view.unmount();
 });
+
+it('desktop assembly keeps local pages and omits platform and web setup flows', () => {
+  vi.stubEnv('UNICORE_DESKTOP', 'true');
+  const router = createWorkspaceRouter({ history: () => createMemoryHistory(), shell: () => null });
+  try {
+    for (const path of ['/login', '/register', '/install', '/users', '/menus', '/authorize', '/note-management']) expect(router.routesByPath).not.toHaveProperty(path);
+    for (const path of ['/', ...(__FEATURE_NOTES__ ? ['/notes'] : []), '/edition']) expect(Object.hasOwn(router.routesByPath, path)).toBe(true);
+  } finally { router.dispose(); vi.unstubAllEnvs(); }
+});

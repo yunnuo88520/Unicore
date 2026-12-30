@@ -7,7 +7,7 @@ import type { Bootstrap, MenuList, NavigationNode, NavigationSection } from '@un
 import { Circle } from 'lucide-react';
 import type { IconComponent } from '@unicore/ui';
 import { defineMessages, t } from './i18n';
-import { navigationIcons, resolveNavigationIcon } from './navigation-icons';
+import { navigationIcons, navigationIconNames, resolveNavigationIcon } from './navigation-icons';
 import { canAccess, isAdminRealm, isAdministrator, routes, type Page } from './routes';
 
 export type MenuTreeNode = { node: NavigationNode; children: MenuTreeNode[] };
@@ -228,7 +228,7 @@ export function registeredNavigationIconNames(): string[] {
   const names = new Set<string>(editorIconNames);
   for (const name of Object.values(builtinIcons)) names.add(name);
   for (const name of Object.values(directoryIcons)) names.add(name);
-  for (const name of uiModules().flatMap(item => Object.values(item.icons ?? []))) if (navigationIcons[name]) names.add(name);
+  for (const name of uiModules().flatMap(item => Object.values(item.icons ?? []))) if (Object.hasOwn(navigationIcons, name) || navigationIconNames.includes(name)) names.add(name);
   for (const id of Object.keys(routes).filter(isRegisteredPage)) { const name = iconNameOf(routes[id].icon); if (name) names.add(name); }
   return [...names].sort();
 }

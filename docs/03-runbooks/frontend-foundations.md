@@ -33,6 +33,18 @@ return <button aria-label={t('保存')}>{t('保存')}</button>;
 
 同时在 `packages/web-ui/src/locales/en.json` 增加 `"保存": "Save"`。动态数据使用 `t('下载 {{v0}}',{v0:file.original_name})`，不要构造动态 key。路由/选项等模块级常量可 `defineMessages({save:'保存'})`，实际渲染仍调用 `t(labels.save)`；不能在模块加载时调用 t 固化语言。license/updater 专用词条放对应资源，保持编译裁剪。
 
+框架英文目录按需加载：默认中文入口不请求英文 JSON，切换或恢复英文偏好后异步加载，并通知已挂载的 Web 与共享 UI 组件重新渲染。使用 `useI18n()` / `useLocale()` 订阅；缓存翻译文案的 memo/effect 须依赖翻译后的值或 `useTranslationVersion()`，避免 locale 未变时保留旧词条。语言和目录变化不重建表单或会话。需要等待语言资源的测试或宿主可调用 `await loadMessages('en')`。
+
+下游模块可从 `@unicore/web-ui` 或 `@unicore/web-ui/i18n` 导入 `registerMessages`，在模块装配时注册独立词典：
+
+```ts
+registerMessages('en', { '订单已保存': 'Order saved' });
+```
+
+后注册的同名词条优先，且不受框架词典异步到达影响；源语言可直接使用中文 key，也可注册 `zh-CN` 覆盖。模块必须同步维护中英文；`pnpm check:i18n` 同时读取静态注册对象、顶层本地常量（可包装 `defineMessages`）及相对 JSON 导入，校验模块词条、空值和插值，无需写入框架单体词典。已注册词典按目录校验，中文覆盖值无需再作为英文 key 登记。为保持构建时可校验，注册调用使用字面量 locale 与上述静态词典；业务模块仍应补充语言切换测试。共享日历同样经 `setTranslator`，显式 locale 作为翻译器第三个参数，独立使用保留双语默认标签。
+
+默认导航只引入常用图标；完整选择器目录随菜单编辑器加载，持久化的不常用图标在渲染时按需加载。Recharts 与图表依赖独立分包。桌面构建在装配时排除 Web 安装、认证和平台管理页面；Standalone Web 保留同一套本地业务语义。Vite feature 插件构建前清理 `static/assets`，保留根目录的品牌资源，`emptyOutDir: false` 与该清理规则配套。生产构建不生成 Vite manifest，构建前同时清理历史 `.vite/manifest.json`；分包测试在临时输出目录显式启用 manifest，核对入口静态依赖和懒加载边界。
+
 界面默认中文、英文同步交付。用户输入、实例名称、文件名、第三方日志保留作者原文；不把业务内容传给 t。业务样本文本放 data，仅用于示例，禁止将界面文案搬过去绕过检查。
 
 ## 数据字典消费

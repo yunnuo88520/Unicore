@@ -264,35 +264,52 @@ export function replaceModuleReferences(text, from, to) {
 
 // Export empty defaults even for older sync clients. Only replace the framework
 // defaults so a product can host either help page independently of its Git remote.
+/** Public HTTPS Git identity, independent of a hosting provider or its registry. */
+export function normalizeRepository(value) {
+  if (typeof value !== 'string' || /[\s\\<>"'`?#]/.test(value)) throw Error('repository must be a public HTTPS Git URL without credentials, query or fragment');
+  let url;
+  try { url = new URL(value); } catch { throw Error('repository must be a valid HTTPS Git URL'); }
+  if (url.protocol !== 'https:' || !url.hostname || url.username || url.password || url.search || url.hash ||
+      !url.pathname.split('/').some(Boolean) || /%(?:0[0-9a-f]|1[0-9a-f]|2[ef]|3[cf]|5c|7f)/i.test(url.pathname) ||
+      value.split('/').some(segment => segment === '.' || segment === '..')) {
+    throw Error('repository must be a public HTTPS Git URL without credentials, query or fragment');
+  }
+  return url.href.replace(/\/+$/, '').replace(/\.git$/, '');
+}
+
+/** GitHub keeps its established default; other hosts configure a registry separately. */
+export function repositoryImage(repository, image) {
+  if (image !== undefined) {
+    if (typeof image !== 'string' || !/^[a-z0-9][a-z0-9._:-]*(?:\/[a-z0-9][a-z0-9._-]*)+(?::[A-Za-z0-9_][A-Za-z0-9_.-]*)?$/.test(image)) throw Error('image must be a container registry/repository reference');
+    return image;
+  }
+  if (!repository) return 'ghcr.io/<your-release-account>/<your-image-name>';
+  const url = new URL(normalizeRepository(repository));
+  return url.hostname === 'github.com' ? `ghcr.io${url.pathname.toLowerCase()}` : 'registry.example.com/<your-team>/<your-image-name>';
+}
+
 export function projectWorkspaceLinks(text, repository) {
-  const docs = repository ? `${repository}/tree/main/docs` : '';
+  // Hosts differ in tree/blob URL syntax. Unknown hosts link to their repository homepage.
+  const tree = repository && new URL(repository).hostname === 'github.com';
+  const docs = repository ? tree ? `${repository}/tree/main/docs` : repository : '';
+  const quickStart = tree ? `${docs}/product` : docs;
   return text
-    .replace(/documentation: '(?:https:\/\/unicore\.ebox\.vip)?'/g, `documentation: '${docs}'`)
-    .replace(/quickStart: '(?:https:\/\/unicore\.ebox\.vip\/product\/)?'/g, `quickStart: '${docs ? docs + '/product' : ''}'`);
+    .replace(/documentation: '(?:https:\/\/unicore\.ebox\.vip)?'/g, () => `documentation: '${docs}'`)
+    .replace(/quickStart: '(?:https:\/\/unicore\.ebox\.vip\/product\/)?'/g, () => `quickStart: '${quickStart}'`);
 }
 
 // These are application-facing links; upstream provenance and the upgrade guide stay upstream.
-export function applyRepositoryLinks(base, repository, slug) {
-  if (!repository) {
-    const shell = `${base}/packages/web-ui/src/shell-tools.tsx`;
-    if (existsSync(shell)) writeFileSync(shell, projectWorkspaceLinks(readFileSync(shell, 'utf8')));
-    return;
-  }
-  if (!/^https:\/\/github\.com\/[A-Za-z0-9][A-Za-z0-9-]*\/[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(repository)) throw Error('Invalid application repository in project provenance');
-  // The image registry reference is the release repository's owner/repository:
-  // documents created (or last synced) before the generator derived it still
-  // carry the framework's full ghcr path or the slug-only projection left when
-  // the repository name differs from the product slug, and every generation
-  // re-derives the complete reference from the provenance repository.
-  const imageReference = `ghcr.io/${repository.replace(/^https:\/\/github\.com\//, '').toLowerCase()}`;
+export function applyRepositoryLinks(base, repository, slug, image) {
+  if (repository) repository = normalizeRepository(repository);
+  const imageReference = repositoryImage(repository, image);
   const documents = JSON.parse(readFileSync(`${base}/distribution/manifest.json`, 'utf8')).documents
     .filter(doc => doc.audiences.includes('project-template') && doc.target !== 'docs/product/framework-upgrade.md').map(doc => doc.target);
   for (const path of [...documents, 'packages/web-ui/src/shell-tools.tsx', '.github/ISSUE_TEMPLATE/config.yml', 'SUPPORT.md', 'SECURITY.md', 'CONTRIBUTING.md', 'CODE_OF_CONDUCT.md']) {
     const full = `${base}/${path}`;
     if (existsSync(full)) {
-      let text = readFileSync(full, 'utf8')
-        .replaceAll('https://github.com/yunnuo88520/Unicore', repository)
-        .replaceAll('ghcr.io/yunnuo88520/unicore', imageReference);
+      let text = readFileSync(full, 'utf8');
+      if (repository) text = text.replaceAll('https://github.com/yunnuo88520/Unicore', () => repository);
+      text = text.replaceAll('ghcr.io/yunnuo88520/unicore', imageReference);
       if (slug) text = text.replaceAll(`ghcr.io/yunnuo88520/${slug}`, imageReference);
       if (path === 'packages/web-ui/src/shell-tools.tsx') text = projectWorkspaceLinks(text, repository);
       writeFileSync(full, text);

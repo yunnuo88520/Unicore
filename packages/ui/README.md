@@ -43,6 +43,8 @@ import { t } from './i18n'; // 你的目录实现（如 @unicore/web-ui/i18n）
 setTranslator(t);
 ```
 
+异步词典到达后调用 `notifyTranslationsChanged()`，已订阅 `useLocale` / `useI18n` 的组件会重新渲染；`setTranslator` 更换翻译器时自动通知。UI 不向宿主传入插值参数，先获取翻译模板，再统一插值一次，保留参数值中的字面量 `{{...}}`；未接线时同样支持插值。翻译器可接收第三个参数 locale，供日历显式语言覆盖；日历、独立控件与图表的内置双语默认文案均经 `translateMessage` 传入中文 source key，宿主可统一覆盖；其他组件同样经 `t` 注入出口。
+
 ## 组件速览
 
 ```tsx

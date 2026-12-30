@@ -40,13 +40,21 @@ export function readFeatures(env = process.env) {
 export function featureBuild() {
   const { features } = readFeatures();
   let output;
+  let staleManifest;
   return {
     define: { __FEATURE_LICENSE__: JSON.stringify(features.license), __FEATURE_UPDATER__: JSON.stringify(features.updater), __FEATURE_NOTES__: JSON.stringify(features.notes) },
     plugin: {
       name: 'unicore-features',
-      configResolved(config) { if (config.command === 'build') output = resolve(config.root, config.build.outDir, config.build.assetsDir); },
+      configResolved(config) {
+        if (config.command !== 'build') return;
+        output = resolve(config.root, config.build.outDir, config.build.assetsDir);
+        staleManifest = resolve(config.root, config.build.outDir, '.vite/manifest.json');
+      },
       // Keep generated root brand assets, but never embed stale chunks from another edition.
-      buildStart() { if (output) rmSync(output, { recursive: true, force: true }); },
+      buildStart() {
+        if (output) rmSync(output, { recursive: true, force: true });
+        if (staleManifest) rmSync(staleManifest, { force: true });
+      },
       generateBundle() { this.emitFile({ type: 'asset', fileName: 'features.json', source: JSON.stringify({ ...features, integration: features.updater ? 'signed-updates' : 'disabled' }) + '\n' }); },
     },
   };

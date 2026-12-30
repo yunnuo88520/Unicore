@@ -161,6 +161,16 @@ test('project export and destination boundaries',()=>{
   assert.equal(readFileSync(join(own.directory,'LICENSE'),'utf8'),'MIT license fixture');
   assert.equal(JSON.parse(readFileSync(join(own.directory,'product.identity.json'))).cli.command,'licenhub');
   assert.match(readFileSync(join(own.directory,'docs/product/faq.md'),'utf8'),/ghcr\.io\/team\/licenhub/);
+  for (const [index, repository] of ['https://gitlab.com/team/subgroup/MyApp.git', 'https://gitea.example.test:3443/team/MyApp', 'https://git.example.test/repos/app'].entries()) {
+    const directory = join(root, `external-${index}`);
+    createProject({...own, directory, repository, image: 'registry.example.test:5050/team/my-app'});
+    assert.equal(execFileSync('git', ['-C', directory, 'remote', 'get-url', 'origin']).toString().trim(), repository.replace(/\/$/, ''));
+    const provenance = JSON.parse(readFileSync(join(directory, 'project.provenance.json')));
+    assert.equal(provenance.repository, repository.replace(/\.git$/, ''));
+    assert.equal(provenance.image, 'registry.example.test:5050/team/my-app');
+    assert.match(readFileSync(join(directory, 'docs/product/faq.md'), 'utf8'), /registry.example.test:5050\/team\/my-app/);
+    assert.ok(!readFileSync(join(directory, 'docs/product/faq.md'), 'utf8').includes('ghcr.io/https:'));
+  }
   for(const repository of ['https://user:secret@github.com/team/LicenHub','javascript:alert(1)','https://github.com/team/LicenHub?token=secret'])assert.throws(()=>createProject({...own,directory:join(root,'bad-repository'),repository}),/repository/);
   for(const p of ['.env','data/private.txt','untracked.txt','docs/04-ai/audit.md'])assert.equal(existsSync(join(options.directory,p)),false);
   for(const directory of [options.directory,source,join(source,'nested')])assert.throws(()=>createProject({...options,directory}));

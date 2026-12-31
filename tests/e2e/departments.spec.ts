@@ -88,23 +88,27 @@ test('departments manage the tree, profile, child table and disabled access', as
   const createDialog = page.getByRole('dialog', { name: '新增下级部门', exact: true });
   await expect(createDialog.getByLabel('部门名称', { exact: true })).toBeFocused();
   const controls = await createDialog.locator('input:not([type="hidden"], [type="checkbox"]), textarea').evaluateAll(elements => elements.map(element => {
-    const { x, width, y } = element.getBoundingClientRect();
+    const { x, width, y, bottom } = element.getBoundingClientRect();
     const label = (element as HTMLInputElement).labels?.[0]?.getBoundingClientRect();
     const hint = document.getElementById(`${element.id}-hint`)?.getBoundingClientRect();
-    return { x, width, gap: label ? y - label.bottom : null, hintX: hint?.x, hintGap: hint && hint.top - element.getBoundingClientRect().bottom };
+    const feedback = document.getElementById(`${element.id}-error`)!.getBoundingClientRect();
+    return { x, width, gap: y - (hint ?? label)!.bottom, hintX: hint?.x,
+      hintGap: hint && hint.top - label!.bottom, feedbackGap: feedback.top - bottom, feedbackHeight: feedback.height };
   }));
   expect(controls).toHaveLength(6);
   expect(controls.filter(control => control.hintX !== undefined)).toHaveLength(3);
-  const reservedGap = controls.find(control => control.hintX !== undefined)!.hintGap;
   for (const control of controls) {
     expect(control.x).toBeCloseTo(controls[0].x, 0);
     expect(control.width).toBeCloseTo(controls[0].width, 0);
-    expect(control.gap).toBe(controls[0].gap);
+    expect(control.gap).toBe(6);
+    expect(control.feedbackGap).toBe(6);
+    expect(control.feedbackHeight).toBeGreaterThan(0);
+    expect(control.feedbackHeight).toBe(controls[0].feedbackHeight);
     if (control.hintX !== undefined) {
       expect(control.hintX).toBeCloseTo(control.x, 0);
-      // Hints sit below the reserved feedback line; every hinted control
-      // reserves the identical slot so the first error moves nothing.
-      expect(control.hintGap).toBe(reservedGap);
+      // Label → Hint → Control → Error keeps help above its input and
+      // reserves the same feedback line for hinted and unhinted fields.
+      expect(control.hintGap).toBe(6);
     }
   }
   await evidence(page, info, '部门表单', false);

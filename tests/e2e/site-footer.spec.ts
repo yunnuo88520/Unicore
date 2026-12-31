@@ -78,8 +78,9 @@ test('site footer stays centered, in flow and within the viewport across locales
         const lastLine = footer.lastElementChild!;
         const range = document.createRange();
         range.selectNodeContents(lastLine);
-        return { viewportHeight: innerHeight, textBottom: range.getBoundingClientRect().bottom };
+        return { viewportHeight: innerHeight, documentHeight: document.documentElement.scrollHeight, textBottom: range.getBoundingClientRect().bottom };
       });
+      expect(registrationBottom.documentHeight, `${locale}/${theme}: short login with registration details should fit the viewport`).toBeLessThanOrEqual(registrationBottom.viewportHeight + 1);
       expect(registrationBottom.viewportHeight - registrationBottom.textBottom, `${locale}/${theme}: last registration text should sit 6–20px above viewport bottom`).toBeGreaterThanOrEqual(6);
       expect(registrationBottom.viewportHeight - registrationBottom.textBottom, `${locale}/${theme}: last registration text should sit 6–20px above viewport bottom`).toBeLessThanOrEqual(20);
       await page.screenshot({ path: `${directory}/short-registration-${locale}-${theme}.png`, fullPage: true, animations: 'disabled' });

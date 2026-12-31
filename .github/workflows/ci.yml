@@ -297,14 +297,15 @@ jobs:
   native-desktop:
     needs: plan
     if: needs.plan.outputs.has_desktop == 'true'
-    # Keep the protected check name stable while moving off the retired macOS 14 image.
+    # Keep the protected check name stable. Pin the Intel macOS 15 image so
+    # arm64 hosted-runner capacity cannot prevent native validation from starting.
     name: native-desktop (${{ matrix.check_name || matrix.os }})
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, macos-15, windows-latest]
+        os: [ubuntu-22.04, macos-15-intel, windows-latest]
         include:
-          - os: macos-15
+          - os: macos-15-intel
             check_name: macos-14
     runs-on: ${{ matrix.os }}
     steps:

@@ -6,7 +6,7 @@ import {execFileSync} from 'node:child_process';
 import {existsSync,symlinkSync,mkdtempSync,mkdirSync,writeFileSync,readFileSync,rmSync,cpSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join,dirname} from 'node:path';
-import {updateTemplateBranch} from './framework-template.mjs';
+import {exportTemplateTree,updateTemplateBranch} from './framework-template.mjs';
 import {createProject} from './create-project.mjs';
 import {checkTemplate,syncTemplate,continueTemplateSync,abortTemplateSync,applicationRepository} from './framework-sync.mjs';
 import {applyIdentity,loadIdentity} from './product-identity.mjs';
@@ -54,6 +54,26 @@ function upstreamStep(source,version,edit){
  sh(source,'add','-A');sh(source,'-c','user.name=Framework','-c','user.email=framework@example.test','commit','-qm',`framework ${version}`);
  return updateTemplateBranch(source);
 }
+
+test('template export never starts automatic Git maintenance in disposable repositories',()=>{
+ const {source,fixtureRoot}=makeSource();
+ const previous=Object.fromEntries(['GIT_TRACE2_EVENT','GIT_CONFIG_GLOBAL','GIT_CONFIG_NOSYSTEM'].map(key=>[key,process.env[key]]));
+ const trace=join(fixtureRoot,'git-trace.jsonl'),config=join(fixtureRoot,'global.gitconfig');
+ const automatic=()=>readFileSync(trace,'utf8').trim().split('\n').filter(Boolean).map(line=>JSON.parse(line)).filter(event=>event.event==='child_start'&&event.argv?.includes('maintenance')&&event.argv.includes('--auto'));
+ try{
+  writeFileSync(config,'[maintenance]\n\tauto = true\n\tdetach = false\n[gc]\n\tauto = 0\n');
+  process.env.GIT_CONFIG_GLOBAL=config;process.env.GIT_CONFIG_NOSYSTEM='1';process.env.GIT_TRACE2_EVENT=trace;
+  sh(source,'commit','--allow-empty','-qm','Exercise inherited automatic maintenance');
+  assert.ok(automatic().length>0,'Positive control: inherited Git configuration starts automatic maintenance');
+  writeFileSync(trace,'');
+  const exported=exportTemplateTree(source);
+  assert.equal(sh(source,'cat-file','-t',exported.tree),'tree');
+  assert.deepEqual(automatic(),[],'Disposable template export must complete without a background maintenance writer');
+ }finally{
+  for(const [key,value] of Object.entries(previous)){if(value===undefined)delete process.env[key];else process.env[key]=value;}
+  rmSync(fixtureRoot,{recursive:true,force:true});
+ }
+});
 
 test('framework-template is an independent whitelist-only history',()=>{
  const {source,fixtureRoot}=makeSource();

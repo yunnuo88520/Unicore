@@ -26,15 +26,15 @@ test('announcement bell: management, popup retry, pagination, receipts, audience
   await page.keyboard.press('Escape');
   // Select-all opens the shared floating bar; destructive actions still confirm.
   const announcementTable = page.getByRole('table').first();
-  const beforeSelect = await announcementTable.boundingBox();
+  const tableTop = () => announcementTable.evaluate(node => node.getBoundingClientRect().top + scrollY);
+  const beforeSelect = await tableTop();
   await page.getByRole('checkbox', { name: '选择本页公告', exact: true }).check();
   const selectionBar = page.getByRole('region', { name: '批量操作', exact: true });
   await expect(selectionBar).toBeVisible();
   await expect(selectionBar.getByRole('status')).toContainText('10');
-  const afterSelect = await announcementTable.boundingBox();
-  expect(beforeSelect?.y).toBeDefined();
-  expect(afterSelect?.y).toBeDefined();
-  expect(Math.abs((afterSelect?.y ?? 0) - (beforeSelect?.y ?? 0))).toBeLessThanOrEqual(1);
+  // Checking a row may scroll a short viewport. Compare document coordinates
+  // so the assertion measures layout movement caused by the floating bar.
+  expect(Math.abs(await tableTop() - beforeSelect)).toBeLessThanOrEqual(1);
   await selectionBar.getByRole('button', { name: '批量删除', exact: true }).click();
   const bulkDialog = page.getByRole('alertdialog', { name: '删除公告', exact: true });
   await expect(bulkDialog).toBeVisible();

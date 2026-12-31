@@ -91,20 +91,32 @@ test('departments manage the tree, profile, child table and disabled access', as
     const { x, width, y } = element.getBoundingClientRect();
     const label = (element as HTMLInputElement).labels?.[0]?.getBoundingClientRect();
     const hint = document.getElementById(`${element.id}-hint`)?.getBoundingClientRect();
-    return { x, width, gap: label ? y - label.bottom : null, hintX: hint?.x, hintGap: hint && hint.top - element.getBoundingClientRect().bottom };
+    const feedbackNode = document.getElementById(`${element.id}-error`);
+    const feedback = feedbackNode?.getBoundingClientRect();
+    const controlBottom = feedbackNode?.previousElementSibling?.getBoundingClientRect().bottom;
+    return { x, width, gap: y - (hint ?? label)!.bottom, hintX: hint?.x,
+      hintGap: hint && hint.top - label!.bottom, feedbackGap: feedback && feedback.top - controlBottom!, feedbackHeight: feedback?.height };
   }));
   expect(controls).toHaveLength(6);
   expect(controls.filter(control => control.hintX !== undefined)).toHaveLength(3);
-  const reservedGap = controls.find(control => control.hintX !== undefined)!.hintGap;
+  // The disabled parent display has no validation; all five editable fields do.
+  const editable = controls.filter(control => control.feedbackHeight !== undefined);
+  expect(editable).toHaveLength(5);
   for (const control of controls) {
     expect(control.x).toBeCloseTo(controls[0].x, 0);
     expect(control.width).toBeCloseTo(controls[0].width, 0);
-    expect(control.gap).toBe(controls[0].gap);
+    expect(control.gap).toBe(6);
+    if (control.feedbackHeight !== undefined) {
+      expect(control.feedbackGap).toBeGreaterThan(0);
+      expect(control.feedbackGap).toBe(editable[0].feedbackGap);
+      expect(control.feedbackHeight).toBeGreaterThan(0);
+      expect(control.feedbackHeight).toBe(editable[0].feedbackHeight);
+    }
     if (control.hintX !== undefined) {
       expect(control.hintX).toBeCloseTo(control.x, 0);
-      // Hints sit below the reserved feedback line; every hinted control
-      // reserves the identical slot so the first error moves nothing.
-      expect(control.hintGap).toBe(reservedGap);
+      // Label → Hint → Control → Error keeps help above its input and
+      // reserves the same feedback line for hinted and unhinted fields.
+      expect(control.hintGap).toBe(6);
     }
   }
   await evidence(page, info, '部门表单', false);

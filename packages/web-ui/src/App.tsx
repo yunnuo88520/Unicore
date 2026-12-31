@@ -270,7 +270,7 @@ function WorkspaceShell() {
       return <PagePropsProvider value={props}>
         <div className="relative isolate flex min-h-dvh flex-col bg-background">
           {Flow !== NotFoundPage && <AccountBackdrop />}
-          <div className="mx-auto flex w-full max-w-[80rem] flex-1 flex-col px-4 py-4 md:items-center md:justify-center md:px-6 md:py-8">
+          <div className="mx-auto flex w-full max-w-[80rem] flex-1 flex-col px-4 py-4 md:items-center md:justify-center md:px-6">
             <Suspense fallback={<StandaloneSurfaceLoader label={t('页面加载中…')} />}>
               <Flow {...props} />
               <BootReady />

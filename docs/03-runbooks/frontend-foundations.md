@@ -86,6 +86,8 @@ registerMessages('en', { '订单已保存': 'Order saved' });
 
 岗位编码重复使用固定的字段提示行，其他保存错误只显示一次浮层。版本冲突时保留输入并提供重新读取，禁止再次提交旧版本。用 `captureFormLayout` 对比首次校验前后和修正后的字段与按钮位置。按[页面验收](../product/frontend-foundations.md#验收清单)在成功、校验与冲突状态核对实际界面，使用 `tests/e2e/fixtures.ts` 中的 `expectEditorLayout` 和 `expectEditorTitleClear` 检查操作区与标题遮挡。
 
+共享路由不持久化滚动位置到 `sessionStorage`。跨路径提交时统一复位文档与 `.main-content`，同页筛选和页签的 search 更新保留当前位置。`createWorkspaceRouter` 先以布尔 `false` 禁用 TanStack 的持久化初始化，再设置返回 `false` 的回调关闭内置渲染后复位；只在构造参数中传函数仍会注册存储写入，不应替换这一顺序。
+
 ### 桌面长页面与页脚
 
 认证页保留字段的固定错误占位，并收紧桌面卡片上方与外层的纵向留白，使默认登录流程连同版权及备案信息在 720px 高视口中完整呈现；注册等较长流程继续文档滚动，不压缩字段或隐藏页脚。回归覆盖中英文、明暗主题与 375px 窄屏。

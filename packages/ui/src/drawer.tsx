@@ -25,7 +25,7 @@ const drawerVariants = cva('fixed inset-y-2 z-50 flex min-h-0 w-[calc(100%-16px)
   defaultVariants: { size: 'sm' },
 });
 
-type DrawerContentProps = ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & {
+type DrawerContentProps = Omit<ComponentPropsWithoutRef<typeof DialogPrimitive.Content>, 'title'> & {
   side?: keyof typeof SIDES;
   size?: 'sm' | 'md' | 'lg';
   title: ReactNode;

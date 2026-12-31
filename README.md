@@ -37,6 +37,8 @@ Platform 支持统一账号、多角色、邮箱验证、OIDC 和服务端权限
 - **平台管理**：角色授权、菜单、部门与岗位、公告、站内信、邮件和 Webhook 通知。
 - **部署运维**：Web tar 包与 Docker、离线加密备份、签名更新、日志及运行监控。
 
+共享表单默认上置标签与固定校验槽；抽屉标题支持 ReactNode，工作区滚动位置不写入 sessionStorage，详见[前端基础](docs/03-runbooks/frontend-foundations.md)。
+
 通知中心可按模块自定义状态、图标与显示文案，见[通知接入](docs/product/notifications.md#通知中心呈现扩展)。
 
 框架源码包含可选的笔记 demo，可用 `FEATURE_NOTES=false` 在构建时关闭；`pnpm create:project` 导出的应用模板不含 Notes，详见 [应用模板与功能开关](docs/product/features.md)。各形态的能力和限制见 [快速开始](docs/product/index.md) 与 [支持范围](docs/support.md)。

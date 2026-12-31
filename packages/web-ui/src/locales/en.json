@@ -4084,5 +4084,14 @@
   "面包屑导航": "Breadcrumb navigation",
   "会话已变化，请重新获取数据": "Your session changed. Please reload the data.",
   "会话已变化，请重新登录": "Your session changed. Please sign in again.",
-  "此应用已固定运行形态：{{profile}}": "This application uses a fixed profile: {{profile}}"
+  "此应用已固定运行形态：{{profile}}": "This application uses a fixed profile: {{profile}}",
+  "连接超时": "Connection timed out",
+  "网络已断开": "Network offline",
+  "页面加载超时": "Page load timed out",
+  "网络连接不稳定或响应过慢，请检查网络后重试。": "The network connection is unstable or responding too slowly. Check your network and try again.",
+  "请选择执行器": "Select an executor",
+  "请选择所属用户": "Select an owner",
+  "请选择绑定角色": "Select a role",
+  "输入用户名或邮箱搜索并选择": "Search and select by username or email",
+  "输入用户名或邮箱关键词开始搜索": "Type a username or email to search"
 }

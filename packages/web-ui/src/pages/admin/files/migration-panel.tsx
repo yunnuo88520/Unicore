@@ -1,6 +1,7 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Leftover overview, single active migration job control, history records and resumable progress reporting.
 import { Fragment, useEffect, useMemo, useState } from 'react';
+import { FloatingError } from '@unicore/ui/message';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, Ban, CheckCircle2, ChevronDown, Info, Pause, Play, RefreshCw, RotateCcw } from 'lucide-react';
 import type { AppClient, StorageMigrationFailure } from '@unicore/sdk';
@@ -93,10 +94,11 @@ export function MigrationPanel({ client, canWrite }: { client: AppClient; canWri
           <span className="text-muted">{t('当前全局默认')}</span>
           <strong className="font-medium">{activeLocation ? locationLabel(activeLocation) : summary.data?.active_location_id || t('未知')}</strong>
           <Badge variant="success">{t('使用中')}</Badge>
-          {!summary.isPending && !summary.isError && !!leftovers && <span className="ms-auto text-xs tabular-nums text-muted">{t('共 {{count}} 个文件 · {{size}}', { count: leftovers, size: formatSize(leftoverSize) })}</span>}
+          {!!summary.data && !!leftovers && <span className="ms-auto text-xs tabular-nums text-muted">{t('共 {{count}} 个文件 · {{size}}', { count: leftovers, size: formatSize(leftoverSize) })}</span>}
         </div>
+        {summary.isError && summary.data && <FloatingError action={<Button type="button" variant="secondary" size="sm" pending={summary.isFetching} onClick={() => void summary.refetch()}>{t('重试')}</Button>}>{t(summary.error.message)}</FloatingError>}
         {summary.isPending ? <p role="status" className="text-sm text-muted">{t('正在读取统计…')}</p>
-          : summary.isError ? <Alert variant="danger" action={<Button type="button" variant="secondary" size="sm" pending={summary.isFetching} onClick={() => void summary.refetch()}>{t('重试')}</Button>}>{t(summary.error.message)}</Alert>
+          : summary.isError && !summary.data ? <Alert variant="danger" action={<Button type="button" variant="secondary" size="sm" pending={summary.isFetching} onClick={() => void summary.refetch()}>{t('重试')}</Button>}>{t(summary.error.message)}</Alert>
             : !leftovers ? <p className="flex items-center gap-2 rounded-lg bg-surface-alt px-3 py-2 text-sm text-muted" role="status">
                 <CheckCircle2 size={16} className="shrink-0 text-success" aria-hidden="true" />{t('没有待迁移的文件，所有可用文件都已在默认存储位置。')}
               </p>
@@ -185,8 +187,9 @@ export function MigrationPanel({ client, canWrite }: { client: AppClient; canWri
     <Card>
       <CardHeader><h2 className="text-md font-semibold">{t('迁移记录')}</h2><p className="text-xs text-muted">{t('最近 20 次迁移任务的结果；活跃任务期间的失败明细可在此追溯。')}</p></CardHeader>
       <CardContent>
+        {history.isError && history.data && <FloatingError action={<Button type="button" variant="secondary" size="sm" pending={history.isFetching} onClick={() => void history.refetch()}>{t('重试')}</Button>}>{t(history.error.message)}</FloatingError>}
         {history.isPending ? <p role="status" className="text-sm text-muted">{t('正在读取记录…')}</p>
-          : history.isError ? <Alert variant="danger" action={<Button type="button" variant="secondary" size="sm" pending={history.isFetching} onClick={() => void history.refetch()}>{t('重试')}</Button>}>{t(history.error.message)}</Alert>
+          : history.isError && !history.data ? <Alert variant="danger" action={<Button type="button" variant="secondary" size="sm" pending={history.isFetching} onClick={() => void history.refetch()}>{t('重试')}</Button>}>{t(history.error.message)}</Alert>
             : !history.data?.items.length ? <p role="status" className="rounded-lg bg-surface-alt px-3 py-2 text-sm text-muted">{t('暂无迁移记录')}</p>
               : <div className="overflow-x-auto">
                 <table className="w-full min-w-0 text-sm">

@@ -1,10 +1,11 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Meaningful dashboard fixtures cover ownership contexts, zero baselines, ranges and unavailable states.
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createRootRoute, createRouter, createMemoryHistory, RouterProvider } from '@tanstack/react-router';
 import { expect, it, vi } from 'vitest';
+import { MessageProvider } from '@unicore/ui';
 import type { AppClient, Bootstrap, NoteEntry, NoteOverview, NoteQuery } from '@unicore/sdk';
 import { OverviewPage } from './overview';
 import { AdminOverviewPage } from './admin/overview';
@@ -23,9 +24,27 @@ function mount(meta: Bootstrap, summary = vi.fn().mockResolvedValue(empty), admi
     return nativeScroll ? <div className="main-shell"><header className="topbar" /><main style={{ overflowY: 'auto' }}>{page}</main></div> : page;
   } });
   const router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ['/'] }) });
-  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><RouterProvider router={router} /></QueryClientProvider>);
-  return { summary, admin, list };
+  const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={cache}><MessageProvider><RouterProvider router={router} /></MessageProvider></QueryClientProvider>);
+  return { summary, admin, list, cache };
 }
+it('keeps overview metrics, work links and recent notes mounted after failed refreshes', async () => {
+  const summary = vi.fn().mockResolvedValue(active);
+  const list = vi.fn().mockResolvedValue({ items: [{ id: 'n1', title: 'Release checklist', status: 'open', updated_at: 1796000000 }], total: 1, page_size: 20 });
+  const { cache } = mount(metadata('web-platform', 'user'), summary, vi.fn(), list);
+  const metric = await screen.findByText('10,002');
+  const continuation = screen.getByRole('heading', { name: '继续工作' });
+  const recent = screen.getByRole('region', { name: '近期更新' });
+  const link = await within(recent).findByRole('link', { name: /Release checklist/ });
+  summary.mockRejectedValue(new Error('Summary offline'));
+  list.mockRejectedValue(new Error('List offline'));
+  await act(() => cache.refetchQueries({ queryKey: ['notes'] }));
+  await screen.findByText('List offline');
+  expect(screen.getByText('10,002')).toBe(metric);
+  expect(screen.getByRole('heading', { name: '继续工作' })).toBe(continuation);
+  expect(within(recent).getByRole('link', { name: /Release checklist/ })).toBe(link);
+  expect(within(recent).queryByRole('alert')).toBeNull();
+});
 it('renders honest local empty states instead of fabricated runtime statistics', async () => {
   const api = mount(metadata());
   expect(await screen.findByRole('heading', { name: '继续工作' })).toBeVisible();

@@ -3,6 +3,7 @@
 // The bar is fed exclusively by cross-route navigation events, so search-param updates, background polling and query refetches never trigger it.
 import { useContext, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { ClockAlert, RotateCcw } from 'lucide-react';
 import { Button, PageTitleTarget, Skeleton, type PageContainerProps } from '@unicore/ui';
 import { cn } from '@unicore/ui/cn';
 import { t } from '../i18n';
@@ -66,6 +67,7 @@ type Phase = 'idle' | 'active' | 'finish' | 'timeout';
 
 let phase: Phase = 'idle';
 let progress = 0;
+let activePageLoaders = 0;
 const listeners = new Set<() => void>();
 let showTimer: ReturnType<typeof setTimeout> | undefined;
 let trickleTimer: ReturnType<typeof setInterval> | undefined;
@@ -73,6 +75,18 @@ let finishTimer: ReturnType<typeof setTimeout> | undefined;
 let guardTimer: ReturnType<typeof setTimeout> | undefined;
 
 const emit = () => listeners.forEach(notify => notify());
+
+/** Subscribe to the current cross-route navigation phase (idle, active, finish, timeout). */
+export function useNavigationPhase(): Phase {
+  const [current, setCurrent] = useState<Phase>(phase);
+  useEffect(() => {
+    const notify = () => setCurrent(phase);
+    listeners.add(notify);
+    notify();
+    return () => { listeners.delete(notify); };
+  }, []);
+  return current;
+}
 
 function stopTrickle() {
   if (trickleTimer !== undefined) {
@@ -141,6 +155,8 @@ const PROGRESS_KEYFRAMES = `
 .nav-progress.is-finish { animation: np-fade 320ms var(--motion-ease-exit) forwards; }
 .nav-progress.is-finish .np-fill { transition: transform 160ms var(--motion-ease-enter); }
 .nav-progress.is-finish .np-fill::after { animation: none; opacity: 0; }
+.nav-progress.is-timeout .np-fill { background: var(--color-warning); box-shadow: none; }
+.nav-progress.is-timeout .np-fill::after { animation: none; opacity: 0; }
 @media (prefers-reduced-motion: reduce) {
   .nav-progress .np-fill { transition: transform 120ms linear; box-shadow: none; }
   .nav-progress .np-fill::after { animation: none; opacity: 0; }
@@ -148,9 +164,9 @@ const PROGRESS_KEYFRAMES = `
 
 /** The top progress bar; mount once per entry, ideally at the router root. */
 export function NavigationProgressBar() {
-  const [state, setState] = useState<{ phase: Phase; progress: number }>({ phase: 'idle', progress: 0 });
+  const [state, setState] = useState<{ phase: Phase; progress: number; hasSurface: boolean }>({ phase: 'idle', progress: 0, hasSurface: activePageLoaders > 0 });
   useEffect(() => {
-    const notify = () => setState({ phase, progress });
+    const notify = () => setState({ phase, progress, hasSurface: activePageLoaders > 0 });
     listeners.add(notify);
     notify();
     return () => { listeners.delete(notify); };
@@ -160,11 +176,11 @@ export function NavigationProgressBar() {
   return <div>
     <style>{PROGRESS_KEYFRAMES}</style>
     <div aria-hidden="true">
-      <div className={cn('nav-progress', state.phase === 'finish' && 'is-finish')} data-progress={Math.round(state.progress)}>
+      <div className={cn('nav-progress', state.phase === 'finish' && 'is-finish', state.phase === 'timeout' && 'is-timeout')} data-progress={Math.round(state.progress)}>
         <span className="np-fill block" style={{ transform: `scaleX(${scale})` }} />
       </div>
     </div>
-    {state.phase === 'timeout' && <div role="alert" style={{ top: 'calc(var(--shell-titlebar-height, 0px) + 11px)' }} className="pointer-events-none fixed inset-x-0 z-[90] flex justify-center px-3">
+    {state.phase === 'timeout' && !state.hasSurface && <div role="alert" style={{ top: 'calc(var(--shell-titlebar-height, 0px) + 11px)' }} className="pointer-events-none fixed inset-x-0 z-[90] flex justify-center px-3">
       <span className="pointer-events-auto flex items-center gap-3 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs shadow-floating motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-top-1">
         {t('页面加载超时，请检查网络后重试')}
         <Button variant="secondary" size="sm" className="h-6" onClick={() => window.location.reload()}>{t('重新加载')}</Button>
@@ -274,6 +290,7 @@ export function PageLoader({
   showHeading = true,
   width,
   delayMs = 0,
+  onRetry,
   className,
 }: {
   variant?: PageSkeletonVariant;
@@ -281,9 +298,20 @@ export function PageLoader({
   width?: PageContainerProps['width'];
   /** Optional reveal delay (e.g. 150ms in Suspense fallbacks) to prevent sub-frame skeleton flashes on fast loads. */
   delayMs?: number;
+  /** Optional route-level retry invoked before falling back to a full page reload. */
+  onRetry?: () => void;
   className?: string;
 }) {
   const [visible, setVisible] = useState(delayMs <= 0);
+  const navPhase = useNavigationPhase();
+  useEffect(() => {
+    activePageLoaders++;
+    emit();
+    return () => {
+      activePageLoaders = Math.max(0, activePageLoaders - 1);
+      emit();
+    };
+  }, []);
   useEffect(() => {
     if (delayMs <= 0) {
       setVisible(true);
@@ -295,9 +323,34 @@ export function PageLoader({
   }, [delayMs]);
 
   const titleTarget = useContext(PageTitleTarget);
-  if (!visible) return null;
+  if (!visible && navPhase !== 'timeout') return null;
   const inWorkspace = titleTarget !== null;
   const resolvedWidth = width ?? (variant === 'form' ? 'form' : 'default');
+  if (navPhase === 'timeout') {
+    return <div
+      role="alert"
+      data-slot="page-container"
+      data-width={resolvedWidth}
+      data-page-timeout=""
+      className={cn(
+        'flex w-full min-w-0 flex-col items-center justify-center py-16 text-center',
+        containerWidths[resolvedWidth],
+        className,
+      )}
+    >
+      <div className="flex max-w-md flex-col items-center gap-3 rounded-xl border border-line bg-surface px-6 py-8 shadow-card">
+        <span className="flex size-10 items-center justify-center rounded-full bg-warning-soft text-warning" aria-hidden="true">
+          <ClockAlert size={20} />
+        </span>
+        <h2 className="text-base font-semibold text-ink">{t('页面加载超时')}</h2>
+        <p className="text-sm leading-relaxed text-muted">{t('网络连接不稳定或响应过慢，请检查网络后重试。')}</p>
+        <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
+          {onRetry && <Button type="button" onClick={onRetry}><RotateCcw size={14} aria-hidden="true" />{t('重试')}</Button>}
+          <Button type="button" variant={onRetry ? 'secondary' : 'primary'} onClick={() => window.location.reload()}>{t('重新加载')}</Button>
+        </div>
+      </div>
+    </div>;
+  }
   const surface = {
     dashboard: <DashboardSkeleton />,
     list: <ListSkeleton />,

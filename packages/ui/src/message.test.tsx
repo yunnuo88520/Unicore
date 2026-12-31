@@ -83,6 +83,15 @@ it('drops the oldest message when an explicit max bounds the stack', () => {
   expect(screen.getByRole('region').querySelectorAll('[data-message-type]')).toHaveLength(2);
 });
 
+it('appends all five tones in call order when max is five', () => {
+  const { api } = mountMessages({ max: 5 });
+  const tones: MessageType[] = ['primary', 'success', 'warning', 'info', 'error'];
+  act(() => { tones.forEach(type => api[type](`${type} result`)); });
+  expect(Array.from(screen.getByRole('region').querySelectorAll('[data-message-type]')).map(node => node.getAttribute('data-message-type'))).toEqual(tones);
+  expect(screen.getAllByRole('status')).toHaveLength(3);
+  expect(screen.getAllByRole('alert')).toHaveLength(2);
+});
+
 it('dismisses only the requested message through destroy or its close button', () => {
   const { api } = mountMessages();
   act(() => {

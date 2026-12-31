@@ -13,7 +13,7 @@ import { LanguageControl } from '../client-controls';
 import { productName, productSlug } from '../product.gen';
 import { FieldFeedback, AppField, AppForm, useAppForm } from '@unicore/form';
 import { AppCheckboxField, AppControllerField } from '@unicore/form/fields';
-import { Alert, Button, ControlLabelProvider, FormGrid, Input, RadioGroup, RadioGroupItem, SimpleSelect } from '@unicore/ui';
+import { Alert, Button, FormGrid, Input, RadioGroup, RadioGroupItem, SimpleSelect } from '@unicore/ui';
 import { InstallationSteps } from '../components/installation-steps';
 import './auth.css';
 
@@ -49,6 +49,7 @@ const ACCOUNT_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9_.-]{2,63}$/;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const TOKEN_MIN = 32;
 const TOKEN_MAX = 256;
+const LOCAL_FIELDS = ['database.host', 'database.name', 'database.username', 'site_name', 'admin_username', 'admin_email', 'admin_password'] as const;
 
 function defaults(driver: WizardDatabase['driver']): WizardDatabase {
   return driver === 'sqlite'
@@ -132,6 +133,20 @@ export function InstallWizard({ web, initialProfile, onDone }: { web: WebClient;
     },
   });
   const input = form.watch();
+  const manualErrors = new Set(LOCAL_FIELDS.filter(name => form.getFieldState(name).error?.type === 'manual'));
+  function revalidateEditedField(event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) {
+    const name = event.target.name as typeof LOCAL_FIELDS[number];
+    if (!manualErrors.has(name) || form.getFieldState(name).error?.type === 'server') return;
+    const value = String(form.getValues(name) ?? '');
+    let message: string | undefined;
+    if (name === 'admin_password') message = value.length < 12 ? MESSAGES.atLeast12 : undefined;
+    else if (!value.trim()) message = MESSAGES.required;
+    else if (name === 'admin_username' && !ACCOUNT_PATTERN.test(value)) message = MESSAGES.pattern;
+    else if (name === 'admin_email' && !EMAIL_PATTERN.test(value)) message = MESSAGES.email;
+    else if (name === 'database.name' && !DATABASE_NAME_PATTERN.test(value)) message = MESSAGES.pattern;
+    if (message) form.setError(name, { type: 'manual', message });
+    else form.clearErrors(name);
+  }
   // Only an absent field means an older server. An explicit empty list stays closed.
   const profiles = (status.data?.enabled_profiles ?? ['web-platform', 'web-standalone'])
     .filter((p): p is 'web-platform' | 'web-standalone' => p === 'web-platform' || p === 'web-standalone');
@@ -231,14 +246,15 @@ export function InstallWizard({ web, initialProfile, onDone }: { web: WebClient;
             : <><dt className="text-muted">{t('设置入口')}</dt><dd className="break-all text-ink"><a className="text-accent underline underline-offset-4" href={result.settings_url}>{result.settings_url}</a></dd></>}
         </dl>
         <Button className="h-11" onClick={() => onDone(result)}>{t('进入工作空间')}<ArrowRight size={15} aria-hidden="true" /></Button>
-      </div> : <ControlLabelProvider layout="stacked">
-        <AppForm form={form} requiredMode="optional" className="flex flex-col gap-4 [&_button[aria-pressed]]:h-11 [&_button[role=combobox]]:h-11 [&_input]:h-11">
+      </div> : <>
+        <AppForm form={form} className="flex flex-col gap-4 [&_button[aria-pressed]]:h-11 [&_button[role=combobox]]:h-11 [&_input]:h-11">
           <h2 ref={stepHeading} tabIndex={-1} className="text-2xl font-semibold text-ink outline-none">{titles[current]}</h2>
           {current === 'credentials' && <>
             <p className="-mt-2 text-base text-muted">{t('从服务器私有数据目录的 bootstrap.token 文件中复制一次性凭据。')}</p>
+            {status.isError && status.data && <FloatingError action={<Button type="button" variant="secondary" size="sm" pending={status.isFetching} onClick={() => void status.refetch()}>{t('重试')}</Button>}>{t(status.error.message)}</FloatingError>}
             <div className="flex flex-col gap-4 border-y border-line py-5">
               {status.isPending ? <p role="status" className="text-sm text-muted">{t('正在检查环境…')}</p>
-                : status.isError ? <Alert variant="danger" action={<Button type="button" variant="secondary" size="sm" pending={status.isFetching} onClick={() => void status.refetch()}>{t('重试')}</Button>}>{t(status.error.message)}</Alert>
+                : status.isError && !status.data ? <Alert variant="danger" action={<Button type="button" variant="secondary" size="sm" pending={status.isFetching} onClick={() => void status.refetch()}>{t('重试')}</Button>}>{t(status.error.message)}</Alert>
                 : status.data.checks.map(item => <div key={item.name} className="flex items-start gap-2">
                     <CheckCircle2 size={17} className="mt-0.5 shrink-0 text-success" aria-hidden="true" />
                     <span className="flex min-w-0 flex-col gap-0.5">
@@ -248,10 +264,16 @@ export function InstallWizard({ web, initialProfile, onDone }: { web: WebClient;
                   </div>)}
             </div>
             {status.data?.status === 'INSTALL_FAILED' && <p className="text-sm text-muted">{t('上次安装未完成。修正配置后可持原凭据重试；已完成的实例不会再次安装。')}</p>}
-            <div className="flex flex-col gap-2">
-              <Input label={t('一次性安装凭据')} id={tokenID} name="bootstrap_token" type="password" strength={false} required autoComplete="off" minLength={TOKEN_MIN} maxLength={TOKEN_MAX} aria-describedby={[`${tokenID}-hint`, tokenError && `${tokenID}-error`].filter(Boolean).join(' ')} aria-invalid={tokenError ? true : undefined} value={token} onChange={event => { setToken(event.target.value); setTokenError(''); verify.reset(); }} />
-              <FieldFeedback id={`${tokenID}-error`} message={tokenError} />
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <label htmlFor={tokenID} className="text-sm font-medium text-ink">{t('一次性安装凭据')}<span aria-hidden="true" className="ms-1 text-danger">*</span></label>
               <p id={`${tokenID}-hint`} className="text-xs leading-5 text-muted">{t('填写 {{min}} 至 {{max}} 个字符', { min: TOKEN_MIN, max: TOKEN_MAX })}</p>
+              <Input aria-label={t('一次性安装凭据')} id={tokenID} name="bootstrap_token" type="password" strength={false} required autoComplete="off" minLength={TOKEN_MIN} maxLength={TOKEN_MAX} aria-describedby={[`${tokenID}-hint`, tokenError && `${tokenID}-error`].filter(Boolean).join(' ')} aria-invalid={tokenError ? true : undefined} value={token} onChange={event => {
+                const value = event.target.value;
+                setToken(value);
+                if (tokenError) setTokenError(value.length < TOKEN_MIN ? t(MESSAGES.atLeast32) : value.length > TOKEN_MAX ? t('最多 {{count}} 个字符', { count: TOKEN_MAX }) : '');
+                verify.reset();
+              }} />
+              <FieldFeedback id={`${tokenID}-error`} message={tokenError} />
             </div>
             <details className="text-sm text-muted"><summary className="w-fit cursor-pointer font-medium text-accent">{t('安装凭据在哪里？')}</summary><p className="mt-3 leading-relaxed text-muted">{t('用于确认你拥有服务器，防止他人抢先创建管理员。服务器首次启动已自动生成，请从私有数据目录的 bootstrap.token 文件读取；它与加密密钥不同，也不会存入浏览器。凭据失效时，删除数据目录中的 bootstrap.token 并重启服务即可重新生成。')}</p></details>
           </>}
@@ -269,7 +291,7 @@ export function InstallWizard({ web, initialProfile, onDone }: { web: WebClient;
             </RadioGroup>}
           </>}
           {current === 'database' && <>
-            <DatabaseFields database={input.database} onEdit={touchDatabase} onUpdate={updateDatabase} />
+            <DatabaseFields database={input.database} onEdit={event => { touchDatabase(); revalidateEditedField(event); }} onUpdate={updateDatabase} />
             {verify.isError && <FloatingError>{t(verify.error.message)}</FloatingError>}
             {check && <>
               <div className="flex flex-wrap items-center gap-3">
@@ -284,17 +306,17 @@ export function InstallWizard({ web, initialProfile, onDone }: { web: WebClient;
                     <strong className="text-sm text-danger">{t('将清空数据库 {{name}}', { name: check.database_name })}</strong>
                     <p className="text-sm text-danger">{t('检测到 {{count}} 个表或视图。完成安装将删除这些对象及其数据，此操作无法撤销；请先备份。', { count: check.table_count })}</p>
                     <AppCheckboxField name="reset_database" label={t('我已备份，确认清空目标数据库并初始化')} />
-                    <AppField required floating={false} name="database_confirmation" label={t('输入数据库名确认')}><Input autoComplete="off" /></AppField>
+                    <AppField required name="database_confirmation" label={t('输入数据库名确认')}><Input autoComplete="off" /></AppField>
                   </div>
                 : <p className="text-sm text-muted">{t('目标数据库为空，安装将创建所选形态需要的表和初始配置。')}</p>}
             </>}
           </>}
           {current === 'admin' && <>
             <p className="-mt-2 text-base text-muted">{t('创建首个管理员账号，用于登录管理后台。')}</p>
-            <AppField required floating={false} name="site_name" label={t('站点名称')}><Input maxLength={64} /></AppField>
-            <AppField required floating={false} name="admin_username" label={t('管理员账号')}><Input maxLength={64} autoComplete="username" /></AppField>
-            <AppField required floating={false} name="admin_email" label={t('管理员邮箱')}><Input type="email" autoComplete="email" /></AppField>
-            <AppField required floating={false} name="admin_password" label={t('管理员密码')} hint={t('12–128 个字符；请使用独立且足够长的密码。')}><Input type="password" maxLength={128} autoComplete="new-password" /></AppField>
+            <AppField required name="site_name" label={t('站点名称')} onFieldChange={revalidateEditedField}><Input maxLength={64} /></AppField>
+            <AppField required name="admin_username" label={t('管理员账号')} onFieldChange={revalidateEditedField}><Input maxLength={64} autoComplete="username" /></AppField>
+            <AppField required name="admin_email" label={t('管理员邮箱')} onFieldChange={revalidateEditedField}><Input type="email" autoComplete="email" /></AppField>
+            <AppField required name="admin_password" label={t('管理员密码')} hint={t('12–128 个字符；请使用独立且足够长的密码。')} onFieldChange={revalidateEditedField}><Input type="password" maxLength={128} autoComplete="new-password" /></AppField>
           </>}
           {current === 'confirm' && <>
             <p className="-mt-3 text-base text-muted">{t('请核对以下信息。完成安装后，运行形态将固定。')}</p>
@@ -323,7 +345,7 @@ export function InstallWizard({ web, initialProfile, onDone }: { web: WebClient;
             </Button>}
           </div>
         </AppForm>
-      </ControlLabelProvider>}
+      </>}
         </div>
       </div>
     </div>
@@ -332,7 +354,7 @@ export function InstallWizard({ web, initialProfile, onDone }: { web: WebClient;
 
 function DatabaseFields({ database, onEdit, onUpdate }: {
   database: WizardDatabase;
-  onEdit: () => void;
+  onEdit: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => void;
   onUpdate: (patch: Partial<WizardDatabase>) => void;
 }) {
   useLocale();
@@ -361,13 +383,13 @@ function DatabaseFields({ database, onEdit, onUpdate }: {
     </AppControllerField>
     {sqlite ? <p className="text-base text-muted">{t('数据库文件将保存在服务器私有数据目录下的 unicore.db。')}</p> : <>
       <FormGrid className="sm:grid-cols-[minmax(0,1fr)_10rem]">
-        <AppField required floating={false} name="database.host" label={t('主机地址')} onFieldChange={onEdit}>
+        <AppField required name="database.host" label={t('主机地址')} onFieldChange={onEdit}>
           <Input maxLength={253} />
         </AppField>
-        <AppField required floating={false} name="database.port" label={t('端口')} className="w-full max-w-[10rem]" rules={{ valueAsNumber: true }} onFieldChange={onEdit}>
+        <AppField required name="database.port" label={t('端口')} className="w-full max-w-[10rem]" rules={{ valueAsNumber: true }} onFieldChange={onEdit}>
           <Input type="number" min={1} max={65535} />
         </AppField>
-        <AppField required floating={false} name="database.name" label={t('数据库名')} onFieldChange={onEdit}>
+        <AppField required name="database.name" label={t('数据库名')} onFieldChange={onEdit}>
           <Input maxLength={63} />
         </AppField>
         <AppControllerField<WizardValues> name="database.tls" label={t('TLS 加密')} className="w-full max-w-[10rem]">
@@ -385,10 +407,10 @@ function DatabaseFields({ database, onEdit, onUpdate }: {
         </AppControllerField>
       </FormGrid>
       <FormGrid>
-        <AppField required floating={false} name="database.username" label={t('用户名')} onFieldChange={onEdit}>
+        <AppField required name="database.username" label={t('用户名')} onFieldChange={onEdit}>
           <Input maxLength={128} autoComplete="off" />
         </AppField>
-        <AppField floating={false} name="database.password" label={t('密码')} onFieldChange={onEdit}>
+        <AppField name="database.password" label={t('密码')} onFieldChange={onEdit}>
           <Input strength={false} type="password" maxLength={1024} autoComplete="new-password" />
         </AppField>
       </FormGrid>

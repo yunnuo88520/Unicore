@@ -122,6 +122,19 @@ it('disabled dropzone ignores drops and disables chooser', () => {
   fireEvent.drop(screen.getByRole('group'), { dataTransfer: { files: [new File(['a'], 'a.txt')] } }); expect(accept).not.toHaveBeenCalled(); expect(screen.getByRole('button')).toBeDisabled();
 });
 
+it('keeps the upload status slot mounted when an error replaces progress status', () => {
+  const file = { id: 'a', name: 'a.txt', progress: 25, status: 'Uploading' };
+  const view = render(<FileUploadDropzone label="Upload" files={[file]} onFiles={() => {}} />);
+  const slot = screen.getByText('Uploading').closest('[data-field-feedback]');
+  expect(slot).toHaveClass('h-4', 'shrink-0');
+  view.rerender(<FileUploadDropzone label="Upload" files={[{ ...file, error: 'A long explanation of a retryable upload failure' }]} onFiles={() => {}} />);
+  expect(screen.getByRole('alert').closest('[data-field-feedback]')).toBe(slot);
+  expect(screen.getByRole('alert')).toHaveClass('absolute', 'truncate');
+  view.rerender(<FileUploadDropzone label="Upload" files={[file]} onFiles={() => {}} />);
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.getByText('Uploading').closest('[data-field-feedback]')).toBe(slot);
+});
+
 const choices = [{ value: 'a', label: 'Apple' }, { value: 'b', label: 'Apricot', disabled: true }, { value: 'c', label: 'Cherry' }];
 it('combobox filters, skips disabled choices and selects through active descendant', async () => {
   const ref = createRef<HTMLInputElement>(); const change = vi.fn();

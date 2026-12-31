@@ -2,6 +2,7 @@
 // Description: Sandboxed inline preview for whitelisted files: zoomable images, PDF frames and plain text.
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { FloatingError } from '@unicore/ui/message';
 import { Download, ExternalLink, RotateCw, ZoomIn, ZoomOut } from 'lucide-react';
 import type { FileCatalogEntry } from '@unicore/sdk';
 import { Button, Dialog, DialogContent, DialogTitle, useMessage } from '@unicore/ui';
@@ -38,6 +39,7 @@ export function FilePreviewModal({ entry, url, onClose, onDownload }: { entry: F
         <span className="shrink-0 text-xs text-muted">{formatSize(entry.file.size)} · {entry.file.mime_type || t('未知')}</span>
       </div>
       <div className="flex min-h-40 flex-1 items-center justify-center overflow-auto rounded-lg border border-line bg-surface-alt p-2">
+        {text.isError && text.data !== undefined && <FloatingError action={<Button variant="secondary" size="sm" pending={text.isFetching} onClick={() => void text.refetch()}>{t('重试')}</Button>}>{t('预览读取失败，请下载后查看。')}</FloatingError>}
         {!supported && <p role="alert" className="p-6 text-center text-sm text-muted">{t('该类型不支持在线预览，请下载后查看。')}</p>}
         {supported && !url && <p role="status" className="p-6 text-sm text-muted">{t('正在生成预览链接…')}</p>}
         {supported && isImage && url && <img ref={frame} src={url} alt={entry.file.original_name}
@@ -47,7 +49,7 @@ export function FilePreviewModal({ entry, url, onClose, onDownload }: { entry: F
             CSP with same-origin framing, so the frame itself stays unsandboxed. */}
         {supported && isPdf && url && <iframe src={url} title={entry.file.original_name} className="h-[60dvh] w-full rounded-md border-0 bg-white" />}
         {supported && isText && (text.isPending ? <p role="status" className="p-6 text-sm text-muted">{t('正在读取内容…')}</p>
-          : text.isError ? <p role="alert" className="p-6 text-sm text-danger">{t('预览读取失败，请下载后查看。')}</p>
+          : text.isError && text.data === undefined ? <p role="alert" className="p-6 text-sm text-danger">{t('预览读取失败，请下载后查看。')}</p>
             : <pre className="max-h-[60dvh] w-full overflow-auto p-2 text-start font-mono text-xs leading-5 whitespace-pre-wrap">{text.data}</pre>)}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">

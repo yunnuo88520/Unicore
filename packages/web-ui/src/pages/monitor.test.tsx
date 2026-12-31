@@ -308,13 +308,21 @@ it('retries alert-rule reads and preserves a failed save for correction', async 
     alertRules: vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(rules),
     updateAlertRules: vi.fn().mockRejectedValueOnce(new Error('Save failed')).mockImplementationOnce(async value => value),
   } as unknown as AppClient;
-  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MessageProvider><AdminMonitorResourcesPage {...{ client } as PageProps} /></MessageProvider></QueryClientProvider>);
+  const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={cache}><MessageProvider><AdminMonitorResourcesPage {...{ client } as PageProps} /></MessageProvider></QueryClientProvider>);
   const failed = await screen.findByRole('alert');
   await userEvent.click(within(failed).getByRole('button', { name: '重试' }));
   const database = await screen.findByRole('group', { name: '数据库不可用' });
   expect(within(database).queryByRole('spinbutton', { name: '触发阈值（%）' })).not.toBeInTheDocument();
   const count = within(database).getByRole('spinbutton', { name: '连续采样次数' });
   await userEvent.clear(count); await userEvent.type(count, '3');
+  vi.mocked(client.alertRules!).mockRejectedValueOnce(new Error('Refresh failed'));
+  await act(() => cache.refetchQueries({ queryKey: ['monitor-alert-rules'] }));
+  const refreshError = await screen.findByText('无法读取告警规则');
+  expect(refreshError.closest('[data-floating-error]')).not.toBeNull();
+  expect(screen.getByRole('group', { name: '数据库不可用' })).toBe(database);
+  expect(count).toBeInTheDocument();
+  expect(count).toHaveValue(3);
   await userEvent.click(screen.getByRole('button', { name: '保存规则' }));
   await screen.findByText('Save failed');
   expect(count).toHaveValue(3);

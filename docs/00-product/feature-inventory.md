@@ -102,7 +102,9 @@
 
 ### 共享设计系统（UI 基础能力，非新增业务）
 
-消息反馈在 Platform 两工作台和 Standalone Web/GUI 使用同一内存队列。Message 与 FloatingError 按模态上下文投递，同类文本去重、默认最多 3 条普通消息，阅读与窗口失焦时暂停计时。字段错误固定占位，恢复操作持续保留，初次加载失败与后台刷新失败分别处理。沿用当前访问主体，无新增权限、接口、设置、菜单或持久化，CLI 不适用。实现见 `packages/ui/src/message.tsx`，选型与校验见 [前端规范](../02-standards/frontend.md#消息与业务内容)。
+共享表单在 Platform 两工作台与 Standalone Web/GUI 默认静态顶置标签、红色必填星号，采用 `Label → Hint → Control → Error` 固定反馈槽；失焦/提交校验后修改正确立即清错，新密码强度从挂载起占位。非字段失败与附件/目录读取失败使用共享浮层并保留草稿，明确的验证码错误关联到验证码字段，不在表单顶部插入错误块。沿用既有主体与业务授权，无新增持久化、契约或菜单，CLI 不适用。实现见 `packages/form/src/form.tsx`、`packages/ui/src/input.tsx` 与[表单交互规范](../product/form-interaction.md)。
+
+消息反馈在 Platform 两工作台和 Standalone Web/GUI 使用同一内存队列。Message 与 FloatingError 按模态上下文投递，同类文本去重、默认最多 3 条普通消息，阅读与窗口失焦时暂停计时。字段错误固定占位，恢复操作持续保留，初次加载失败与后台刷新失败分别处理；刷新失败保留列表、概览、资料、详情和草稿，上传状态/错误与并发确认提示预留高度。不同消息纵向追加，相同类型文本去重、相同 id 更新；恢复消息存在时仅显示最新一条，原消息仍在队列中。沿用当前访问主体，无新增权限、接口、设置、菜单或持久化，CLI 不适用。实现见 `packages/ui/src/message.tsx`，选型与校验见 [前端规范](../02-standards/frontend.md#消息与业务内容)。
 
 共享工作区的页面骨架沿用目标页容器宽度，页面淡入不改变浮动批量操作条的视口定位；导航图标注册接受 Lucide 与普通 React SVG 组件。Platform 两工作台与 Standalone Web/GUI 复用这些呈现能力，沿用各自业务授权，无新增持久化或 API，CLI 不适用。
 

@@ -7,7 +7,7 @@ import { flushSync } from 'react-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { AppError, constraints, constraintsToZod, type SchemaName } from '@unicore/sdk';
 import { cn } from '@unicore/ui/cn';
-import { FloatingError, Input, Textarea, ValidationLine, ValidationText } from '@unicore/ui';
+import { ControlLabelProvider, FloatingError, ValidationLine, ValidationText } from '@unicore/ui';
 
 type Constraint = { $ref?: string; type?: string; properties?: Record<string, Constraint>; required?: readonly string[]; minLength?: number; maxLength?: number; minimum?: number; maximum?: number; format?: string };
 type FieldDesign = { schema?: SchemaName; requiredMode: 'required' | 'optional' };
@@ -58,13 +58,13 @@ function trackPointerPresses() {
 
 /** Always mount the slot, including before validation. Long explanations expand
  * on hover or keyboard/touch focus above adjacent content, without moving it. */
-export function FieldFeedback({ id, message }: { id?: string; message?: string }) {
+export function FieldFeedback({ id, message, role = 'alert' }: { id?: string; message?: string; role?: 'alert' | 'status' }) {
   useLocale();
   useEffect(trackPointerPresses, []);
-  return <ValidationLine>{message && <FieldError id={id} message={message} />}</ValidationLine>;
+  return <ValidationLine id={id}>{message && <FieldError message={message} role={role} />}</ValidationLine>;
 }
 
-function FieldError({ id, message }: { id?: string; message: string }) {
+function FieldError({ message, role }: { message: string; role: 'alert' | 'status' }) {
   const [held, setHeld] = useState(() => pressedPointers.size > 0);
   useEffect(() => {
     if (!held) return;
@@ -74,7 +74,7 @@ function FieldError({ id, message }: { id?: string; message: string }) {
     const fallback = setTimeout(flush, 3000);
     return () => { pressWaiters.delete(flush); clearTimeout(fallback); };
   }, [held]);
-  return held ? null : <ValidationText id={id} message={t(message)} />;
+  return held ? null : <ValidationText message={t(message)} role={role} />;
 }
 
 type AppFormOptions<T extends FieldValues> = {
@@ -100,9 +100,8 @@ export function useAppForm<T extends FieldValues>({ schema, defaultValues, onSub
   // The runtime contract schema is selected by name, so its shape cannot be
   // derived from T at compile time. Keep that boundary explicit.
   const resolver = useMemo(() => (schema ? (zodResolver(constraintsToZod(schema) as never) as unknown as Resolver<T>) : undefined), [schema]);
-  const form = useForm<T, never, T>({ resolver, defaultValues: defaultValues as DefaultValues<T>, mode: 'onBlur', reValidateMode: 'onBlur' });
-  const requiredCount = Object.keys(defaultValues).filter(name => fieldConstraint(schema, name).required).length;
-  const fieldDesign: FieldDesign = { schema, requiredMode: requiredCount > Object.keys(defaultValues).length / 2 ? 'optional' : 'required' };
+  const form = useForm<T, never, T>({ resolver, defaultValues: defaultValues as DefaultValues<T>, mode: 'onBlur', reValidateMode: 'onChange' });
+  const fieldDesign: FieldDesign = { schema, requiredMode: 'required' };
   const submit: AppForm<T>['submit'] = event => form.handleSubmit(async values => { setServerError(null); await onSubmit(values); })(event);
   function applyServerError(error: unknown) {
     if (!(error instanceof AppError)) {
@@ -161,23 +160,23 @@ export function AppFormFooter({ className, children, ...props }: React.HTMLAttri
 }
 
 /** Contract-style field wrapper: label, injected registration, aria-invalid and localized error message. */
-export function AppField<T extends FieldValues>({ name, label, hint, rules, onFieldChange, children, className, required: requiredProp, floating: floatingProp }: {
+export function AppField<T extends FieldValues>({ name, label, hint, rules, onFieldChange, children, className, required: requiredProp, floating = false }: {
   name: Path<T>;
   label: ReactNode;
   /** Deliberate help text only; constraint-derived captions ("填写 1 至 64 个字符") stay out of the UI. */
   hint?: ReactNode;
   /** Extra react-hook-form registration options (valueAsNumber, validate, blur rules...). */
   rules?: RegisterOptions<T, Path<T>>;
-  /** Side effect alongside registration, for pages that reset wizard state on field edits. */
+  /** Side effect after registration/revalidation, for wizard state and conditional field rules. */
   onFieldChange?: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => void;
   children: ReactElement<InputHTMLAttributes<HTMLInputElement>>;
   className?: string;
   required?: boolean;
-  /** Stack the label above a native input/textarea so placeholders stay visible; default floats the caption inside the control. */
+  /** Explicit opt-in for a floating native input/textarea label; fields default to stacked labels. */
   floating?: boolean;
 }) {
   useLocale();
-  const { register, getFieldState, getValues, setValue, clearErrors, formState } = useFormContext<T>();
+  const { register, getFieldState, getValues, setValue, clearErrors, trigger, formState } = useFormContext<T>();
   const id = useId();
   const message = getFieldState(name, formState).error?.message;
   const registration = register(name, rules);
@@ -193,17 +192,28 @@ export function AppField<T extends FieldValues>({ name, label, hint, rules, onFi
   const design = useContext(FieldDesignContext);
   const constraint = fieldConstraint(design.schema, name);
   const required = requiredProp ?? (!!rules?.required || children.props.required || constraint.required);
-  const floating = floatingProp ?? (children.type === Input || children.type === Textarea);
   const mark = <FieldMark required={required} mode={design.requiredMode} />;
   return <div data-app-field="" data-field-name={name} data-invalid={!!message || undefined} className={cn('flex min-w-0 flex-col gap-1.5', className)}>
     {!floating && <label htmlFor={id} className="text-sm font-medium text-ink">{label}{mark}</label>}
-    {isValidElement(children) ? cloneElement(children, {
+    {hint && <p id={`${id}-hint`} className="text-xs leading-5 text-muted">{hint}</p>}
+    <ControlLabelProvider layout={floating ? 'floating' : 'stacked'}>{isValidElement(children) ? cloneElement(children, {
       id,
       ...(floating ? { label, labelSuffix: mark } : {}),
       name: registration.name,
       'aria-required': required || undefined,
       'aria-label': children.props['aria-label'] ?? (typeof label === 'string' ? label : undefined),
-      onChange: event => { if (getFieldState(name).error?.type === 'server') clearErrors(name); registration.onChange(event); children.props.onChange?.(event); onFieldChange?.(event); },
+      onChange: async event => {
+        const error = getFieldState(name).error;
+        if (error?.type === 'server') clearErrors(name);
+        const changed = registration.onChange(event);
+        children.props.onChange?.(event);
+        await changed;
+        // RHF's reValidateMode starts after submit. Reward a corrected blur
+        // error before the first submit too, without validating pristine fields.
+        if (error && error.type !== 'server' && !formState.isSubmitted) await trigger(name);
+        // Wizard rules can refine a contract after this field's base validation.
+        onFieldChange?.(event);
+      },
       onBlur: event => {
         // A client blur cannot resolve a server rejection of an unchanged value.
         // Retaining it also prevents links below the error moving during a click.
@@ -214,9 +224,8 @@ export function AppField<T extends FieldValues>({ name, label, hint, rules, onFi
       ref,
       'aria-invalid': !!message,
       'aria-describedby': [hint ? `${id}-hint` : '', message ? `${id}-error` : '', children.props['aria-describedby']].filter(Boolean).join(' ') || undefined,
-    } as InputHTMLAttributes<HTMLInputElement>) : children}
+    } as InputHTMLAttributes<HTMLInputElement>) : children}</ControlLabelProvider>
     <FieldFeedback id={`${id}-error`} message={message} />
-    {hint && <p id={`${id}-hint`} className="text-xs leading-5 text-muted">{hint}</p>}
   </div>;
 }
 
@@ -230,29 +239,41 @@ export type ControlledField = {
   id: string;
   ref: (element: unknown) => void;
   'aria-invalid': boolean;
+  'aria-required'?: boolean;
   'aria-describedby'?: string;
   'aria-labelledby'?: string;
 };
 
-export function AppControllerField<T extends FieldValues>({ name, label, hint, children, className, required: requiredProp, floating = false }: { name: Path<T>; label?: ReactNode; hint?: ReactNode; children: (field: ControlledField) => ReactNode; className?: string; required?: boolean; floating?: boolean }) {
+export function AppControllerField<T extends FieldValues>({ name, label, hint, children, className, required: requiredProp, floating = false, requiredMessage, status }: { name: Path<T>; label?: ReactNode; hint?: ReactNode; children: (field: ControlledField) => ReactNode; className?: string; required?: boolean; floating?: boolean; requiredMessage?: string; status?: string }) {
   useLocale();
-  const { control, getFieldState, getValues, setValue, clearErrors } = useFormContext<T>();
+  const { control, getFieldState, getValues, setValue, clearErrors, trigger, formState } = useFormContext<T>();
   const id = useId();
   const design = useContext(FieldDesignContext);
   const required = requiredProp ?? fieldConstraint(design.schema, name).required;
   return <Controller
     control={control}
     name={name}
-    render={({ field, fieldState }) => <ControlledFieldShell name={name} id={id} label={label} hint={hint} required={required} mode={design.requiredMode} invalid={fieldState.invalid} message={fieldState.error?.message} floating={floating} className={className}>
+    render={({ field, fieldState }) => {
+      const errorMessage = requiredMessage && fieldState.error && fieldState.error.type !== 'server' && (field.value === '' || field.value == null || Array.isArray(field.value) && !field.value.length)
+        ? requiredMessage
+        : fieldState.error?.message;
+      return <ControlledFieldShell name={name} id={id} label={label} hint={hint} required={required} mode={design.requiredMode} invalid={fieldState.invalid} message={errorMessage} status={status} floating={floating} className={className}>
       {children({ ...field, id,
-        onChange: value => { if (getFieldState(name).error?.type === 'server') clearErrors(name); field.onChange(value); },
+        onChange: value => {
+          const error = getFieldState(name).error;
+          if (error?.type === 'server') clearErrors(name);
+          field.onChange(value);
+          if (error && error.type !== 'server' && !formState.isSubmitted) void trigger(name);
+        },
         onBlur: () => { if (getFieldState(name).error?.type === 'server') setValue(name, getValues(name), { shouldTouch: true }); else field.onBlur(); },
-        'aria-labelledby': label ? `${id}-label` : undefined, 'aria-invalid': fieldState.invalid, 'aria-describedby': [hint ? `${id}-hint` : '', fieldState.error ? `${id}-error` : ''].filter(Boolean).join(' ') || undefined })}
-    </ControlledFieldShell>}
+        'aria-required': required || undefined,
+        'aria-labelledby': label ? `${id}-label` : undefined, 'aria-invalid': fieldState.invalid, 'aria-describedby': [hint ? `${id}-hint` : '', fieldState.error || status ? `${id}-error` : ''].filter(Boolean).join(' ') || undefined })}
+      </ControlledFieldShell>;
+    }}
   />;
 }
 
-function ControlledFieldShell({ name, id, label, hint, required, mode, invalid, message, floating, className, children }: {
+function ControlledFieldShell({ name, id, label, hint, required, mode, invalid, message, status, floating, className, children }: {
   name: string;
   id: string;
   label?: ReactNode;
@@ -261,15 +282,17 @@ function ControlledFieldShell({ name, id, label, hint, required, mode, invalid, 
   mode: FieldDesign['requiredMode'];
   invalid: boolean;
   message?: string;
+  /** Non-error information shares the reserved line; a validation error takes precedence. */
+  status?: string;
   floating: boolean;
   className?: string;
   children: ReactNode;
 }) {
   return <div data-app-field="" data-field-name={name} data-invalid={invalid || undefined} className={cn('flex min-w-0 flex-col gap-1.5', className)}>
     {label && <label htmlFor={id} className={cn('text-sm font-medium text-ink', floating && 'sr-only')}><span id={`${id}-label`}>{label}</span><FieldMark required={required} mode={mode} /></label>}
-    {children}
-    <FieldFeedback id={`${id}-error`} message={message} />
     {hint && <p id={`${id}-hint`} className="text-xs leading-5 text-muted">{hint}</p>}
+    {children}
+    <FieldFeedback id={`${id}-error`} message={message ?? status} role={message ? 'alert' : 'status'} />
   </div>;
 }
 

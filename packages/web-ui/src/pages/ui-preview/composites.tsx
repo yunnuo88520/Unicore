@@ -2,7 +2,7 @@
 // Description: Service-free composite scenarios; callbacks mutate only explicit synthetic state.
 import { useState, type ReactNode } from 'react';
 import { Archive, Bell, CheckCheck, CircleCheck, Folder, FolderKanban, LayoutDashboard, ListChecks, Settings2, Trash2, Users } from 'lucide-react';
-import { Button, ControlLabelProvider, Input, SelectionActionBar, Switch, Textarea } from '@unicore/ui';
+import { Button, Input, SelectionActionBar, Switch, Textarea } from '@unicore/ui';
 import * as C from '@unicore/ui/composites';
 import { EventCalendar } from '@unicore/ui/calendar';
 import { createColumnHelper, tableFeatures, useTable } from '@tanstack/react-table';
@@ -50,10 +50,10 @@ function SettingsExample() {
       activeSectionId={section} onSectionChange={setSection}
       sections={[
         { id: 'general', label: <><Folder size={16} />{t('基本信息')}</>, content:
-          <ControlLabelProvider layout="stacked">
+          <>
             <Input label={t('项目名称')} value={draft.name} required onChange={event => setDraft({ ...draft, name: event.target.value })} />
             <Textarea label={t('项目简介')} rows={3} value={draft.description} onChange={event => setDraft({ ...draft, description: event.target.value })} />
-          </ControlLabelProvider> },
+          </> },
         { id: 'notifications', label: <><Bell size={16} />{t('通知偏好')}</>, content: <>
           <label className="flex items-center justify-between gap-3 py-2">{t('任务提醒')}
             <Switch aria-label={t('任务提醒')} showStateText={false} checked={draft.reminders} onChange={reminders => setDraft({ ...draft, reminders })} />
@@ -98,7 +98,7 @@ export function CompositeDemo({ id }: { id: Exclude<CompositeId, 'data-grid'> })
     case 'agent-limits-card': demo = <C.AgentLimitsCard title={t('合成配额')} limits={[{ id: 'one', label: t('数量'), used: 12, limit: 20 }, { id: 'two', label: t('进度'), used: 4, limit: 10 }]} />; break;
     case 'agent-progress': demo = <><C.AgentProgress value={flag ? 100 : 35} label={t('进度')} detail={t('本地选择示例')} steps={[{ id: 'prepare', title: t('概览'), status: 'success' }, { id: 'review', title: t('明细'), status: flag ? 'success' : 'active', detail: t('仅切换合成状态，未上传。') }]} revealedIds={ids} onRevealChange={setIds} /><Button onClick={() => setFlag(!flag)}>{t('切换示例状态')}</Button></>; break;
     case 'agent-thinking': demo = <div className="flex flex-wrap gap-6">{(['wave','spin','stars','infinity'] as const).map(variant => <C.AgentThinking key={variant} variant={variant} label={variant} />)}</div>; break;
-    case 'auth-card': demo = <><C.AuthCard title={t('本地表单示例')} description={t('不会登录或创建账号。')}><form className="space-y-3" onSubmit={event => { event.preventDefault(); setResult(text); }}><ControlLabelProvider layout="stacked"><Input label={t('名称')} value={text} onChange={event => setText(event.target.value)} required /></ControlLabelProvider><Button type="submit">{t('提交本地示例')}</Button></form></C.AuthCard><C.AuthMediaCarousel activeId={selected} onActiveChange={setSelected} slides={[{ id: 'one', title: t('概览'), media: <div className="rounded-lg bg-accent-soft p-8 text-accent">Aa</div> }, { id: 'two', title: t('明细'), media: <div className="rounded-lg bg-surface-alt p-8">Bb</div> }]} /></>; break;
+    case 'auth-card': demo = <><C.AuthCard title={t('本地表单示例')} description={t('不会登录或创建账号。')}><form className="space-y-3" onSubmit={event => { event.preventDefault(); setResult(text); }}><><Input label={t('名称')} value={text} onChange={event => setText(event.target.value)} required /></><Button type="submit">{t('提交本地示例')}</Button></form></C.AuthCard><C.AuthMediaCarousel activeId={selected} onActiveChange={setSelected} slides={[{ id: 'one', title: t('概览'), media: <div className="rounded-lg bg-accent-soft p-8 text-accent">Aa</div> }, { id: 'two', title: t('明细'), media: <div className="rounded-lg bg-surface-alt p-8">Bb</div> }]} /></>; break;
     case 'calendar': demo = <EventCalendar locale={locale} month={month} onMonthChange={setMonth} timeZone="UTC" maxEventsPerDay={1} events={[{ id: 'a', title: t('整理设计稿'), allDay: true, start: '2026-11-13', end: '2026-11-16', tone: 'accent' }, { id: 'b', title: t('设计评审'), start: '2026-11-13T09:00:00Z', end: '2026-11-13T10:00:00Z' }, { id: 'c', title: t('确认交付计划'), allDay: true, start: '2026-11-23', tone: 'success' }]} renderEventActions={event => <Button size="sm" onClick={() => setResult(event.title)}>{t('选择')}</Button>} />; break;
     case 'composer': demo = <C.Composer {...panel} value={text} onChange={setText} label={t('本地消息草稿')} placeholder={t('输入消息，Enter 保存本地草稿')} onSubmit={submitDraft} />; break;
     case 'composer-attachments': demo = <><C.ComposerAttachmentStrip attachments={attachments} onRemove={remove} onRetry={retry} /><Button variant="secondary" onClick={() => setAttachments([{ id: 'a', name: 'sample.txt', status: 'error' }, { id: 'b', name: 'local.csv', status: 'uploading', progress: 42 }])}>{t('重置')}</Button></>; break;

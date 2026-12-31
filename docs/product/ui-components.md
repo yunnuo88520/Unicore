@@ -33,7 +33,7 @@ setTranslator(t);
 | Icon / IconBadge | `@unicore/ui` | 统一光学尺寸（`xs=14`..`xl=24`）与语义衬底图标容器，兼容 Lucide 与自定义 SVG 组件，默认装饰态 `aria-hidden`、传入 `label` 时切换为 `role="img"` |
 | AlertDialog / Avatar / Separator / Skeleton / Progress / Label | `@unicore/ui` | 告警确认弹窗、头像、分隔线、骨架屏、进度条与控件关联标签（Label 与 Input 控制面同源导出） |
 | Card | `@unicore/ui` | 面板表面与 Header/Title/Description/Content/Footer 组合；`asChild` 可渲染为链接瓦片；默认及 `variant="soft"` 提供无可见边框/阴影的柔和表面，`outlined` 提供边框表面 |
-| Input | `@unicore/ui` | FormDrawer 内固定上置标签、36px 输入与细边框；独立流程支持浮动标签；`appearance="search"` 提供导航快速筛选，外部 label 必须关联 |
+| Input | `@unicore/ui` | 全站默认静态上置标签、36px 输入与细边框；显式开启时支持浮动标签；`appearance="search"` 提供导航快速筛选，外部 label 必须关联 |
 | PageHeader | `@unicore/ui` | 节标题 + 可选描述、装饰图标与操作槽；无外壳，放 CardContent 或裸用 |
 | PageContainer / PageSection | `@unicore/ui` | 页面外层宽度/间距容器（`width="form"` 限制表单最大宽度 `max-w-5xl`，`width="wide"` 居中 `96rem`）与二级分节容器（`PageHeader as="h2"` + 正文） |
 | FormSection / FormGrid / FormActionsBar | `@unicore/ui` | 配置/表单分段（左标题说明 + 右 `outlined` 卡片或带浅主色标题的卡片，自动注入上置标签；可选强调图标）、响应式字段网格（2xl 三列）与底部操作栏 |
@@ -49,8 +49,8 @@ setTranslator(t);
 | Tabs | `@unicore/ui` | 统一边框分段标签栏；长标签单行滚动，支持键盘；面板由页面持有 |
 | Modal / ConfirmDialog | `@unicore/ui` | 模态与确认框；`pending` 抑制 Esc 与遮罩关闭 |
 | DropdownMenu / Tooltip / Table | `@unicore/ui` | 弹出菜单、悬停提示、表格 |
-| MessageProvider / useMessage | `@unicore/ui` | 全局消息（五态、语义色底、同类文本去重、默认最多 3 条、可暂停自动关闭、模态上下文、树外静态代理） |
-| FloatingError | `@unicore/ui` | 与 Message 共用队列和上下文。操作失败只显示一个浮层，带 `action` 时保留恢复入口。字段校验遵循[表单交互](form-interaction.md) |
+| MessageProvider / useMessage | `@unicore/ui` | 全局消息（五态、不同消息纵向追加、同类型同文本去重、相同 id 更新、普通消息默认最多 3 条、可暂停自动关闭、模态上下文、树外静态代理） |
+| FloatingError | `@unicore/ui` | 与 Message 共用队列和上下文，同一次失败只反馈一次。带 `action` 时持续保留恢复入口；当前容器存在恢复消息时只显示最新一条，较早消息仍在队列中，后续消息消失后恢复显示。字段校验遵循[表单交互](form-interaction.md) |
 | NotificationViewport / Notification | `@unicore/ui/controls` | 浮动富通知（六向定位、堆叠、倒计时自动关闭、头像 presence、图标与操作数组）；队列和持久化由调用方持有 |
 | AppField / AppForm | `@unicore/form` | 契约驱动表单层，见 [表单交互](form-interaction.md) |
 | AppFormBody / AppFormFooter | `@unicore/form` | FormDrawer 表单的独立滚动正文与固定操作区 |
@@ -247,7 +247,16 @@ const rowSelection = useDataTableSelection(features, {
 
 ## 表单交互
 
-共享表单按[表单交互规范](form-interaction.md)组合。新建/编辑实体默认使用 `FormDrawer` + `AppForm layout="panel"`；`AppFormBody` 独立滚动，`AppFormFooter` 固定取消/提交操作。业务页面不自行拼滚动区域、sticky footer 或抽屉宽度。默认单列；只将语义相关的短字段放入 `grid-cols-1 sm:grid-cols-2`，375px 单列；复杂表单可选 `size="lg"`。确认、查看和短临时任务使用 Modal，危险动作使用 ConfirmDialog。FormDrawer 通过 ControlLabelProvider 统一使 Input/Textarea 的 `label` 上置，不预留浮动标签空白；独立流程仍支持浮动标签。输入采用 surface 底色与细边框、字段间距 16px。普通列表不重复套 Card/CardContent。密码 Input 在 new-password 场景默认显示强度条并提供显隐；秘密配置传 `strength={false}`。SimpleSelect 默认少于 5 项平铺单选、5–20 项下拉、超过 20 项可搜索，`presentation` 可指定搜索或紧凑下拉；ref 指向当前真实可聚焦控件。
+共享表单按[表单交互规范](form-interaction.md)组合。新建/编辑实体默认使用 `FormDrawer` + `AppForm layout="panel"`；`AppFormBody` 独立滚动，`AppFormFooter` 固定取消/提交操作。业务页面不自行拼滚动区域、sticky footer 或抽屉宽度。默认单列；只将语义相关的短字段放入 `grid-cols-1 sm:grid-cols-2`，375px 单列；复杂表单可选 `size="lg"`。确认、查看和短临时任务使用 Modal，危险动作使用 ConfirmDialog。`Input` / `Textarea` 的标签上下文和 `AppField` / `AppControllerField` 全站默认 stacked；业务页不再额外包 `ControlLabelProvider layout="stacked"` 或逐字段传 `floating={false}`。显式开启时保留浮动标签兼容能力，同一表单内保持标签位置一致。普通单行输入、下拉与搜索选择器统一 `h-9`，认证/安装等独立大号流程统一 `h-11`，多行输入保留适当高度。输入采用 surface 底色与细边框、字段间距 16px。普通列表不重复套 Card/CardContent。密码 Input 提供显隐；new-password 场景从挂载起预留固定强度槽，仅有输入时显示强度条，清空后仍保留高度。秘密配置传 `strength={false}`。SimpleSelect 默认下拉，超过 20 项可搜索，`presentation` 可指定搜索或紧凑下拉；少量需直接比较的互斥选项由页面显式选 RadioGroup；ref 指向当前真实可聚焦控件。
+
+
+字段按方案 B 固定排列：`Label → Hint → Control → Error`。说明位于标签下方、控件上方，`FieldFeedback` 使用固定单行 `ValidationLine` 在控件下方预留错误槽；只更新 message，不条件挂载槽，长错误在悬停或聚焦时覆盖展开。`AppControllerField status` 以中性 `role="status"` 复用该槽，校验错误优先，纠正后恢复状态信息，不叠加第二行。`aria-describedby` 保留说明与当前错误或状态的关联。必填标识统一为 label 后的 danger 色红色 `*`（`aria-hidden="true"`）；默认 `requiredMode="required"`，不按必填字段数量翻转。仅登录/改密等独立流程可显式 `requiredMode="optional"`。
+
+`useAppForm` 使用 `mode: 'onBlur'` 和 `reValidateMode: 'onChange'`：首次失焦或提交才报错，报错后修改正确立即消红；包装器也覆盖首次提交前的失焦错误。未修改字段的服务端错误保持，修改时清除。必填选择项给 `AppControllerField` / `AppSelectField` 传 `requiredMessage`（已翻译的“请选择…”），保留服务端错误原文。异步候选的错误/重试放浮层，无候选等信息使用固定槽，不能在字段间条件插入提示挤动布局。
+
+非字段失败也必须保持表单布局稳定：`FormSummary` 将根错误交给浮层；业务组件的附件、部门目录、身份服务等读取失败使用带 action 的 `FloatingError`，保留编辑内容和草稿。禁止用条件渲染的顶部 Alert 或错误段落替代这些入口。验证码等可明确定位的错误按结构化错误码关联字段，不能按错误文案猜测归属，也不另弹同一错误。
+
+页面列表、概览、账号资料与详情也遵循相同规则：首次加载失败替换原内容区；后台刷新失败保留已挂载内容和草稿，使用带重试的浮层。风险说明与操作完成后的结果可内联展示。上传队列的进度和错误共用固定单行槽，版本确认中的并发变化提示从首次渲染预留高度，避免状态变化移动操作按钮。普通消息按调用顺序堆叠，超出 `MessageProvider max` 时移除最早的普通消息；带 action 的恢复入口不参与此淘汰。需要同时显示五种消息可显式设置 `max={5}`。
 
 `@unicore/ui/controls` 新增 RangeSlider（双端+数值同步）、TagInput（回车/IME/删除）和 Cascader（相邻层级列）。Combobox 支持 `query/onQueryChange` 交由宿主异步检索，`loading/error/onRetry/footer` 保持在锚定浮层；`translateOptions={false}` 保留业务姓名，匹配内容高亮。`selectedOption` 保留不在当前远程结果页的选中身份；`clearOnSearch={false}` 让替换搜索在明确选中或清除前保留原值，`options[].icon` 提供候选及已选标识。FileUploadDropzone 的受控 `files/onRemove` 展示真实进度；未接上传服务时仅显示等待状态，不制造进度。
 

@@ -413,7 +413,7 @@ function UserCreateDialog({ web, kind, role, administrators, departmentsEnabled,
         {!postsEnabled && <DirectoryNotice allowed={false} error={null} retry={() => {}} />}
       </UserFormSection>}
       <UserFormSection title={t('角色分配')}>
-        <AppControllerField name="role_ids" label={t('角色')} required>{({ value, onChange, ...field }) => <UserRoleSelect field={field} options={options.data?.items ?? []} value={(value ?? []) as string[]} onChange={onChange} loading={options.isLoading} error={options.error} retry={() => void options.refetch()} />}</AppControllerField>
+        <AppControllerField name="role_ids" label={t('角色')} required requiredMessage={t('请选择角色')}>{({ value, onChange, ...field }) => <UserRoleSelect field={field} options={options.data?.items ?? []} value={(value ?? []) as string[]} onChange={onChange} loading={options.isLoading} error={options.error} retry={() => void options.refetch()} />}</AppControllerField>
       </UserFormSection>
     </AppFormBody><AppFormFooter>
       <Button variant="secondary" disabled={form.formState.isSubmitting} onClick={onClose}>{t('取消')}</Button>
@@ -484,7 +484,7 @@ function UserEditForm({ web, administrators, user, rolesEditable, canCredentials
         {(!postsEnabled || posts.isError) && <DirectoryNotice allowed={postsEnabled} error={posts.error} retry={() => void posts.refetch()} />}
       </UserFormSection>}
       <UserFormSection title={t('角色分配')}>
-        <AppControllerField name="role_ids" label={t('角色')} required>{({ value, onChange, ...field }) => <UserRoleSelect field={field} options={options.data?.items ?? []} value={(value ?? []) as string[]} retained={user.roles} retainedNames={user.role_names} onChange={onChange} disabled={!rolesEditable} loading={rolesEditable && options.isLoading} error={rolesEditable ? options.error : undefined} retry={() => void options.refetch()} />}</AppControllerField>
+        <AppControllerField name="role_ids" label={t('角色')} required requiredMessage={t('请选择角色')}>{({ value, onChange, ...field }) => <UserRoleSelect field={field} options={options.data?.items ?? []} value={(value ?? []) as string[]} retained={user.roles} retainedNames={user.role_names} onChange={onChange} disabled={!rolesEditable} loading={rolesEditable && options.isLoading} error={rolesEditable ? options.error : undefined} retry={() => void options.refetch()} />}</AppControllerField>
       </UserFormSection>
     </AppFormBody><AppFormFooter>
       <Button variant="secondary" disabled={saving} onClick={onClose}>{t('取消')}</Button>
@@ -579,7 +579,7 @@ function UserImportDialog({ web, onClose, onImported }: { web: WebClient; onClos
 }
 
 function DirectoryNotice({ allowed, error, retry }: { allowed: boolean; error: Error | null; retry: () => void }) {
-  return <div className="text-xs text-muted" role={error ? 'alert' : undefined}>
-    {!allowed ? t('未获目录读取权限，当前归属仅供查看。') : error ? <>{t('目录读取失败，已保留当前归属。')} <Button size="sm" variant="ghost" onClick={retry}>{t('重试')}</Button></> : null}
-  </div>;
+  if (!allowed) return <div className="text-xs text-muted">{t('未获目录读取权限，当前归属仅供查看。')}</div>;
+  if (error) return <FloatingError action={<Button type="button" size="sm" variant="secondary" onClick={retry}>{t('重试')}</Button>}>{t('目录读取失败，已保留当前归属。')}</FloatingError>;
+  return null;
 }

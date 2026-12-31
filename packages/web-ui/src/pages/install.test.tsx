@@ -33,9 +33,17 @@ it.each(['web-platform', 'web-standalone'] as const)('locks %s and submits that 
   await screen.findByText('连接测试成功');
   await user.click(screen.getByRole('button', { name: '下一步' }));
   if (profile === 'web-platform') {
+    await user.click(screen.getByRole('button', { name: '下一步' }));
+    const password = screen.getByLabelText('管理员密码', { exact: true });
+    expect(password).toHaveAttribute('aria-invalid', 'true');
+    await user.type(password, 'short');
+    expect(password).toHaveAttribute('aria-invalid', 'true');
+    await user.clear(password);
     await user.type(screen.getByLabelText('管理员账号'), 'admin');
     await user.type(screen.getByLabelText('管理员邮箱'), 'admin@example.test');
-    await user.type(screen.getByLabelText('管理员密码', { exact: true }), 'strong-password-123');
+    await user.type(password, 'strong-password-123');
+    await waitFor(() => expect(password).toHaveAttribute('aria-invalid', 'false'));
+    expect(password).toHaveFocus();
     await user.click(screen.getByRole('button', { name: '下一步' }));
   } else expect(screen.queryByLabelText('管理员账号')).not.toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: '完成安装' }));

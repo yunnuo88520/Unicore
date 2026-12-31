@@ -27,7 +27,7 @@ useSession 从 bootstrap 推导 loading/error/unavailable/authenticated/anonymou
 
 短暂反馈使用 `useMessage()`，由工作区外层 `MessageProvider` 装配。默认顶部居中、3 秒关闭，同一容器最多保留 3 条普通消息，可通过 `max` 调整。同类型、同文本的重复提示会更新原消息并重新计时，`open` 的 `id` 用于明确替换，`destroy` 用于手动关闭。`duration: 0` 持续显示直到关闭。悬停、键盘聚焦、窗口失焦和页面隐藏时暂停计时，恢复后使用剩余时间。提示使用不透明 surface、语义边框与图标，不透出下面的文字。
 
-`FloatingError` 是同一队列的声明式错误入口，普通错误默认 5 秒，带恢复 `action` 时不自动关闭。新错误可暂时替换恢复提示，原操作入口在新错误消失后恢复。Modal、FormDrawer 与 ConfirmDialog 自动提供上下文容器，浮层位于当前弹窗的可访问子树且不占表单空间。嵌套确认期间只呈现当前容器的消息。关闭弹窗时清除其错误，成功结果保留在上级容器。业务页使用 `useMessage`，SDK 回调才使用静态 `message` 代理。避免把关闭按钮和动作放进 alert/status 的 live region。
+`FloatingError` 是同一队列的声明式错误入口，普通错误默认 5 秒，带恢复 `action` 时不自动关闭，也不参与普通消息上限淘汰。普通消息按调用顺序纵向追加；当前容器存在任意带 action 的恢复消息时只显示最新一条，其余消息仍在队列中并暂停计时，后续消息消失后恢复显示。Modal、FormDrawer 与 ConfirmDialog 自动提供上下文容器，浮层位于当前弹窗的可访问子树且不占表单空间。嵌套确认期间只呈现当前容器的消息。关闭弹窗时清除其错误，成功结果保留在上级容器。业务页使用 `useMessage`，SDK 回调才使用静态 `message` 代理。避免把关闭按钮和动作放进 alert/status 的 live region。
 
 复杂内容、标题、多个动作或后台事件详情使用 `NotificationViewport` + `Notification`，站内信与历史通知使用 `NotificationCenter`。富通知是可组合呈现组件，队列由宿主持有，不要把同一失败同时发送到 Message、FloatingError 和 Notification。选择规则参考 [Ant Design Message](https://ant.design/components/message/)、[Notification](https://ant.design/components/notification/) 和 [Alert](https://ant.design/components/alert/)，暂停、键盘与模态上下文参考 [Radix Toast](https://www.radix-ui.com/primitives/docs/components/toast)。这些参考不改变项目的共享主题和字段固定提示行规范。
 

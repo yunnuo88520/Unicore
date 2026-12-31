@@ -46,6 +46,7 @@ export function AdminAiOauthPage({ client }: PageProps) {
         </TableHeader>
         <TableBody>
           {list.isPending && <TableEmpty colSpan={6}>{t('正在加载…')}</TableEmpty>}
+          {list.isError && !list.data && <TableEmpty colSpan={6}><span role="alert">{t('无法读取客户端列表')}</span> <Button variant="ghost" size="sm" pending={list.isFetching} onClick={() => void list.refetch()}>{t('重试')}</Button></TableEmpty>}
           {list.data?.items.length === 0 && <TableEmpty colSpan={6}><span className="block text-sm">{t('暂无注册客户端')}</span><span className="mt-1 block text-xs">{t('注册客户端后，用户即可在同意页授权其访问 MCP 能力。')}</span></TableEmpty>}
           {(list.data?.items ?? []).map(item => <TableRow key={item.id}>
             <TableCell><span className="break-all font-medium text-ink">{item.name}</span></TableCell>
@@ -65,7 +66,7 @@ export function AdminAiOauthPage({ client }: PageProps) {
         </TableBody>
       </Table>
       </div>
-      {list.isError && <div role="alert" className="flex items-center gap-2 text-sm text-danger">{t('无法读取客户端列表')} <Button variant="ghost" size="sm" onClick={() => void list.refetch()}>{t('重试')}</Button></div>}
+      {list.isError && list.data && <FloatingError action={<Button variant="secondary" size="sm" pending={list.isFetching} onClick={() => void list.refetch()}>{t('重试')}</Button>}>{t('无法读取客户端列表')}</FloatingError>}
       {list.data && list.data.items.length >= PAGE_SIZE && <p className="text-xs text-muted">{t('仅显示前 {{v0}} 个客户端。', { v0: PAGE_SIZE })}</p>}
     </div>
     {creating && <CreateClient web={web} onClose={() => setCreating(false)} onCreated={refresh} />}
@@ -188,9 +189,11 @@ function ClientGrants({ web, client, onClose, onChanged }: { web: WebClient; cli
   const date = (value: number) => value ? new Date(value * 1000).toLocaleString(locale) : t('尚未使用');
   return <>
     <Modal title={t('授权记录 · {{v0}}', { v0: client.name })} onClose={onClose}>
-      <div className="flex min-w-0 flex-col gap-3">
+      <div className="flex min-h-16 min-w-0 flex-col gap-3">
         {revoke.error && <FloatingError>{t(revoke.error.message)}</FloatingError>}
-        {list.isError && <p role="alert" className="text-sm text-danger">{t(list.error.message)}</p>}
+        {list.isError && list.data && <FloatingError action={<Button variant="secondary" size="sm" pending={list.isFetching} onClick={() => void list.refetch()}>{t('重试')}</Button>}>{t(list.error.message)}</FloatingError>}
+        {list.isPending && <p role="status" className="text-sm text-muted">{t('正在加载…')}</p>}
+        {list.isError && !list.data && <div role="alert"><p className="text-sm text-danger">{t(list.error.message)}</p><Button variant="secondary" size="sm" pending={list.isFetching} onClick={() => void list.refetch()}>{t('重试')}</Button></div>}
         {list.data?.items.length === 0 && <p className="text-sm text-muted">{t('该客户端暂无有效授权。')}</p>}
         {(list.data?.items ?? []).map(grant => <div key={grant.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-line p-3 text-sm">
           <span className="font-medium text-ink">{grant.username}</span>

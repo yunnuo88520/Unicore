@@ -126,7 +126,7 @@ function UpdatePanel({ client, metadata }: { client: AppClient; metadata: Bootst
         </div>
         <p className="text-base leading-relaxed">{t('下载和校验完成后，服务会短暂重启。若新版本未能启动，系统将恢复旧程序。')}</p>
         <p className="text-sm leading-relaxed text-muted">{t('需要数据库结构迁移的版本须按部署手册人工升级。本次操作只接受兼容的签名更新包。')}</p>
-        {(!canInstall || target !== data.latest_version) && <p role="alert" className="text-sm text-warning">{t('可安装版本已变化，请关闭窗口后重新检查。')}</p>}
+        <p role={!canInstall || target !== data.latest_version ? 'alert' : undefined} className={cn('text-sm text-warning', canInstall && target === data.latest_version && 'invisible')}>{t('可安装版本已变化，请关闭窗口后重新检查。')}</p>
         <Checkbox checked={backup} onChange={setBackup}>{t('我已备份数据库、文件、配置和实例密钥')}</Checkbox>
         <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line pt-4">
           <Button variant="secondary" onClick={() => setTarget(undefined)}>{t('取消')}</Button>

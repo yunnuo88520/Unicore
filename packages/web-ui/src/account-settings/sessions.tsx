@@ -3,6 +3,7 @@
 // revoke single devices or everything else, and signing out the current device refreshes the shell session.
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { FloatingError } from '@unicore/ui/message';
 import { Monitor, Smartphone } from 'lucide-react';
 import type { AppClient } from '@unicore/sdk';
 import { Badge, Button, ConfirmDialog, useMessage } from '@unicore/ui';
@@ -28,6 +29,7 @@ export function AccountSessionsPanel({ client, onSignedOut }: { client: AppClien
   if (!web) return null;
   const items = query.data?.items ?? [];
   return <div className="flex w-full flex-col gap-3">
+    {query.isError && query.data && <FloatingError action={<Button variant="secondary" size="sm" pending={query.isFetching} onClick={() => void query.refetch()}>{t('重试')}</Button>}>{t(query.error.message)}</FloatingError>}
     <div className="flex flex-wrap items-center justify-between gap-2 px-3">
       <p className="text-xs text-muted">{t('查看当前有效的登录设备。发现异常时，请立即下线设备并修改密码。')}</p>
       <span className="flex gap-2">
@@ -36,7 +38,7 @@ export function AccountSessionsPanel({ client, onSignedOut }: { client: AppClien
       </span>
     </div>
     {query.isPending ? <p role="status" className="px-3 py-8 text-sm text-muted">{t('正在读取登录会话…')}</p>
-      : query.error ? <div role="alert" className="flex flex-col items-start gap-2 px-3 py-6">
+      : query.error && !query.data ? <div role="alert" className="flex flex-col items-start gap-2 px-3 py-6">
         <p className="text-sm">{t(query.error.message)}</p>
         <Button variant="secondary" size="sm" onClick={() => void query.refetch()}>{t('重试')}</Button>
       </div>

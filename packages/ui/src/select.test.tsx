@@ -10,6 +10,19 @@ it('renders the trigger with localized label and current selection', () => {
   expect(trigger).toHaveAccessibleName('存储类型');
   expect(trigger).toHaveTextContent('本地磁盘');
   expect(trigger).toHaveClass('border-line-strong', 'bg-surface');
+  expect(trigger).toHaveClass('h-9');
+});
+
+it('keeps field labeling, required state and help when a large option set becomes searchable', () => {
+  render(<><span id="choice-label">Recipient</span><p id="choice-help">Select a delivery address</p><SimpleSelect
+    value="" onChange={() => {}} placeholder="Select recipient" aria-labelledby="choice-label" aria-describedby="choice-help" aria-required="true"
+    options={Array.from({ length: 21 }, (_, i) => ({ value: String(i), label: `Recipient ${i}` }))}
+  /></>);
+  const control = screen.getByRole('combobox', { name: 'Recipient' });
+  expect(control).toHaveAttribute('placeholder', 'Select recipient');
+  expect(control).toHaveAttribute('aria-required', 'true');
+  expect(control).toHaveAccessibleDescription('Select a delivery address');
+  expect(control).toHaveClass('h-9');
 });
 
 it('disabled trigger cannot be opened', () => {

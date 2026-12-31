@@ -373,6 +373,25 @@ it('does not turn users:update into credential management and omits unchanged em
   expect(updateUser.mock.calls[0][1]).not.toHaveProperty('email');
 });
 
+it('floats directory refresh failures outside the user form while preserving its draft', async () => {
+  const listDepartments = vi.fn().mockResolvedValue(departments());
+  const cache = mount(metadata(['users:read', 'users:update', 'departments:read']), { users: vi.fn().mockResolvedValue(users('d2')), roleOptions, listDepartments });
+  await selectRowAction(await screen.findByRole('row', { name: /member/ }), '编辑');
+  const dialog = screen.getByRole('dialog', { name: '编辑member' });
+  const nickname = within(dialog).getByLabelText('昵称');
+  await userEvent.type(nickname, '保留昵称草稿');
+  const form = nickname.closest('form')!;
+  listDepartments.mockRejectedValueOnce(new Error('部门暂时不可用'));
+  await cache.refetchQueries({ queryKey: ['departments'] });
+  const error = await within(dialog).findByText('目录读取失败，已保留当前归属。');
+  expect(error.closest('form')).toBeNull();
+  expect(within(form).queryByRole('alert')).toBeNull();
+  expect(nickname).toHaveValue('保留昵称草稿');
+  await userEvent.click(within(dialog).getByRole('button', { name: '重试' }));
+  await vi.waitFor(() => expect(within(dialog).queryByText('目录读取失败，已保留当前归属。')).toBeNull());
+  expect(nickname).toHaveValue('保留昵称草稿');
+});
+
 it('does not show password reset without its operation grant even when the credential point is present', async () => {
   const bootstrap = grantUI(metadata(['users:read', 'users:update', 'users:credentials:write']));
   bootstrap.current_user!.roles = ['operator'];
@@ -569,6 +588,25 @@ it('does not request diagnostics until the explicit tab is opened', async () => 
   await vi.waitFor(() => expect(userAccess).toHaveBeenCalledWith('u1'));
   expect(await within(dialog).findByText('技术明细')).toBeVisible();
   expect(within(dialog).getByRole('heading', { name: '当前 API 授权', hidden: true })).not.toBeVisible();
+});
+
+it('keeps a bulk department lookup failure outside the form and restores the selector after retry', async () => {
+  const listDepartments = vi.fn().mockRejectedValue(new Error('目录不可用'));
+  mount(metadata(['users:read', 'users:update', 'departments:read']), { users: vi.fn().mockResolvedValue(users()), roleOptions, listDepartments });
+  await screen.findByRole('row', { name: /member/ });
+  await userEvent.click(screen.getByRole('checkbox', { name: '选择用户 member' }));
+  await userEvent.click(screen.getByRole('button', { name: '调整部门' }));
+  const dialog = screen.getByRole('dialog', { name: '调整部门' });
+  const error = await within(dialog).findByText('目录读取失败，已保留当前归属。');
+  expect(error.closest('form')).toBeNull();
+  const body = dialog.querySelector('[data-slot="app-form-body"]')!;
+  const children = Array.from(body.children);
+  expect(within(dialog).getByRole('combobox', { name: '目标部门' })).toBeDisabled();
+  listDepartments.mockResolvedValueOnce(departments());
+  await userEvent.click(within(dialog).getByRole('button', { name: '重试' }));
+  await vi.waitFor(() => expect(within(dialog).getByRole('combobox', { name: '目标部门' })).not.toBeDisabled());
+  expect(Array.from(body.children)).toEqual(children);
+  expect(within(dialog).queryByText('目录读取失败，已保留当前归属。')).toBeNull();
 });
 
 it('supports partial bulk results without retrying conflicts or sending roles', async () => {

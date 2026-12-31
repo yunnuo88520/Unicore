@@ -1,6 +1,7 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Announcement console on TanStack Table: visibility switch, batch deletion and modal editing with live preview.
 import { useState } from 'react';
+import { FloatingError } from '@unicore/ui/message';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createColumnHelper, createPaginatedRowModel, rowPaginationFeature, tableFeatures, useTable, type PaginationState, type TableOptions } from '@tanstack/react-table';
 import { Controller, useWatch } from 'react-hook-form';
@@ -340,9 +341,10 @@ function RecipientPicker({ web, selected, disabled, onChange }: { web: WebClient
   return <div className="rounded-lg border border-line p-3">
     <p className="mb-2 text-xs text-muted">{t('已选择 {{count}} 位用户（最多 500 位）', { count: selected.length })}</p>
     <Input aria-label={t('搜索接收用户')} placeholder={t('搜索')} value={search} maxLength={128} disabled={disabled} onChange={event => { setSearch(event.target.value); setPage(1); }} />
-    {users.isError ? <div role="alert" className="mt-2"><span className="text-xs text-danger">{t(users.error.message)}</span><Button variant="link" onClick={() => void users.refetch()}>{t('重试')}</Button></div>
+    {users.isError && users.data && <FloatingError action={<Button variant="secondary" size="sm" pending={users.isFetching} onClick={() => void users.refetch()}>{t('重试')}</Button>}>{t(users.error.message)}</FloatingError>}
+    <div className="my-2 flex h-40 min-w-0 flex-col gap-2 overflow-y-auto">{users.isError && !users.data ? <div role="alert"><span className="text-xs text-danger">{t(users.error.message)}</span><Button variant="link" onClick={() => void users.refetch()}>{t('重试')}</Button></div>
       : users.isPending ? <p role="status" className="py-3 text-xs text-muted">{t('加载中…')}</p>
-      : <div className="my-2 flex max-h-40 flex-col gap-2 overflow-y-auto">{users.data.items.map(user => <label key={user.id} className="flex items-center gap-2 text-sm"><Checkbox checked={selected.includes(user.id)} disabled={disabled || (!selected.includes(user.id) && selected.length >= 500)} onChange={checked => onChange(checked ? [...selected, user.id] : selected.filter(id => id !== user.id))} /><span className="min-w-0 truncate">{user.username} · {user.email}</span></label>)}{!users.data.items.length && <p className="text-xs text-muted">{t('没有匹配的用户')}</p>}</div>}
+      : <>{users.data.items.map(user => <label key={user.id} className="flex items-center gap-2 text-sm"><Checkbox checked={selected.includes(user.id)} disabled={disabled || (!selected.includes(user.id) && selected.length >= 500)} onChange={checked => onChange(checked ? [...selected, user.id] : selected.filter(id => id !== user.id))} /><span className="min-w-0 truncate">{user.username} · {user.email}</span></label>)}{!users.data.items.length && <p className="text-xs text-muted">{t('没有匹配的用户')}</p>}</>}</div>
     <div className="flex justify-end gap-2"><Button size="sm" variant="ghost" disabled={disabled || page === 1 || users.isFetching} onClick={() => setPage(value => value - 1)}>{t('上一页')}</Button><Button size="sm" variant="ghost" disabled={disabled || !users.data || page * users.data.page_size >= users.data.total || users.isFetching} onClick={() => setPage(value => value + 1)}>{t('下一页')}</Button><Button size="sm" variant="secondary" disabled={disabled || !selected.length} onClick={() => onChange([])}>{t('清空选择')}</Button></div>
   </div>;
 }
@@ -356,8 +358,9 @@ function AnnouncementReaders({ web, entry, onClose }: { web: WebClient; entry: A
     <p className="mb-2 break-words text-sm font-semibold text-ink">{entry.title}</p>
     <p className="mb-3 text-xs text-muted">{t('仅显示当前接收范围内的账号，已读时间为首次打开或确认时间。')}</p>
     <Input aria-label={t('搜索阅读用户')} placeholder={t('搜索')} maxLength={128} value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} />
-    {query.data?.read_count != null && !query.isFetching && <p className="mt-3 text-sm font-medium tabular-nums" role="status">{t('当前受众 {{total}} · 已读 {{read}} · 未读 {{unread}}', {total:query.data.total, read:query.data.read_count, unread:query.data.total-query.data.read_count})}</p>}
-    {query.isError ? <div role="alert" className="mt-3"><span className="text-sm text-danger">{t(query.error.message)}</span><Button variant="link" onClick={() => void query.refetch()}>{t('重试')}</Button></div>
+    {query.data?.read_count != null && <p className="mt-3 text-sm font-medium tabular-nums" role="status">{t('当前受众 {{total}} · 已读 {{read}} · 未读 {{unread}}', {total:query.data.total, read:query.data.read_count, unread:query.data.total-query.data.read_count})}</p>}
+    {query.isError && query.data && <FloatingError action={<Button variant="secondary" size="sm" pending={query.isFetching} onClick={() => void query.refetch()}>{t('重试')}</Button>}>{t(query.error.message)}</FloatingError>}
+    {query.isError && !query.data ? <div role="alert" className="mt-3"><span className="text-sm text-danger">{t(query.error.message)}</span><Button variant="link" onClick={() => void query.refetch()}>{t('重试')}</Button></div>
       : <div className="mt-3 overflow-x-auto"><Table><TableHeader><TableRow><TableHead>{t('账号')}</TableHead><TableHead>{t('首次已读时间')}</TableHead></TableRow></TableHeader><TableBody>
           {query.isPending ? <TableEmpty colSpan={2}>{t('加载中…')}</TableEmpty> : query.data.items.map(user => <TableRow key={user.id}><TableCell>{user.username}</TableCell><TableCell>{user.read_at ? new Date(user.read_at * 1000).toLocaleString(currentLocale()) : t('未读')}</TableCell></TableRow>)}
           {!query.isPending && !query.data?.items.length && <TableEmpty colSpan={2}>{t('没有匹配的用户')}</TableEmpty>}

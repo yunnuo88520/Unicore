@@ -1,7 +1,7 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Real role-bound tokens, owner/admin workflows and bounded editors at desktop and 375px.
 import { mkdir } from 'node:fs/promises';
-import { test, expect, installPlatform, adminLogin, sdkClient, loginClient, workspaceLogin, memberPassword, navigate, openPersonalCenter } from './fixtures';
+import { captureFormLayout, test, expect, installPlatform, adminLogin, sdkClient, loginClient, workspaceLogin, memberPassword, navigate, openPersonalCenter } from './fixtures';
 import { BearerTransport } from '../../packages/sdk/src';
 
 test.use({ trace: 'off' }); // One-time credentials must not enter persisted browser traces.
@@ -70,10 +70,18 @@ test('role-bound personal tokens support issuance, renewal and global revocation
   dialog = page.getByRole('dialog', { name: '创建访问令牌', exact: true });
   const ownerSearch = dialog.getByRole('combobox', { name: '所属用户', exact: true });
   await expect(ownerSearch).toBeFocused();
-  await expect(page.getByRole('listbox', { name: '所属用户', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('status')).toContainText('输入用户名或邮箱关键词开始搜索');
+  await expect(page.getByRole('option')).toHaveCount(0);
   expect(ownerSearches).toEqual([]);
+  const ownerField = ownerSearch.locator('xpath=ancestor::*[@data-app-field]');
+  const roleSelect = dialog.getByRole('combobox', { name: '绑定角色', exact: true });
+  const stable = await captureFormLayout(ownerField, dialog.getByLabel('令牌名称', { exact: true }), roleSelect, dialog.getByRole('button', { name: '生成令牌', exact: true }));
+  await dialog.getByLabel('令牌名称', { exact: true }).click();
+  await expect(ownerSearch).toHaveAttribute('aria-invalid', 'true');
+  await expect(ownerField.getByRole('alert')).toHaveText('请选择所属用户');
+  await stable();
   await ownerSearch.fill('   ');
-  await expect(page.getByRole('listbox', { name: '所属用户', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('option')).toHaveCount(0);
   const nameBeforeSearch = (await dialog.getByLabel('令牌名称', { exact: true }).boundingBox())!;
   await ownerSearch.fill(member.username);
   const result = page.getByRole('option').filter({ hasText: member.email });
@@ -86,11 +94,16 @@ test('role-bound personal tokens support issuance, renewal and global revocation
   await mkdir(directory, { recursive: true });
   await page.screenshot({ path: `${directory}/token-owner-search.png`, fullPage: true });
   await ownerSearch.clear();
-  await expect(page.getByRole('listbox', { name: '所属用户', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('option')).toHaveCount(0);
+  await expect(page.getByRole('status')).toContainText('输入用户名或邮箱关键词开始搜索');
   expect(ownerSearches.every(search => search.trim().length > 0)).toBe(true);
   await ownerSearch.fill(member.email);
   await page.getByRole('option').filter({ hasText: member.email }).click();
   await expect(ownerSearch).toHaveValue(member.username);
+  await expect(ownerSearch).toHaveAttribute('aria-invalid', 'false');
+  await stable();
+  expect((await ownerSearch.boundingBox())!.height).toBe(36);
+  expect((await roleSelect.boundingBox())!.height).toBe(36);
   await dialog.getByRole('button', { name: '清除选择', exact: true }).click();
   await expect(page.getByRole('listbox', { name: '所属用户', exact: true })).toHaveCount(0);
   await expect(dialog.getByRole('button', { name: '生成令牌', exact: true })).toBeDisabled();
@@ -150,6 +163,9 @@ test('role-bound personal tokens support issuance, renewal and global revocation
   const english = page.getByRole('dialog', { name: 'Create access token', exact: true });
   await expect(english.getByRole('combobox', { name: 'Owner', exact: true })).toBeVisible();
   expect(await english.innerText()).not.toMatch(/[\u4e00-\u9fff]/);
+  await page.keyboard.press('Escape');
+  await expect(english.getByRole('combobox', { name: 'Owner', exact: true })).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('[role="listbox"][aria-label="Owner"]')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(english).toHaveCount(0);
 });

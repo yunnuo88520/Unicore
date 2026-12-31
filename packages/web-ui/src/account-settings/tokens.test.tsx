@@ -45,3 +45,41 @@ it('keeps revoked records deletable while renewal and revocation stay unavailabl
   await userEvent.click(within(dialog).getByRole('button', { name: '确认删除' }));
   await vi.waitFor(() => expect(adminRevokePersonalToken).toHaveBeenCalledExactlyOnceWith('revoked', true));
 });
+it('shows visible owner label, dropdown guidance on focus, and selection validation message when creating an admin token', async () => {
+  const personalTokenUsers = vi.fn().mockResolvedValue({ items: [{ id: 'u-1', username: 'alice', email: 'alice@example.test', status: 'active' }], total: 1, page: 1, page_size: 20 });
+  mount({ personalTokenUsers });
+  await screen.findByText('active');
+  await userEvent.click(screen.getByRole('button', { name: '创建访问令牌' }));
+  const drawer = screen.getByRole('dialog', { name: '创建访问令牌' });
+  const label = within(drawer).getByText('所属用户');
+  expect(label.closest('label')).not.toHaveClass('sr-only');
+  expect(label.closest('label')!.querySelector('[aria-hidden="true"]')).toHaveTextContent('*');
+  const combobox = within(drawer).getByRole('combobox', { name: '所属用户' });
+  expect(combobox).toHaveAttribute('placeholder', '输入用户名或邮箱搜索并选择');
+  await userEvent.click(combobox);
+  expect(combobox).toHaveAttribute('aria-expanded', 'true');
+  expect(screen.getByRole('status')).toHaveTextContent('输入用户名或邮箱关键词开始搜索');
+  await userEvent.tab();
+  expect(await within(drawer).findByText('请选择所属用户')).toBeVisible();
+});
+
+it('keeps role status slots mounted and puts a failed role lookup with retry outside the form flow', async () => {
+  const personalTokenUsers = vi.fn().mockResolvedValue({ items: [{ id: 'u-1', username: 'alice', email: 'alice@example.test', status: 'active' }], total: 1, page: 1, page_size: 20 });
+  const adminPersonalTokenRoles = vi.fn().mockRejectedValueOnce(new Error('Cannot load')).mockResolvedValue({ items: [] });
+  mount({ personalTokenUsers, adminPersonalTokenRoles });
+  await screen.findByText('active');
+  await userEvent.click(screen.getByRole('button', { name: '创建访问令牌' }));
+  const drawer = screen.getByRole('dialog', { name: '创建访问令牌' });
+  const slots = Array.from(drawer.querySelectorAll('[data-field-feedback]'));
+  const owner = within(drawer).getByRole('combobox', { name: '所属用户' });
+  await userEvent.type(owner, 'alice');
+  await userEvent.click(await screen.findByRole('option', { name: /alice/ }));
+  const error = await within(drawer).findByText('无法读取用户角色');
+  expect(error.closest('[data-floating-error]')).not.toBeNull();
+  expect(Array.from(drawer.querySelectorAll('[data-field-feedback]'))).toEqual(slots);
+  await userEvent.click(within(error.closest('[data-floating-error]') as HTMLElement).getByRole('button', { name: '重试' }));
+  const empty = await within(drawer).findByText('当前用户没有可绑定的角色');
+  expect(empty).toHaveAttribute('role', 'status');
+  expect(empty.closest('[data-field-feedback]')).toHaveClass('h-4', 'shrink-0');
+  expect(Array.from(drawer.querySelectorAll('[data-field-feedback]'))).toEqual(slots);
+});

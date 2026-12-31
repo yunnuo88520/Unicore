@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState, type ComponentProps, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Activity, AlertTriangle, ArrowRight, BellRing, CheckCircle2, Cpu, Database, HardDrive, MemoryStick, Network, Pause, Play, Radar, RefreshCw, Server, XCircle } from 'lucide-react';
-import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, ControlLabelProvider, Input, Modal, PageContainer, PageHeader, SimpleSelect, Skeleton, Switch, Tooltip, useMessage } from '@unicore/ui';
+import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Modal, PageContainer, PageHeader, SimpleSelect, Skeleton, Switch, Tooltip, useMessage } from '@unicore/ui';
 import { cn } from '@unicore/ui/cn';
 import { currentLocale, defineMessages, t, useI18n, useLocale } from '../i18n';
 import { MeterBar, RingGauge, Sparkline, TrendArea, type TrendPoint, type TrendSeries } from '../widgets/monitor-charts';
@@ -681,17 +681,18 @@ function AlertRulesCard({ client }: { client: AppClient }) {
     setDraft({ ...rules, rules: rules.rules.map(rule => rule.id === id ? { ...rule, ...patch } : rule) });
   };
   if (query.isPending) return <MonitorPanel><CardContent role="status" aria-label={t('正在读取告警规则…')} className="flex flex-col gap-4"><Skeleton className="h-5 w-32" /><Skeleton className="h-28 w-full" /><Skeleton className="h-28 w-full" /></CardContent></MonitorPanel>;
-  if (query.isError || !rules) return <MonitorPanel><CardContent role="alert" className="flex flex-wrap items-center gap-3 text-sm text-danger">
+  if (!rules) return <MonitorPanel><CardContent role="alert" className="flex flex-wrap items-center gap-3 text-sm text-danger">
     <AlertTriangle size={16} aria-hidden="true" />{t('无法读取告警规则')}
     <Button variant="secondary" size="sm" onClick={() => void query.refetch()}>{t('重试')}</Button>
   </CardContent></MonitorPanel>;
   return <MonitorPanel>
+    {query.isError && <FloatingError action={<Button variant="secondary" size="sm" pending={query.isFetching} onClick={() => void query.refetch()}>{t('重试')}</Button>}>{t('无法读取告警规则')}</FloatingError>}
     <CardHeader>
       <CardTitle><BellRing size={16} className="text-muted" aria-hidden="true" />{t('告警规则')}</CardTitle>
       <CardDescription>{t('规则保存后下一检测拍（30 秒）生效；全部停用即停止后台检测。')}</CardDescription>
     </CardHeader>
     <form onSubmit={event => { event.preventDefault(); if (rules && client.updateAlertRules) save.mutate(rules); }}>
-      <ControlLabelProvider layout="stacked">
+      <>
         <CardContent className="flex flex-col gap-3">
           {save.isError && <FloatingError>{t(save.error.message)}</FloatingError>}
           {rules.rules.map(rule => {
@@ -711,7 +712,7 @@ function AlertRulesCard({ client }: { client: AppClient }) {
             </fieldset>;
           })}
         </CardContent>
-      </ControlLabelProvider>
+      </>
       <div className="flex flex-wrap justify-end gap-2 border-t border-line px-5 py-4">
         <Button type="button" variant="secondary" disabled={!draft || save.isPending} onClick={() => { setDraft(null); save.reset(); }}>{t('放弃修改')}</Button>
         <Button type="submit" pending={save.isPending} disabled={!draft || !client.updateAlertRules}>{t('保存规则')}</Button>

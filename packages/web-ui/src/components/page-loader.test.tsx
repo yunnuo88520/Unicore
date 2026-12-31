@@ -4,7 +4,7 @@
 // explicit timeout state with a reload action instead of silently vanishing.
 import { render, screen, act, fireEvent } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { NavigationProgressBar, navigationFinish, navigationStart } from './page-loader';
+import { NavigationProgressBar, PageLoader, navigationFinish, navigationStart } from './page-loader';
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -66,4 +66,20 @@ it('a fresh navigation resets the timeout back to the running bar', () => {
   act(() => { vi.advanceTimersByTime(150); });
   expect(screen.queryByRole('alert')).toBeNull();
   expect(bar()).not.toBeNull();
+});
+
+it('replaces the mounted PageLoader skeleton with an in-page timeout alert and retry action', () => {
+  const retry = vi.fn();
+  render(<PageLoader variant="list" onRetry={retry} />);
+  expect(document.querySelector('[data-page-skeleton="list"]')).not.toBeNull();
+  act(() => navigationStart());
+  act(() => { vi.advanceTimersByTime(150); });
+  act(() => { vi.advanceTimersByTime(12000); });
+  expect(document.querySelector('[data-page-skeleton]')).toBeNull();
+  expect(bar()).toHaveClass('is-timeout');
+  const alerts = screen.getAllByRole('alert');
+  expect(alerts).toHaveLength(1);
+  expect(alerts[0]).toHaveTextContent('页面加载超时');
+  fireEvent.click(screen.getByRole('button', { name: '重试' }));
+  expect(retry).toHaveBeenCalledOnce();
 });

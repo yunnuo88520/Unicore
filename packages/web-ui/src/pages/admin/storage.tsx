@@ -220,7 +220,8 @@ function StoragePolicy({ client, cleanup }: { client: AppClient; cleanup: React.
         <div><CardTitle>{t('统一上传规则')}</CardTitle><CardDescription className="mt-1">{t('适用于所有存储方式，保存后对新上传生效。')}</CardDescription></div>
       </div>
     </CardHeader>
-    {query.isError ? <CardContent role="alert"><p className="text-sm text-danger">{t(query.error.message)}</p><Button variant="secondary" onClick={() => void query.refetch()}>{t('重试')}</Button></CardContent>
+    {query.isError && query.data && <FloatingError action={<Button variant="secondary" size="sm" pending={query.isFetching} onClick={() => void query.refetch()}>{t('重试')}</Button>}>{t(query.error.message)}</FloatingError>}
+    {query.isError && !query.data ? <CardContent role="alert"><p className="text-sm text-danger">{t(query.error.message)}</p><Button variant="secondary" onClick={() => void query.refetch()}>{t('重试')}</Button></CardContent>
       : query.isPending ? <CardContent role="status" className="text-sm text-muted">{t('正在读取策略…')}</CardContent>
         : <form onSubmit={event => { event.preventDefault(); save.mutate(); }}>
           <fieldset disabled={save.isPending} className="min-w-0">

@@ -7,7 +7,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, File, FileArchive, FileImage, FileSpreadsheet, FileText, LoaderCircle, Pause, Play, RotateCcw, ShieldCheck, Trash2, Upload, X } from 'lucide-react';
 import { AppError, type AppClient, type FileEntry, type UploadProgress, type UploadStage } from '@unicore/sdk';
 import { t, useLocale } from './i18n';
-import { Badge, Button, Dialog, DialogContent, DialogDescription, DialogTitle, SimpleSelect, Progress, useMessage, selectOptions } from '@unicore/ui';
+import { Badge, Button, Dialog, DialogContent, DialogDescription, DialogTitle, SimpleSelect, Progress, ValidationLine, useMessage, selectOptions } from '@unicore/ui';
 import { cn } from '@unicore/ui/cn';
 
 const bytes = (n: number) => n >= 1073741824 ? `${(n / 1073741824).toFixed(1)} GiB` : n >= 1048576 ? `${(n / 1048576).toFixed(1)} MiB` : `${(n / 1024).toFixed(1)} KiB`;
@@ -620,8 +620,9 @@ export function FileUploadDialog({ client, resume, onClose, onUploaded, multiple
                   {canRetry && !pending && !lock && <Button variant="ghost" size="sm" className="h-7 shrink-0 px-2 text-xs" onClick={() => void runBatch([item.id])}><RotateCcw size={13} aria-hidden="true" />{t('重试')}</Button>}
                   {displayStatus !== 'uploading' && !pending && !lock && <Button variant="ghost" size="icon" className="size-7 shrink-0" aria-label={t('移除文件 {{name}}', { name: item.file.name })} onClick={() => removeQueueItem(item.id)}><X size={16} aria-hidden="true" /></Button>}
                 </div>
-                {(displayStatus === 'uploading' || displayStatus === 'paused') && <Progress value={rowPercent} aria-label={item.file.name} />}
-                {displayStatus === 'error' && errorMessage && <p role="alert" className="text-xs text-danger">{errorMessage}</p>}
+                <ValidationLine message={displayStatus === 'error' ? errorMessage : undefined}>
+                  {(displayStatus === 'uploading' || displayStatus === 'paused') ? <Progress value={rowPercent} aria-label={item.file.name} /> : undefined}
+                </ValidationLine>
               </li>;
             })}
           </ul>

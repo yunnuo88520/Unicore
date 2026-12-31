@@ -80,7 +80,7 @@ export const SimpleSelect = forwardRef<HTMLElement, SimpleSelectProps>(function 
   const accessibleLabel = props['aria-label'] ?? (label ? t(label) : undefined);
   // Form choices stay dropdowns regardless of the option count; a handful of
   // exclusive toggles belongs in an explicit RadioGroup, not a select surprise.
-  if (presentation === 'combobox' || presentation === 'auto' && options.length > 20) return <Combobox ref={node => assignRef(ref, node)} id={id} name={name} label={accessibleLabel ?? ''} value={value} onValueChange={onChange} options={options} disabled={disabled} className={className} aria-invalid={props['aria-invalid']} aria-describedby={props['aria-describedby']} onBlur={props.onBlur} />;
+  if (presentation === 'combobox' || presentation === 'auto' && options.length > 20) return <Combobox ref={node => assignRef(ref, node)} id={id} name={name} label={accessibleLabel ?? ''} value={value} onValueChange={onChange} options={options} placeholder={placeholder ? t(placeholder) : undefined} disabled={disabled} className={className} aria-required={props['aria-required']} aria-labelledby={props['aria-labelledby']} aria-invalid={props['aria-invalid']} aria-describedby={props['aria-describedby']} onBlur={props.onBlur} />;
   return <Select value={dropdownValue} onValueChange={next => onChange(next === emptyValue ? '' : next)} disabled={disabled} name={name}>
     <SelectTrigger {...props} ref={node => assignRef(ref, node)} name={name} id={id} width={width} aria-label={accessibleLabel} className={className}>
       <SelectValue placeholder={placeholder ? t(placeholder) : undefined} />

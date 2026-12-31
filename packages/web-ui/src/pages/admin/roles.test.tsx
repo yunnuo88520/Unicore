@@ -383,6 +383,22 @@ it('allows management roles to configure their data scope', async () => {
   await vi.waitFor(() => expect(updateRole).toHaveBeenCalledWith('ops-admin', expect.objectContaining({ permissions: ['users:read'], data_scope: 'dept' })));
 });
 
+it('floats department lookup errors while keeping the role draft and department region mounted', async () => {
+  const listDepartments = vi.fn().mockRejectedValueOnce(new Error('部门服务不可用')).mockImplementation(departmentsPayload);
+  mount(metadata(['roles:write']), baseWeb({ listDepartments }));
+  const dialog = await openEditor('编辑角色 记录员');
+  const name = within(dialog).getByLabelText('角色名称');
+  await userEvent.type(name, '-draft');
+  const group = within(dialog).getByRole('group', { name: '自定义部门范围' });
+  const error = await within(dialog).findByText('部门服务不可用');
+  expect(error.closest('form')).toBeNull();
+  expect(group).toHaveClass('min-h-9');
+  await userEvent.click(within(dialog).getByRole('button', { name: '重试' }));
+  expect(await within(group).findByRole('checkbox', { name: '研发部' })).toBeChecked();
+  expect(within(dialog).getByRole('group', { name: '自定义部门范围' })).toBe(group);
+  expect(name).toHaveValue('记录员-draft');
+});
+
 it('echoes a saved custom scope with its department selection when editing', async () => {
   const payload = rolesPayload();
   const recorder = payload.items.find(item => item.id === 'recorder')!;

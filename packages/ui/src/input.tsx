@@ -7,7 +7,7 @@ import { cva } from 'class-variance-authority';
 import { cn } from './cn';
 import { t, useLocale } from './i18n';
 
-const ControlLabelLayoutContext = createContext<'floating' | 'stacked'>('floating');
+const ControlLabelLayoutContext = createContext<'floating' | 'stacked'>('stacked');
 
 export function ControlLabelProvider({ layout, children }: { layout: 'floating' | 'stacked'; children: ReactNode }) {
   return <ControlLabelLayoutContext.Provider value={layout}>{children}</ControlLabelLayoutContext.Provider>;
@@ -37,8 +37,9 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input({ c
   const [visible, setVisible] = useState(false);
   const [draft, setDraft] = useState(String(props.defaultValue ?? ''));
   const text = String(props.value ?? draft);
-  // The meter appears once there is something to score; an empty field stays one control tall.
-  const showStrength = password && !!text && (strength ?? props.autoComplete === 'new-password');
+  // Reserve the meter from mount so typing cannot move the next field or action.
+  const strengthEnabled = password && (strength ?? props.autoComplete === 'new-password');
+  const showStrength = strengthEnabled && !!text;
   const score = text.length < 8 ? 1 : text.length < 12 ? 2 : text.length >= 16 || [/[a-z]/, /[A-Z]/, /\d/, /[^a-zA-Z0-9]/].filter(rule => rule.test(text)).length >= 3 ? 4 : 3;
   const strengthLabel = score <= 2 ? t('密码强度：弱') : score === 3 ? t('密码强度：中') : t('密码强度：强');
   const input = <input ref={ref} id={inputID} type={password && visible ? 'text' : type} {...props}
@@ -64,12 +65,12 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input({ c
     </div>;
   return <div className="flex w-full min-w-0 flex-col gap-2">
     {stacked ? <div className="flex min-w-0 flex-col gap-1.5"><label htmlFor={inputID} className={cn('text-sm font-medium text-ink', props.disabled && 'opacity-55', props['aria-invalid'] && 'text-danger')}><span id={`${generated}-caption`}>{caption}</span>{requiredMark}</label>{control}</div> : control}
-    {showStrength && <div id={`${inputID}-strength`} className="flex flex-col gap-1.5">
+    {strengthEnabled && <div data-password-strength="" className="relative h-7 shrink-0">{showStrength && <div id={`${inputID}-strength`} className="absolute inset-x-0 top-0 flex flex-col gap-1.5">
       <div role="meter" aria-label={t('密码强度')} aria-valuemin={0} aria-valuemax={4} aria-valuenow={score} aria-valuetext={strengthLabel} className="flex gap-1">
         {[1, 2, 3, 4].map(level => <span key={level} className={cn('h-1 flex-1 rounded-full bg-line transition-colors', score >= level && (score <= 2 ? 'bg-danger' : score === 3 ? 'bg-warning' : 'bg-success'))} />)}
       </div>
-      <p className="text-xs text-muted">{strengthLabel}</p>
-    </div>}
+      <p className="text-xs leading-4 text-muted">{strengthLabel}</p>
+    </div>}</div>}
   </div>;
 });
 

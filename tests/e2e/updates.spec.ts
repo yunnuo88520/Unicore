@@ -1,6 +1,6 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Real local history, administrator-only update entry and offline response rendering.
-import {test,expect,installStandalone} from './fixtures';
+import {test,expect,installStandalone,captureFormLayout} from './fixtures';
 import {capture} from './visual';
 import {readFileSync} from 'node:fs';
 const version=readFileSync('VERSION','utf8').trim();
@@ -90,9 +90,11 @@ test('updates: confirmation modal requires backup and supports cancel',async({pa
  await page.screenshot({ path: info.outputPath('update-confirmation.png') });
  await capture(page,info,'updates-backup-modal');await page.keyboard.press('Escape');await expect(dialog).toHaveCount(0);await expect(update).toBeFocused();await update.click();await backup.check();await expect(dialog.getByRole('button',{name:'确认更新',exact:true})).toBeEnabled();
  // A version refresh while the user is confirming must invalidate consent.
+ const stableConfirmation = await captureFormLayout(backup, dialog.getByRole('button', { name: '确认更新', exact: true }));
  targetVersion = '99.0.1';
  await page.clock.fastForward(61_000);
  await expect(dialog.getByRole('alert')).toContainText('可安装版本已变化');
  await expect(dialog.getByRole('button', { name: '确认更新', exact: true })).toBeDisabled();
+ await stableConfirmation();
  await dialog.getByRole('button',{name:'取消',exact:true}).click();await expect(dialog).toHaveCount(0);
 });

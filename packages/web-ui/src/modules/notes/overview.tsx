@@ -2,6 +2,7 @@
 // Description: Optional Notes demo overview; reusable workspace structure lives outside this module.
 import { useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import { FloatingError } from '@unicore/ui/message';
 import { Link } from '@tanstack/react-router';
 import { createColumnHelper, tableFeatures, useTable } from '@tanstack/react-table';
 import { ArrowRight, ArrowUpRight, CheckCircle2, Circle, Clock3, FilePlus2, NotebookPen, NotebookText, PencilLine, Plus } from 'lucide-react';
@@ -71,7 +72,7 @@ export function NotesOverview(props: PageProps & { showRuntime?: boolean }) {
     setQuery(current => ({ ...current, search: '', status, page: 1 }));
     requestAnimationFrame(() => revealDetails(details.current));
   };
-  const continuation = data && !summary.isError && <div className="grid min-w-0 items-start gap-4 @min-[40rem]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+  const continuation = data && <div className="grid min-w-0 items-start gap-4 @min-[40rem]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <Panel title={t('继续工作')} hint={t('最近更新的进行中笔记，不受统计范围限制。')}
           action={canList && <Button variant="ghost" size="sm" onClick={() => filterDetails('open')} aria-controls="personal-note-details">{t('查看全部')}<ArrowRight size={14} aria-hidden="true" /></Button>}>
           {data.recent.length ? <div className="grid gap-3 p-5 sm:grid-cols-2">{data.recent.slice(0, 4).map(note => <ContinueNoteCard key={note.id} note={note} canOpen={canList} wide={data.recent.length === 1} />)}</div> : <EmptyState icon={NotebookPen} title={t('暂时没有进行中的笔记')} description={data.total ? t('当前笔记均已完成，可以查看已完成内容或开始一篇新笔记。') : t('新建一篇笔记，让下一件事有个开始。')}
@@ -96,7 +97,8 @@ export function NotesOverview(props: PageProps & { showRuntime?: boolean }) {
     </section>;
   return <>
     <OverviewHeader section={t('我的笔记')} days={days} onDays={setDays} generatedAt={summary.isPlaceholderData ? undefined : data?.generated_at} busy={summary.isFetching} onRefresh={() => void cache.invalidateQueries({ queryKey: ['notes'] })} />
-    {summary.isPending ? <OverviewLoading variant="personal" /> : summary.isError ? <OverviewError busy={summary.isFetching} retry={() => void summary.refetch()} /> : data && <>
+    {summary.isError && data && <FloatingError action={<Button variant="secondary" size="sm" pending={summary.isFetching} onClick={() => void summary.refetch()}>{t('重试')}</Button>}>{t('概览加载失败')}</FloatingError>}
+    {summary.isPending ? <OverviewLoading variant="personal" /> : summary.isError && !data ? <OverviewError busy={summary.isFetching} retry={() => void summary.refetch()} /> : data && <>
       {summary.isPlaceholderData ? <div role="status" aria-label={t('正在加载概览')}><OverviewMetricsLoading /></div> : <section aria-label={t('笔记统计')} className="grid grid-cols-2 gap-4 xl:grid-cols-4">
         <Metric icon={NotebookText} label={t('全部笔记')} value={data.total} detail={t('已完成 {{count}} 篇', { count: data.done })} status={<SnapshotBadge />} />
         <Metric icon={Circle} label={t('进行中笔记')} value={data.open} detail={t('等待继续整理的内容')} status={<SnapshotBadge />} />
@@ -118,8 +120,9 @@ function RecentNotes({ client }: { client: AppClient }) {
   const recent = useQuery({ queryKey: ['notes', 'overview-list', initialQuery], queryFn: () => client.notes!.listNotes(initialQuery, 'mine') });
   return <section className="min-w-0 border-t border-overview-line/80 pt-4" aria-label={t('近期更新')}>
     <h3 className="mb-4 flex items-center gap-2 text-xs font-medium text-ink"><Clock3 size={14} className="text-muted" aria-hidden="true" />{t('近期更新')}</h3>
+    {recent.isError && recent.data && <FloatingError action={<Button variant="secondary" size="sm" pending={recent.isFetching} onClick={() => void recent.refetch()}>{t('重试')}</Button>}>{t('近期更新加载失败')}</FloatingError>}
     {recent.isPending ? <div role="status" aria-label={t('正在加载近期更新')} className="flex flex-col gap-4">{[0, 1, 2, 3, 4].map(i => <div key={i}><Skeleton className="h-3 w-3/4" /><Skeleton className="mt-2 h-3 w-1/2" /></div>)}</div>
-      : recent.isError ? <div role="alert" className="text-xs text-muted"><p>{t('近期更新加载失败')}</p><Button variant="ghost" size="sm" onClick={() => void recent.refetch()}>{t('重试')}</Button></div>
+      : recent.isError && !recent.data ? <div role="alert" className="text-xs text-muted"><p>{t('近期更新加载失败')}</p><Button variant="ghost" size="sm" onClick={() => void recent.refetch()}>{t('重试')}</Button></div>
       : recent.data.items.length ? <ol className="flex flex-col gap-4">{recent.data.items.slice(0, 5).map(note => <li key={note.id} className="relative min-w-0 border-s border-primary/20 ps-3">
         <Link to="/notes" search={{ search: note.title, create: '' }} className="group block min-w-0 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-focus"><span className="block truncate text-xs font-medium text-ink group-hover:text-primary" title={note.title}>{note.title}</span><time className="mt-1 block text-xs tabular-nums text-muted" dateTime={new Date(note.updated_at * 1000).toISOString()}>{timeText(note.updated_at)}</time></Link>
       </li>)}</ol> : <p className="text-xs leading-relaxed text-muted">{t('暂无近期更新，创建笔记后会显示在这里。')}</p>}

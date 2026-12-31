@@ -1,6 +1,6 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: MCP OAuth client console: one-time secrets, CAS edits and surfaced failures for rotation and revocation.
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { expect, it, vi } from 'vitest';
@@ -24,14 +24,46 @@ const grantRow = (overrides: Record<string, unknown> = {}) => ({
 });
 
 function mount(web: Record<string, unknown>) {
+  const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QueryClientProvider client={cache}>
       <MessageProvider>
         <AdminAiOauthPage {...({ client: { transport: 'http', web } as unknown as AppClient, metadata, registry: {}, theme: 'light', setTheme: () => {}, refresh: () => {} } as unknown as PageProps)} />
       </MessageProvider>
     </QueryClientProvider>,
   );
+  return cache;
 }
+
+it('keeps cached client rows mounted when a refresh fails and retries outside the table', async () => {
+  const list = vi.fn().mockResolvedValue({ items: [clientRow()] });
+  const cache = mount({ listMcpOauthClients: list });
+  const row = (await screen.findByText('agent-cli')).closest('tr');
+  list.mockRejectedValueOnce(new Error('offline'));
+  await act(() => cache.refetchQueries({ queryKey: ['mcp-oauth-clients'] }));
+  const feedback = await screen.findByText('无法读取客户端列表');
+  expect(feedback.closest('[data-floating-error]')).not.toBeNull();
+  expect(screen.getByText('agent-cli').closest('tr')).toBe(row);
+  expect(within(screen.getByRole('table')).queryByRole('alert')).toBeNull();
+  await userEvent.click(within(feedback.closest('[data-floating-error]') as HTMLElement).getByRole('button', { name: '重试' }));
+  await vi.waitFor(() => expect(screen.queryByText('无法读取客户端列表')).toBeNull());
+  expect(screen.getByText('agent-cli').closest('tr')).toBe(row);
+});
+
+it('preserves grant actions during a failed background read', async () => {
+  const grants = vi.fn().mockResolvedValue({ items: [grantRow()] });
+  const cache = mount({ listMcpOauthClients: vi.fn().mockResolvedValue({ items: [clientRow()] }), listMcpOauthClientGrants: grants });
+  await screen.findByText('agent-cli');
+  await userEvent.click(screen.getByRole('button', { name: '授权记录' }));
+  const grant = await screen.findByText('记录员');
+  grants.mockRejectedValueOnce(new Error('offline'));
+  await act(() => cache.refetchQueries({ queryKey: ['mcp-oauth-client-grants'] }));
+  const feedback = await screen.findByText('offline');
+  expect(feedback.closest('[data-floating-error]')).not.toBeNull();
+  expect(screen.getByRole('dialog')).toContainElement(feedback);
+  expect(screen.getByText('记录员')).toBe(grant);
+  expect(screen.getByRole('button', { name: '撤销' })).toBeVisible();
+});
 
 it('renders registered clients with type, callbacks and governance actions', async () => {
   mount({ listMcpOauthClients: vi.fn().mockResolvedValue({ items: [clientRow(), clientRow({ id: 'client-2', name: 'web-app', client_type: 'public', has_secret: false, redirect_uris: ['http://127.0.0.1:8910/cb'] })] }) });

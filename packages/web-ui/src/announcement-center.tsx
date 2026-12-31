@@ -217,12 +217,13 @@ function MessageHistory({ client, onClose, follow, mark }: { client: InboxClient
     else setExpanded(prev => prev?.id === item.id ? undefined : item);
   };
   return <Modal title={t('消息中心')} onClose={onClose} contentClassName="max-w-[760px]">
+    {query.isError && (query.data || detail) && <FloatingError action={<Button variant="secondary" size="sm" pending={query.isFetching} onClick={() => void query.refetch()}>{t('重试')}</Button>}>{t('通知暂时无法加载')}</FloatingError>}
     <div className="flex flex-wrap items-center gap-3 border-b border-line pb-3">
       <Tabs id="inbox-status" label={t('通知筛选')} value={filter} onChange={value => { setFilter(value); setPage(1); setExpanded(undefined); }} items={[{id: 'all', label: t('全部通知')}, {id: 'unread', label: t('仅未读')}]} />
       <div className="relative min-w-44 flex-1"><Search size={16} className="absolute start-3 top-2.5 text-muted" aria-hidden="true" /><Input className="ps-9" type="search" aria-label={t('搜索通知')} placeholder={t('搜索标题或正文')} maxLength={128} value={search} onChange={e => setSearch(e.target.value)} /></div>
     </div>
     <section role="tabpanel" id={`inbox-status-panel-${filter}`} aria-labelledby={`inbox-status-tab-${filter}`} className="min-h-48 divide-y divide-line" aria-busy={query.isFetching}>
-      {query.isError && !detail ? <div role="alert" className="py-8 text-center">{t('通知暂时无法加载')} <Button variant="link" onClick={() => void query.refetch()}>{t('重试')}</Button></div>
+      {query.isError && !query.data && !detail ? <div role="alert" className="py-8 text-center">{t('通知暂时无法加载')} <Button variant="link" onClick={() => void query.refetch()}>{t('重试')}</Button></div>
         : query.isPending ? <p role="status" className="py-12 text-center text-muted">{t('正在读取通知…')}</p>
         : !items.length ? <div className="flex flex-col items-center gap-3 py-12 text-sm text-muted"><Inbox size={28} />{term ? t('没有匹配的通知') : filter === 'unread' ? t('没有未读通知') : t('暂无通知')}</div>
         : items.map(item => {
@@ -258,8 +259,9 @@ function AnnouncementDetail({ web, id, popup, onClose, onRead }: { web: WebClien
     <DialogContent className={popup ? 'max-w-[680px]' : 'max-w-[780px]'} showClose={!popup || query.isError}
       onEscapeKeyDown={event => { if (pending || (popup && !query.isError)) event.preventDefault(); }} onInteractOutside={event => { if (pending || popup) event.preventDefault(); }}>
       <DialogHeader><DialogTitle>{query.data?.title ?? t('公告详情')}</DialogTitle></DialogHeader>
+      {query.isError && query.data && <FloatingError action={<Button variant="secondary" size="sm" pending={query.isFetching} onClick={() => void query.refetch()}>{t('重试')}</Button>}>{t(query.error.message)}</FloatingError>}
       {query.isPending ? <p role="status" className="py-10 text-center text-sm text-muted">{t('正在读取公告…')}</p>
-        : query.isError ? <div role="alert" className="py-6 text-center"><p className="mb-3 text-sm text-danger">{t(query.error.message)}</p><Button variant="secondary" onClick={() => void query.refetch()}>{t('重试')}</Button><Button variant="ghost" onClick={onClose}>{t('关闭')}</Button></div>
+        : query.isError && !query.data ? <div role="alert" className="py-6 text-center"><p className="mb-3 text-sm text-danger">{t(query.error.message)}</p><Button variant="secondary" onClick={() => void query.refetch()}>{t('重试')}</Button><Button variant="ghost" onClick={onClose}>{t('关闭')}</Button></div>
         : query.data && <>
           <div className="mb-4 flex flex-wrap items-center gap-3 text-xs text-muted"><AnnouncementType type={query.data.type} /><time>{date(query.data.publish_at)}</time><Badge variant="subtle">{t(read || query.data.read_at ? '已读' : '未读')}</Badge></div>
           <div className="max-h-[50dvh] overflow-y-auto break-words"><RichContent html={query.data.content_html} /></div>

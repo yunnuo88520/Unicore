@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { AppError, type User, type UserUpdate, type WebClient } from '@unicore/sdk';
 import { AppControllerField, AppForm, AppFormBody, AppFormFooter, useAppForm } from '@unicore/form';
-import { Alert, Button, Checkbox, FormDrawer, RadioGroup, RadioGroupItem } from '@unicore/ui';
+import { Alert, Button, Checkbox, FloatingError, FormDrawer, RadioGroup, RadioGroupItem } from '@unicore/ui';
 import { defineMessages, t, useLocale } from '../../i18n';
 import { useDepartmentsQuery, usePostsQuery } from '../../queries';
 import { DepartmentSelect } from './department-select';
@@ -71,7 +71,7 @@ export function UserBulkDialog({ web, action, users, onClose, onCompleted }: {
         <AppControllerField name="department_id" label={t('目标部门')} hint={t('仅修改部门，保留每个账号的角色和岗位。')}>{field =>
           <DepartmentSelect {...field} label={t('目标部门')} value={String(field.value)} disabled={departments.isPending || departments.isError}
             items={departments.data?.items} emptyLabel={t('未分配')} fallbackLabel={t('请选择目标部门')} />}</AppControllerField>
-        {departments.isError && <Alert action={<Button variant="secondary" onClick={() => void departments.refetch()}>{t('重试')}</Button>}>{t('目录读取失败，已保留当前归属。')}</Alert>}
+        {departments.isError && <FloatingError action={<Button type="button" variant="secondary" pending={departments.isFetching} onClick={() => void departments.refetch()}>{t('重试')}</Button>}>{t('目录读取失败，已保留当前归属。')}</FloatingError>}
       </>}
       {action === 'posts' && <>
         <AppControllerField name="posts_mode" label={t('调整方式')}>{({ value, onChange, ...field }) => <RadioGroup {...field} aria-label={t('调整方式')} value={String(value)} onValueChange={value => { onChange(value); form.setValue('post_ids', []); form.setValue('clear_posts', false); }}>

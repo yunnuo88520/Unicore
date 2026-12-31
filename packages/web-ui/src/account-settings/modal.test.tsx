@@ -1,7 +1,7 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: The account settings modal opens from both account menus, commits profile rows on blur
 // with the saved toast, switches its four pages from the nav rail, and closes on Escape.
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MessageProvider } from '@unicore/ui';
@@ -46,6 +46,22 @@ async function openPersonalCenter(api: AppClient) {
 }
 
 beforeEach(() => { localStorage.clear(); window.location.hash = ''; });
+
+it('retains an edited profile input and focus when its background refresh fails', async () => {
+  const api = client();
+  const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={cache}><MessageProvider><AccountSettingsModal open onClose={() => {}} client={api} metadata={metadata} refresh={() => {}} /></MessageProvider></QueryClientProvider>);
+  const input = await screen.findByLabelText('昵称');
+  await userEvent.clear(input);
+  await userEvent.type(input, 'Draft');
+  vi.mocked(api.web!.accountProfile).mockRejectedValueOnce(new Error('Profile offline'));
+  await act(() => cache.refetchQueries({ queryKey: ['account-profile'] }));
+  const feedback = await screen.findByText('Profile offline');
+  expect(feedback.closest('[data-floating-error]')).not.toBeNull();
+  expect(screen.getByLabelText('昵称')).toBe(input);
+  expect(input).toHaveValue('Draft');
+  expect(input).toHaveFocus();
+});
 
 it('opens from the sidebar account menu with the profile page and commits the nickname on blur', async () => {
   const api = client();

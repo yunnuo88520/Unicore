@@ -51,6 +51,7 @@ import { ErrorPage } from './pages/error';
 import { AccountBackdrop } from './components/public-artwork';
 import { NotFoundPage } from './pages/not-found';
 import { ForbiddenPage, NoAccessPage } from './pages/forbidden';
+import { useNavigationPhase } from './components/page-loader';
 
 const InstallPage = !import.meta.env.UNICORE_DESKTOP ? lazy(() => import('./pages/install').then(module => ({ default: module.InstallPage }))) : () => null;
 const HomePage = !import.meta.env.UNICORE_DESKTOP ? lazy(() => import('./pages/home').then(module => ({ default: module.HomePage }))) : () => null;
@@ -136,6 +137,8 @@ function WorkspaceShell() {
   const { client, registry, consoles } = useShellOptions();
   const notice = useSessionNotice();
   const { metadata } = useSession(client);
+  const online = useOnline();
+  const navPhase = useNavigationPhase();
   const [theme, setTheme] = useTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [about, setAbout] = useState(false);
@@ -335,7 +338,7 @@ function WorkspaceShell() {
         onNavigationClose={() => setMobileOpen(false)}
         navigationCollapsed={navCollapsed}
         navigation={<SideNavigation page={page} data={data} client={client} onNavigate={() => setMobileOpen(false)} onAbout={() => { setMobileOpen(false); setAbout(true); }} administration={administration} onOpenAccount={() => openAccount('profile')} onOpenPassword={() => setPasswordOpen(true)} refresh={refresh} />}
-        header={title => <TopBar title={title} data={data} client={client} connection={metadata.isSuccess ? 'connected' : metadata.isPending ? 'pending' : 'error'} mobileOpen={mobileOpen} onOpenMobile={() => setMobileOpen(true)} onOpenAccount={() => openAccount('profile')} onOpenPassword={() => setPasswordOpen(true)} refresh={refresh} navToggleVisible={layout !== 'full'} />}
+        header={title => <TopBar title={title} data={data} client={client} connection={!online ? 'offline' : metadata.isError ? 'error' : navPhase === 'timeout' ? 'degraded' : metadata.isSuccess ? 'connected' : 'pending'} mobileOpen={mobileOpen} onOpenMobile={() => setMobileOpen(true)} onOpenAccount={() => openAccount('profile')} onOpenPassword={() => setPasswordOpen(true)} refresh={refresh} navToggleVisible={layout !== 'full'} />}
         overlays={<>
           {passwordOpen && client.web && <Suspense fallback={null}><PasswordDialog web={client.web} onClose={() => setPasswordOpen(false)} /></Suspense>}
           {about && <About onClose={() => setAbout(false)} />}
@@ -479,6 +482,21 @@ function AccountMenuItems({ data, client, avatarURL, administration, onOpenAccou
   </>;
 }
 
+function useOnline() {
+  const [online, setOnline] = useState(() => typeof navigator === 'undefined' ? true : navigator.onLine);
+  useEffect(() => {
+    const onOnline = () => setOnline(true);
+    const onOffline = () => setOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
+  return online;
+}
+
 function useMinWidth(px: number) {
   const [match, setMatch] = useState(() => window.matchMedia(`(min-width: ${px}px)`).matches);
   useEffect(() => {
@@ -491,7 +509,7 @@ function useMinWidth(px: number) {
 }
 
 function TopBar({ title, data, client, connection, mobileOpen, onOpenMobile, onOpenAccount, onOpenPassword, refresh, navToggleVisible }: {
-  title: ReactNode; data: Bootstrap; client: AppClient; connection: 'connected' | 'pending' | 'error';
+  title: ReactNode; data: Bootstrap; client: AppClient; connection: 'connected' | 'pending' | 'degraded' | 'offline' | 'error';
   mobileOpen: boolean; onOpenMobile: () => void; onOpenAccount: () => void; onOpenPassword: () => void; refresh: () => void; navToggleVisible: boolean;
 }) {
   useLocale();
@@ -513,8 +531,8 @@ function TopBar({ title, data, client, connection, mobileOpen, onOpenMobile, onO
     </div>
     <div className="flex shrink-0 items-center gap-2 max-md:gap-1.5">
       <span className="flex items-center gap-1.5 text-[length:var(--font-10)] text-muted max-sm:hidden">
-        <span className={`size-[5px] rounded-full ${connection === 'connected' ? 'bg-success shadow-[0_0_0_3px_var(--success-soft)]' : connection === 'pending' ? 'animate-pulse bg-muted' : 'bg-danger'}`} />
-        {connection === 'connected' ? t('核心已连接') : connection === 'pending' ? t('连接中') : t('连接失败')}
+        <span className={`size-[5px] rounded-full ${connection === 'connected' ? 'bg-success shadow-[0_0_0_3px_var(--success-soft)]' : connection === 'pending' ? 'animate-pulse bg-muted' : connection === 'degraded' ? 'bg-warning shadow-[0_0_0_3px_var(--warning-soft)]' : 'bg-danger'}`} />
+        {connection === 'connected' ? t('核心已连接') : connection === 'pending' ? t('连接中') : connection === 'degraded' ? t('连接超时') : connection === 'offline' ? t('网络已断开') : t('连接失败')}
       </span>
       <span className="mx-1 h-4 w-px bg-line max-sm:hidden" aria-hidden="true" />
       {/* Standalone has no accounts or login flow: its bell rides the local surface without a session user. */}

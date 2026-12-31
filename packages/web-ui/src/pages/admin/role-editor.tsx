@@ -578,15 +578,14 @@ export function RoleEditor({ web, realm, role, source, permissions, mode = 'prof
               </div>
               <Input appearance="search" leadingIcon={<Search size={15} />} aria-label={t('搜索部门名称 / 编码')} placeholder={t('搜索部门名称 / 编码')}
                 autoComplete="off" value={departmentSearch} disabled={pending} onChange={event => setDepartmentSearch(event.target.value)} />
-              {departments.isError
-                ? <p role="alert" className="text-sm text-danger">{t(departments.error.message)} <Button variant="secondary" onClick={() => void departments.refetch()}>{t('重试')}</Button></p>
-                : <div role="group" aria-label={t('自定义部门范围')} className="flex max-h-56 flex-col gap-0.5 overflow-y-auto overscroll-contain">
+              {departments.isError && <FloatingError action={<Button type="button" variant="secondary" pending={departments.isFetching} onClick={() => void departments.refetch()}>{t('重试')}</Button>}>{t(departments.error.message)}</FloatingError>}
+              <div role="group" aria-label={t('自定义部门范围')} className="flex min-h-9 max-h-56 flex-col gap-0.5 overflow-y-auto overscroll-contain">
                     {filteredDepartments.length
                       ? filteredDepartments.map(({ department, depth }) => {
                           const assigned = departmentIds.includes(department.id);
                           const enabled = departmentStatus.get(department.id) ?? department.enabled;
                           return <label key={department.id} className="flex min-h-8 items-center gap-2 rounded-md px-1.5 text-sm hover:bg-primary-soft/60" style={{ paddingInlineStart: `${depth * 16 + 6}px` }}>
-                            <Checkbox aria-label={department.name} checked={assigned} disabled={pending || (!enabled && !assigned)}
+                            <Checkbox aria-label={department.name} checked={assigned} disabled={pending || departments.isError || (!enabled && !assigned)}
                               onChange={checked => toggleDepartment(department.id, checked)} />
                             <span className="min-w-0 flex-1 truncate">
                               <span className={enabled ? 'text-ink' : 'text-muted'}>{department.name}</span>
@@ -595,8 +594,8 @@ export function RoleEditor({ web, realm, role, source, permissions, mode = 'prof
                             {!enabled && <Badge variant="warning">{t('已停用')}</Badge>}
                           </label>;
                         })
-                      : <p className="py-2 text-center text-xs text-muted">{departments.isPending ? t('部门目录加载中…') : departmentSearch.trim() ? t('没有匹配的部门') : t('暂无可选部门')}</p>}
-                  </div>}
+                      : !departments.isError && <p className="py-2 text-center text-xs text-muted">{departments.isPending ? t('部门目录加载中…') : departmentSearch.trim() ? t('没有匹配的部门') : t('暂无可选部门')}</p>}
+                  </div>
             </div>}
           </section>
         </div>}
@@ -628,7 +627,7 @@ export function RoleEditor({ web, realm, role, source, permissions, mode = 'prof
                   <Button size="sm" variant="ghost" disabled={pending} onClick={expandEverything}>{t('全部展开')}</Button>
                   <Button size="sm" variant="ghost" disabled={pending} onClick={collapseEverything}>{t('全部折叠')}</Button>
                 </div>
-                {navigation.isError && <p role="alert" className="text-sm text-danger">{t(navigation.error.message)} <Button variant="secondary" onClick={() => void navigation.refetch()}>{t('重试')}</Button></p>}
+                {navigation.isError && <FloatingError action={<Button variant="secondary" onClick={() => void navigation.refetch()}>{t('重试')}</Button>}>{t(navigation.error.message)}</FloatingError>}
                 <div className="flex min-w-0 flex-col gap-4">
                   {tree.map(({ section, children }) => {
                     const label = t(sectionTitle(section));

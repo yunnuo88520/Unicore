@@ -88,12 +88,14 @@ test('departments manage the tree, profile, child table and disabled access', as
   const createDialog = page.getByRole('dialog', { name: '新增下级部门', exact: true });
   await expect(createDialog.getByLabel('部门名称', { exact: true })).toBeFocused();
   const controls = await createDialog.locator('input:not([type="hidden"], [type="checkbox"]), textarea').evaluateAll(elements => elements.map(element => {
-    const { x, width, y, bottom } = element.getBoundingClientRect();
+    const { x, width, y } = element.getBoundingClientRect();
     const label = (element as HTMLInputElement).labels?.[0]?.getBoundingClientRect();
     const hint = document.getElementById(`${element.id}-hint`)?.getBoundingClientRect();
-    const feedback = document.getElementById(`${element.id}-error`)?.getBoundingClientRect();
+    const feedbackNode = document.getElementById(`${element.id}-error`);
+    const feedback = feedbackNode?.getBoundingClientRect();
+    const controlBottom = feedbackNode?.previousElementSibling?.getBoundingClientRect().bottom;
     return { x, width, gap: y - (hint ?? label)!.bottom, hintX: hint?.x,
-      hintGap: hint && hint.top - label!.bottom, feedbackGap: feedback && feedback.top - bottom, feedbackHeight: feedback?.height };
+      hintGap: hint && hint.top - label!.bottom, feedbackGap: feedback && feedback.top - controlBottom!, feedbackHeight: feedback?.height };
   }));
   expect(controls).toHaveLength(6);
   expect(controls.filter(control => control.hintX !== undefined)).toHaveLength(3);

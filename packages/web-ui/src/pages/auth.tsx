@@ -99,7 +99,7 @@ function AuthLayout({ siteName, homeHref, scene, caption, steps, current = 0, ch
           </li>)}
         </ol> : caption ? <p className="text-center text-base font-medium text-muted">{caption}</p> : null}
       </aside>
-      <div className="flex min-w-0 flex-col justify-center md:px-8 md:pb-8 md:pt-24 lg:px-12 lg:pb-10 lg:pt-24">
+      <div className="flex min-w-0 flex-col justify-center md:px-8 md:pb-8 md:pt-20 lg:px-12 lg:pb-10">
         <div className="mx-auto flex w-full min-w-0 max-w-[26rem] flex-col md:max-w-[22.5rem]">
           {children}
         </div>

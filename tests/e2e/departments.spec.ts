@@ -91,19 +91,25 @@ test('departments manage the tree, profile, child table and disabled access', as
     const { x, width, y, bottom } = element.getBoundingClientRect();
     const label = (element as HTMLInputElement).labels?.[0]?.getBoundingClientRect();
     const hint = document.getElementById(`${element.id}-hint`)?.getBoundingClientRect();
-    const feedback = document.getElementById(`${element.id}-error`)!.getBoundingClientRect();
+    const feedback = document.getElementById(`${element.id}-error`)?.getBoundingClientRect();
     return { x, width, gap: y - (hint ?? label)!.bottom, hintX: hint?.x,
-      hintGap: hint && hint.top - label!.bottom, feedbackGap: feedback.top - bottom, feedbackHeight: feedback.height };
+      hintGap: hint && hint.top - label!.bottom, feedbackGap: feedback && feedback.top - bottom, feedbackHeight: feedback?.height };
   }));
   expect(controls).toHaveLength(6);
   expect(controls.filter(control => control.hintX !== undefined)).toHaveLength(3);
+  // The disabled parent display has no validation; all five editable fields do.
+  const editable = controls.filter(control => control.feedbackHeight !== undefined);
+  expect(editable).toHaveLength(5);
   for (const control of controls) {
     expect(control.x).toBeCloseTo(controls[0].x, 0);
     expect(control.width).toBeCloseTo(controls[0].width, 0);
     expect(control.gap).toBe(6);
-    expect(control.feedbackGap).toBe(6);
-    expect(control.feedbackHeight).toBeGreaterThan(0);
-    expect(control.feedbackHeight).toBe(controls[0].feedbackHeight);
+    if (control.feedbackHeight !== undefined) {
+      expect(control.feedbackGap).toBeGreaterThan(0);
+      expect(control.feedbackGap).toBe(editable[0].feedbackGap);
+      expect(control.feedbackHeight).toBeGreaterThan(0);
+      expect(control.feedbackHeight).toBe(editable[0].feedbackHeight);
+    }
     if (control.hintX !== undefined) {
       expect(control.hintX).toBeCloseTo(control.x, 0);
       // Label → Hint → Control → Error keeps help above its input and

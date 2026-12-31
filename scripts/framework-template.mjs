@@ -11,7 +11,10 @@ import { applyCleanTemplate, cleanFlavor, writeTemplateFlavor } from './template
 // Child commands run through bounded-run: git and helper calls cannot hang for hours
 // on a stalled TLS connection inside a degraded runner network window, and a grandchild
 // outliving a timed-out parent cannot stall the deadline on a captured pipe.
-const git = (root, ...args) => runBounded('git', ['-C', root, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: COMMAND_TIMEOUT }).trim();
+// Export repositories are disposable. A detached maintenance writer can outlive
+// commit/fetch and recreate .git entries while the staging tree is being removed.
+// Command-scoped overrides also reach Git children, without changing user config.
+const git = (root, ...args) => runBounded('git', ['-c', 'maintenance.auto=false', '-c', 'gc.auto=0', '-C', root, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: COMMAND_TIMEOUT }).trim();
 
 // The template tree is the explicit project-template whitelist plus the framework's own product.identity.json.
 // History starts from an orphan root commit, so no non-whitelisted file or framework history can leak into it.

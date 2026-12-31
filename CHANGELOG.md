@@ -10,12 +10,14 @@ All notable changes to Unicore are documented here. 本文件只记录面向使�
 - 共享表单默认静态上置标签、红色必填标记与固定反馈槽；修正后即时清除字段错误，刷新失败保留内容与草稿，统一页面加载超时与重试。修复 DrawerContent 的 JSX 标题类型，以及关闭内置滚动恢复时仍写入 sessionStorage 的问题；保留跨页复位与同页筛选滚动位置。
 - 声明式应用形态：`product.identity.json.profiles` 与创建器 `--profiles` 统一控制运行时 Web 校验、单形态安装向导、CI 原生/Docker 作业及发布产物矩阵；省略配置保持四个 profile，源码目录与派生同步配置保留，无新增数据库迁移。
 - 模板发布可配置带工作流写权限的 `FRAMEWORK_TEMPLATE_TOKEN`，未配置时回退默认令牌；补充包含工作流变更时的权限说明与本地补推命令。
+- 模板导出禁用临时 Git 命令的后台自动维护，避免 macOS 清理临时 `.git` 时与后台写入发生竞态；不修改使用者 Git 配置。
 
 ### English
 
 - Default shared forms to stacked labels, required indicators, and reserved feedback slots; clear corrected field errors immediately, preserve content and drafts on refresh failures, and align page-loading timeouts and retry. Fix JSX title typing in DrawerContent and unwanted sessionStorage writes when built-in scroll restoration is disabled, retaining cross-page resets and same-page search scroll.
 - Declarative application profiles: `product.identity.json.profiles` and creator `--profiles` align Web runtime validation, locked single-profile installation, native/Docker CI jobs, and release matrices. Omission retains all four profiles; source directories and downstream sync configuration are preserved, with no new database migrations.
 - Template publication accepts an optional workflow-capable `FRAMEWORK_TEMPLATE_TOKEN` and falls back to the default token. Document the permissions needed for workflow changes and manual local push recovery.
+- Disable background automatic maintenance for template-export Git commands to prevent macOS cleanup racing with writes to temporary `.git` directories, without changing user Git configuration.
 
 ## 0.2.6 — 2026-12-30
 

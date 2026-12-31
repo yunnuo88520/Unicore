@@ -1,5 +1,6 @@
 // Author: yunnuo <ymz@ebox.vip>
 import { useState } from 'react';
+import { FloatingError } from '@unicore/ui/message';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { columnVisibilityFeature, createColumnHelper, createPaginatedRowModel, rowPaginationFeature, tableFeatures, useTable, type PaginationState } from '@tanstack/react-table';
 import { NotebookPen, Save } from 'lucide-react';
@@ -162,15 +163,17 @@ function ManagedNoteDialog({ web, opened, edit, onClose, onSaved }: {
     onSuccess: () => { message.success(t('笔记已保存')); onSaved(); },
   });
   if (edit) return <FormDrawer title={t('编辑笔记')} pending={save.isPending} onClose={onClose}>
+    {detail.isError && detail.data && <FloatingError action={<Button variant="secondary" size="sm" pending={detail.isFetching} onClick={() => void detail.refetch()}>{t('重试')}</Button>}>{t(detail.error.message)}</FloatingError>}
     {detail.isPending ? <AppFormBody><p role="status" className="text-sm text-muted">{t('加载中…')}</p></AppFormBody>
-      : detail.isError ? <AppFormBody><div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-danger">
+      : detail.isError && !detail.data ? <AppFormBody><div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-danger">
         <span>{t(detail.error.message)}</span><Button variant="secondary" onClick={() => void detail.refetch()}>{t('重试')}</Button>
       </div></AppFormBody>
       : <ManagedNoteForm detail={detail.data} pending={save.isPending} onClose={onClose} onSubmit={save.mutate} />}
   </FormDrawer>;
   return <Modal title={t('预览笔记')} onClose={onClose}>
+    {detail.isError && detail.data && <FloatingError action={<Button variant="secondary" size="sm" pending={detail.isFetching} onClick={() => void detail.refetch()}>{t('重试')}</Button>}>{t(detail.error.message)}</FloatingError>}
     {detail.isPending ? <p role="status" className="text-sm text-muted">{t('加载中…')}</p>
-      : detail.isError ? <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-danger">
+      : detail.isError && !detail.data ? <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-danger">
         <span>{t(detail.error.message)}</span><Button variant="secondary" onClick={() => void detail.refetch()}>{t('重试')}</Button>
       </div>
       : <>

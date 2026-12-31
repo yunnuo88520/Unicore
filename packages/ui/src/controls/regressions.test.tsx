@@ -157,6 +157,20 @@ it('remote autocomplete waits for a query, hides stale results while loading and
   expect(input).toHaveFocus();
 });
 
+it('remote autocomplete with minQueryHint opens immediately on focus with guidance before searching', () => {
+  const queryChange = vi.fn();
+  const result = [{ value: 'owner', label: 'automation-user' }];
+  const view = render(<Combobox label="Owner" query="" minQueryLength={1} minQueryHint="Type to search users" onQueryChange={queryChange} options={result} />);
+  const input = screen.getByRole('combobox');
+  act(() => input.focus());
+  expect(input).toHaveAttribute('aria-expanded', 'true');
+  expect(screen.getByRole('status')).toHaveTextContent('Type to search users');
+  expect(screen.queryByRole('option')).toBeNull();
+  fireEvent.change(input, { target: { value: 'auto' } });
+  view.rerender(<Combobox label="Owner" query="auto" minQueryLength={1} minQueryHint="Type to search users" onQueryChange={queryChange} options={result} />);
+  expect(screen.getByRole('option')).toHaveTextContent('automation-user');
+});
+
 it('remote replacement searches keep a committed identity outside the result page until explicitly cleared', () => {
   const change = vi.fn();
   const queryChange = vi.fn();

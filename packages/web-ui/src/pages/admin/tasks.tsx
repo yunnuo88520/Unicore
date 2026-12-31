@@ -2,6 +2,7 @@
 // Description: Scheduled task console: builtin registry plus administrator-created custom tasks over a whitelisted executor set.
 import { useState, useId, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { FloatingError } from '@unicore/ui/message';
 import { ListChecks, Play, Plus } from 'lucide-react';
 import type { TaskEntry, WebClient } from '@unicore/sdk';
 import { AppControllerField, AppField, AppForm, AppFormBody, AppFormFooter, useAppForm } from '@unicore/form';
@@ -59,13 +60,14 @@ export function AdminTasksPage({ client, metadata }: PageProps) {
   const pending = toggle.isPending || trigger.isPending;
   const render = (children: ReactNode) => <div className="flex min-w-0 flex-col gap-6"><PageHeader title={t('定时任务')} />{children}</div>;
   if (list.isPending) return render(<p role="status" className="py-10 text-center text-sm text-muted">{t('正在读取定时任务…')}</p>);
-  if (list.isError) return render(<div role="alert" className="flex flex-col items-start gap-3 py-8">
+  if (list.isError && !list.data) return render(<div role="alert" className="flex flex-col items-start gap-3 py-8">
     <p className="text-sm text-danger">{t(list.error.message)}</p>
     <Button variant="secondary" onClick={() => void list.refetch()}>{t('重试')}</Button>
   </div>);
   const items = list.data?.items ?? [];
   const executors = list.data?.executors ?? [];
   return render(<div className="flex min-w-0 flex-col gap-4">
+      {list.isError && <FloatingError action={<Button variant="secondary" size="sm" pending={list.isFetching} onClick={() => void list.refetch()}>{t('重试')}</Button>}>{t(list.error.message)}</FloatingError>}
       <DataTableToolbar actions={can('createTask') && <Button onClick={() => setEditor('new')}><Plus size={16} />{t('新增任务')}</Button>}>
         <span className="text-sm text-muted">{t('{{count}} 个任务', { count: items.length })}</span>
       </DataTableToolbar>
@@ -144,7 +146,7 @@ function TaskEditor({ web, executors, entry, onClose, onSaved }: {
     <AppForm form={form} layout="panel"><AppFormBody>
       {!editing && <AppField name="name" label={t('任务名')}><Input autoComplete="off" maxLength={64} placeholder="cleanup.stale" /></AppField>}
       <AppField name="description" label={t('说明')}><Textarea maxLength={200} rows={2} /></AppField>
-      <AppControllerField name="executor" label={t('执行器')}>{field => <SimpleSelect {...field} value={String(field.value ?? '')} onChange={event => field.onChange(event)} className="max-w-full" options={selectOptions(<>
+      <AppControllerField name="executor" label={t('执行器')} requiredMessage={t('请选择执行器')}>{field => <SimpleSelect {...field} value={String(field.value ?? '')} onChange={event => field.onChange(event)} className="max-w-full" options={selectOptions(<>
         {executors.map(item => <option key={item.key} value={item.key}>{t(item.key)} · {t(item.description)}</option>)}
       </>)} />}</AppControllerField>
       <AppField name="schedule" label={t('执行计划')} rules={{ required: true }}>
@@ -162,7 +164,8 @@ function TaskRuns({ web, entry, onClose }: { web: WebClient; entry: TaskEntry; o
   useLocale();
   const list = useQuery({ queryKey: ['task-runs', entry.name], queryFn: () => web.listTaskRuns(entry.name), refetchInterval: 5000 });
   return <Modal title={t('运行日志：{{name}}', { name: entry.name })} onClose={onClose}>
-    {list.isError ? <div role="alert" className="flex items-center gap-2 text-sm text-danger">{t(list.error.message)}<Button variant="secondary" onClick={() => void list.refetch()}>{t('重试')}</Button></div> : <Table>
+    {list.isError && list.data && <FloatingError action={<Button variant="secondary" size="sm" pending={list.isFetching} onClick={() => void list.refetch()}>{t('重试')}</Button>}>{t(list.error.message)}</FloatingError>}
+    {list.isError && !list.data ? <div role="alert" className="flex items-center gap-2 text-sm text-danger">{t(list.error.message)}<Button variant="secondary" onClick={() => void list.refetch()}>{t('重试')}</Button></div> : <Table>
       <TableHeader><TableRow>
         <TableHead>{t('开始时间')}</TableHead><TableHead>{t('状态')}</TableHead><TableHead>{t('耗时')}</TableHead><TableHead>{t('错误')}</TableHead>
       </TableRow></TableHeader>

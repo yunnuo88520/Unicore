@@ -118,6 +118,8 @@ export function createWorkspaceRouter(options: {
     notFoundComponent: NotFoundPage,
     component: () => <><NavigationProgressBar />{options.shell()}</>,
   });
+  let retryCurrentRoute: (() => void) | undefined;
+  const handleRetry = () => retryCurrentRoute?.();
   // Route helpers erase per-route generics; the tree is assembled dynamically so runtime wiring stays authoritative.
   function pageRoute(path: string, userLoader: () => Promise<{ default: PageComponent }>, routeOptions?: MountOptions): AnyRoute {
     const pageKey = pageFromPath(path);
@@ -136,7 +138,7 @@ export function createWorkspaceRouter(options: {
           moduleCache.set(effectiveLoader, await effectiveLoader());
         }
       },
-      pendingComponent: () => <PageLoader variant={skeleton} width={width} showHeading={showHeading} />,
+      pendingComponent: () => <PageLoader variant={skeleton} width={width} showHeading={showHeading} onRetry={handleRetry} />,
       component: frame(effectiveLoader, routeOptions?.adminEligible, skeleton, width, showHeading),
     }) as unknown as AnyRoute;
   }
@@ -196,7 +198,8 @@ export function createWorkspaceRouter(options: {
     pageRoute('/edition', () => import('./pages/edition').then(module => ({ default: module.UserEditionPage })), { adminEligible: true }),
     createRoute({ getParentRoute: () => rootRoute, path: '/settings', beforeLoad: () => { throw redirect({ to: '/site', replace: true }); } }) as unknown as AnyRoute,
   ] as [AnyRoute, ...AnyRoute[]]);
-  const router = createRouter({ routeTree: tree, history: options.history(), basepath: options.basepath || '/', defaultPreload: false, defaultErrorComponent: ServerErrorPage, defaultPendingComponent: PageLoader, defaultPendingMs: 0, scrollRestoration: () => false });
+  const router = createRouter({ routeTree: tree, history: options.history(), basepath: options.basepath || '/', defaultPreload: false, defaultErrorComponent: ServerErrorPage, defaultPendingComponent: () => <PageLoader onRetry={handleRetry} />, defaultPendingMs: 0, scrollRestoration: () => false });
+  retryCurrentRoute = () => { navigationStart(); void router.invalidate(); };
   // Reset both document scroll (Web) and .main-content container scroll (macOS Wails desktop) on cross-page commits.
   let lastPathname: string | null = null;
   let trackedPathname = router.history.location.pathname;

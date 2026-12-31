@@ -3,10 +3,11 @@
 // recovery codes, and the enterprise identity binding, consuming the shell's one-shot OIDC callback result.
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { FloatingError } from '@unicore/ui/message';
 import { Copy, Download, Link2, Unlink } from 'lucide-react';
 import QRCode from 'qrcode';
 import type { AppClient, Bootstrap, OIDCInfo, TOTPSetup } from '@unicore/sdk';
-import { Badge, Button, Input, Modal, useMessage } from '@unicore/ui';
+import { Badge, Button, Input, Modal, ValidationLine, useMessage } from '@unicore/ui';
 import { FieldFeedback, AppField, AppForm, useAppForm } from '@unicore/form';
 import { AppOTPField } from '@unicore/form/fields';
 import { t, useLocale } from '../i18n';
@@ -98,9 +99,10 @@ function TOTPSetupDialog({ web, enterprise, resume, onClose, onEnabled }: { web:
   useEffect(() => { if (!setup) return; const timer = window.setInterval(() => setSeconds(30 - Math.floor(Date.now() / 1000) % 30), 1000); return () => window.clearInterval(timer); }, [setup]);
   return <Modal title={t('设置身份验证器')} onClose={() => cancel.mutate()} pending={pending}>
     <AppForm form={form} className="flex flex-col gap-4">
-      {!setup && enterprise ? <><p className="text-sm text-muted">{t('此账号使用企业登录。重新验证已绑定的企业身份后，即可设置身份验证器，无需本地密码或邮件。')}</p>{resumed.isFetching && <p role="status">{t('正在读取身份验证器设置…')}</p>}{resumed.error && <p role="alert">{t(resumed.error.message)}</p>}<Button type="button" pending={begin.isPending} disabled={pending} onClick={() => begin.mutate()}>{t('验证企业身份并继续')}</Button></> : !setup ? <><p className="text-sm text-muted">{t('先验证当前密码，再使用身份验证器扫描二维码。')}</p><AppField name="password" label={t('当前密码')}><Input type="password" required maxLength={128} autoComplete="current-password" /></AppField><Button type="submit" pending={begin.isPending}>{t('验证并开始设置')}</Button></> : <>
+      {resumed.error && <FloatingError action={<Button type="button" variant="secondary" size="sm" pending={resumed.isFetching} onClick={() => void resumed.refetch()}>{t('重试')}</Button>}>{t(resumed.error.message)}</FloatingError>}
+      {!setup && enterprise ? <><p className="text-sm text-muted">{t('此账号使用企业登录。重新验证已绑定的企业身份后，即可设置身份验证器，无需本地密码或邮件。')}</p><ValidationLine role="status" message={resumed.isFetching ? t('正在读取身份验证器设置…') : undefined} /><Button type="button" pending={begin.isPending} disabled={pending} onClick={() => begin.mutate()}>{t('验证企业身份并继续')}</Button></> : !setup ? <><p className="text-sm text-muted">{t('先验证当前密码，再使用身份验证器扫描二维码。')}</p><AppField name="password" label={t('当前密码')}><Input type="password" required maxLength={128} autoComplete="current-password" /></AppField><Button type="submit" pending={begin.isPending}>{t('验证并开始设置')}</Button></> : <>
         <p className="text-sm text-muted">{t('使用 Google Authenticator、Microsoft Authenticator 或其他兼容应用扫描二维码，也可手动输入密钥，再填写 6 位验证码。')}</p>
-        <div className="flex flex-wrap items-center gap-4">{qr ? <img src={qr} width={256} height={256} alt={t('身份验证器设置二维码')} className="max-w-full shrink-0 rounded-lg border border-line" /> : <p role="status">{t('正在生成二维码…')}</p>}<div className="flex flex-col items-start gap-2 text-sm text-muted"><span>{t('验证码每 30 秒更新，{{seconds}} 秒后进入下一周期', { seconds })}</span><span>{t('绑定密钥 10 分钟内有效；刷新会使旧二维码失效。')}</span><Button type="button" variant="secondary" disabled={pending} onClick={() => begin.mutate()}>{t('立即刷新')}</Button></div></div>
+        <div className="flex flex-wrap items-center gap-4"><div className="flex size-64 max-w-full shrink-0 items-center justify-center">{qr ? <img src={qr} width={256} height={256} alt={t('身份验证器设置二维码')} className="max-w-full rounded-lg border border-line" /> : <p role="status">{t('正在生成二维码…')}</p>}</div><div className="flex flex-col items-start gap-2 text-sm text-muted"><span>{t('验证码每 30 秒更新，{{seconds}} 秒后进入下一周期', { seconds })}</span><span>{t('绑定密钥 10 分钟内有效；刷新会使旧二维码失效。')}</span><Button type="button" variant="secondary" disabled={pending} onClick={() => begin.mutate()}>{t('立即刷新')}</Button></div></div>
         <div className="flex flex-col gap-1.5 text-sm font-medium"><Input label={t('手动密钥')} value={setup.secret} readOnly className="font-mono text-xs" /></div>
         <Button type="button" variant="ghost" className="self-start" onClick={() => { void navigator.clipboard.writeText(setup.secret).then(() => message.success(t('已复制')), () => message.error(t('复制失败，请手动选择并保存'))); }}><Copy size={15} />{t('复制密钥')}</Button>
         <AppOTPField name="code" label={t('身份验证器验证码')} disabled={pending} />

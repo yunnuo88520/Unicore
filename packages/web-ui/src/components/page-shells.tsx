@@ -7,7 +7,6 @@ import { RotateCcw } from 'lucide-react';
 import {
   Alert,
   Button,
-  ControlLabelProvider,
   PageContainer,
   PageHeader,
   type PageContainerProps,
@@ -155,7 +154,7 @@ export function FormPageShell({
         >
           {t(error.message)}
         </Alert>
-      : <ControlLabelProvider layout="stacked">
+      : <>
           {banner}
           {onSubmit
             ? <form onSubmit={onSubmit} aria-busy={busy || undefined} className="flex min-w-0 flex-col gap-6">
@@ -166,7 +165,7 @@ export function FormPageShell({
                 {children}
                 {footer}
               </div>}
-        </ControlLabelProvider>;
+        </>;
   return <PageContainer width={width} gap="md" className={cn(className)} data-shell="form-page">
     <PageHeader title={title} description={description} actions={actions} icon={icon} />
     {body}

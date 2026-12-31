@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ListFilter, Search } from 'lucide-react';
-import { Badge, Button, Checkbox, Input, SimpleSelect } from '@unicore/ui';
+import { Badge, Button, Checkbox, FloatingError, Input, SimpleSelect } from '@unicore/ui';
 import { t, useLocale } from '../../i18n';
 import type { WebClient } from '@unicore/sdk';
 
@@ -54,7 +54,7 @@ export function OperationCatalogue({ web, selected, onChange, permissions, disab
       <span>{t('{{count}} 个可授权 API', { count: items.length })}</span>
       <span className="hidden sm:inline">{t('勾选接口会并入其所需权限点。')}</span>
     </div>
-    {list.isError && <div role="alert" className="text-sm text-danger">{t(list.error.message)} <Button variant="secondary" onClick={() => void list.refetch()}>{t('重试')}</Button></div>}
+    {list.isError && <FloatingError action={<Button variant="secondary" onClick={() => void list.refetch()}>{t('重试')}</Button>}>{t(list.error.message)}</FloatingError>}
     <div className="flex max-h-[420px] min-w-0 flex-col overflow-y-auto overscroll-contain rounded-xl border border-primary-line/60 bg-surface">
       {items.map(item => {
         const permitted = permissions === undefined || (item.permission_mode === 'any' ? item.permissions.some(p => permissions.includes(p)) : item.permissions.every(p => permissions.includes(p)));

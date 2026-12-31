@@ -188,10 +188,20 @@ function AuthFlow({ administrator = false, web, siteName, homeHref, onDone, noti
     if (Object.keys(fields).length) { form.applyServerError(new AppError('INVALID_INPUT', AUTH_MESSAGES.invalid, '', fields)); return; }
     await submit.mutateAsync().catch(() => {});
   } });
+  function applyAuthError(error: unknown) {
+    // The auth API can identify this field by code without a fields entry.
+    const mapped = needsCaptcha && error instanceof AppError && error.code === 'CAPTCHA_INVALID'
+      ? new AppError(error.code, error.message, error.requestId, { ...error.fields, captcha_answer: error.fields.captcha_answer || error.message })
+      : error;
+    form.applyServerError(mapped);
+  }
   const values = form.watch();
-  function validateRegistrationPassword(name: 'password' | 'confirm_password') {
+  function registrationPasswordMessage(name: 'password' | 'confirm_password') {
     const current = form.getValues();
-    const message = current[name] ? passwordErrors(current.password, current.confirm_password)[name] : undefined;
+    return current[name] ? passwordErrors(current.password, current.confirm_password)[name] : undefined;
+  }
+  function validateRegistrationPassword(name: 'password' | 'confirm_password') {
+    const message = registrationPasswordMessage(name);
     if (message) form.setError(name, { type: 'password-rule', message });
     else form.clearErrors(name);
   }
@@ -243,7 +253,7 @@ function AuthFlow({ administrator = false, web, siteName, homeHref, onDone, noti
       } else { setDone(true); setChallenge(undefined); form.setValue('code', ''); }
     },
     onError: error => {
-      form.applyServerError(error);
+      applyAuthError(error);
       if (administrator && error instanceof AppError && error.code === 'PERMISSION_DENIED') {
         form.setError('root', { type: 'server', message: t('此账号没有管理工作台访问权限，请从用户入口登录。') });
       }
@@ -259,7 +269,7 @@ function AuthFlow({ administrator = false, web, siteName, homeHref, onDone, noti
       return { result: await web.requestCode('reset', { email: current.email, ...graphic }), version };
     },
     onSuccess: ({ result, version }) => { if (version === generation.current.value) acceptChallenge(result); },
-    onError: error => { form.applyServerError(error); if (needsCaptcha) { form.setValue('captcha_answer', ''); void captcha.refetch(); } },
+    onError: error => { applyAuthError(error); if (needsCaptcha) { form.setValue('captcha_answer', ''); void captcha.refetch(); } },
   });
   const busy = submit.isPending || sendReset.isPending;
   useEffect(() => {
@@ -291,9 +301,9 @@ function AuthFlow({ administrator = false, web, siteName, homeHref, onDone, noti
     // Mutation callbacks run while the fieldset can still be disabled. Focus
     // after that state has committed, rather than racing a disabled input.
     if (busy || !(error instanceof AppError)) return;
-    const field = Object.keys(error.fields).find(name => Object.hasOwn(EMPTY_AUTH, name));
+    const field = needsCaptcha && error.code === 'CAPTCHA_INVALID' ? 'captcha_answer' : Object.keys(error.fields).find(name => Object.hasOwn(EMPTY_AUTH, name));
     if (field) form.setFocus(field as keyof AuthValues);
-  }, [busy, error]);
+  }, [busy, error, needsCaptcha]);
   const recovery = mode === 'forgot';
   const registration = mode === 'register';
   const scene = complete ? 'done' : challenge || mode === 'resend' || mode === 'email' ? 'mail'
@@ -327,19 +337,22 @@ function AuthFlow({ administrator = false, web, siteName, homeHref, onDone, noti
           {/* Non-field auth errors render through the AppForm floating notice; field-carrying
               errors (duplicate account) surface inline next to their controls. */}
           <fieldset disabled={busy} className="contents">
-            {!challenge && (mode === 'login' || mode === 'register') && <AppField<AuthValues> name="username" label={mode === 'login' ? t('账号或邮箱') : t('账号')} floating={false}>
+            {!challenge && (mode === 'login' || mode === 'register') && <AppField<AuthValues> name="username" label={mode === 'login' ? t('账号或邮箱') : t('账号')}
+              rules={{ validate: value => mode !== 'register' || !value || USERNAME_PATTERN.test(String(value).trim()) || t(AUTH_MESSAGES.usernameFormat) }}>
               <Input required autoComplete="username" maxLength={mode === 'register' ? 64 : 254} placeholder={mode === 'login' ? t('用户名或邮箱') : t('字母或数字开头，可含 _ . -')} />
             </AppField>}
-            {!challenge && mode !== 'login' && <AppField<AuthValues> name="email" label={t('邮箱')} floating={false}>
+            {!challenge && mode !== 'login' && <AppField<AuthValues> name="email" label={t('邮箱')}>
               <Input type="email" required autoComplete="email" maxLength={254} placeholder="name@example.com" />
             </AppField>}
-            {!challenge && mode === 'register' && policy.data?.phone_required && <AppField<AuthValues> name="phone" label={t('手机号')} floating={false}>
+            {!challenge && mode === 'register' && policy.data?.phone_required && <AppField<AuthValues> name="phone" label={t('手机号')}>
               <Input type="tel" inputMode="tel" required autoComplete="tel" maxLength={21} placeholder={t('请输入手机号')} />
             </AppField>}
-            {!challenge && (mode === 'login' || mode === 'register') && <AppField<AuthValues> name="password" label={t('密码')} floating={false}>
+            {!challenge && (mode === 'login' || mode === 'register') && <AppField<AuthValues> name="password" label={t('密码')}
+              rules={{ validate: () => mode !== 'register' || registrationPasswordMessage('password') || true }}>
               <Input type="password" key={mode} required autoComplete={mode === 'login' ? 'current-password' : 'new-password'} maxLength={128} placeholder={mode === 'register' ? t('至少 12 个字符') : t('请输入密码')} />
             </AppField>}
-            {!challenge && mode === 'register' && <AppField<AuthValues> name="confirm_password" label={t('确认密码')} floating={false}>
+            {!challenge && mode === 'register' && <AppField<AuthValues> name="confirm_password" label={t('确认密码')}
+              rules={{ validate: () => registrationPasswordMessage('confirm_password') || true }}>
               <Input type="password" required autoComplete="new-password" maxLength={128} placeholder={t('再次输入密码')} />
             </AppField>}
             {challenge && recovery && <div className="flex items-center justify-between gap-3 text-base">
@@ -355,12 +368,12 @@ function AuthFlow({ administrator = false, web, siteName, homeHref, onDone, noti
             </div>}
             {challenge && <p className="-mt-1 text-xs leading-5 text-muted">{t('若账号符合条件，验证码将发送至该邮箱。请检查收件箱或垃圾邮件。')}</p>}
             {challenge && purpose === 'reset' && <>
-              <AppField<AuthValues> name="password" label={t('新密码')} floating={false}><Input type="password" required autoComplete="new-password" maxLength={128} placeholder={t('至少 12 个字符')} /></AppField>
-              <AppField<AuthValues> name="confirm_password" label={t('确认新密码')} floating={false}><Input type="password" required autoComplete="new-password" maxLength={128} placeholder={t('再次输入新密码')} /></AppField>
+              <AppField<AuthValues> name="password" label={t('新密码')}><Input type="password" required autoComplete="new-password" maxLength={128} placeholder={t('至少 12 个字符')} /></AppField>
+              <AppField<AuthValues> name="confirm_password" label={t('确认新密码')}><Input type="password" required autoComplete="new-password" maxLength={128} placeholder={t('再次输入新密码')} /></AppField>
               <p className="-mt-1 text-xs leading-5 text-muted">{t('修改后所有设备上的旧会话都会退出。')}</p>
             </>}
             {needsCaptcha && <div className="grid grid-cols-[minmax(0,1fr)_7rem] items-start gap-3">
-              <AppField<AuthValues> name="captcha_answer" label={t('图形验证码')} floating={false}>
+              <AppField<AuthValues> name="captcha_answer" label={t('图形验证码')}>
                 <Input required inputMode="numeric" autoComplete="off" minLength={6} maxLength={6} placeholder={t('6 位数字')} />
               </AppField>
               <button type="button" aria-label={t('刷新验证码')} disabled={captcha.isFetching} onClick={() => { form.setValue('captcha_answer', ''); void captcha.refetch(); }} className="mt-[calc(var(--font-12)*1.5+var(--space-unit)*6)] flex h-11 items-center justify-center overflow-hidden rounded-lg border border-line bg-surface focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-50">{captcha.data && !captcha.isFetching && <img src={captcha.data.image} alt={t('六位数字验证码，点击刷新')} />}</button>
@@ -480,8 +493,8 @@ function TokenFlow({ kind, web, siteName, homeHref, onDone }: { kind: 'verify' |
       {!token && <Alert variant="danger">{t('链接缺少凭据，请从最新邮件重新打开。')}</Alert>}
       {policy.error && <FloatingError action={<Button type="button" variant="secondary" size="sm" pending={policy.isFetching} onClick={() => void policy.refetch()}>{t('重试')}</Button>}>{t(policy.error.message)}</FloatingError>}
       {kind === 'reset' && <>
-        <AppField name="password" label={t('新密码')} floating={false}><Input type="password" required autoComplete="new-password" maxLength={128} placeholder={t('至少 12 个字符')} /></AppField>
-        <AppField name="confirm_password" label={t('确认新密码')} floating={false}><Input type="password" required autoComplete="new-password" maxLength={128} placeholder={t('再次输入新密码')} /></AppField>
+        <AppField name="password" label={t('新密码')}><Input type="password" required autoComplete="new-password" maxLength={128} placeholder={t('至少 12 个字符')} /></AppField>
+        <AppField name="confirm_password" label={t('确认新密码')}><Input type="password" required autoComplete="new-password" maxLength={128} placeholder={t('再次输入新密码')} /></AppField>
       </>}
       <Button type="submit" className="h-11 w-full" pending={submit.isPending} disabled={policy.isPending || !token}>{kind === 'verify' ? t('确认验证邮箱') : t('保存新密码')}</Button>
       <p className="text-center text-sm"><AuthLink to="/login" disabled={submit.isPending} onNavigate={onDone}>{t('返回登录')}</AuthLink></p>
@@ -499,7 +512,7 @@ function MFAFlow({web,siteName,homeHref,onDone}:{web:WebClient;siteName:string;h
    <AuthHeading title={t('双重验证')} description={t('登录凭据已验证，请在 5 分钟内完成双重验证。')} />
    <AppForm form={form} className="[&_[data-app-field]_input]:h-11">
      {recovery
-       ? <AppField name="code" label={t('恢复码')} floating={false}><Input required minLength={20} maxLength={20} autoComplete="off" placeholder={t('请输入恢复码')} /></AppField>
+       ? <AppField name="code" label={t('恢复码')}><Input required minLength={20} maxLength={20} autoComplete="off" placeholder={t('请输入恢复码')} /></AppField>
        : <AppOTPField name="code" label={t('身份验证器验证码')} />}
      <Button type="submit" className="h-11" pending={verify.isPending}>{t('验证并登录')}</Button>
      <div className="flex flex-wrap items-center justify-between gap-2">

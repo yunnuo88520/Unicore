@@ -213,6 +213,10 @@ describe('FileUploadDialog multi-file queue', () => {
       new File(['222'], 'second.txt', { type: 'text/plain' }),
     ]);
 
+    const secondRow = screen.getByText('second.txt').closest('li')!;
+    const feedbackSlot = secondRow.querySelector('[data-field-feedback]');
+    expect(feedbackSlot).toHaveClass('h-4', 'shrink-0');
+
     await userEvent.click(screen.getByRole('button', { name: '开始上传' }));
     const pauseBtn = await screen.findByRole('button', { name: '暂停上传' });
     await userEvent.click(pauseBtn);
@@ -223,11 +227,15 @@ describe('FileUploadDialog multi-file queue', () => {
 
     // first.txt resumes with sess-1; second.txt fails on attempt 3
     expect(await screen.findByText('网络抖动')).toBeInTheDocument();
+    expect(screen.getByText('网络抖动').closest('[data-field-feedback]')).toBe(feedbackSlot);
+    expect(within(screen.getByRole('list', { name: '上传队列' })).getByText('second.txt').closest('li')).toBe(secondRow);
     expect(uploadFile.mock.calls[1][1]?.resumeId).toBe('sess-1');
 
     // Retry failed second.txt
     await userEvent.click(screen.getByRole('button', { name: '重试' }));
     await waitFor(() => expect(onBatchUploaded).toHaveBeenCalledTimes(1), { timeout: 6000 });
+    expect(secondRow.querySelector('[data-field-feedback]')).toBe(feedbackSlot);
+    expect(feedbackSlot).not.toHaveTextContent('网络抖动');
     expect(onBatchUploaded.mock.calls[0][0].map((entry: FileEntry) => entry.original_name)).toEqual(['first.txt', 'second.txt']);
   });
 });

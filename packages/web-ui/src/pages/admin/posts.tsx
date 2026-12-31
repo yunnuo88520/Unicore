@@ -275,7 +275,8 @@ function PostMembers({ web, post, onClose, usersPath }: { web: WebClient; post: 
   const [page, setPage] = useState(1);
   const list = useQuery({ queryKey: ['users', 'post-members', post.id, page], queryFn: () => web.users('', page, { postId: post.id }) });
   return <Modal title={t('岗位成员：{{name}}', { name: post.name })} onClose={onClose}>
-    {list.isError ? <div role="alert">{t(list.error.message)} <Button onClick={() => void list.refetch()}>{t('重试')}</Button></div> : <ul className="flex flex-col gap-2">{list.data?.items.map(user => <li key={user.id}>{user.username} · {user.email}</li>)}{!list.data?.items.length && <li>{list.isPending ? t('正在加载…') : t('暂无成员')}</li>}</ul>}
+    {list.isError && list.data && <FloatingError action={<Button variant="secondary" size="sm" pending={list.isFetching} onClick={() => void list.refetch()}>{t('重试')}</Button>}>{t(list.error.message)}</FloatingError>}
+    {list.isError && !list.data ? <div role="alert">{t(list.error.message)} <Button onClick={() => void list.refetch()}>{t('重试')}</Button></div> : <ul className="flex flex-col gap-2">{list.data?.items.map(user => <li key={user.id}>{user.username} · {user.email}</li>)}{!list.data?.items.length && <li>{list.isPending ? t('正在加载…') : t('暂无成员')}</li>}</ul>}
     <p className="mt-3 text-xs text-muted">{t('成员名单仅显示你有权查看的账号。')}</p>
     {usersPath && <a className="mt-2 inline-block text-sm text-accent hover:underline" href={`${usersPath}?post_id=${encodeURIComponent(post.id)}`}>{t('管理成员')}</a>}
     <div className="mt-4 flex justify-between gap-2"><Button variant="secondary" disabled={page <= 1 || list.isFetching} onClick={() => setPage(value => value - 1)}>{t('上一页')}</Button><Button variant="secondary" disabled={!list.data || page * list.data.page_size >= list.data.total || list.isFetching} onClick={() => setPage(value => value + 1)}>{t('下一页')}</Button></div>

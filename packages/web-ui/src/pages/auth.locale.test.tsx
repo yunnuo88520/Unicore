@@ -1,11 +1,11 @@
 // Author: yunnuo <ymz@ebox.vip>
 // Description: Locale and theme switches re-render the registration flow without rebuilding the
 // form instance: field values and the mounted controls must survive preference changes.
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { Workspace } from '../App';
-import type { AppClient, Bootstrap } from '@unicore/sdk';
+import { AppError, type AppClient, type Bootstrap } from '@unicore/sdk';
 import { setPreferences } from '@unicore/theme/preferences';
 
 const metadata: Bootstrap = {
@@ -29,6 +29,59 @@ function registerClient(): AppClient {
 }
 
 beforeEach(() => { localStorage.clear(); window.history.replaceState(null, '', '/register'); });
+
+it.each(['CAPTCHA_INVALID', 'INVALID_CREDENTIALS'] as const)('routes %s to its field or the floating non-field notice without inserting a form banner', async code => {
+  window.history.replaceState(null, '', '/login');
+  const client = registerClient();
+  client.web!.authPolicy = vi.fn().mockResolvedValue({ login_captcha: true, human_check_enabled: false });
+  client.web!.captcha = vi.fn().mockResolvedValue({ id: 'challenge', image: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" />' });
+  const message = code === 'CAPTCHA_INVALID' ? '验证码不正确或已过期，请刷新后重试' : '账号或密码不正确';
+  client.web!.login = vi.fn().mockRejectedValue(new AppError(code, message));
+  render(<Workspace client={client} />);
+  await userEvent.type(await screen.findByLabelText('账号或邮箱', { exact: true }), 'admin');
+  await userEvent.type(screen.getByLabelText('密码', { exact: true }), 'administrator-password-strong');
+  const captcha = screen.getByLabelText('图形验证码', { exact: true });
+  await userEvent.type(captcha, '123456');
+  const form = captcha.closest('form')!;
+  const children = Array.from(form.children);
+  await userEvent.click(screen.getByRole('button', { name: '登录工作空间' }));
+  const alert = await screen.findByRole('alert');
+  expect(alert).toHaveTextContent(message);
+  expect(screen.getAllByRole('alert')).toHaveLength(1);
+  expect(Array.from(form.children)).toEqual(children);
+  if (code === 'CAPTCHA_INVALID') {
+    expect(captcha.closest('[data-app-field]')).toContainElement(alert);
+    expect(captcha).toHaveAccessibleDescription(message);
+    await waitFor(() => expect(captcha).toHaveFocus());
+    expect(document.querySelector('[data-floating-error]')).toBeNull();
+  } else {
+    expect(alert.closest('form')).toBeNull();
+    expect(alert.closest('[data-floating-error]')).not.toBeNull();
+    expect(captcha).toHaveAttribute('aria-invalid', 'false');
+  }
+});
+
+it('keeps registration rules invalid while correcting and clears them as soon as the value is valid', async () => {
+  render(<Workspace client={registerClient()} />);
+  const password = await screen.findByLabelText('密码', { exact: true });
+  await userEvent.type(password, 'short');
+  expect(password).toHaveAttribute('aria-invalid', 'false');
+  await userEvent.tab();
+  expect(await screen.findByText('密码长度为 12–128 个字符')).toBeVisible();
+  await userEvent.type(password, '1');
+  expect(password).toHaveAttribute('aria-invalid', 'true');
+  await userEvent.type(password, '-long-enough');
+  await waitFor(() => expect(password).toHaveAttribute('aria-invalid', 'false'));
+  expect(password).toHaveFocus();
+  const confirmation = screen.getByLabelText('确认密码', { exact: true });
+  await userEvent.type(confirmation, 'different-password');
+  await userEvent.tab();
+  expect(await screen.findByText('两次输入的密码不一致')).toBeVisible();
+  await userEvent.clear(confirmation);
+  await userEvent.type(confirmation, 'short1-long-enough');
+  await waitFor(() => expect(confirmation).toHaveAttribute('aria-invalid', 'false'));
+  expect(confirmation).toHaveFocus();
+});
 
 it('keeps registration drafts and mounted controls across locale and theme switches', { timeout: 20000 }, async () => {
   render(<Workspace client={registerClient()} />);

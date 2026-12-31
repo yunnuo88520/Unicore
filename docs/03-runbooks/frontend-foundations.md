@@ -13,7 +13,7 @@
 | 主题与布局控件 | AppearanceDrawer / AppearanceControls | 选项来自 preferenceOptions，标签满足完整类型映射；控件固定 LTR，工作区统一 LTR |
 | 表单与校验 | `@unicore/form` / useAppForm、AppForm、AppField | 契约约束经 constraintsToZod 生成 Zod schema 驱动 RHF；label/hint 收已翻译 ReactNode；服务端 AppError.fields 用 applyServerError 合并（聚焦限本表单）、pending 防重；新建/编辑实体默认 FormDrawer + AppForm `layout="panel"`，AppFormBody 独立滚动，AppFormFooter 固定操作 |
 | 反馈与控件 | `@unicore/ui`（useMessage / FormDrawer / Modal / ConfirmDialog / Tabs / Switch / Tooltip / Table 等） | 使用统一消息队列、默认 3 条上限和可暂停倒计时；Modal/FormDrawer/ConfirmDialog 内的错误留在当前模态范围，避免自写重复弹层；Modal 用于确认、查看与短临时任务 |
-| 列表与页面骨架 | `@unicore/web-ui/shells`（`ListPageShell` / `FormPageShell`）与 `@unicore/web-ui/data-table` | 列表页优先组合 `ListPageShell`（统一工具栏对齐、按列骨架加载、后台重取细进度条、保留旧数据的错误重试、空态、分页），配置/页面表单优先组合 `FormPageShell` + `FormSection` + `FormGrid`（限制宽度 `max-w-5xl`、上置标签、`Alert` 错误重试），禁止逐页手写 TanStack Table 装配循环或超宽屏裸拉表单；页面仍负责取数、权限与列定义。行选择统一用 `useDataTableSelection` + `DataTable` 的 `selection`，批量操作进入固定浮动条，不在列表流中插入已选块 |
+| 列表与页面骨架 | `@unicore/web-ui/shells`（`ListPageShell` / `FormPageShell`）与 `@unicore/web-ui/data-table` | 列表页优先组合 `ListPageShell`（统一工具栏对齐、按列骨架加载、后台重取细进度条、保留旧数据的错误重试、空态、分页），配置/页面表单优先组合 `FormPageShell` + `FormSection` + `FormGrid`（限制宽度 `max-w-5xl`、上置标签、首次加载失败替换内容区，编辑/刷新失败用带重试的浮层），禁止逐页手写 TanStack Table 装配循环或超宽屏裸拉表单；页面仍负责取数、权限与列定义。行选择统一用 `useDataTableSelection` + `DataTable` 的 `selection`，批量操作进入固定浮动条，不在列表流中插入已选块 |
 | 路由加载占位 | `packages/web-ui/src/components/page-loader.tsx` | 按 page key 登记 dashboard/list/cards/feed/form/monitor/editor/catalog/directory/content 与容器宽度（default/form/wide）；工作区内通过 `PageTitleTarget` 将标题骨架投射至顶栏，不占用正文顶部高度；管理端与用户端共用对应页面的真实 chunk loader，跨路径导航驱动顶部进度条（同页 search 变更不触发），并在跨页提交时同步复位文档与桌面 `.main-content` 滚动位置 |
 | 站点页脚 | `SiteFooter` + `WorkspaceLayout` | 版权独立一行居中，备案与自定义内容可换行；短页由 flex + mt-auto 推到底部，末行距底部 12px（compact 为 16px），main 不叠加底部留白；长页随内容延伸，不使用覆盖正文的 fixed 定位 |
 | 富文本 | `@unicore/ui/editor` / RichTextEditor | Tiptap 受限标签、选择范围、变量插入、源码净化、纯文本粘贴；服务端再次校验，场景页复用组件 |
@@ -82,7 +82,7 @@ registerMessages('en', { '订单已保存': 'Order saved' });
 
 工作区页签使用共享 Tabs（受控 items API）或带同一默认样式的 TabsPrimitive；边框分段栏与强调色选中态统一，长标签在栏内单行滚动，不撑宽页面。className 只作用于容器，不复制到每个 Trigger。面板由调用方提供稳定 id、aria-labelledby，并保留 Radix 的方向键/Home/End 与焦点行为。Standalone 只渲染实际适用能力，不以“不适用”卡片或管理员权限说明暴露平台功能。
 
-表单实现按[表单交互规范](../product/form-interaction.md)：所有表单默认使用不透明 surface（浅色纯白），控件以可见细边框区分；实体抽屉使用固定上置标签，字段间隔 16px，帮助紧随字段，默认失焦校验；候选搜索使用浮层，不改变后续字段位置。新建/编辑实体以 FormDrawer 为默认入口，组合 `AppForm layout="panel"`、`AppFormBody` 与 `AppFormFooter`，不得逐页设置滚动正文、sticky footer 或抽屉宽度。字段默认单列；只在没有长帮助文字且语义相关时成对排列，显式 `grid-cols-1 items-start sm:grid-cols-2`，375px 单列。必要时使用 `size="lg"`。列表不要再套 Card/CardContent；工具栏、单层表格与分页直接排列。确认、查看和短临时任务仍用 Modal，危险操作用 ConfirmDialog；认证、安装、设置按自身流程。新建页面前阅读该规范。
+表单实现按[表单交互规范](../product/form-interaction.md)：所有表单默认使用不透明 surface（浅色纯白），控件以可见细边框区分；全站默认固定上置标签与红色必填星号，字段间隔 16px，字段顺序为 Label → Hint → Control → Error；帮助位于标签下方、控件上方，错误固定单行占位。首次失焦或提交校验，报错后修改正确立即清除（reValidateMode: onChange）；候选搜索使用浮层，不改变后续字段位置。新建/编辑实体以 FormDrawer 为默认入口，组合 `AppForm layout="panel"`、`AppFormBody` 与 `AppFormFooter`，不得逐页设置滚动正文、sticky footer 或抽屉宽度。字段默认单列；只在没有长帮助文字且语义相关时成对排列，显式 `grid-cols-1 items-start sm:grid-cols-2`，375px 单列。必要时使用 `size="lg"`。列表不要再套 Card/CardContent；工具栏、单层表格与分页直接排列。确认、查看和短临时任务仍用 Modal，危险操作用 ConfirmDialog；认证、安装、设置按自身流程。新建页面前阅读该规范。
 
 岗位编码重复使用固定的字段提示行，其他保存错误只显示一次浮层。版本冲突时保留输入并提供重新读取，禁止再次提交旧版本。用 `captureFormLayout` 对比首次校验前后和修正后的字段与按钮位置。按[页面验收](../product/frontend-foundations.md#验收清单)在成功、校验与冲突状态核对实际界面，使用 `tests/e2e/fixtures.ts` 中的 `expectEditorLayout` 和 `expectEditorTitleClear` 检查操作区与标题遮挡。
 

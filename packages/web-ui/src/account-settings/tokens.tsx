@@ -8,7 +8,7 @@ import { Combobox } from '@unicore/ui/controls';
 import { Bot, Copy, KeyRound } from 'lucide-react';
 import type { AdminPersonalTokenInput, AppClient, PersonalToken, PersonalTokenCreated, PersonalTokenInput, PersonalTokenRenewInput, WebClient } from '@unicore/sdk';
 import { AppControllerField, AppField, AppForm, AppFormBody, AppFormFooter, useAppForm, type ControlledField } from '@unicore/form';
-import { Badge, Button, Card, CardContent, ConfirmDialog, FormDrawer, Input, Modal, SimpleSelect, Textarea, useMessage } from '@unicore/ui';
+import { Badge, Button, Card, CardContent, ConfirmDialog, FloatingError, FormDrawer, Input, Modal, SimpleSelect, Textarea, useMessage } from '@unicore/ui';
 import { DataTable, DataTableToolbar, DataTablePagination, DataTableRowActions, useDataTableSelection } from '../components/data-table';
 import { defineMessages, t, useLocale } from '../i18n';
 import { useColumnVisibility } from '../column-visibility';
@@ -167,7 +167,7 @@ export function TokenManager({ web, userID, manage = false }: { web: WebClient; 
   return manage ? <ListPageShell title={t('访问令牌管理')}>{content}</ListPageShell> : content;
 }
 function LifetimeField() {
-  return <AppControllerField name="expires_in_days" label={t('有效期')}>{field => <SimpleSelect label={t('有效期')} value={String(field.value)} onChange={value => field.onChange(Number(value))} options={lifetimes.map(option => ({ ...option, label: t(option.label) }))} />}</AppControllerField>;
+  return <AppControllerField name="expires_in_days" label={t('有效期')}>{field => <SimpleSelect {...field} value={String(field.value)} onChange={value => field.onChange(Number(value))} options={lifetimes.map(option => ({ ...option, label: t(option.label) }))} />}</AppControllerField>;
 }
 function CreateToken({ web, userID, manage, onClose, onCreated }: { web: WebClient; userID: string; manage: boolean; onClose: () => void; onCreated: () => void }) {
   useLocale();
@@ -175,7 +175,7 @@ function CreateToken({ web, userID, manage, onClose, onCreated }: { web: WebClie
   const form = useAppForm<AdminPersonalTokenInput>({ schema: 'AdminPersonalTokenInput', defaultValues: { name: '', role_id: '', remark: '', expires_in_days: 30, user_id: manage ? '' : userID }, onSubmit: values => { save.mutate(values); } });
   const target = form.watch('user_id');
   const roles = useQuery({ queryKey: ['personal-token-roles', userID, manage, target], queryFn: () => manage ? web.adminPersonalTokenRoles(target) : web.personalTokenRoles(), enabled: !!target && !created });
-  useEffect(() => { if (roles.data?.items.length === 1) form.setValue('role_id', roles.data.items[0].id); }, [roles.data, form]);
+  useEffect(() => { if (roles.data?.items.length === 1) form.setValue('role_id', roles.data.items[0].id, { shouldValidate: true }); }, [roles.data, form]);
   const save = useMutation({ mutationFn: (input: AdminPersonalTokenInput) => {
     if (manage) return web.adminCreatePersonalToken(input);
     const { user_id: _owner, ...personal } = input;
@@ -183,15 +183,15 @@ function CreateToken({ web, userID, manage, onClose, onCreated }: { web: WebClie
   }, onSuccess: result => { setCreated(result); onCreated(); }, onError: form.applyServerError });
   return <FormDrawer title={t('创建访问令牌')} onClose={onClose} pending={save.isPending}>
     {created ? <div className="flex min-h-0 flex-1 flex-col"><AppFormBody><p role="status">{t('令牌仅显示这一次。请立即复制并妥善保存，关闭后无法再次查看。')}</p><Input label={t('新访问令牌')} autoComplete="off" readOnly value={created.token} onFocus={event => event.currentTarget.select()} /></AppFormBody><AppFormFooter><Button onClick={onClose}>{t('完成')}</Button></AppFormFooter></div> : <AppForm form={form} layout="panel"><AppFormBody>
-      {manage && <AppControllerField name="user_id" label={t('所属用户')} floating hint={t('输入用户名或邮箱搜索，再选择令牌所属用户')}>{field => <UserPicker web={web} field={field} onChange={id => { field.onChange(id); form.setValue('role_id', ''); }} />}</AppControllerField>}
+      {manage && <AppControllerField name="user_id" label={t('所属用户')} requiredMessage={t('请选择所属用户')} hint={t('输入用户名或邮箱搜索，再选择令牌所属用户')}>{field => <UserPicker web={web} field={field} onChange={id => { field.onChange(id); form.setValue('role_id', ''); }} />}</AppControllerField>}
       <AppField name="name" label={t('令牌名称')} rules={{ required: t('此项为必填') }}><Input maxLength={80} autoComplete="off" /></AppField>
-      <AppControllerField name="role_id" label={t('绑定角色')} hint={t('只能选择该用户已拥有的一个角色。令牌仅可调用可委托的开放操作；系统治理类接口（设置、存储、更新、监控、日志等）仅限管理员登录使用。')}>
+      <AppControllerField name="role_id" label={t('绑定角色')} requiredMessage={t('请选择绑定角色')} hint={t('只能选择该用户已拥有的一个角色。令牌仅可调用可委托的开放操作；系统治理类接口（设置、存储、更新、监控、日志等）仅限管理员登录使用。')}
+        status={target && roles.isSuccess && !roles.data.items.length ? t('当前用户没有可绑定的角色') : undefined}>
         {field => <SimpleSelect {...field} label={t('绑定角色')} value={String(field.value)} onChange={field.onChange} disabled={!target || roles.isPending || !!roles.error || save.isPending} placeholder={t('请选择角色')} options={(roles.data?.items ?? []).map(role => ({ value: role.id, label: roleDisplayLabel(role) }))} />}
       </AppControllerField>
-      {roles.error && <div role="alert">{t('无法读取用户角色')} <Button type="button" variant="secondary" onClick={() => void roles.refetch()}>{t('重试')}</Button></div>}
-      {!!target && roles.isSuccess && !roles.data.items.length && <p role="status">{t('当前用户没有可绑定的角色')}</p>}
+      {roles.error && <FloatingError action={<Button type="button" variant="secondary" onClick={() => void roles.refetch()}>{t('重试')}</Button>}>{t('无法读取用户角色')}</FloatingError>}
       <LifetimeField />
-      <AppField name="remark" label={t('备注')}><Textarea maxLength={500} rows={3} /></AppField>
+      <AppField name="remark" label={t('备注')} required={false}><Textarea maxLength={500} rows={3} /></AppField>
       </AppFormBody><AppFormFooter><Button type="button" variant="secondary" disabled={save.isPending} onClick={onClose}>{t('取消')}</Button><Button type="submit" pending={save.isPending} disabled={!form.watch('role_id') || !target}>{t('生成令牌')}</Button></AppFormFooter>
     </AppForm>}
   </FormDrawer>;
@@ -210,9 +210,9 @@ function UserPicker({ web, field, onChange }: { web: WebClient; field: Controlle
   const ready = !!keyword && keyword === search.trim() && !value;
   const users = useQuery({ queryKey: ['personal-token-users', keyword, page], queryFn: () => web.personalTokenUsers(keyword, page), enabled: ready });
   const options = value && selected ? [selected] : ready ? (users.data?.items ?? []).filter(user => user.status === 'active').map(user => ({ value: user.id, label: user.username, description: user.email })) : [];
-  return <Combobox ref={field.ref} id={field.id} name={field.name} onBlur={field.onBlur} aria-invalid={field['aria-invalid']} aria-describedby={field['aria-describedby']}
-    label={t('所属用户')} value={value} onValueChange={id => { setSelected(options.find(option => option.value === id)); onChange(id); }} options={options}
-    query={search} onQueryChange={query => { setSearch(query); setPage(1); }} minQueryLength={1} translateOptions={false} maxLength={100}
+  return <Combobox ref={field.ref} id={field.id} name={field.name} onBlur={field.onBlur} aria-required={field['aria-required']} aria-labelledby={field['aria-labelledby']} aria-invalid={field['aria-invalid']} aria-describedby={field['aria-describedby']}
+    label={t('所属用户')} placeholder={t('输入用户名或邮箱搜索并选择')} value={value} selectedOption={selected} onValueChange={id => { setSelected(options.find(option => option.value === id)); onChange(id); }} options={options}
+    query={search} onQueryChange={query => { setSearch(query); setPage(1); }} minQueryLength={1} minQueryHint={t('输入用户名或邮箱关键词开始搜索')} translateOptions={false} maxLength={100}
     loading={!ready && !value || users.isFetching} error={ready && users.error ? t('无法读取用户列表') : undefined} onRetry={() => void users.refetch()} emptyLabel={t('暂无可选用户')}
     footer={ready && users.data && users.data.total > users.data.page_size ? <div className="flex justify-between gap-2 border-t border-line p-1"><Button type="button" variant="ghost" disabled={page <= 1 || users.isFetching} onClick={() => setPage(v => v - 1)}>{t('上一页')}</Button><Button type="button" variant="ghost" disabled={page * users.data.page_size >= users.data.total || users.isFetching} onClick={() => setPage(v => v + 1)}>{t('下一页')}</Button></div> : undefined} />;
 }

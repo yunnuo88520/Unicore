@@ -417,7 +417,7 @@ function OidcConnection({ web, dirty, revision }: { web: WebClient; dirty: boole
     icon={<Building2 size={17} aria-hidden="true" />}
     description={t('在身份服务中登记以下固定回调地址。')} contentClassName="flex flex-col gap-2">
     {info.data && <code className="oidc-callback block overflow-x-auto rounded-md bg-surface-alt px-3 py-2 font-mono text-xs text-ink">{info.data.callback_url}</code>}
-    {info.error && <p role="alert" className="text-sm text-danger">{t(info.error.message)}</p>}
+    {info.error && <FloatingError action={<Button type="button" variant="secondary" pending={info.isFetching} onClick={() => void info.refetch()}>{t('重试')}</Button>}>{t(info.error.message)}</FloatingError>}
     <p className="text-xs text-muted">{t('保存配置后检查发现文档与端点。此检查不验证 Client Secret；请完成一次实际登录以确认接入。始终保留本地管理员账号。')}</p>
     <div className="flex items-center gap-3">
       <Button variant="secondary" disabled={dirty || check.isPending} pending={check.isPending} onClick={() => check.mutate()}>{t('检查已保存的连接')}</Button>

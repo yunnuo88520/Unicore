@@ -2,7 +2,8 @@ import { grantUI } from '../../test-authorization';
 /** Author: yunnuo <ymz@ebox.vip>
  * Description: Row actions follow server-projected note capabilities; create stays on the notes:create point.
  */
-import { render, screen } from '@testing-library/react';
+import { render, screen, within, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { expect, it, vi } from 'vitest';
 import { MessageProvider } from '@unicore/ui';
@@ -23,8 +24,8 @@ function metadata(profile: string, permissions: string[]) {
   } as unknown as Bootstrap;
 }
 
-function mount(meta: Bootstrap, items = listNotes) {
-  const client = { notes: { listNotes: items, createNote: vi.fn(), updateNote: vi.fn(), deleteNote: vi.fn() }, files: { listFiles: vi.fn() } } as unknown as AppClient;
+function mount(meta: Bootstrap, items = listNotes, files = vi.fn().mockResolvedValue({ items: [] })) {
+  const client = { notes: { listNotes: items, createNote: vi.fn(), updateNote: vi.fn(), deleteNote: vi.fn() }, files: { listFiles: files } } as unknown as AppClient;
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MessageProvider>
@@ -33,6 +34,22 @@ function mount(meta: Bootstrap, items = listNotes) {
     </QueryClientProvider>,
   );
 }
+
+it('floats attachment lookup failures outside the editor form and retries without losing the draft', async () => {
+  const files = vi.fn().mockRejectedValueOnce(new Error('附件读取失败')).mockResolvedValue({ items: [] });
+  mount(metadata('web-standalone', []), listNotes, files);
+  await userEvent.click(await screen.findByRole('button', { name: '新建笔记' }));
+  const dialog = screen.getByRole('dialog', { name: '新建笔记' });
+  const title = within(dialog).getByLabelText('标题');
+  await userEvent.type(title, '保留的草稿');
+  const error = await within(dialog).findByRole('alert');
+  expect(error).toHaveTextContent('附件读取失败');
+  expect(error.closest('form')).toBeNull();
+  await userEvent.click(within(dialog).getByRole('button', { name: '重试' }));
+  await waitFor(() => expect(within(dialog).queryByRole('alert')).toBeNull());
+  expect(title).toHaveValue('保留的草稿');
+  expect(files).toHaveBeenCalledTimes(2);
+});
 
 it('shows create plus capability-granted row actions when every point is granted', async () => {
   mount(metadata('web-platform', ['notes:access', 'notes:create', 'notes:update', 'notes:delete']));

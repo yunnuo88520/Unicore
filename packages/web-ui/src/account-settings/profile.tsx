@@ -4,6 +4,7 @@
 // with every row committing on its own and floating the shared saved toast.
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { FloatingError } from '@unicore/ui/message';
 import { useNavigate } from '@tanstack/react-router';
 import { KeyRound, LogOut, Mail, UserRound } from 'lucide-react';
 import type { AccountProfile, AppClient, Bootstrap } from '@unicore/sdk';
@@ -25,11 +26,12 @@ export function AccountProfilePage({ client, metadata, refresh, onSaved, onNavig
   const query = useQuery({ queryKey: ['account-profile'], queryFn: () => client.web!.accountProfile() });
   if (!client.web || !metadata.current_user) return null;
   if (query.isPending) return <p role="status" className="py-10 text-sm text-muted">{t('正在读取个人资料…')}</p>;
-  if (query.error) return <div role="alert" className="flex flex-col items-start gap-3 py-8">
+  if (query.error && !query.data) return <div role="alert" className="flex flex-col items-start gap-3 py-8">
     <p className="text-sm">{t(query.error.message)}</p>
     <Button variant="secondary" size="sm" onClick={() => void query.refetch()}>{t('重试')}</Button>
   </div>;
   return <div className="flex w-full flex-col gap-6">
+    {query.isError && <FloatingError action={<Button variant="secondary" size="sm" pending={query.isFetching} onClick={() => void query.refetch()}>{t('重试')}</Button>}>{t(query.error.message)}</FloatingError>}
     <IdentityCard client={client} profile={query.data} onChanged={() => { void invalidateAfter(cache, 'users'); refresh(); }} onSaved={onSaved} />
     <AccountCard web={client.web} profile={query.data} administrator={metadata.identity_realm === 'administrator'} onNavigate={onNavigate} onSignedOut={refresh} />
   </div>;

@@ -1,6 +1,6 @@
 // Author: yunnuo <ymz@ebox.vip>
-// Description: Semantic banner for inline feedback — errors, warnings, results and neutral notes.
-// Replaces hand-rolled danger banners; the icon and copy tone follow the variant.
+// Description: Inline initial-load failures, risk explanations and completed results.
+// Editing and refresh failures use Message/FloatingError to preserve content geometry.
 import { forwardRef, type HTMLAttributes, type ReactNode } from 'react';
 import { CircleAlert, CircleCheck, CircleX, Info } from 'lucide-react';
 import { cn } from './cn';

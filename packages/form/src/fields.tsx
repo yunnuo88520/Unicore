@@ -25,11 +25,12 @@ export function AppOTPField<T extends FieldValues>({ name, label, hint, disabled
 }
 
 /** Select field over SimpleSelect; option labels are catalog keys translated by the shared primitive. */
-export function AppSelectField<T extends FieldValues>({ name, label, hint, options, placeholder, disabled, className, required }: FieldShell<T> & {
+export function AppSelectField<T extends FieldValues>({ name, label, hint, options, placeholder, disabled, className, required, requiredMessage }: FieldShell<T> & {
   options: readonly { value: string; label: string }[];
   placeholder?: string;
+  requiredMessage?: string;
 }) {
-  return <AppControllerField name={name} label={label} hint={hint} className={className} required={required}>
+  return <AppControllerField name={name} label={label} hint={hint} className={className} required={required} requiredMessage={requiredMessage}>
     {field => <SimpleSelect {...field} value={String(field.value ?? '')} disabled={field.disabled || disabled} options={options} placeholder={placeholder} />}
   </AppControllerField>;
 }

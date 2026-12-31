@@ -39,13 +39,13 @@ export function PasswordDialog({ web, onClose }: { web: WebClient; onClose: () =
   return <Modal title={t('修改密码')} onClose={onClose} pending={change.isPending}>
     <p className="text-sm text-muted">{t('验证当前密码后设置新密码。成功后该账号的所有设备需重新登录。')}</p>
     <AppForm form={form} requiredMode="optional" className="mt-4 flex flex-col gap-4">
-      <AppField name="current_password" label={t('当前密码')} floating={false}><Input type="password" required maxLength={128} autoComplete="current-password" placeholder={t('请输入当前密码')} /></AppField>
-      <AppField name="password" label={t('新密码')} floating={false}><Input type="password" required minLength={12} maxLength={128} autoComplete="new-password" placeholder={t('至少 12 个字符')} /></AppField>
+      <AppField name="current_password" label={t('当前密码')}><Input type="password" required maxLength={128} autoComplete="current-password" placeholder={t('请输入当前密码')} /></AppField>
+      <AppField name="password" label={t('新密码')}><Input type="password" required minLength={12} maxLength={128} autoComplete="new-password" placeholder={t('至少 12 个字符')} /></AppField>
       <div className="flex flex-col gap-1.5">
         <label htmlFor="confirm-password" className="text-sm font-medium text-ink">{t('确认新密码')}</label>
         <Input id="confirm-password" name="confirm" type="password" required minLength={12} maxLength={128} autoComplete="new-password" placeholder={t('再次输入新密码')}
           aria-invalid={!!confirmError || undefined} aria-describedby={confirmError ? 'confirm-password-error' : undefined}
-          value={confirm} onChange={event => setConfirm(event.target.value)} onBlur={() => setConfirmError(confirm && confirm !== form.getValues('password') ? t('两次新密码不一致') : '')} />
+          value={confirm} onChange={event => { setConfirm(event.target.value); if (confirmError) setConfirmError(event.target.value === form.getValues('password') ? '' : t('两次新密码不一致')); }} onBlur={() => setConfirmError(confirm && confirm !== form.getValues('password') ? t('两次新密码不一致') : '')} />
         <FieldFeedback id="confirm-password-error" message={confirmError} />
       </div>
       <div className="flex flex-wrap items-center justify-end gap-2">

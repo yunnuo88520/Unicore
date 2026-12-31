@@ -409,6 +409,13 @@ export const constraints = {
         "items": {
           "$ref": "#/components/schemas/EnvironmentCheck"
         }
+      },
+      "enabled_profiles": {
+        "type": "array",
+        "uniqueItems": true,
+        "items": {
+          "$ref": "#/components/schemas/Profile"
+        }
       }
     }
   },

@@ -495,7 +495,7 @@ func (m *Manager) AdminPathFrom(values map[string]string) string {
 func (m *Manager) Status() contracts.InstallStatus {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
-	return contracts.InstallStatus{Status: m.config.State, Profile: m.config.Profile, DatabaseOptions: []string{"mysql", "postgres", "sqlite"}, Checks: []contracts.EnvironmentCheck{{Name: "数据目录", Ok: true, Detail: "可写，安装信息在此持久化；重启自动恢复"}, {Name: "安装保护", Ok: true, Detail: "服务器已自动生成一次性安装凭据，与加密密钥独立"}}}
+	return contracts.InstallStatus{Status: m.config.State, Profile: m.config.Profile, EnabledProfiles: runtime.EnabledWebProfiles(), DatabaseOptions: []string{"mysql", "postgres", "sqlite"}, Checks: []contracts.EnvironmentCheck{{Name: "数据目录", Ok: true, Detail: "可写，安装信息在此持久化；重启自动恢复"}, {Name: "安装保护", Ok: true, Detail: "服务器已自动生成一次性安装凭据，与加密密钥独立"}}}
 }
 func (m *Manager) authorized(token string) error {
 	if m.config.State == "INSTALLED" {
@@ -559,7 +559,10 @@ func (m *Manager) Complete(ctx context.Context, token string, input contracts.In
 	if err := m.authorized(token); err != nil {
 		return result, user, err
 	}
-	if (input.Profile != runtime.WebPlatform && input.Profile != runtime.WebStandalone) || !settings.ValidBaseURL(input.BaseUrl) || strings.TrimSpace(input.SiteName) == "" || len(input.SiteName) > 192 {
+	if _, err := runtime.ParseWebProfile(string(input.Profile)); err != nil {
+		return result, user, ErrInput
+	}
+	if !settings.ValidBaseURL(input.BaseUrl) || strings.TrimSpace(input.SiteName) == "" || len(input.SiteName) > 192 {
 		return result, user, ErrInput
 	}
 	dsn, databaseName, err := webdb.Resolve(input.Database)

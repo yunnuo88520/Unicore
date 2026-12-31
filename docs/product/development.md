@@ -17,6 +17,12 @@ make dev
 
 打开命令打印的地址，按 [首次安装](index.md) 完成初始化。MIT 许可允许商用、修改和再分发，需保留版权与许可声明。
 
+### 声明交付形态
+
+创建命令可追加 `--profiles web-platform`、`--profiles desktop` 或 `--profiles web-platform,cli`。也可在 `product.identity.json` 中设置 `"profiles": ["web-platform", "cli"]`，随后运行 `pnpm product:generate` 和 `make docs`，重新构建应用。仅接受四个装配 profile，数组必须非空且无重复；不指定时兼容启用全部四个。
+
+此声明保留完整源码树，`framework:sync` 保留应用自己的配置。CI 按声明跳过未启用的原生桌面与 Docker 作业，打包和候选完整性检查使用同一矩阵。只有一个 Web profile 时安装页锁定该形态；默认平台未启用时自动使用首个已启用 Web profile。`APP_PROFILE` / `--profile` 只能选择已启用 Web profile，安装后仍固定；纯桌面或 CLI 项目不能启动 Web 服务。修改声明不迁移或清理实例数据，收窄前须核对现有实例形态。
+
 ### 创建器会生成什么
 
 | 内容 | 结果 |

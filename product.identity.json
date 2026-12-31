@@ -1,6 +1,7 @@
 {
   "author": "yunnuo <ymz@ebox.vip>",
   "schemaVersion": 1,
+  "profiles": ["web-platform", "web-standalone", "desktop", "cli"],
   "product": {
     "name": "Unicore",
     "slug": "unicore",

@@ -112,6 +112,7 @@ export interface InstallStatus {
   profile: Profile;
   database_options: Array<string>;
   checks: Array<EnvironmentCheck>;
+  enabled_profiles?: Array<Profile>;
 }
 
 export interface InstallInput {

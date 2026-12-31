@@ -4084,6 +4084,7 @@
   "面包屑导航": "Breadcrumb navigation",
   "会话已变化，请重新获取数据": "Your session changed. Please reload the data.",
   "会话已变化，请重新登录": "Your session changed. Please sign in again.",
+  "此应用已固定运行形态：{{profile}}": "This application uses a fixed profile: {{profile}}",
   "数据范围决定角色成员在业务数据、文件等列表中能看到的数据。": "The data scope controls what role members see in business lists such as records and files.",
   "新建第一个部门，让业务数据与文件按组织范围可见。": "Create the first department so business data and files follow the org scope."
 }

@@ -11,9 +11,12 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/yunnuo/unicore/internal/buildinfo"
 )
 
 type Lookup func(string) string
@@ -443,8 +446,12 @@ func (parsed webFlags) validate(lookup Lookup) (Web, error) {
 	if options.Updates, err = UpdatesConfig(lookup); err != nil {
 		return options, err
 	}
-	if options.Profile != "" && options.Profile != "web-platform" && options.Profile != "web-standalone" {
-		return options, fmt.Errorf("invalid Web profile")
+	if options.Profile != "" {
+		if (options.Profile != "web-platform" && options.Profile != "web-standalone") || !slices.Contains(buildinfo.ApplicationProfiles, options.Profile) {
+			return options, fmt.Errorf("invalid or disabled Web profile %q", options.Profile)
+		}
+	} else if !slices.Contains(buildinfo.ApplicationProfiles, "web-platform") && !slices.Contains(buildinfo.ApplicationProfiles, "web-standalone") {
+		return options, fmt.Errorf("no Web profile enabled in product.identity.json")
 	}
 	if options.Deployment != "development" && options.Deployment != "tar" && options.Deployment != "docker" {
 		return options, fmt.Errorf("invalid deployment kind")

@@ -67,12 +67,16 @@ function templateDrift(git, source, templateRevision, dirty) {
 // SQL and docs are downstream sources and do not carry the framework author header.
 // `version` is the application's own product version (VERSION single source); it is
 // independent of the framework version recorded in provenance.
-export function createProject({ source = frameworkRoot, directory, name, module, bundle, slug, repository, image, author = 'yunnuo <ymz@ebox.vip>', version = '0.1.0', allowDirty = false }) {
+export function createProject({ source = frameworkRoot, directory, name, module, bundle, slug, repository, image, profiles, author = 'yunnuo <ymz@ebox.vip>', version = '0.1.0', allowDirty = false }) {
   if (!/^[a-z][a-z0-9-]{1,39}$/.test(slug ?? '')) throw Error('slug must contain 2–40 lowercase letters, digits or hyphens');
   if (!/^[\p{L}\p{N}][\p{L}\p{N} ._-]{1,39}$/u.test(name ?? '')) throw Error('name must contain 2–40 letters, digits, spaces, dots, underscores or hyphens');
   if (!/^[a-zA-Z0-9][a-zA-Z0-9.-]+\/[a-zA-Z0-9_./-]+$/.test(module ?? '') || module.includes('..')) throw Error('module must be a Go module path, e.g. github.com/team/product');
   if (!/^[a-z][a-z0-9]*(\.[a-z][a-z0-9-]*){2,}$/.test(bundle ?? '')) throw Error('bundle must be a reverse-domain application identifier');
   if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(version ?? '')) throw Error('version must be a numeric SemVer (major.minor.patch); it is the application product version, independent of the framework');
+  const declaredProfiles = profiles === undefined ? undefined : (typeof profiles === 'string' ? profiles.split(',') : profiles);
+  if (declaredProfiles !== undefined && (!Array.isArray(declaredProfiles) || !declaredProfiles.length || new Set(declaredProfiles).size !== declaredProfiles.length || declaredProfiles.some(p => !['web-platform', 'web-standalone', 'desktop', 'cli'].includes(p)))) {
+    throw Error('profiles must be a non-empty unique list of web-platform, web-standalone, desktop, cli');
+  }
   const repositoryUrl = repository === undefined ? undefined : normalizeRepository(repository);
   const imageReference = repositoryImage(repositoryUrl, image);
   source = realpathSync(resolve(source)); let target = resolve(directory);
@@ -140,7 +144,7 @@ export function createProject({ source = frameworkRoot, directory, name, module,
     }
     const edit = (path, fn) => { const full = join(staging,path); const value = JSON.parse(readFileSync(full,'utf8')); fn(value); writeFileSync(full,JSON.stringify(value,null,2)+'\n'); };
     edit('assets/updates/config.json', p => { p.repository=''; p.keys={}; p.channel='stable'; p.allow_unsigned_platform=true; });
-    const identity = validateIdentity({author, schemaVersion: 1, product: {name, slug, description: `${name} workspace`}, go: {module}, cli: {command: slug, opsCommand: `${slug}-ops`, description: `${name} CLI`}, desktop: {bundleId: bundle, outputName: `${slug}-desktop`}, deployment: {serviceName: slug, serviceUser: slug, installDirectory: `/opt/${slug}`, dataDirectory: `/var/lib/${slug}`, image: slug, volume: `${slug}_data`}, release: {artifactPrefix: slug}});
+    const identity = validateIdentity({author, schemaVersion: 1, ...(declaredProfiles === undefined ? {} : {profiles: declaredProfiles}), product: {name, slug, description: `${name} workspace`}, go: {module}, cli: {command: slug, opsCommand: `${slug}-ops`, description: `${name} CLI`}, desktop: {bundleId: bundle, outputName: `${slug}-desktop`}, deployment: {serviceName: slug, serviceUser: slug, installDirectory: `/opt/${slug}`, dataDirectory: `/var/lib/${slug}`, image: slug, volume: `${slug}_data`}, release: {artifactPrefix: slug}});
     mkdirSync(join(staging, 'internal/buildinfo'), {recursive: true});
     writeFileSync(join(staging, 'product.identity.json'), JSON.stringify(identity, null, 2)+'\n');
     // One identity pass applies every projection: mixed-file fields, generated sources, deployment renames and doc tokens.
@@ -238,7 +242,7 @@ if (invokedAsCli()) {
     const args = process.argv.slice(2), options = {};
     for (let i = 0; i < args.length; i += 2) {
       if (args[i] === '--allow-dirty') { options.allowDirty = true; i--; continue; }
-      if (!['--directory', '--name', '--module', '--bundle', '--slug', '--repository', '--image', '--author', '--version'].includes(args[i]) || !args[i + 1]) throw Error('Use --directory PATH --name NAME --slug SLUG --module MODULE --bundle ID [--version 0.1.0] [--repository https://git.example.com/TEAM/REPO] [--image registry.example.com/team/image] [--author "Team <email>"]');
+      if (!['--directory', '--name', '--module', '--bundle', '--slug', '--repository', '--image', '--author', '--version', '--profiles'].includes(args[i]) || !args[i + 1]) throw Error('Use --directory PATH --name NAME --slug SLUG --module MODULE --bundle ID [--version 0.1.0] [--profiles web-platform,cli] [--repository https://git.example.com/TEAM/REPO] [--image registry.example.com/team/image] [--author "Team <email>"]');
       options[args[i].slice(2)] = args[i + 1];
     }
     if (!options.directory) throw Error('--directory is required');

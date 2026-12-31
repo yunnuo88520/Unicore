@@ -9,7 +9,7 @@ import { readFeatures } from './build-features.mjs';
 import { verifyPlatform } from './platform-sign.mjs';
 import { desktopDownloads } from './desktop-downloads.mjs';
 import { checkReleaseLayout } from './release-layout.mjs';
-import { loadIdentity } from './product-identity.mjs';
+import { loadIdentity, enabledProfiles, releaseMatrixErrors } from './product-identity.mjs';
 
 import { migrationTarget } from './migration-target.mjs';
 
@@ -19,6 +19,7 @@ function source(root) {
   return { version: readFileSync(join(root, 'VERSION'), 'utf8').trim(), commit: execFileSync('git', ['rev-parse', 'HEAD'], {cwd:root,encoding:'utf8'}).trim() };
 }
 export function packageDesktop(root = process.cwd()) {
+  if (!enabledProfiles(loadIdentity(root)).includes('desktop')) throw Error('Desktop profile is not enabled');
   const {version,commit} = source(root), product = json(join(root,'package.json')).name;
   const config = json(join(root,'cmd/desktop/wails.json'));
   const os = process.platform, arch = {x64:'amd64',arm64:'arm64'}[process.arch];
@@ -54,7 +55,7 @@ export function packageDesktop(root = process.cwd()) {
   writeFileSync(join(output,name+'.checksums.txt'),[{artifact,sha256:hash(join(output,artifact))},...downloads].map(item=>`${item.sha256}  ${item.artifact}`).join('\n')+'\n');
   console.log(`Packaged ${artifact}`);
 }
-export function assembleRelease(directory, {version,commit}) {
+export function assembleRelease(directory, {version,commit,identity = loadIdentity()}) {
   const manifest = json(join(directory,'manifest.json'));
   if (manifest.version !== version || !/^[a-f0-9]{40}$/.test(commit)) throw Error('Release version/source mismatch');
   const channel = manifest.channel ?? 'preview';
@@ -81,8 +82,8 @@ export function assembleRelease(directory, {version,commit}) {
       seen.add(download.artifact);downloads.push(download);
     }
   }
-  const expected = ['web-platform/linux/amd64','web-platform/linux/arm64','web-standalone/linux/amd64','web-standalone/linux/arm64',...['linux','darwin','windows'].flatMap(os=>['amd64','arm64'].map(arch=>`cli/${os}/${arch}`))];
-  if (artifacts.length !== 13 || expected.some(target=>!targets.has(target)) || ['linux','darwin','windows'].some(os=>!artifacts.some(item=>item.profile==='desktop'&&item.os===os&&['amd64','arm64'].includes(item.arch)))) throw Error('Incomplete Web/CLI/native release matrix');
+  const matrixErrors = releaseMatrixErrors(artifacts, identity);
+  if (matrixErrors.length) throw Error(`Incomplete Web/CLI/native release matrix: ${matrixErrors.join('; ')}`);
   const archives = readdirSync(directory).filter(file=>/\.(tar\.gz|dmg|exe)$/.test(file));
   if (archives.length !== seen.size || archives.some(file=>!seen.has(file))) throw Error('Unexpected archive in release bundle');
   artifacts.sort((a,b)=>a.artifact.localeCompare(b.artifact));

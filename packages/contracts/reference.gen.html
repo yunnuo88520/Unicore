@@ -409,6 +409,16 @@
       &quot;items&quot;: {
         &quot;$ref&quot;: &quot;#/components/schemas/EnvironmentCheck&quot;
       }
+    },
+    &quot;enabled_profiles&quot;: {
+      &quot;type&quot;: &quot;array&quot;,
+      &quot;readOnly&quot;: true,
+      &quot;description&quot;: &quot;Enabled Web installation profiles from product.identity.json; absent on older servers.&quot;,
+      &quot;uniqueItems&quot;: true,
+      &quot;items&quot;: {
+        &quot;$ref&quot;: &quot;#/components/schemas/Profile&quot;
+      },
+      &quot;x-go-value&quot;: true
     }
   }
 }</pre></details><details id="schema-InstallInput"><summary>InstallInput</summary><pre>{

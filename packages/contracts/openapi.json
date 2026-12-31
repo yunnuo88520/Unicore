@@ -17736,6 +17736,16 @@
             "items": {
               "$ref": "#/components/schemas/EnvironmentCheck"
             }
+          },
+          "enabled_profiles": {
+            "type": "array",
+            "readOnly": true,
+            "description": "Enabled Web installation profiles from product.identity.json; absent on older servers.",
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/components/schemas/Profile"
+            },
+            "x-go-value": true
           }
         }
       },

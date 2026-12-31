@@ -198,7 +198,11 @@ export function createWorkspaceRouter(options: {
     pageRoute('/edition', () => import('./pages/edition').then(module => ({ default: module.UserEditionPage })), { adminEligible: true }),
     createRoute({ getParentRoute: () => rootRoute, path: '/settings', beforeLoad: () => { throw redirect({ to: '/site', replace: true }); } }) as unknown as AnyRoute,
   ] as [AnyRoute, ...AnyRoute[]]);
-  const router = createRouter({ routeTree: tree, history: options.history(), basepath: options.basepath || '/', defaultPreload: false, defaultErrorComponent: ServerErrorPage, defaultPendingComponent: () => <PageLoader onRetry={handleRetry} />, defaultPendingMs: 0, scrollRestoration: () => false });
+  const router = createRouter({ routeTree: tree, history: options.history(), basepath: options.basepath || '/', defaultPreload: false, defaultErrorComponent: ServerErrorPage, defaultPendingComponent: () => <PageLoader onRetry={handleRetry} />, defaultPendingMs: 0, scrollRestoration: false });
+  // TanStack treats a function as truthy during construction and installs
+  // sessionStorage persistence even when it returns false. Disable that setup
+  // first, then suppress its onRendered reset; our onResolved handler owns scroll.
+  router.options.scrollRestoration = () => false;
   retryCurrentRoute = () => { navigationStart(); void router.invalidate(); };
   // Reset both document scroll (Web) and .main-content container scroll (macOS Wails desktop) on cross-page commits.
   let lastPathname: string | null = null;

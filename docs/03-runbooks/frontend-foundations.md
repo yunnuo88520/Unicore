@@ -86,6 +86,8 @@ registerMessages('en', { '订单已保存': 'Order saved' });
 
 岗位编码重复使用固定的字段提示行，其他保存错误只显示一次浮层。版本冲突时保留输入并提供重新读取，禁止再次提交旧版本。用 `captureFormLayout` 对比首次校验前后和修正后的字段与按钮位置。按[页面验收](../product/frontend-foundations.md#验收清单)在成功、校验与冲突状态核对实际界面，使用 `tests/e2e/fixtures.ts` 中的 `expectEditorLayout` 和 `expectEditorTitleClear` 检查操作区与标题遮挡。
 
+共享路由不持久化滚动位置到 `sessionStorage`。跨路径提交时统一复位文档与 `.main-content`，同页筛选和页签的 search 更新保留当前位置。`createWorkspaceRouter` 先以布尔 `false` 禁用 TanStack 的持久化初始化，再设置返回 `false` 的回调关闭内置渲染后复位；只在构造参数中传函数仍会注册存储写入，不应替换这一顺序。
+
 ### 桌面长页面与页脚
 
 `WorkspaceLayout` 的 `footer` 插槽独立于 `main-content`，由组合入口传入 `SiteFooter`。macOS Wails 的共享 shell 扣除 28px 标题条与 inset/floating 外框后固定窗口高度，正文在 `main-content` 内纵向滚动，顶栏与页脚不随长页面移出窗口；Web 继续使用文档滚动。业务页面不设置窗口高度、页脚定位或侧栏偏移。批量选择浮条是选择期间的瞬态 fixed 浮层，上移避开页脚版权行，不改变表格、分页或页脚几何，选择清空即移除；不得把它做成常驻底部 dock。布局验收同时覆盖长概览、720px 窗口、三种侧栏与原生标题条几何。

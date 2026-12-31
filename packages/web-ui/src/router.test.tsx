@@ -3,7 +3,7 @@
 import { StrictMode } from 'react';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
-import { createBrowserHistory, createMemoryHistory } from '@tanstack/react-router';
+import { createBrowserHistory, createMemoryHistory, RouterProvider } from '@tanstack/react-router';
 import type { AppClient, Bootstrap, SessionEvent } from '@unicore/sdk';
 import { Workspace } from './App';
 import { createWorkspaceRouter, pageFromPath } from './router';
@@ -13,6 +13,39 @@ import { buildNavigation, defaultNavigation, defaultPageOrder, defaultRank, flat
 import { resolveNavigationIcon } from './navigation-icons';
 
 const metadata = { profile: 'web-standalone', installed: true, site_name: 'Fixture', capabilities: { database: true, authentication: false } } as Bootstrap;
+
+it('leaves session storage untouched on pagehide and across session routers', () => {
+  const added = vi.spyOn(window, 'addEventListener');
+  const write = vi.spyOn(Storage.prototype, 'setItem');
+  for (let generation = 0; generation < 2; generation++) {
+    const router = createWorkspaceRouter({ history: createBrowserHistory, shell: () => null });
+    try {
+      window.dispatchEvent(new Event('pagehide'));
+      expect(write).not.toHaveBeenCalled();
+      expect(added.mock.calls.filter(([name]) => name === 'pagehide')).toHaveLength(0);
+    } finally { router.dispose(); }
+  }
+});
+
+it('resets document and workspace scroll across pages while preserving same-page search scroll', async () => {
+  const scroll = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+  const router = createWorkspaceRouter({ history: () => createMemoryHistory({ initialEntries: ['/home'] }), shell: () => <main className="main-content" /> });
+  const view = render(<RouterProvider router={router} />);
+  try {
+    await act(async () => { await router.load(); });
+    const main = screen.getByRole('main');
+    main.scrollTop = 160;
+    scroll.mockClear();
+    await act(async () => { await router.navigate({ to: '/edition' }); });
+    expect(scroll).toHaveBeenCalledExactlyOnceWith(0, 0);
+    expect(main.scrollTop).toBe(0);
+    main.scrollTop = 160;
+    scroll.mockClear();
+    await act(async () => { await router.navigate({ to: '/edition', search: { tab: 'details' } as never }); });
+    expect(scroll).not.toHaveBeenCalled();
+    expect(main.scrollTop).toBe(160);
+  } finally { view.unmount(); router.dispose(); }
+});
 
 it('removes router subscriptions and native history listeners when disposed', () => {
   const added = vi.spyOn(window, 'addEventListener');

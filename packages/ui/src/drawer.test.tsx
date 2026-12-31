@@ -19,6 +19,13 @@ it('lets a panel override the close button label', () => {
   expect(screen.queryByRole('button', { name: '关闭面板' })).not.toBeInTheDocument();
 });
 
+it('accepts a ReactNode title and uses its text as the accessible name', () => {
+  render(<Drawer open><DrawerContent title={<span><span aria-hidden="true">+</span>Readable title</span>}><p>Content</p></DrawerContent></Drawer>);
+  expect(screen.getByRole('dialog', { name: 'Readable title' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Readable title' })).toBeVisible();
+  expect(screen.getByRole('dialog')).not.toHaveAttribute('title');
+});
+
 it('focuses the editor field first and returns focus to the opener after Escape', async () => {
   function Editor() {
     const [open, setOpen] = useState(false);

@@ -60,6 +60,8 @@ macOS 原生 CI 固定使用 `macos-15-intel` runner（macOS 15 / amd64），避
 
 Actions 保持最小权限，fork PR 不提供发布密钥，不使用 pull_request_target 执行贡献者代码。当前候选 workflow 的 id-token/attestations 写权限仅限候选 job；正式发布另使用受保护 environment 和受限 registry/GitHub 凭据。
 
+模板导出的 Git 命令显式禁用自动维护与 GC，避免后台进程在临时 `.git` 清理期间继续写入。覆盖仅作用于该命令及其子进程，不修改维护者仓库或全局 Git 配置；清理失败仍按错误处理。
+
 ## 持续发布与双语维护
 
 1. 确定发布点：按 [双语发行规范](release.md#双语文档与发布说明) 整理 Unreleased、兼容说明与未实现范围，版本仍只从 VERSION 生成。0.2.0 起已有正式发布。预览版本须标记为 prerelease。

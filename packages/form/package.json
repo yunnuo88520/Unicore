@@ -10,7 +10,7 @@
     "./fields": "./src/fields.tsx"
   },
   "dependencies": {
-    "@hookform/resolvers": "^7.0.24",
+    "@hookform/resolvers": "^7.0.34",
     "@unicore/sdk": "workspace:*",
     "@unicore/ui": "workspace:*"
   },

@@ -67,6 +67,11 @@ for (const locale of ['zh-CN', 'en'] as const) test(`operation feedback stays re
   // The successful mutation reloads the list, so the known guard now prevents a new attempt.
   await expect(remove).toHaveAttribute('aria-disabled', 'true');
   await remove.focus();
+  // Radix tracks the last input modality: script focus after a pointer click
+  // intentionally stays quiet. Traverse with the keyboard to verify its hint.
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(remove).toBeFocused();
   await expect(remove).toHaveAccessibleDescription(t('岗位仍有成员引用，请先调整成员归属'));
   await expect(page.getByRole('tooltip')).toContainText(t('岗位仍有成员引用，请先调整成员归属'));
   await page.screenshot({ path: `${directory}/known-reference.png`, animations: 'disabled' });
